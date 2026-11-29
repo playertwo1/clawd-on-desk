@@ -1010,6 +1010,9 @@ function createPidResolver(options) {
   const deriveHeadless = (cmdline) => (headlessCheck ? headlessCheck(cmdline || "") === true : false);
 
   let _cached = null;
+  let _cachedCompletedAtMs = null;
+  let _cachedOutcomeRecorded = false;
+  let _gatePassed = false;
 
   // Why the Windows walk may not run at all (#681). Returns a skipReason, or
   // null to proceed. ZERO spawn on every path: isRemoteHookMode is an env read,
@@ -1040,7 +1043,7 @@ function createPidResolver(options) {
     // the gate. Moving it below the require re-introduces #681: the module load
     // itself is harmless, but every edit that follows tends to drift the
     // execFileSync call up with it.
-    if (isWin) {
+    if (isWin && !_gatePassed) {
       const skipReason = windowsSkipReason();
       if (skipReason) return unavailableMetadata(skipReason, false);
     }
@@ -1247,6 +1250,8 @@ function createPidResolver(options) {
   function freshResolve() {
     if (_cached) return _cached;
     _cached = computeFreshSnapshot();
+    _cachedCompletedAtMs = nowMs();
+    _cachedOutcomeRecorded = false;
     return _cached;
   }
 
@@ -1325,12 +1330,15 @@ function createPidResolver(options) {
   // Windows snapshot failure backoff (#1432): record only genuine attempted
   // snapshot-failed outcomes (keyed by timeout budget tier, stamped at failure
   // completion time); clear once a snapshot succeeds. Offline/remote gates,
-  // self-not-found, and v2 disk-write failures never write backoff.
+  // self-not-found, and v2 disk-write failures never write backoff. Recorded at
+  // most once per cached snapshot so re-entry on the same resolver instance
+  // cannot renew TTL without a new attempt.
   function recordWindowsSnapshotOutcome(pidCache, meta) {
-    if (!isWin || !meta) return;
+    if (!isWin || !meta || _cachedOutcomeRecorded) return;
+    _cachedOutcomeRecorded = true;
     if (meta.attempted === true && meta.skipReason === SKIP_REASON_SNAPSHOT_FAILED) {
       pidCache.writeSnapshotBackoff(windowsSnapshotTimeoutMs, {
-        nowMs: nowMs(),
+        nowMs: Number.isFinite(_cachedCompletedAtMs) ? _cachedCompletedAtMs : nowMs(),
         ...(snapshotBackoffTtlMs !== undefined ? { ttlMs: snapshotBackoffTtlMs } : {}),
       });
     } else if (meta.snapshotOk === true) {
@@ -1414,10 +1422,16 @@ function createPidResolver(options) {
     }
     if (isWin && !_cached) {
       const skipReason = windowsSkipReason();
-      if (skipReason) return unavailableContextMetadata(skipReason, false);
+      if (skipReason) {
+        _cached = unavailableMetadata(skipReason, false);
+        _cachedCompletedAtMs = nowMs();
+        _cachedOutcomeRecorded = true;
+        return unavailableContextMetadata(skipReason, false);
+      }
       if (pidCache.readSnapshotBackoff(windowsSnapshotTimeoutMs, { nowMs: nowMs() })) {
         return unavailableContextMetadata(SKIP_REASON_SNAPSHOT_BACKOFF, false);
       }
+      _gatePassed = true;
     }
     const meta = freshMetadata(preferAgentPid);
     recordWindowsSnapshotOutcome(pidCache, meta);
