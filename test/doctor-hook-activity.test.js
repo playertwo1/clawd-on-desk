@@ -345,4 +345,72 @@ describe("doctor hook activity connection test", () => {
     assert.strictEqual((await first).status, "hooks-need-review");
     assert.strictEqual(healthCalls, 1);
   });
+
+  it("acceptance: runConnectionTest uses custom CODEX_HOME in a fictitious temp directory and ignores default home", async (t) => {
+    const fictitiousHome = makeTempHome(t);
+    const customCodexHome = path.join(fictitiousHome, "custom codex home");
+    writeCodexRollout(customCodexHome);
+
+    const detected = await runConnectionTest({
+      homeDir: fictitiousHome,
+      env: { CODEX_HOME: customCodexHome },
+      events: [],
+      startedAt: 0,
+      durationMs: 1000,
+      setTimeout: (fn) => fn(),
+    });
+    assert.strictEqual(detected.status, "http-blocked");
+
+    // Activity only in default ~/.codex while CODEX_HOME points elsewhere must not count.
+    const emptyCustomHome = path.join(fictitiousHome, "empty-custom-codex");
+    fs.mkdirSync(emptyCustomHome, { recursive: true });
+    writeCodexRollout(path.join(fictitiousHome, ".codex"));
+    const ignoredDefault = await runConnectionTest({
+      homeDir: fictitiousHome,
+      env: { CODEX_HOME: emptyCustomHome },
+      events: [],
+      startedAt: 0,
+      durationMs: 1000,
+      setTimeout: (fn) => fn(),
+    });
+    assert.strictEqual(ignoredDefault.status, "no-activity");
+  });
+
+  it("acceptance: runConnectionTest falls back to <fictitiousHome>/.codex when CODEX_HOME is unset", async (t) => {
+    const fictitiousHome = makeTempHome(t);
+    const prevHome = process.env.HOME;
+    const prevUserProfile = process.env.USERPROFILE;
+    const prevCodexHome = process.env.CODEX_HOME;
+    process.env.HOME = fictitiousHome;
+    process.env.USERPROFILE = fictitiousHome;
+    delete process.env.CODEX_HOME;
+    t.after(() => {
+      if (prevHome === undefined) delete process.env.HOME;
+      else process.env.HOME = prevHome;
+      if (prevUserProfile === undefined) delete process.env.USERPROFILE;
+      else process.env.USERPROFILE = prevUserProfile;
+      if (prevCodexHome === undefined) delete process.env.CODEX_HOME;
+      else process.env.CODEX_HOME = prevCodexHome;
+    });
+
+    // Extra profile alone must not trigger hook activity.
+    writeCodexRollout(path.join(fictitiousHome, ".codex-secondary"));
+    const onlyExtra = await runConnectionTest({
+      events: [],
+      startedAt: 0,
+      durationMs: 1000,
+      setTimeout: (fn) => fn(),
+    });
+    assert.strictEqual(onlyExtra.status, "no-activity");
+
+    // Writing rollout in <fictitiousHome>/.codex triggers activity without touching real ~/.codex.
+    writeCodexRollout(path.join(fictitiousHome, ".codex"));
+    const defaultDetected = await runConnectionTest({
+      events: [],
+      startedAt: 0,
+      durationMs: 1000,
+      setTimeout: (fn) => fn(),
+    });
+    assert.strictEqual(defaultDetected.status, "http-blocked");
+  });
 });

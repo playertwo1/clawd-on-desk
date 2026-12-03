@@ -669,4 +669,56 @@ describe("#1432 Windows snapshot failure backoff in shared-process", () => {
       cleanup();
     }
   });
+
+  it("acceptance: repeated hook invocations during backoff never multiply snapshot queries or processes", () => {
+    let clock = 1_700_000_300_000;
+    let totalSpawns = 0;
+    const { mod, cleanup } = loadSharedProcessWithMock({
+      platform: "win32",
+      execFileSyncMock: () => {
+        totalSpawns++;
+        clock += 3000;
+        throw Object.assign(new Error("ETIMEDOUT"), { code: "ETIMEDOUT" });
+      },
+    });
+    try {
+      const first = mod.createPidResolver({
+        readRuntimeIdentity: () => LIVE_IDENTITY,
+        env: {},
+        platformConfig: mod.getPlatformConfig(),
+        startPid: process.pid,
+        windowsSnapshotTimeoutMs: 3000,
+        nowMs: () => clock,
+      });
+      const r0 = first({
+        namespace: "codex", sessionId: "repeat-0", cacheCwd: CWD, lifecycle: "event", cacheable: true,
+      });
+      assert.strictEqual(r0.skipReason, "snapshot-failed");
+      assert.strictEqual(totalSpawns, 1);
+
+      for (let i = 1; i <= 8; i++) {
+        clock += 400;
+        const retryResolver = mod.createPidResolver({
+          readRuntimeIdentity: () => LIVE_IDENTITY,
+          env: {},
+          platformConfig: mod.getPlatformConfig(),
+          startPid: process.pid,
+          windowsSnapshotTimeoutMs: 3000,
+          nowMs: () => clock,
+        });
+        const r = retryResolver({
+          namespace: i % 2 === 0 ? "codex" : "claude-code",
+          sessionId: `repeat-${i}`,
+          cacheCwd: `${CWD}-${i}`,
+          lifecycle: "event",
+          cacheable: true,
+        });
+        assert.strictEqual(r.attempted, false);
+        assert.strictEqual(r.skipReason, "snapshot-backoff");
+        assert.strictEqual(totalSpawns, 1, `attempt #${i} must not spawn another query process`);
+      }
+    } finally {
+      cleanup();
+    }
+  });
 });
