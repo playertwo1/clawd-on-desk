@@ -697,3 +697,163 @@ test("pet drop does not ping the hit window when the terminal launch fails", asy
   const logs = calls.filter((c) => c[0] === "dropLog").map((c) => c[1]);
   assert.ok(logs.some((m) => m.includes("launch failed") && m.includes("no terminal")), logs.join("; "));
 });
+
+test("gravity + side-collapse integration: preserves drag and mini-snap when gravity is off by default and when enabled", async () => {
+  const initGravity = require("../src/gravity");
+  const { getDefaults, validate, migrate } = require("../src/prefs");
+  const defaultGravity = getDefaults().gravity;
+  assert.strictEqual(defaultGravity, false);
+  assert.strictEqual(validate({ version: 1, freeRoam: true }).gravity, false);
+  assert.strictEqual(validate(migrate({ version: 1, freeRoam: true })).gravity, false);
+
+  function buildIntegratedHarness({ gravityEnabled, disableMiniMode = false, snapOnEdge = false, startY = 200 } = {}) {
+    let clock = 1000;
+    let cursor = { x: 500, y: startY };
+    const workArea = { x: 0, y: 0, width: 1920, height: 1032 };
+    const size = { width: 200, height: 200 };
+    const bounds = { x: 500, y: startY, ...size };
+    const rotations = [];
+    const anchoredRepositions = [];
+    let miniMode = false;
+    let gravity = null;
+
+    const roamCtx = {
+      win: { isDestroyed: () => false },
+      dragLocked: false,
+      miniTransitioning: false,
+      getMiniMode: () => miniMode,
+      getPetWindowBounds: () => ({ ...bounds }),
+      applyPetWindowBounds: (b) => Object.assign(bounds, b),
+      getEffectiveCurrentPixelSize: () => ({ ...size }),
+      getNearestWorkArea: () => workArea,
+      clampToScreenVisual: (cx, cy, w, h, opts) => {
+        const wa = opts.workArea;
+        const side = Math.round(w * 0.25);
+        return {
+          x: Math.max(wa.x - side, Math.min(cx, wa.x + wa.width - w + side)),
+          y: Math.max(wa.y, Math.min(cy, wa.y + wa.height - h + 10)),
+        };
+      },
+      syncHitWin: () => {},
+      repositionAnchoredSurfaces: () => anchoredRepositions.push({ ...bounds }),
+      releaseReconcileProtection: () => {},
+    };
+    gravity = initGravity(roamCtx, {
+      enabled: gravityEnabled,
+      now: () => clock,
+      getCursorPoint: () => ({ ...cursor }),
+      setRotation: (deg) => rotations.push(deg),
+    });
+
+    const harness = createHarness({
+      state: {
+        disableMiniMode,
+        petWindowBounds: bounds,
+        currentPixelSize: size,
+        clampedBounds: null,
+      },
+      checkMiniModeSnap: ({ calls, state }) => {
+        calls.push(["checkMiniModeSnap"]);
+        if (snapOnEdge) {
+          miniMode = true;
+          state.miniMode = true;
+        }
+      },
+      startGravityFall: (onEnd, intentional) => gravity.release(onEnd, intentional),
+      beginGravityDrag: () => gravity.beginDrag(),
+      recordGravityDragSample: () => gravity.recordDragSample(),
+      endGravityPress: () => gravity.endPress(),
+      isGravityFalling: () => gravity.isFalling(),
+      setGravityFallEndHandler: (handler) => gravity.setFallEndHandler(handler),
+    });
+    return {
+      ...harness,
+      gravity,
+      bounds,
+      rotations,
+      anchoredRepositions,
+      get miniMode() { return miniMode; },
+      setCursor(x, y, dtMs = 16) {
+        clock += dtMs;
+        cursor = { x, y };
+        Object.assign(bounds, { x, y });
+        harness.ipcMain.send("drag-move");
+      },
+      advanceClock(dtMs) { clock += dtMs; },
+    };
+  }
+
+  // 1) Gravity off by default: fast release leaves pet where dropped; side-collapse still works.
+  {
+    const h = buildIntegratedHarness({ gravityEnabled: defaultGravity, disableMiniMode: false, snapOnEdge: false });
+    h.ipcMain.send("drag-lock", true);
+    h.setCursor(540, 200, 16);
+    h.setCursor(660, 200, 16);
+    h.advanceClock(10);
+    h.ipcMain.send("drag-lock", false);
+    h.ipcMain.send("drag-end", true);
+    assert.strictEqual(h.gravity.isFalling(), false);
+    assert.deepStrictEqual({ x: h.bounds.x, y: h.bounds.y }, { x: 660, y: 200 });
+    assert.deepStrictEqual(h.rotations, []);
+    assert.ok(h.calls.some(([name]) => name === "checkMiniModeSnap"));
+
+    const edgeSnap = buildIntegratedHarness({ gravityEnabled: defaultGravity, disableMiniMode: false, snapOnEdge: true });
+    edgeSnap.ipcMain.send("drag-lock", true);
+    edgeSnap.setCursor(0, 200, 16);
+    edgeSnap.ipcMain.send("drag-lock", false);
+    edgeSnap.ipcMain.send("drag-end", true);
+    assert.strictEqual(edgeSnap.miniMode, true);
+    assert.strictEqual(edgeSnap.gravity.isFalling(), false);
+  }
+
+  // 2) Gravity on + side-collapse enabled: dragging to edge enters mini mode and does NOT fall.
+  {
+    const h = buildIntegratedHarness({ gravityEnabled: true, disableMiniMode: false, snapOnEdge: true });
+    h.ipcMain.send("drag-lock", true);
+    h.setCursor(5, 200, 16);
+    h.ipcMain.send("drag-lock", false);
+    h.ipcMain.send("drag-end", true);
+    assert.strictEqual(h.miniMode, true);
+    assert.strictEqual(h.gravity.isFalling(), false);
+    h.gravity.cancel();
+  }
+
+  // 3) Gravity on + catching mid-air + dragging to edge: mini snap stops any fall without moving bounds.
+  {
+    const h = buildIntegratedHarness({ gravityEnabled: true, disableMiniMode: false, snapOnEdge: true });
+    assert.strictEqual(h.gravity.startFall(), true);
+    h.ipcMain.send("drag-lock", true);
+    h.setCursor(0, 220, 16);
+    h.ipcMain.send("drag-lock", false);
+    h.ipcMain.send("drag-end", true);
+    assert.strictEqual(h.miniMode, true);
+    h.advanceClock(16);
+    await new Promise((r) => setTimeout(r, 30));
+    assert.strictEqual(h.gravity.isFalling(), false);
+    assert.deepStrictEqual({ x: h.bounds.x, y: h.bounds.y }, { x: 0, y: 220 });
+  }
+
+  // 4) Gravity on + side-collapse disabled: edge snap is skipped and gravity throws to floor while repositioning anchored surfaces.
+  {
+    const h = buildIntegratedHarness({ gravityEnabled: true, disableMiniMode: true, snapOnEdge: true });
+    h.ipcMain.send("drag-lock", true);
+    h.setCursor(200, 200, 16);
+    h.setCursor(320, 200, 20);
+    h.advanceClock(10);
+    h.ipcMain.send("drag-lock", false);
+    h.ipcMain.send("drag-end", true);
+    assert.strictEqual(h.miniMode, false);
+    assert.ok(!h.calls.some(([name]) => name === "checkMiniModeSnap"));
+    assert.strictEqual(h.gravity.isFalling(), true);
+
+    while (h.gravity.isFalling()) {
+      h.advanceClock(16);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.strictEqual(h.bounds.y, 1032 - 200 + 10);
+    assert.ok(h.rotations.some((deg) => deg !== 0), "throw spins in the air");
+    assert.strictEqual(h.rotations[h.rotations.length - 1], 0, "returns upright on landing");
+    assert.ok(h.anchoredRepositions.length > 0, "repositions anchored surfaces while falling");
+    assert.ok(h.calls.some(([name]) => name === "repositionFloatingBubbles"), "repositions floating bubbles on landing");
+  }
+});
