@@ -1284,7 +1284,7 @@ const petWindowRuntime = createPetWindowRuntime({
   // Issue #690 plan §4.3.10's fourth reconcile protection period (lazy-bound
   // like isMiniAnimating above — _roam is constructed after petWindowRuntime,
   // but this closure isn't invoked until well after module load finishes).
-  isRoamAnimating: () => _roam.isRoamAnimating(),
+  isRoamAnimating: () => _roam.isRoamAnimating() || _gravity.isFalling(),
   isNearWorkAreaEdge: (bounds) => isNearWorkAreaEdge(bounds),
   flushRuntimeStateToPrefs: () => flushRuntimeStateToPrefs(),
   handleMiniDisplayChange: () => _mini.handleDisplayChange(),
@@ -1621,7 +1621,10 @@ function bringPetToPrimaryDisplay() {
     meetingMode.noteUserOverride("pet-shown");
   }
   prepManualPetVisibility();
-  return petWindowRuntime.bringPetToPrimaryDisplay();
+  const result = petWindowRuntime.bringPetToPrimaryDisplay();
+  // Gravity on: the centered pet drops to the floor of the primary display.
+  _gravity.startFall();
+  return result;
 }
 
 function sendRawToRenderer(channel, ...args) {
@@ -4902,6 +4905,7 @@ const _menuCtx = {
   get petAlwaysOnTop() { return getPetAlwaysOnTopEffective(); },
   get sessions() { return sessions; },
   cancelRoam: () => _roam.cancelRoam(),
+  cancelGravityFall: () => _gravity.cancel(),
   resetKeepSizeFrozen: () => resetKeepSizeFrozen(),
   // Recovery actions must defeat a stranded drag lock (syncHitWin defers while
   // it is held); see pet-window-runtime releaseStrandedDragLock.
@@ -4996,6 +5000,7 @@ const _menuCtx = {
   miniHandleResize: (sizeKey) => _mini.handleResize(sizeKey),
   checkForUpdates: (...args) => checkForUpdates(...args),
   getUpdateMenuItem: () => getUpdateMenuItem(),
+  startGravityFall: () => _gravity.startFall(),
   openDashboard: () => showDashboard(),
   launchClaudeSession: (mode, cwd, sessionId) => launchClaudeSession(mode, cwd, sessionId),
   newSessionWithFolder: async (t) => {
@@ -5795,6 +5800,12 @@ function createWindow() {
     },
     setMouseOverPet: (value) => { mouseOverPet = !!value; },
     cancelRoam: () => _roam.cancelRoam(),
+    startGravityFall: (onEnd, intentional) => _gravity.release(onEnd, intentional),
+    beginGravityDrag: () => _gravity.beginDrag(),
+    recordGravityDragSample: () => _gravity.recordDragSample(),
+    endGravityPress: () => _gravity.endPress(),
+    isGravityFalling: () => _gravity.isFalling(),
+    setGravityFallEndHandler: (handler) => _gravity.setFallEndHandler(handler),
     beginDragSnapshot: () => beginDragSnapshot(),
     clearDragSnapshot: () => clearDragSnapshot(),
     syncHitWin: () => syncHitWin(),
@@ -5930,6 +5941,7 @@ function createWindow() {
       displayMetricsGeometryTimer = null;
       petWindowRuntime.handleDisplayMetricsChanged();
       settingsWindowRuntime.notifySizeContextChanged();
+      _gravity.resumeSuspended();
     }, 400);
   };
   // PR #751 second-review C-6 (Codex non-blocking): §4.3.14's
@@ -5949,6 +5961,8 @@ function createWindow() {
     petWindowRuntime.invalidateDisplaysCache();
     reapplyDisplayGeometryAfterMetricsChange();
   });
+  // Pause gravity while the display geometry settles.
+  screen.on("display-metrics-changed", () => _gravity.suspend());
   // PR #751 second-review C-4 (Codex B4): display-removed/added now also
   // clear the inset table (handleDisplayRemoved()/handleDisplayAdded()
   // themselves do this now, as their own first lines alongside their
@@ -5956,12 +5970,16 @@ function createWindow() {
   // metrics-changed did, leaving a stale inset alive across a monitor
   // unplug/replug or a genuine topology addition.
   screen.on("display-removed", () => {
+    _gravity.suspend();
     petWindowRuntime.handleDisplayRemoved();
     settingsWindowRuntime.notifySizeContextChanged();
+    _gravity.resumeSuspended();
   });
   screen.on("display-added", () => {
+    _gravity.suspend();
     petWindowRuntime.handleDisplayAdded();
     settingsWindowRuntime.notifySizeContextChanged();
+    _gravity.resumeSuspended();
   });
 
   // textScale is per-display: when the topology changes, window→display
@@ -6096,6 +6114,10 @@ const _roamCtx = {
   resolveDisplayState,
   get win() { return win; },
   get dragLocked() { return petWindowRuntime.isDragLocked(); },
+  // Gravity (_gravity is built below): roam holds still while the pet falls
+  // and, with gravity on, walks only along the floor.
+  isGravityFalling: () => _gravity.isFalling(),
+  isGravityEnabled: () => _gravity.isEnabled(),
   getPetWindowBounds,
   applyPetWindowBounds,
   // #569: lets roam anchor to the keep-size frozen size when that toggle is on
@@ -6151,6 +6173,13 @@ const _roamCtx = {
   roamFence: roamFenceLoader,
 };
 const _roam = require("./roam")(_roamCtx);
+// Gravity: the fall reuses roam's window context. It starts from the
+// `gravity` pref and follows its changes below, next to Free roam's.
+const _gravity = require("./gravity")(_roamCtx, {
+  enabled: _settingsController.get("gravity") === true,
+  // A throw spins the drawing in the pet window.
+  setRotation: (degrees) => sendToRenderer("gravity-rotation", degrees),
+});
 // #810: resolve the fence's initial status right away so the first roam
 // round doesn't have to hold on an UNKNOWN state (get() === null) when a
 // fence file exists — or confirm quickly that none does.
@@ -6168,6 +6197,13 @@ try {
   });
 } catch (err) {
   console.warn("Clawd: freeRoam subscribeKey failed:", err && err.message);
+}
+try {
+  _settingsController.subscribeKey("gravity", (value) => {
+    _gravity.setEnabled(value === true);
+  });
+} catch (err) {
+  console.warn("Clawd: gravity subscribeKey failed:", err && err.message);
 }
 
 // ── Idle activities — decorative state beats while no agent is active (#1252) ──
