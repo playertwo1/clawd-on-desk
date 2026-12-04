@@ -594,6 +594,9 @@ test("Windows ACL helper leaves an unmanaged root entry's ACL unchanged", {
   fs.mkdirSync(root);
   fs.writeFileSync(unknown, "keep\n");
   t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+  // Changing the parent DACL may propagate inherited ACEs on Windows. Protect
+  // this fixture's DACL so the comparison detects a direct write to the entry.
+  runWindowsTool(windowsSystemTool("icacls.exe"), [unknown, "/inheritance:d", "/Q"]);
   const unknownBefore = windowsAclSddl(unknown);
 
   hardenRecapPrivateDirectory(root, { expectedCanonicalRoot: fs.realpathSync.native(root) });

@@ -18,49 +18,17 @@ function initMobilePreviewServer(options) {
   if (!fs.existsSync(options.tokenPath)) {
     fs.writeFileSync(options.tokenPath, JSON.stringify({ token: "a".repeat(32) }), { mode: 0o600 });
   }
-  return createServer(options);
+  return createServer({ listenHost: "127.0.0.1", listenPorts: [0], ...options });
 }
 
-async function occupyPort(port) {
+async function occupyPort(t) {
   const blocker = http.createServer((_req, res) => res.end());
-  let owned = false;
   await new Promise((resolve, reject) => {
-    blocker.once("error", (error) => {
-      if (error && error.code === "EADDRINUSE") {
-        resolve();
-        return;
-      }
-      reject(error);
-    });
-    blocker.listen(port, "0.0.0.0", () => {
-      owned = true;
-      resolve();
-    });
+    blocker.once("error", reject);
+    blocker.listen(0, "127.0.0.1", resolve);
   });
-  return { blocker, owned };
-}
-
-async function closeOwnedBlockers(blockers) {
-  await Promise.all(blockers.map(({ blocker, owned }) => (
-    owned ? new Promise((resolve) => blocker.close(resolve)) : Promise.resolve()
-  )));
-}
-
-function waitForMessage(ws, type, timeoutMs = 5000) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Timeout waiting for ${type}`)), timeoutMs);
-    const handler = (data) => {
-      try {
-        const msg = JSON.parse(data);
-        if (msg.type === type) {
-          clearTimeout(timer);
-          ws.removeListener("message", handler);
-          resolve(msg);
-        }
-      } catch {}
-    };
-    ws.on("message", handler);
-  });
+  t.after(() => new Promise((resolve) => blocker.close(resolve)));
+  return blocker.address().port;
 }
 
 function connectClient(port, token) {
@@ -85,8 +53,12 @@ function connectClient(port, token) {
       const existing = messages.find((m) => m.type === type);
       if (existing) return Promise.resolve(existing);
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error(`Timeout waiting for ${type}`)), timeoutMs);
-        waiters.push({ type, resolve: (msg) => { clearTimeout(timer); resolve(msg); } });
+        const waiter = { type, resolve: (msg) => { clearTimeout(timer); resolve(msg); } };
+        const timer = setTimeout(() => {
+          waiters.splice(waiters.indexOf(waiter), 1);
+          reject(new Error(`Timeout waiting for ${type}`));
+        }, timeoutMs);
+        waiters.push(waiter);
       });
     },
     close() { ws.close(); },
@@ -153,45 +125,24 @@ describe("Mobile Preview Server port fallback", () => {
     assert.equal(isRetryablePortError({ code: "EINVAL" }), false);
   });
 
-  it("advances past an occupied 23334 and serves on the next candidate", async () => {
-    const blocker = http.createServer((_req, res) => res.end());
-    let ownsBlocker = false;
-    await new Promise((resolve, reject) => {
-      blocker.once("error", (error) => {
-        if (error && error.code === "EADDRINUSE") {
-          resolve();
-          return;
-        }
-        reject(error);
-      });
-      blocker.listen(23334, "0.0.0.0", () => {
-        ownsBlocker = true;
-        resolve();
-      });
-    });
-
+  it("advances past an occupied port and serves on an ephemeral port", async (t) => {
+    const occupiedPort = await occupyPort(t);
     const tmpTokenDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-port-fallback-"));
     const server = initMobilePreviewServer({
       sessions: new Map(),
+      listenPorts: [occupiedPort, 0],
       getPendingPermissions: () => [],
       tokenPath: path.join(tmpTokenDir, "mobile-token.json"),
     });
     try {
       const port = await server.start();
-      assert.notStrictEqual(port, 23334);
-      assert.ok(port >= 23335 && port <= 23338);
+      assert.notStrictEqual(port, occupiedPort);
+      assert.ok(port > 0);
       const res = await httpGet(port, "/api/connection-info");
       assert.strictEqual(res.status, 200);
       assert.strictEqual(JSON.parse(res.body).port, port);
     } finally {
-      server.cleanup();
-      // cleanup() intentionally stays synchronous for production callers;
-      // give the underlying close callbacks one turn before the next suite
-      // reuses the same fallback port.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      if (ownsBlocker) {
-        await new Promise((resolve) => blocker.close(resolve));
-      }
+      await server.cleanup();
       try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
     }
   });
@@ -226,6 +177,7 @@ describe("Mobile Preview Server port fallback", () => {
     }
     const server = initMobilePreviewServer({
       sessions: new Map(),
+      listenPorts: [23334, 23335],
       getPendingPermissions: () => [],
       tokenPath: path.join(tmpTokenDir, "mobile-token.json"),
       createHttpServer: () => new SyntheticHttpServer(),
@@ -241,9 +193,8 @@ describe("Mobile Preview Server port fallback", () => {
     }
   });
 
-  it("rejects after all candidate ports without arming token rotation", async () => {
-    const blockers = [];
-    for (let port = 23334; port <= 23338; port++) blockers.push(await occupyPort(port));
+  it("rejects after all candidate ports without arming token rotation", async (t) => {
+    const occupiedPorts = await Promise.all(Array.from({ length: 5 }, () => occupyPort(t)));
     const tmpTokenDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-port-exhaustion-"));
     const tokenPath = path.join(tmpTokenDir, "mobile-token.json");
     const originalState = {
@@ -258,6 +209,7 @@ describe("Mobile Preview Server port fallback", () => {
       sessions: new Map(),
       getPendingPermissions: () => [],
       tokenPath,
+      listenPorts: occupiedPorts,
     });
 
     try {
@@ -267,7 +219,6 @@ describe("Mobile Preview Server port fallback", () => {
       assert.deepStrictEqual(JSON.parse(fs.readFileSync(tokenPath, "utf8")), originalState);
     } finally {
       server.cleanup();
-      await closeOwnedBlockers(blockers);
       try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
     }
   });
@@ -293,8 +244,6 @@ describe("Mobile Preview Server port fallback", () => {
       try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
     }
 
-    const blockers = [];
-    for (let port = 23334; port <= 23338; port++) blockers.push(await occupyPort(port));
     const cancelDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-start-cancel-"));
     const cancellable = initMobilePreviewServer({
       sessions: new Map(),
@@ -308,7 +257,6 @@ describe("Mobile Preview Server port fallback", () => {
       assert.equal(cancellable.getPort(), null);
     } finally {
       cancellable.cleanup();
-      await closeOwnedBlockers(blockers);
       try { fs.rmSync(cancelDir, { recursive: true }); } catch {}
     }
   });
@@ -443,7 +391,7 @@ describe("Mobile Preview Server", () => {
   });
 
   it("starts and listens on a port", () => {
-    assert.ok(typeof port === "number" && port >= 23334);
+    assert.ok(Number.isInteger(port) && port > 0);
   });
 
   it("serves PWA static files", async () => {
@@ -701,8 +649,9 @@ describe("Mobile permission observation protocol", () => {
     };
   }
 
-  it("sends structured feature state and unconditional permission snapshot before deltas", async () => {
+  it("sends structured feature state and unconditional permission snapshot before deltas", async (t) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-observation-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
     const auditLogs = [];
     const observation = createObservation();
     const record = Object.freeze({
@@ -720,24 +669,22 @@ describe("Mobile permission observation protocol", () => {
       tokenPath: path.join(dir, "token.json"),
       log: (message) => auditLogs.push(message),
     });
+    t.after(() => server.cleanup());
     const port = await server.start();
     assert.strictEqual(observation.listenerCount(), 1);
 
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${"a".repeat(32)}`);
+    const client = connectClient(port, "a".repeat(32));
     const messages = [];
-    ws.on("message", (data) => messages.push(JSON.parse(data)));
-    await waitForOpen(ws);
-    while (messages.length < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+    client.ws.on("message", (data) => messages.push(JSON.parse(data)));
+    await waitForOpen(client.ws);
+    await client.waitFor("permission_snapshot");
     assert.strictEqual(messages[0].type, "snapshot");
     assert.strictEqual(messages[1].type, "permission_snapshot");
     assert.deepStrictEqual(messages[0].features.permissionPreview, messages[1].feature);
     assert.deepStrictEqual(messages[1].permissions, [record]);
 
     observation.emit({ type: "upsert", record: { ...record, requestId: "2".repeat(32) } });
-    while (!messages.some((message) => message.type === "permission_request")) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    const request = messages.find((message) => message.type === "permission_request");
+    const request = await client.waitFor("permission_request");
     assert.strictEqual(request.permission.requestId, "2".repeat(32));
 
     observation.emit({
@@ -746,10 +693,7 @@ describe("Mobile permission observation protocol", () => {
       reason: "resolved",
       decided: true,
     });
-    while (!messages.some((message) => message.type === "permission_dismissed")) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    const dismissed = messages.find((message) => message.type === "permission_dismissed");
+    const dismissed = await client.waitFor("permission_dismissed");
     assert.deepStrictEqual(
       { requestId: dismissed.requestId, reason: dismissed.reason, decided: dismissed.decided },
       { requestId: "2".repeat(32), reason: "resolved", decided: true }
@@ -761,7 +705,7 @@ describe("Mobile permission observation protocol", () => {
     assert.doesNotMatch(auditText, /Run tests|folder|summary|project|toolInput|cwd/);
 
     // A client-shaped decision message is intentionally inert.
-    ws.send(JSON.stringify({
+    client.ws.send(JSON.stringify({
       type: "permission_response",
       requestId: record.requestId,
       decision: "allow",
@@ -769,13 +713,12 @@ describe("Mobile permission observation protocol", () => {
     await new Promise((resolve) => setTimeout(resolve, 25));
     assert.strictEqual(observation.snapshot().records.length, 1);
 
-    ws.close();
+    client.close();
     await server.cleanup();
     assert.strictEqual(observation.listenerCount(), 0);
     await server.start();
     assert.strictEqual(observation.listenerCount(), 1);
     await server.cleanup();
-    fs.rmSync(dir, { recursive: true, force: true });
   });
 
   it("always sends an empty disabled snapshot when observation is unavailable", async () => {
@@ -857,6 +800,7 @@ describe("Mobile permission observation protocol", () => {
       permissionObservation: observation,
       tokenPath,
       writeTokenState(_path, state) { persisted.push(state); return true; },
+      listenPorts: [23334, 23335, 23336, 23337, 23338],
       createHttpServer: () => new FailingHttpServer(),
       createWebSocketServer: () => new FakeWebSocketServer(),
       log: () => {},

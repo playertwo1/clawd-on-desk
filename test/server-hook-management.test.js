@@ -1916,7 +1916,10 @@ function clawdHookCommandCount(settingsPath) {
     if (!Array.isArray(entries)) continue;
     for (const entry of entries) {
       for (const hook of Array.isArray(entry.hooks) ? entry.hooks : [entry]) {
-        if (hook && typeof hook.command === "string" && hook.command.includes("clawd-hook.js")) count++;
+        // Windows registers the exec form: command is the node binary and the
+        // script path lives in args. POSIX keeps it inside the command string.
+        const parts = [hook && hook.command, ...(Array.isArray(hook && hook.args) ? hook.args : [])];
+        if (parts.some((part) => typeof part === "string" && part.includes("clawd-hook.js"))) count++;
       }
     }
   }

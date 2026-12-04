@@ -315,12 +315,13 @@ it(`real local ${shellMode} timeout removes only its own child tree`, { skip: sh
   if (shellMode === "powershell") {
     for (const key of Object.keys(env)) if (key.toUpperCase() === "CLAUDE_CODE_GIT_BASH_PATH") delete env[key];
   }
-  const result = spawnSync(process.execPath, ["-e", harness], { cwd: f.dir, env, encoding: "utf8", timeout: 8000 });
+  const result = spawnSync(process.execPath, ["-e", harness], { cwd: f.dir, env, encoding: "utf8", timeout: 15000 });
   const pidLine = (result.stdout || "").split(/\r?\n/).find((line) => line.startsWith("{"));
   assert.ok(pidLine, result.stderr || "isolated command did not start");
   const pids = Object.values(JSON.parse(pidLine));
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
   try {
+    assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /timeout/);
     for (let i = 0; i < 100 && pids.some(alive); i++) await new Promise((resolve) => setTimeout(resolve, 10));

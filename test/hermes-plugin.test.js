@@ -98,6 +98,10 @@ function secureFixture(t, options = {}) {
       CLAWD_REMOTE_IDENTITY_PATH: identityPath,
       CLAWD_SSH_SECURE_MARKER_PATH: markerPath,
       HERMES_HOME: hermesHome,
+      // Path.home() feeds the runtime-port lookup; keep the host's real
+      // ~/.clawd/runtime.json (a running Clawd) out of port-candidate order.
+      HOME: path.join(root, "home"),
+      USERPROFILE: path.join(root, "home"),
     },
   };
 }

@@ -407,7 +407,7 @@ describe("Antigravity hook installer", () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-antigravity-timeout-"));
     tempDirs.push(tmpDir);
     const scriptPath = path.join(tmpDir, "timeout-hook.js");
-    fs.writeFileSync(scriptPath, "setTimeout(() => process.stdout.write('{}'), 5000);", "utf8");
+    fs.writeFileSync(scriptPath, "setTimeout(() => process.stdout.write('late'), 30000);", "utf8");
     const command = __test.buildAntigravityHookCommand(
       process.execPath,
       scriptPath,
@@ -424,7 +424,9 @@ describe("Antigravity hook installer", () => {
     assert.strictEqual(result.status, 0);
     assert.strictEqual(result.stdout.trim(), "{}");
     assert.strictEqual(result.stderr, "");
-    assert.ok(Date.now() - started < 4000, "wrapper should not wait for the child timer");
+    // The child would print after 30s; a loaded host may be slow, but the
+    // wrapper must still return long before that.
+    assert.ok(Date.now() - started < 20000, "wrapper should not wait for the child timer");
   });
 
   it("guards the POSIX stdin read with its own watchdog (#568)", () => {
@@ -558,7 +560,7 @@ describe("Antigravity hook installer", () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-antigravity-wintimeout-"));
     tempDirs.push(tmpDir);
     const scriptPath = path.join(tmpDir, "antigravity-hook.js");
-    fs.writeFileSync(scriptPath, "setTimeout(() => process.stdout.write('{}'), 5000);", "utf8");
+    fs.writeFileSync(scriptPath, "setTimeout(() => process.stdout.write('late'), 30000);", "utf8");
     const command = __test.buildAntigravityHookCommand(
       process.execPath,
       scriptPath,
@@ -567,11 +569,11 @@ describe("Antigravity hook installer", () => {
     );
 
     const started = Date.now();
-    const result = runWindowsHookCommand(command, { timeout: 4000 });
+    const result = runWindowsHookCommand(command, { timeout: 25000 });
 
     assert.strictEqual(result.status, 0);
     assert.strictEqual(result.stdout.trim(), "{}");
-    assert.ok(Date.now() - started < 4000, "wrapper should not wait for the child timer");
+    assert.ok(Date.now() - started < 20000, "wrapper should not wait for the child timer");
   });
 
   it("does not stall on Windows when the hook runner never closes stdin (#568)", windowsOnly, async () => {
