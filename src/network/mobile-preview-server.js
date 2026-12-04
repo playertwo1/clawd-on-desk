@@ -797,8 +797,8 @@ function initMobilePreviewServer(ctx) {
       detachPermissionObservation();
       return Promise.reject(err);
     }
-    const ports = [];
-    for (let i = 0; i < PORT_RANGE; i++) ports.push(DEFAULT_PORT + i);
+    const ports = ctx.listenPorts ?? Array.from({ length: PORT_RANGE }, (_, i) => DEFAULT_PORT + i);
+    const host = ctx.listenHost ?? "0.0.0.0";
     let idx = 0;
     let socketServer = null;
     let settled = false;
@@ -841,7 +841,7 @@ function initMobilePreviewServer(ctx) {
         if (isRetryablePortError(err) && idx < ports.length - 1) {
           idx++;
           try {
-            server.listen(ports[idx], "0.0.0.0");
+            server.listen(ports[idx], host);
           } catch (listenErr) {
             failStart(listenErr);
           }
@@ -863,7 +863,7 @@ function initMobilePreviewServer(ctx) {
           failStart(err);
           return;
         }
-        activePort = ports[idx];
+        activePort = ports[idx] === 0 ? server.address().port : ports[idx];
         try {
           pollSessions(); // Prime cache only after the listener is usable.
           persistenceTimer = setInterval(store.retryPersistence, 60000);
@@ -872,7 +872,7 @@ function initMobilePreviewServer(ctx) {
           return;
         }
         settled = true;
-        console.log(`[mobile-preview] started on 0.0.0.0:${activePort}`);
+        console.log(`[mobile-preview] started on ${host}:${activePort}`);
         detachStartListeners();
         if (cancelPendingStart === cancelThisStart) cancelPendingStart = null;
         resolve(activePort);
@@ -886,7 +886,7 @@ function initMobilePreviewServer(ctx) {
       server.on("error", onError);
       server.on("listening", onListening);
       try {
-        server.listen(ports[0], "0.0.0.0");
+        server.listen(ports[0], host);
       } catch (err) {
         failStart(err);
       }

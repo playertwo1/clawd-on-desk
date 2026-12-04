@@ -25,7 +25,10 @@ const integrationTheme = themeLoader.loadTheme("clawd");
 function createMobilePreviewFixture(options) {
   const token = "ab".repeat(16);
   fs.writeFileSync(options.tokenPath, JSON.stringify({ token }), { mode: 0o600 });
-  const mobile = initMobilePreviewServer(options);
+  // Real sockets get an ephemeral loopback port: a running Clawd owns 23334.
+  // A synthetic createHttpServer has no address(), so it keeps the default.
+  const ephemeral = options.createHttpServer ? {} : { listenHost: "127.0.0.1", listenPorts: [0] };
+  const mobile = initMobilePreviewServer({ ...ephemeral, ...options });
   return { mobile, token };
 }
 
