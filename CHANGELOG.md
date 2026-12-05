@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.7.2
+
+- Gravidade e arremesso opcionais do mascote, bolinhas de malabarismo na frente dos acessórios e novo texto da opção de recolher nas bordas.
+- Hooks do Windows mais enxutos, Doctor no `CODEX_HOME` correto e correção do aviso de armazenamento no Remote SSH.
+- Suíte de testes estável no Windows.
+
+[Notas completas da v1.7.2](docs/releases/release-v1.7.2.md)
+
 ## v1.7.1
 
 - Integra o upstream v1.7.0 com múltiplos perfis Codex, melhorias de foco, transporte SSH stdio, modo reunião, cotas, Qoder, temas e Copilot.

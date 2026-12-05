@@ -20,6 +20,14 @@
 
 Start a long task, walk away, and come back when the crab tells you it's done. Clawd thinks while you prompt, types while tools run, juggles when subagents pile up, pops a card when a tool needs your approval, and dozes off when you step away.
 
+## What's new in fork v1.7.2
+
+- **Optional gravity**: turn it on in Settings and a pet dropped in mid-air falls to the floor and walks along it. Off by default.
+- **Throw**: release the pet while moving and it flies with the release speed and spins once. An interrupted drag just drops it.
+- **Juggling** balls are drawn in front of head accessories.
+- **Windows hooks** walk processes with a bounded native query and back off after failures. Doctor scans Codex sessions in the right `CODEX_HOME`.
+- **Remote SSH** keeps the weak-storage warning shown after a deploy when an older list reply arrives late.
+
 ## What's new in fork v1.7.1
 
 This fork integrates [Clawd on Desk v1.7.0](docs/releases/release-v1.7.0.md), originally created by [rullerzhou-afk](https://github.com/rullerzhou-afk/clawd-on-desk) under [AGPL-3.0](LICENSE). The fork retains its end-of-turn and task-completion cards, automatic card dismissal, and updater feed at [playertwo1/clawd-on-desk](https://github.com/playertwo1/clawd-on-desk/releases).
@@ -160,7 +168,7 @@ Clawd on Desk is a community-driven project. Bug reports, feature ideas, and pul
 
 ### Contributors
 
-Thanks to everyone who has helped make Clawd better, including [@playertwo1](https://github.com/playertwo1) and [@RomanticTinkerer](https://github.com/RomanticTinkerer).
+Thanks to everyone who has helped make Clawd better, including [@playertwo1](https://github.com/playertwo1), [@RomanticTinkerer](https://github.com/RomanticTinkerer) and [@guiFrcs](https://github.com/guiFrcs).
 
 <a href="https://github.com/rullerzhou-afk/clawd-on-desk/graphs/contributors">
   <img src="assets/readme/contributors.svg" width="900" alt="Clawd on Desk contributors">
