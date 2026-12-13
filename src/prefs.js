@@ -198,6 +198,7 @@ const SCHEMA = {
   sessionHudEnabled: { type: "boolean", default: true },
   sessionHudShowStateLabels: { type: "boolean", default: true },
   sessionHudShowElapsed: { type: "boolean", default: false },
+  sessionHudShowStateElapsed: { type: "boolean", default: false },
   sessionHudShowContextUsage: { type: "boolean", default: true },
   // Display-only and opt-in: completed ordinary ephemeral side chats are also
   // collapsed; the Dashboard remains the complete session list.
@@ -336,6 +337,7 @@ const SCHEMA = {
     validate: (v) => Number.isFinite(v) && v >= 0 && v <= 1,
   },
   flashTaskbarOnComplete: { type: "boolean", default: true },
+  trayWaitingCounterEnabled: { type: "boolean", default: false },
   flashIntervalMs: {
     type: "number",
     default: 500,

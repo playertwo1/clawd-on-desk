@@ -423,7 +423,10 @@ module.exports = function initDashboard(ctx) {
 
   function sendSnapshot(snapshot = getCurrentSnapshot()) {
     if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
-    sendToPage("dashboard:session-snapshot", snapshot);
+    sendToPage("dashboard:session-snapshot", {
+      ...(snapshot || {}),
+      showStateElapsed: ctx.sessionHudShowStateElapsed === true,
+    });
   }
 
   function sendI18n() {

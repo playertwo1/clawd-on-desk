@@ -8,6 +8,7 @@
     "soundMuted",
     "soundVolume",
     "flashTaskbarOnComplete",
+    "trayWaitingCounterEnabled",
     "flashIntervalMs",
     "flashDurationMs",
     "hideBubbles",
@@ -684,6 +685,11 @@
         key: "flashTaskbarOnComplete",
         labelKey: "rowFlashTaskbarOnComplete",
         descKey: "rowFlashTaskbarOnCompleteDesc",
+      }),
+      helpers.buildSwitchRow({
+        key: "trayWaitingCounterEnabled",
+        labelKey: "rowTrayWaitingCounter",
+        descKey: "rowTrayWaitingCounterDesc",
       }),
       helpers.buildNumberInputRow({
         key: "flashIntervalMs",

@@ -73,6 +73,7 @@ function createSettingsEffectRouter(options = {}) {
   const updateMirrors = options.updateMirrors || noop;
   const createTray = options.createTray || noop;
   const destroyTray = options.destroyTray || noop;
+  const syncTrayWaitingCounter = options.syncTrayWaitingCounter || noop;
   const applyDockVisibility = options.applyDockVisibility || noop;
   const sendToRenderer = options.sendToRenderer || noop;
   const sendDashboardI18n = options.sendDashboardI18n || noop;
@@ -221,6 +222,9 @@ function createSettingsEffectRouter(options = {}) {
       safeCall(logWarn, "Clawd: dashboard lang broadcast failed:", sendDashboardI18n);
       safeCall(logWarn, "Clawd: session HUD lang broadcast failed:", sendSessionHudI18n);
       safeCall(logWarn, "Clawd: window title sync failed:", syncWindowTitles);
+    }
+    if ("trayWaitingCounterEnabled" in changes || "lang" in changes) {
+      safeCall(logWarn, "Clawd: tray waiting counter sync failed:", syncTrayWaitingCounter);
     }
     // Localized display labels live in snapshots. Refresh after mirrors and
     // dictionaries, also coalescing a simultaneous alias change into one send.
@@ -377,6 +381,7 @@ function createSettingsEffectRouter(options = {}) {
       "sessionHudEnabled" in changes
       || "sessionHudShowStateLabels" in changes
       || "sessionHudShowElapsed" in changes
+      || "sessionHudShowStateElapsed" in changes
       || "sessionHudShowContextUsage" in changes
       || "sessionHudShowQuota" in changes
       || "quotaRingDisplayMode" in changes
@@ -393,6 +398,14 @@ function createSettingsEffectRouter(options = {}) {
       } catch (err) {
         warn(logWarn, "Clawd: session HUD setting sync failed:", err);
       }
+    }
+    if ("sessionHudShowStateElapsed" in changes) {
+      safeCall(
+        logWarn,
+        "Clawd: state elapsed snapshot refresh failed:",
+        emitSessionSnapshot,
+        { force: true }
+      );
     }
     if ("quotaMergeSources" in changes) {
       try {

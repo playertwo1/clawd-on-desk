@@ -185,6 +185,7 @@ const {
 const { formatSizeKey } = require("./settings-size-slider");
 const { keepOutOfTaskbar } = require("./taskbar");
 const { loadTrayNormalIcon, loadTrayFlashIcon } = require("./tray-flash-icon");
+const { createTrayWaitingCoordinator } = require("./tray-waiting-counter");
 const {
   installStartupDockIcon,
   resolveRuntimeDockIconPolicy,
@@ -208,7 +209,7 @@ const { createDisplayedVisualProjection } = require("./displayed-visual-projecti
 const { getRightSideMirrorFiles, isVisualMirrored, resolveMirroredFile } = require("./mirrored-files");
 const { createTestReactionHandler } = require("./test-reaction");
 const createMacHideController = require("./mac-hide");
-const { createMeetingModeController } = require("./meeting-mode");
+const { createMeetingModeController, formatMeetingEndTime } = require("./meeting-mode");
 const {
   getFocusableLocalHudSessionIds: selectFocusableLocalHudSessionIds,
   getSessionFocusTarget,
@@ -1308,6 +1309,7 @@ let trayFlashTimer = null;
 let trayFlashStopTimer = null;
 let trayFlashNormalIcon = null;
 let trayFlashHighlightIcon = null;
+let trayFlashHighlight = false;
 let tray = null;
 let contextMenuOwner = null;
 // Mirror of _settingsController.get("size") — initialized from disk, kept in
@@ -1437,6 +1439,8 @@ let bubbleFixedCorner = _settingsController.get("bubbleFixedCorner");
 let sessionHudEnabled = _settingsController.get("sessionHudEnabled");
 let sessionHudShowStateLabels = _settingsController.get("sessionHudShowStateLabels");
 let sessionHudShowElapsed = _settingsController.get("sessionHudShowElapsed");
+let sessionHudShowStateElapsed = _settingsController.get("sessionHudShowStateElapsed");
+let trayWaitingCounterEnabled = _settingsController.get("trayWaitingCounterEnabled");
 let sessionHudShowContextUsage = _settingsController.get("sessionHudShowContextUsage");
 let sessionHudShowQuota = _settingsController.get("sessionHudShowQuota");
 let quotaRingDisplayMode = _settingsController.get("quotaRingDisplayMode");
@@ -1950,6 +1954,27 @@ function resetSoundCooldown() {
   lastSoundTime = 0;
 }
 
+const trayWaitingCoordinator = createTrayWaitingCoordinator({
+  getTray: () => (_menu && typeof _menu.getTray === "function" ? _menu.getTray() : null),
+  isEnabled: () => trayWaitingCounterEnabled === true,
+  isFlashing: () => !!trayFlashTimer,
+  isFlashHighlight: () => trayFlashHighlight,
+  getFlashIcon: () => trayFlashHighlightIcon,
+  getNormalIcon: () => trayFlashNormalIcon,
+  nativeImage,
+  platform: process.platform,
+  paths: {
+    templatePath: path.join(__dirname, "../assets/tray-iconTemplate.png"),
+    iconPath: path.join(__dirname, "../assets/icon.png"),
+  },
+  t: (key) => t(key),
+  getMeetingModeTooltip: () => {
+    const meeting = typeof meetingMode !== "undefined" && meetingMode ? meetingMode.getState() : null;
+    if (!meeting || !meeting.active) return null;
+    return t("meetingModeTooltip").replace("{time}", formatMeetingEndTime(meeting.endsAt, lang));
+  },
+});
+
 function stopTrayFlash() {
   if (trayFlashTimer) {
     clearInterval(trayFlashTimer);
@@ -1959,9 +1984,14 @@ function stopTrayFlash() {
     clearTimeout(trayFlashStopTimer);
     trayFlashStopTimer = null;
   }
-  const t = _menu.getTray ? _menu.getTray() : null;
-  if (t && trayFlashNormalIcon) {
-    t.setImage(trayFlashNormalIcon);
+  trayFlashHighlight = false;
+  if (trayWaitingCoordinator.shouldOverrideFlash()) {
+    trayWaitingCoordinator.sync();
+    return;
+  }
+  const trayHandle = _menu.getTray ? _menu.getTray() : null;
+  if (trayHandle && trayFlashNormalIcon) {
+    trayHandle.setImage(trayFlashNormalIcon);
   }
 }
 
@@ -2013,8 +2043,11 @@ function flashTaskbar() {
       stopTrayFlash();
       return;
     }
-    const t = _menu.getTray();
-    t.setImage(useHighlight ? trayFlashHighlightIcon : trayFlashNormalIcon);
+    trayFlashHighlight = useHighlight;
+    if (!trayWaitingCoordinator.shouldOverrideFlash()) {
+      const trayHandle = _menu.getTray();
+      trayHandle.setImage(useHighlight ? trayFlashHighlightIcon : trayFlashNormalIcon);
+    }
     useHighlight = !useHighlight;
   }, intervalMs);
 
@@ -2633,6 +2666,7 @@ const _stateCtx = {
     broadcastDashboardSessionSnapshot(snapshot);
     broadcastSessionHudSnapshot(snapshot);
     broadcastQuotaRingProviders(snapshot);
+    try { trayWaitingCoordinator.sync({ snapshot }); } catch {}
     repositionFloatingBubbles();
     // R1a: best-effort completion notifications. Must never throw or block the
     // broadcast — the companion computes synchronously and fires sends async.
@@ -3094,6 +3128,7 @@ const openDashboardSessionFolder = createSessionFolderOpener({
 
 const _dashboard = require("./dashboard")({
   get lang() { return lang; },
+  get sessionHudShowStateElapsed() { return sessionHudShowStateElapsed; },
   t: (key) => translate(key),
   getSessionSnapshot: () => _state.buildSessionSnapshot(),
   getI18n: () => getDashboardI18nPayload(),
@@ -3259,6 +3294,7 @@ const _sessionHud = require("./session-hud")({
   get sessionHudEnabled() { return sessionHudEnabled; },
   get sessionHudShowStateLabels() { return sessionHudShowStateLabels; },
   get sessionHudShowElapsed() { return sessionHudShowElapsed; },
+  get sessionHudShowStateElapsed() { return sessionHudShowStateElapsed; },
   get sessionHudShowContextUsage() { return sessionHudShowContextUsage; },
   get sessionHudShowQuota() { return sessionHudShowQuota; },
   get quotaRingDisplayMode() { return quotaRingDisplayMode; },
@@ -5092,6 +5128,8 @@ const _menuCtx = {
   ensureUserThemesDir: () => themeLoader.ensureUserThemesDir(),
   openSettingsWindow: (options) => settingsWindowRuntime.open(options),
   showTutorial: () => _tutorial.open(),
+  getTrayWaitingCount: () => trayWaitingCoordinator.getWaitingCount(),
+  onTrayCreated: () => trayWaitingCoordinator.sync(),
 };
 const _menu = require("./menu")(_menuCtx);
 const { t, buildContextMenu, buildTrayMenu, rebuildAllMenus, createTray,
@@ -5109,6 +5147,8 @@ const SETTINGS_MIRROR_SETTERS = {
   sessionHudEnabled: (v) => { sessionHudEnabled = v; },
   sessionHudShowStateLabels: (v) => { sessionHudShowStateLabels = v; },
   sessionHudShowElapsed: (v) => { sessionHudShowElapsed = v; },
+  sessionHudShowStateElapsed: (v) => { sessionHudShowStateElapsed = v; },
+  trayWaitingCounterEnabled: (v) => { trayWaitingCounterEnabled = v; },
   sessionHudShowContextUsage: (v) => { sessionHudShowContextUsage = v; },
   sessionHudShowQuota: (v) => { sessionHudShowQuota = v; },
   quotaRingDisplayMode: (v) => { quotaRingDisplayMode = v; },
@@ -5176,6 +5216,7 @@ const settingsEffectRouter = createSettingsEffectRouter({
   updateMirrors: updateSettingsMirrors,
   createTray,
   destroyTray,
+  syncTrayWaitingCounter: () => trayWaitingCoordinator.sync(),
   applyDockVisibility,
   sendToRenderer,
   sendDashboardI18n: () => sendDashboardI18n(),

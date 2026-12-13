@@ -4,6 +4,7 @@ const { app, BrowserWindow, screen, Menu, Tray, nativeImage } = require("electro
 const path = require("path");
 const { keepOutOfTaskbar } = require("./taskbar");
 const { loadTrayNormalIcon } = require("./tray-flash-icon");
+const { formatTrayWaitingTooltip } = require("./tray-waiting-counter");
 const { createMacDockVisibilityCoordinator } = require("./mac-dock-visibility");
 const { resolveRuntimeDockIconPolicy } = require("./mac-dock-icon-runtime");
 const { MEETING_MODE_DURATIONS_MIN, formatMeetingEndTime } = require("./meeting-mode");
@@ -232,6 +233,7 @@ module.exports = function initMenu(ctx) {
     ctx.tray = new Tray(icon);
     ctx.tray.setToolTip(TRAY_TOOLTIP);
     buildTrayMenu();
+    if (typeof ctx.onTrayCreated === "function") ctx.onTrayCreated();
   }
 
   function destroyTray() {
@@ -276,9 +278,16 @@ module.exports = function initMenu(ctx) {
   function syncTrayToolTip() {
     if (!ctx.tray || typeof ctx.tray.setToolTip !== "function") return;
     const state = getMeetingModeState();
-    ctx.tray.setToolTip(state
-      ? t("meetingModeTooltip").replace("{time}", formatMeetingEndTime(state.endsAt, ctx.lang))
-      : TRAY_TOOLTIP);
+    if (state) {
+      ctx.tray.setToolTip(t("meetingModeTooltip").replace("{time}", formatMeetingEndTime(state.endsAt, ctx.lang)));
+      return;
+    }
+    const waitingCount = typeof ctx.getTrayWaitingCount === "function" ? ctx.getTrayWaitingCount() : 0;
+    ctx.tray.setToolTip(formatTrayWaitingTooltip({
+      count: waitingCount,
+      t,
+      defaultTooltip: TRAY_TOOLTIP,
+    }));
   }
 
   function buildTrayMenu() {
