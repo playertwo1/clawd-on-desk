@@ -189,6 +189,9 @@ const {
 const {
   validateSlackNotify,
 } = require("./slack-notify-settings");
+const {
+  validateNtfyNotify,
+} = require("./ntfy-notify-settings");
 const { classifyFeishuApprovalRecipient } = require("./feishu-approval-recipient");
 const { EVENTS: TELEGRAM_MIGRATION_EVENTS } = require("./telegram-migration-state");
 
@@ -879,6 +882,9 @@ const updateRegistry = {
   },
   slackNotify(value) {
     return validateSlackNotify(value);
+  },
+  ntfyNotify(value) {
+    return validateNtfyNotify(value);
   },
 
   // v0.9.0 spike: persisted migration state across restarts. Shape:
@@ -2688,6 +2694,42 @@ async function slackNotifySendTest(_payload, deps = {}) {
   return result || { status: "error", message: "Slack notification test returned no result" };
 }
 
+async function ntfyNotifySetToken(payload, deps = {}) {
+  const token = payload && typeof payload.token === "string" ? payload.token : "";
+  if (!deps || typeof deps.writeNtfyNotifyToken !== "function") {
+    return { status: "error", message: "ntfyNotify.setToken requires writeNtfyNotifyToken dep" };
+  }
+  const result = await deps.writeNtfyNotifyToken(token);
+  if (!result || result.status !== "ok") {
+    return result || { status: "error", code: "write-failed", message: "Token write returned no result" };
+  }
+  return { status: "ok", configured: !!result.configured, masked: result.masked || "" };
+}
+
+function ntfyNotifyStatus(_payload, deps = {}) {
+  if (!deps || typeof deps.getNtfyNotifyStatus !== "function") {
+    return { status: "error", message: "ntfyNotify.status requires getNtfyNotifyStatus dep" };
+  }
+  const status = deps.getNtfyNotifyStatus();
+  return { status: "ok", state: status || { enabled: false, ready: false } };
+}
+
+function ntfyNotifyTokenInfo(_payload, deps = {}) {
+  if (!deps || typeof deps.getNtfyNotifyTokenInfo !== "function") {
+    return { status: "error", message: "ntfyNotify.tokenInfo requires getNtfyNotifyTokenInfo dep" };
+  }
+  const info = deps.getNtfyNotifyTokenInfo() || { configured: false, masked: "" };
+  return { status: "ok", ...info };
+}
+
+async function ntfyNotifySendTest(_payload, deps = {}) {
+  if (!deps || typeof deps.sendNtfyNotifyTest !== "function") {
+    return { status: "error", message: "ntfyNotify.test requires sendNtfyNotifyTest dep" };
+  }
+  const result = await deps.sendNtfyNotifyTest();
+  return result || { status: "error", message: "ntfy notification test returned no result" };
+}
+
 function cleanupMessage(result) {
   const summary = result && result.summary;
   if (!summary) return "Integration cleanup finished";
@@ -2858,6 +2900,8 @@ feishuApprovalUpdateConfig.lockKey = "feishuApproval";
 feishuApprovalSendTest.lockKey = "feishuApproval";
 slackNotifySetSecrets.lockKey = "slackNotify";
 slackNotifySendTest.lockKey = "slackNotify";
+ntfyNotifySetToken.lockKey = "ntfyNotify";
+ntfyNotifySendTest.lockKey = "ntfyNotify";
 cleanupIntegrationsCommand.lockKey = "agentIntegration";
 // All theme mutations share one domain lock: selection, generic removal, and
 // the managed official install-commit/uninstall. Without a shared key a
@@ -3012,6 +3056,10 @@ const commandRegistry = {
   "slackNotify.status": slackNotifyStatus,
   "slackNotify.secretInfo": slackNotifySecretInfo,
   "slackNotify.test": slackNotifySendTest,
+  "ntfyNotify.setToken": ntfyNotifySetToken,
+  "ntfyNotify.status": ntfyNotifyStatus,
+  "ntfyNotify.tokenInfo": ntfyNotifyTokenInfo,
+  "ntfyNotify.test": ntfyNotifySendTest,
   "telegramMigration.snapshot": telegramMigrationSnapshot,
   "telegramMigration.dispatch": telegramMigrationDispatch,
 };

@@ -504,6 +504,7 @@
     "tgApproval",
     "feishuApproval",
     "slackNotify",
+    "ntfyNotify",
     "mobilePreviewEnabled",
     "mobilePermissionPreviewEnabled",
   ]);
@@ -733,6 +734,8 @@
     refreshFeishuSecretInfo();
     refreshSlackStatus();
     refreshSlackSecretInfo();
+    refreshNtfyStatus();
+    refreshNtfyTokenInfo();
     // The native-only snapshot controls both the upgrade gate and the Step-3
     // enable switch, so keep it live even while another status request is in
     // flight.
@@ -748,6 +751,7 @@
     parent.appendChild(buildTelegramChannelCard());
     parent.appendChild(buildFeishuChannelCard());
     parent.appendChild(buildSlackChannelCard());
+    parent.appendChild(buildNtfyChannelCard());
   }
 
   function renderLanBody(parent) {
@@ -763,6 +767,11 @@
     if (payload.channel === "slack") {
       refreshSlackStatus({ forceRender: true });
       refreshSlackSecretInfo({ forceRender: true });
+      return true;
+    }
+    if (payload.channel === "ntfy") {
+      refreshNtfyStatus({ forceRender: true });
+      refreshNtfyTokenInfo({ forceRender: true });
       return true;
     }
     if (payload.channel === "telegram") {
@@ -3145,6 +3154,278 @@
       ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
       requestBodyRender();
       return false;
+    });
+  }
+
+  // ── ntfy (one-way push on turn end) ─────────────────────────────────────
+  const ntfyView = {
+    status: null,
+    statusSeq: 0,
+    statusLoading: false,
+    tokenInfo: null,
+    tokenInfoSeq: 0,
+    tokenInfoLoading: false,
+    tokenPending: false,
+    configPending: false,
+    testPending: false,
+    formDraft: null,
+    formDirty: { serverUrl: false, topic: false },
+  };
+
+  function currentNtfyConfig() {
+    const cfg = state.snapshot && state.snapshot.ntfyNotify;
+    return {
+      enabled: !!(cfg && cfg.enabled),
+      serverUrl: cfg && typeof cfg.serverUrl === "string" && cfg.serverUrl ? cfg.serverUrl : "https://ntfy.sh",
+      topic: cfg && typeof cfg.topic === "string" ? cfg.topic : "",
+      notifyOnDone: !cfg || cfg.notifyOnDone !== false,
+      notifyOnError: !cfg || cfg.notifyOnError !== false,
+      outputMode: cfg && cfg.outputMode === "full" ? "full" : "off",
+    };
+  }
+
+  function getNtfyFormDraft() {
+    const saved = currentNtfyConfig();
+    if (!ntfyView.formDraft) {
+      ntfyView.formDraft = { serverUrl: saved.serverUrl, topic: saved.topic };
+    }
+    if (!ntfyView.formDirty.serverUrl) ntfyView.formDraft.serverUrl = saved.serverUrl;
+    if (!ntfyView.formDirty.topic) ntfyView.formDraft.topic = saved.topic;
+    return ntfyView.formDraft;
+  }
+
+  function refreshNtfyStatus(options = {}) {
+    if (ntfyView.statusLoading && !options.forceRender) return;
+    ntfyView.statusLoading = true;
+    const seq = ++ntfyView.statusSeq;
+    callCommand("ntfyNotify.status").then((res) => {
+      ntfyView.statusLoading = false;
+      if (seq !== ntfyView.statusSeq) return;
+      if (res && res.status === "ok" && res.state) ntfyView.status = res.state;
+      if (options.forceRender && isRemoteBodyVisible()) requestBodyRender();
+    }).catch(() => {
+      ntfyView.statusLoading = false;
+    });
+  }
+
+  function refreshNtfyTokenInfo(options = {}) {
+    if (ntfyView.tokenInfoLoading && !options.forceRender) return;
+    ntfyView.tokenInfoLoading = true;
+    const seq = ++ntfyView.tokenInfoSeq;
+    callCommand("ntfyNotify.tokenInfo").then((res) => {
+      ntfyView.tokenInfoLoading = false;
+      if (seq !== ntfyView.tokenInfoSeq) return;
+      if (res && res.status === "ok") {
+        ntfyView.tokenInfo = { configured: !!res.configured, masked: res.masked || "" };
+      }
+      if (options.forceRender && isRemoteBodyVisible()) requestBodyRender();
+    }).catch(() => {
+      ntfyView.tokenInfoLoading = false;
+    });
+  }
+
+  function saveNtfyConfig(next) {
+    if (!window.settingsAPI || typeof window.settingsAPI.update !== "function") {
+      ops.showToast(`${t("toastSaveFailed")}settings API unavailable`, { error: true });
+      return Promise.resolve(false);
+    }
+    ntfyView.configPending = true;
+    requestBodyRender();
+    return window.settingsAPI.update("ntfyNotify", next).then((result) => {
+      ntfyView.configPending = false;
+      if (!result || result.status !== "ok") {
+        ops.showToast((result && result.message) || t("toastSaveFailed"), { error: true });
+        requestBodyRender();
+        return false;
+      }
+      ntfyView.formDirty.serverUrl = false;
+      ntfyView.formDirty.topic = false;
+      ops.showToast(t("ntfyNotifyConfigSaved"));
+      refreshNtfyStatus({ forceRender: true });
+      return true;
+    }).catch((err) => {
+      ntfyView.configPending = false;
+      ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+      requestBodyRender();
+      return false;
+    });
+  }
+
+  function buildNtfyChannelCard() {
+    const cfg = currentNtfyConfig();
+    const draft = getNtfyFormDraft();
+    const hasTopic = !!cfg.topic;
+    const canEnable = hasTopic || cfg.enabled;
+    const statusText = cfg.enabled
+      ? t("ntfyNotifyCardRunning")
+      : (hasTopic ? t("ntfyNotifyCardReady") : t("ntfyNotifyCardMissingTopic"));
+    const header = buildChannelHeader(
+      t("ntfyNotifyChannelName"),
+      statusText,
+      "settings-ntfy-notify-enabled-label",
+    );
+
+    const switchControl = helpers.buildSwitch({
+      checked: cfg.enabled,
+      pending: ntfyView.configPending,
+      disabled: !canEnable,
+      ariaLabel: t("ntfyNotifyToggle"),
+      ariaDescribedBy: header.statusTextId,
+      stopPropagation: true,
+      onToggle: () => saveNtfyConfig({ ...cfg, enabled: !cfg.enabled }),
+    });
+
+    const serverUrlParts = helpers.buildSettingRow({
+      labelKey: "ntfyNotifyServerUrlLabel",
+      descriptionKey: "ntfyNotifyServerUrlHint",
+      controlClassName: "tg-approval-input-row",
+    });
+    const serverInput = helpers.buildTextInput({
+      type: "text",
+      autocomplete: "off",
+      spellcheck: false,
+      value: draft.serverUrl,
+      placeholder: "https://ntfy.sh",
+      className: "tg-approval-input",
+      ariaLabel: t("ntfyNotifyServerUrlLabel"),
+      pending: ntfyView.configPending,
+      onInput: (value) => {
+        ntfyView.formDraft.serverUrl = value;
+        ntfyView.formDirty.serverUrl = true;
+      },
+      onEnter: () => saveNtfyConfig({ ...cfg, serverUrl: ntfyView.formDraft.serverUrl, topic: ntfyView.formDraft.topic }),
+    });
+    serverUrlParts.controlElement.appendChild(serverInput);
+
+    const topicParts = helpers.buildSettingRow({
+      labelKey: "ntfyNotifyTopicLabel",
+      descriptionKey: "ntfyNotifyTopicHint",
+      controlClassName: "tg-approval-input-row",
+    });
+    const topicInput = helpers.buildTextInput({
+      type: "text",
+      autocomplete: "off",
+      spellcheck: false,
+      value: draft.topic,
+      placeholder: "my-private-topic",
+      className: "tg-approval-input",
+      ariaLabel: t("ntfyNotifyTopicLabel"),
+      pending: ntfyView.configPending,
+      onInput: (value) => {
+        ntfyView.formDraft.topic = value;
+        ntfyView.formDirty.topic = true;
+      },
+      onEnter: () => saveNtfyConfig({ ...cfg, serverUrl: ntfyView.formDraft.serverUrl, topic: ntfyView.formDraft.topic }),
+    });
+    const saveCfgBtn = helpers.buildButton({
+      labelKey: "ntfyNotifySaveConfig",
+      tone: "accent",
+      disabled: ntfyView.configPending,
+      onClick: () => saveNtfyConfig({ ...cfg, serverUrl: ntfyView.formDraft.serverUrl, topic: ntfyView.formDraft.topic }),
+    });
+    topicParts.controlElement.append(topicInput, saveCfgBtn);
+
+    const tokenParts = helpers.buildSettingRow({
+      labelKey: "ntfyNotifyTokenLabel",
+      descriptionKey: "ntfyNotifyTokenHint",
+      controlClassName: "tg-approval-input-row",
+    });
+    const tokenInput = helpers.buildTextInput({
+      type: "password",
+      autocomplete: "off",
+      spellcheck: false,
+      placeholder: t("ntfyNotifyTokenPlaceholder"),
+      className: "tg-approval-input",
+      ariaLabel: t("ntfyNotifyTokenLabel"),
+      pending: ntfyView.tokenPending,
+    });
+    const saveTokenBtn = helpers.buildButton({
+      labelKey: "ntfyNotifySaveConfig",
+      disabled: ntfyView.tokenPending,
+      onClick: () => {
+        const token = tokenInput.value.trim();
+        if (!token) return;
+        ntfyView.tokenPending = true;
+        requestBodyRender();
+        callCommand("ntfyNotify.setToken", { token }).then((res) => {
+          ntfyView.tokenPending = false;
+          if (res && res.status === "ok") {
+            tokenInput.value = "";
+            ops.showToast(t("ntfyNotifyTokenSaved"));
+            refreshNtfyTokenInfo({ forceRender: true });
+          } else {
+            ops.showToast((res && res.message) || t("ntfyNotifyTokenSaveFailed"), { error: true });
+            requestBodyRender();
+          }
+        });
+      },
+    });
+    tokenParts.controlElement.append(tokenInput, saveTokenBtn);
+    if (ntfyView.tokenInfo && ntfyView.tokenInfo.configured) {
+      const clearBtn = helpers.buildButton({
+        labelKey: "ntfyNotifyClearToken",
+        onClick: () => {
+          ntfyView.tokenPending = true;
+          requestBodyRender();
+          callCommand("ntfyNotify.setToken", { token: "" }).then((res) => {
+            ntfyView.tokenPending = false;
+            if (res && res.status === "ok") {
+              ops.showToast(t("ntfyNotifyTokenCleared"));
+              refreshNtfyTokenInfo({ forceRender: true });
+            } else {
+              ops.showToast((res && res.message) || t("ntfyNotifyTokenSaveFailed"), { error: true });
+              requestBodyRender();
+            }
+          });
+        },
+      });
+      tokenParts.controlElement.appendChild(clearBtn);
+      const savedLine = document.createElement("span");
+      savedLine.className = "tg-approval-token-current";
+      savedLine.textContent = t("ntfyNotifyTokenCurrent").replace("{masked}", ntfyView.tokenInfo.masked || "****");
+      tokenParts.textElement.insertBefore(savedLine, tokenParts.descriptionElement);
+    }
+
+    const children = [
+      helpers.buildDetailGroup(t("settingsGroupConnection"), [serverUrlParts.element, topicParts.element, tokenParts.element]),
+      helpers.buildDetailGroup(t("settingsGroupNotifications"), [
+        buildSlackSwitchRow("ntfyNotifyEventDone", "ntfyNotifyEventDone", cfg.notifyOnDone, (v) =>
+          saveNtfyConfig({ ...cfg, notifyOnDone: v })),
+        buildSlackSwitchRow("ntfyNotifyEventError", "ntfyNotifyEventError", cfg.notifyOnError, (v) =>
+          saveNtfyConfig({ ...cfg, notifyOnError: v })),
+        buildSlackSwitchRow("ntfyNotifyOutputMode", "ntfyNotifyOutputModeDesc", cfg.outputMode === "full", (v) =>
+          saveNtfyConfig({ ...cfg, outputMode: v ? "full" : "off" })),
+      ]),
+      buildChannelTestFooter({
+        available: hasTopic,
+        pending: ntfyView.testPending,
+        hint: ntfyView.status && ntfyView.status.insecureHttp ? t("ntfyNotifyServerHttpWarn") : t("ntfyNotifyCardMissingTopic"),
+        note: cfg.serverUrl,
+        labelKey: "ntfyNotifySendTest",
+        pendingLabelKey: "ntfyNotifyTesting",
+        onClick: () => {
+          if (ntfyView.testPending) return;
+          ntfyView.testPending = true;
+          requestBodyRender();
+          callCommand("ntfyNotify.test").then((res) => {
+            ntfyView.testPending = false;
+            ops.showToast(
+              res && res.status === "ok" ? t("ntfyNotifyTestSent") : ((res && res.message) || t("ntfyNotifyTestFailed")),
+              res && res.status === "ok" ? undefined : { error: true },
+            );
+            requestBodyRender();
+          });
+        },
+      }),
+    ];
+
+    return helpers.buildCollapsibleGroup({
+      id: "remote-approval.ntfy",
+      headerContent: header.element,
+      headerAction: canEnable ? markBodyFocusTarget(switchControl.element, "remote-approval-ntfy-toggle") : null,
+      defaultCollapsed: cfg.enabled,
+      className: "remote-approval-channel-card ntfy-notify-channel-card",
+      children,
     });
   }
 
