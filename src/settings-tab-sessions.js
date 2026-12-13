@@ -8,6 +8,7 @@
     "sessionHudEnabled",
     "sessionHudShowStateLabels",
     "sessionHudShowElapsed",
+    "sessionHudShowStateElapsed",
     "sessionHudShowContextUsage",
     "sessionHudCleanupDetached",
     "sessionHudHideCompletedCodexEphemeral",
@@ -38,6 +39,7 @@
   const SESSION_HUD_CHILD_SWITCH_KEYS = [
     "sessionHudShowStateLabels",
     "sessionHudShowElapsed",
+    "sessionHudShowStateElapsed",
     "sessionHudShowContextUsage",
     "sessionHudCleanupDetached",
     "sessionHudHideCompletedCodexEphemeral",
@@ -558,6 +560,12 @@
         key: "sessionHudShowElapsed",
         labelKey: "rowSessionHudElapsed",
         descKey: "rowSessionHudElapsedDesc",
+        disabled: !sessionHudControlsEnabled,
+      }),
+      helpers.buildSwitchRow({
+        key: "sessionHudShowStateElapsed",
+        labelKey: "rowSessionHudStateElapsed",
+        descKey: "rowSessionHudStateElapsedDesc",
         disabled: !sessionHudControlsEnabled,
       }),
       helpers.buildSwitchRow({

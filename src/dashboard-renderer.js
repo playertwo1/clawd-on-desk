@@ -1147,6 +1147,40 @@ function renderQuotaSummary(snapshot) {
   quotaSummaryEl.hidden = false;
 }
 
+function formatStateDuration(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  if (sec < 60) return `${sec}s`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) {
+    const rem = sec % 60;
+    return rem > 0 ? `${min}m${rem}s` : `${min}m`;
+  }
+  const hr = Math.floor(min / 60);
+  const minRem = min % 60;
+  return minRem > 0 ? `${hr}h${minRem}m` : `${hr}h`;
+}
+
+const STATE_ELAPSED_LABEL_KEYS = {
+  thinking: "sessionThinking",
+  working: "sessionWorking",
+  executing: "sessionExecuting",
+  juggling: "sessionJuggling",
+  sweeping: "sessionSweeping",
+  notification: "sessionNotification",
+  idle: "sessionIdle",
+  sleeping: "sessionSleeping",
+};
+
+function dashboardStateElapsedText(session, now) {
+  if (!snapshot || snapshot.showStateElapsed !== true) return "";
+  if (!session || !Number.isFinite(session.stateEnteredAt)) return "";
+  if (session.badge !== "running" && !session.pendingAttention) return "";
+  const effective = session.pendingAttention ? "notification" : (session.effectiveState || session.state);
+  const key = STATE_ELAPSED_LABEL_KEYS[effective];
+  if (!key) return "";
+  return `${t(key)} ${formatStateDuration(now - session.stateEnteredAt)}`;
+}
+
 function badgeLabel(badge) {
   const key = {
     running: "sessionBadgeRunning",
@@ -1317,6 +1351,11 @@ function appendMeta(main, session, now) {
   }
   meta.appendChild(document.createTextNode(" · "));
   meta.appendChild(badge);
+  const stateElapsedText = dashboardStateElapsedText(session, now);
+  if (stateElapsedText) {
+    meta.appendChild(document.createTextNode(" · "));
+    meta.appendChild(createText("span", "state-elapsed", stateElapsedText));
+  }
   meta.appendChild(document.createTextNode(` · ${formatElapsed(now - session.updatedAt)}`));
   if (session.headless) {
     meta.appendChild(document.createTextNode(` · ${t("dashboardHeadless")}`));

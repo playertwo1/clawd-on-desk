@@ -466,6 +466,7 @@ let pendingState = null;
 // #406 Stop completion debounce: sessionId -> record holding one exact Stop
 // as "working" until a quiet window confirms the turn really ended.
 const pendingCompletionDebounces = new Map();
+const sessionStateEnteredAt = new Map();
 let eyeResendTimer = null;
 let updateVisualState = null;
 let updateVisualKind = null;
@@ -1433,6 +1434,37 @@ function getSessionAliases() {
     : {};
 }
 
+function resolveSessionStateEnteredAt(id, effectiveState, session) {
+  const baseState = (session && session.state) || "idle";
+  const resolvedEffective = effectiveState || baseState;
+  let record = sessionStateEnteredAt.get(id);
+  if (!record) {
+    const initialAt = Number.isFinite(session && session.updatedAt) ? session.updatedAt : Date.now();
+    record = {
+      baseState,
+      baseEnteredAt: initialAt,
+      overlayState: resolvedEffective !== baseState ? resolvedEffective : null,
+      overlayEnteredAt: resolvedEffective !== baseState ? Date.now() : null,
+    };
+    sessionStateEnteredAt.set(id, record);
+    return record.overlayState ? record.overlayEnteredAt : record.baseEnteredAt;
+  }
+  if (record.baseState !== baseState) {
+    record.baseState = baseState;
+    record.baseEnteredAt = Date.now();
+  }
+  if (resolvedEffective !== baseState) {
+    if (record.overlayState !== resolvedEffective) {
+      record.overlayState = resolvedEffective;
+      record.overlayEnteredAt = Date.now();
+    }
+    return record.overlayEnteredAt;
+  }
+  record.overlayState = null;
+  record.overlayEnteredAt = null;
+  return record.baseEnteredAt;
+}
+
 function buildSessionSnapshot() {
   const pendingAttentionIds = getPendingAttentionIds();
   // HUD rows include the HUD-only Claude card; the pet projection stays on the
@@ -1458,6 +1490,7 @@ function buildSessionSnapshot() {
     sessionHudHideActiveCodexEphemeral: ctx.sessionHudHideActiveCodexEphemeral === true,
     pendingPermissionSessionIds: new Set((ctx.pendingPermissions || [])
       .filter(Boolean).map((entry) => entry.sessionId)),
+    resolveStateEnteredAt: resolveSessionStateEnteredAt,
     focusHostPlatform: ctx.focusHostPlatform || process.platform,
     isProcessAlive,
     accountQuota: accountQuota.snapshot({ mergeSources: ctx.quotaMergeSources === true }),
@@ -2346,6 +2379,7 @@ function deleteSessionWithCompletionCleanup(sessionId, reason) {
   codexSessionTurnIds.delete(sessionId);
   cancelCompletionDebounce(sessionId, reason);
   cancelClaudeTranscriptCompletionProbe(sessionId, reason);
+  sessionStateEnteredAt.delete(sessionId);
   const removed = sessions.delete(sessionId);
   if (removed && typeof ctx.onSessionDeleted === "function") ctx.onSessionDeleted(sessionId, reason);
   return removed;
@@ -3932,9 +3966,10 @@ function restoreSessionFromLease(lease) {
   const pid = Number.isInteger(lease.pid) && lease.pid > 0 ? lease.pid : null;
   const sourcePid = Number.isInteger(lease.sourcePid) && lease.sourcePid > 0 ? lease.sourcePid : null;
   if (!pid && !sourcePid) return false;
+  const restoredAt = Date.now();
   sessions.set(sessionId, {
     state: lease.state,
-    updatedAt: Date.now(),
+    updatedAt: restoredAt,
     displayHint: null,
     sourcePid,
     wtHwnd: null,
@@ -3982,6 +4017,12 @@ function restoreSessionFromLease(lease) {
     startupRecovered: true,
     recoveryEventAt: lease.eventAt,
     recoveryValidUntil: lease.validUntil,
+  });
+  sessionStateEnteredAt.set(sessionId, {
+    baseState: lease.state,
+    baseEnteredAt: restoredAt,
+    overlayState: null,
+    overlayEnteredAt: null,
   });
   lastSessionSnapshot = null;
   lastSessionSnapshotSignature = null;
