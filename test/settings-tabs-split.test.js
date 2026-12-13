@@ -1185,10 +1185,12 @@ describe("settings tab split", () => {
       child.classList.contains("tg-approval-channel-card"),
       child.classList.contains("feishu-approval-channel-card"),
       child.classList.contains("slack-notify-channel-card"),
+      child.classList.contains("ntfy-notify-channel-card"),
     ]), [
-      [true, false, false],
-      [false, true, false],
-      [false, false, true],
+      [true, false, false, false],
+      [false, true, false, false],
+      [false, false, true, false],
+      [false, false, false, true],
     ]);
     assert.strictEqual(harness.core.runtime.permissionsSubtab, "channels");
 
@@ -1442,6 +1444,7 @@ describe("settings tab split", () => {
       "tgApproval",
       "feishuApproval",
       "slackNotify",
+      "ntfyNotify",
       "mobilePreviewEnabled",
       "mobilePermissionPreviewEnabled",
     ]);
@@ -1563,7 +1566,7 @@ describe("settings tab split", () => {
       { textScale: 1.1 },
       { previousSnapshot, snapshot: { ...nextSnapshot, textScale: 1.1 } },
     ), false);
-    for (const key of ["tgApproval", "feishuApproval", "slackNotify", "mobilePreviewEnabled", "mobilePermissionPreviewEnabled"]) {
+    for (const key of ["tgApproval", "feishuApproval", "slackNotify", "ntfyNotify", "mobilePreviewEnabled", "mobilePermissionPreviewEnabled"]) {
       const beforeMixedChange = harness.renderCount();
       assert.strictEqual(harness.core.tabs.permissions.patchInPlace(
         { [key]: nextSnapshot[key], textScale: 1.1 },

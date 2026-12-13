@@ -151,6 +151,8 @@ const {
 const feishuApprovalSettings = require("./feishu-approval-settings");
 const { createSlackNotifyClient } = require("./slack-notify-client");
 const slackNotifySettings = require("./slack-notify-settings");
+const { createNtfyNotifyClient } = require("./ntfy-notify-client");
+const ntfyNotifySettings = require("./ntfy-notify-settings");
 const { saveFeishuApproverByEmail } = require("./settings-actions");
 const {
   buildTelegramApprovalStatus,
@@ -556,6 +558,8 @@ let feishuApprovalSecretsRevision = 0;
 // revision counter that would also discard real backlogs on every settings
 // click.
 let slackNotifyClient = null;
+let ntfyNotifyClient = null;
+let ntfyTokenStore = null;
 const shortcutHandlers = {
   togglePet: () => togglePetVisibility(),
   quickSelectSession: () => showQuickSelect(),
@@ -663,6 +667,10 @@ const _settingsController = createSettingsController({
     getSlackNotifyStatus: () => getSlackNotifyStatus(),
     getSlackNotifySecretInfo: () => getSlackNotifySecretInfo(),
     sendSlackNotifyTest: () => sendSlackNotifyTest(),
+    writeNtfyNotifyToken: (token) => writeNtfyNotifyToken(token),
+    getNtfyNotifyStatus: () => getNtfyNotifyStatus(),
+    getNtfyNotifyTokenInfo: () => getNtfyNotifyTokenInfo(),
+    sendNtfyNotifyTest: () => sendNtfyNotifyTest(),
     // Lazy getter so settings-actions can use the controller even though it's
     // instantiated below (forward-reference).
     get telegramMigration() {
@@ -2690,6 +2698,7 @@ const _stateCtx = {
     // Slack completion pings ride the same fanout; the client dedupes internally
     // and fires sends async, so this never throws or blocks the broadcast.
     try { getSlackNotifyClient().onSnapshot(snapshot); } catch {}
+    try { getNtfyNotifyClient().onSnapshot(snapshot); } catch {}
     try { completionBubbleNotifier.onSnapshot(snapshot); } catch {}
     if (discordPresenceBridge) {
       try { discordPresenceBridge.onSnapshot(snapshot); } catch {}
@@ -4297,6 +4306,105 @@ async function sendSlackNotifyTest() {
   }
 }
 
+function getNtfyNotifyPrefs() {
+  return ntfyNotifySettings.normalizeNtfyNotify(_settingsController.get("ntfyNotify"));
+}
+
+function getNtfyTokenStore() {
+  if (!ntfyTokenStore) {
+    ntfyTokenStore = ntfyNotifySettings.createNtfyTokenStore({
+      safeStorage,
+      fs,
+      userDataDir: app.getPath("userData"),
+    });
+  }
+  return ntfyTokenStore;
+}
+
+function getNtfyNotifyToken() {
+  return getNtfyTokenStore().readToken();
+}
+
+function getNtfyNotifyTokenInfo() {
+  return getNtfyTokenStore().readMaskedToken();
+}
+
+function ntfyNotifyLog(level, message, meta = {}) {
+  const parts = [`ntfy notify ${level}: ${message}`];
+  if (meta && meta.errorClass) parts.push(`errorClass=${String(meta.errorClass).trim()}`);
+  if (meta && meta.status) parts.push(`status=${Number(meta.status)}`);
+  if (meta && meta.error) parts.push(String(meta.error).trim());
+  const token = getNtfyNotifyToken();
+  const secrets = ntfyNotifySettings.redactionSecretsForNtfy(token);
+  for (const secret of secrets) {
+    for (let i = 0; i < parts.length; i += 1) {
+      parts[i] = String(parts[i]).split(secret).join("<redacted>");
+    }
+  }
+  permLog(parts.filter(Boolean).join(" | "));
+}
+
+function getNtfyNotifyStatus() {
+  const config = getNtfyNotifyPrefs();
+  const ready = ntfyNotifySettings.readiness(config);
+  const tokenInfo = getNtfyNotifyTokenInfo();
+  const clientErr = ntfyNotifyClient ? ntfyNotifyClient.getLastError() : null;
+  return {
+    enabled: config.enabled === true,
+    ready: ready.ready === true,
+    reason: ready.ready ? "ready" : (ready.reason || ""),
+    message: ready.message || "",
+    serverUrl: config.serverUrl,
+    topic: config.topic,
+    insecureHttp: ntfyNotifySettings.isInsecureHttpUrl(config.serverUrl),
+    notifyOnDone: config.notifyOnDone === true,
+    notifyOnError: config.notifyOnError === true,
+    outputMode: config.outputMode,
+    tokenConfigured: tokenInfo.configured === true,
+    lastError: clientErr || null,
+  };
+}
+
+function broadcastNtfyNotifyStatus() {
+  broadcastSettingsWindow("remoteApproval:status-changed", {
+    channel: "ntfy",
+    status: getNtfyNotifyStatus(),
+  });
+}
+
+function writeNtfyNotifyToken(token) {
+  const result = getNtfyTokenStore().writeToken(token);
+  if (result && result.status === "ok") {
+    broadcastNtfyNotifyStatus();
+  }
+  return result;
+}
+
+function getNtfyNotifyClient() {
+  if (!ntfyNotifyClient) {
+    ntfyNotifyClient = createNtfyNotifyClient({
+      getConfig: () => getNtfyNotifyPrefs(),
+      getToken: () => getNtfyNotifyToken(),
+      getLang: () => _settingsController.get("lang") || lang || "en",
+      log: ntfyNotifyLog,
+      onStatusChange: () => broadcastNtfyNotifyStatus(),
+    });
+  }
+  return ntfyNotifyClient;
+}
+
+async function sendNtfyNotifyTest() {
+  const client = getNtfyNotifyClient();
+  if (!client || typeof client.sendTest !== "function") {
+    return { status: "error", code: "not-running", message: "ntfy notifier is not available" };
+  }
+  try {
+    return await client.sendTest();
+  } catch (err) {
+    return { status: "error", code: "threw", message: err && err.message ? err.message : String(err) };
+  }
+}
+
 function getTelegramApprovalTokenStatus() {
   const paths = getTelegramApprovalPaths();
   return telegramApprovalSettings.tokenStatus({
@@ -5355,6 +5463,9 @@ _settingsController.subscribeKey("feishuApproval", () => {
 _settingsController.subscribeKey("slackNotify", () => {
   broadcastSlackNotifyStatus();
 });
+_settingsController.subscribeKey("ntfyNotify", () => {
+  broadcastNtfyNotifyStatus();
+});
 animationOverridesMain = createSettingsAnimationOverridesMain({
   app,
   BrowserWindow,
@@ -5915,6 +6026,7 @@ function createWindow() {
       // swallows, losing the first completion after a restart. Prime it with
       // what is already history instead.
       try { getSlackNotifyClient().prime(recoveredSnapshot); } catch {}
+      try { getNtfyNotifyClient().prime(recoveredSnapshot); } catch {}
       if (!doNotDisturb && !_mini.getMiniMode()) {
         const recoveredState = resolveDisplayState();
         applyState(recoveredState, getSvgOverride(recoveredState));
