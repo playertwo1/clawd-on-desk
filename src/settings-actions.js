@@ -341,6 +341,7 @@ const updateRegistry = {
     return { status: "ok" };
   },
   flashTaskbarOnComplete: requireBoolean("flashTaskbarOnComplete"),
+  trayWaitingCounterEnabled: requireBoolean("trayWaitingCounterEnabled"),
   flashIntervalMs: requireNumberInRange("flashIntervalMs", 200, 2000),
   flashDurationMs: requireNumberInRange("flashDurationMs", 0, 60000),
   claudeTurnAskReminder: requireBoolean("claudeTurnAskReminder"),
@@ -452,6 +453,7 @@ const updateRegistry = {
   sessionHudEnabled: requireBoolean("sessionHudEnabled"),
   sessionHudShowStateLabels: requireBoolean("sessionHudShowStateLabels"),
   sessionHudShowElapsed: requireBoolean("sessionHudShowElapsed"),
+  sessionHudShowStateElapsed: requireBoolean("sessionHudShowStateElapsed"),
   sessionHudShowContextUsage: requireBoolean("sessionHudShowContextUsage"),
   sessionHudHideCompletedCodexEphemeral: requireBoolean("sessionHudHideCompletedCodexEphemeral"),
   sessionHudHideActiveCodexEphemeral: requireBoolean("sessionHudHideActiveCodexEphemeral"),

@@ -9,7 +9,7 @@ const HUD_TITLE_MAX_UNITS = 15;
 const RECENT_DONE_UNREAD_MS = 60 * 1000;
 const SESSION_ACTION_FEEDBACK_MS = 4000;
 
-let snapshot = { sessions: [], orderedIds: [], hudTotalNonIdle: 0, hudLastTitle: null, hudShowStateLabels: true, hudShowElapsed: true, hudShowContextUsage: true, hudShowQuota: true, hudPinned: false, accountQuota: [] };
+let snapshot = { sessions: [], orderedIds: [], hudTotalNonIdle: 0, hudLastTitle: null, hudShowStateLabels: true, hudShowElapsed: true, hudShowStateElapsed: false, hudShowContextUsage: true, hudShowQuota: true, hudPinned: false, accountQuota: [] };
 let i18nPayload = { lang: "en", translations: {} };
 
 const unreadSessions = new Set();
@@ -28,6 +28,19 @@ function isHudSession(session) {
 function t(key) {
   const dict = i18nPayload && i18nPayload.translations ? i18nPayload.translations : {};
   return dict[key] || key;
+}
+
+function formatStateDuration(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  if (sec < 60) return `${sec}s`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) {
+    const rem = sec % 60;
+    return rem > 0 ? `${min}m${rem}s` : `${min}m`;
+  }
+  const hr = Math.floor(min / 60);
+  const minRem = min % 60;
+  return minRem > 0 ? `${hr}h${minRem}m` : `${hr}h`;
 }
 
 function formatElapsed(ms) {
@@ -418,7 +431,17 @@ function createRowForSession(session, now) {
   if (chipInfo) {
     const chip = document.createElement("span");
     chip.className = `state-chip ${chipInfo.cls}`;
-    chip.textContent = chipInfo.label;
+    if (
+      snapshot.hudShowStateElapsed === true
+      && Number.isFinite(session.stateEnteredAt)
+      && (session.badge === "running" || session.pendingAttention)
+    ) {
+      chip.dataset.stateLabel = chipInfo.label;
+      chip.dataset.stateEnteredAt = String(session.stateEnteredAt);
+      chip.textContent = `${chipInfo.label} ${formatStateDuration(now - session.stateEnteredAt)}`;
+    } else {
+      chip.textContent = chipInfo.label;
+    }
     right.appendChild(chip);
     hasRightContent = true;
   }
@@ -572,6 +595,12 @@ function updateElapsedLabels() {
     const updatedAt = Number(elapsed.dataset.updatedAt);
     if (!Number.isFinite(updatedAt)) continue;
     elapsed.textContent = formatElapsed(now - updatedAt);
+  }
+  for (const chip of document.querySelectorAll(".state-chip[data-state-entered-at]")) {
+    const enteredAt = Number(chip.dataset.stateEnteredAt);
+    const label = chip.dataset.stateLabel || "";
+    if (!Number.isFinite(enteredAt) || !label) continue;
+    chip.textContent = `${label} ${formatStateDuration(now - enteredAt)}`;
   }
 }
 

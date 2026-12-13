@@ -466,8 +466,15 @@ function buildSessionSnapshotEntry(id, session, sessionAliases = {}, options = {
     && presentation.activeSubagentCount > 0 && presentation.activeSubagentCount <= 200
     ? presentation.activeSubagentCount : 0;
   const pendingAttention = presentation?.pendingAttention === true;
+  const hasPendingPermission = options.pendingPermissionSessionIds instanceof Set
+    && options.pendingPermissionSessionIds.has(id);
   const effectiveState = pendingAttention ? "notification"
     : activeSubagentCount > 0 && presentation.effectiveState === "juggling" ? "juggling" : state;
+  const stateEnteredAt = typeof options.resolveStateEnteredAt === "function"
+    ? options.resolveStateEnteredAt(id, effectiveState, session)
+    : (Number.isFinite(session && session.stateEnteredAt)
+      ? session.stateEnteredAt
+      : sessionUpdatedAt(session));
   // Existing hidden reasons also disable focus (there is nothing to jump to).
   // The awaiting-activity marker is different: it only hides the HUD row, so the
   // Dashboard can still list the conversation and open it on demand.
@@ -509,6 +516,8 @@ function buildSessionSnapshotEntry(id, session, sessionAliases = {}, options = {
     iconUrl: getAgentIconUrl(agentId),
     state,
     ...(presentation ? { effectiveState, activeSubagentCount, pendingAttention } : {}),
+    ...(hasPendingPermission ? { hasPendingPermission: true } : {}),
+    stateEnteredAt,
     startupRecovered,
     badge,
     hiddenFromHud,
@@ -795,6 +804,7 @@ function sessionSnapshotSignature(snapshot) {
       effectiveState: entry.effectiveState,
       activeSubagentCount: entry.activeSubagentCount,
       pendingAttention: entry.pendingAttention,
+      hasPendingPermission: !!entry.hasPendingPermission,
       startupRecovered: !!entry.startupRecovered,
       badge: entry.badge,
       hasAlias: entry.hasAlias,

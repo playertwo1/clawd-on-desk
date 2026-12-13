@@ -659,6 +659,7 @@ module.exports = function initSessionHud(ctx) {
       ...snapshot,
       hudShowStateLabels: ctx.sessionHudShowStateLabels !== false,
       hudShowElapsed: ctx.sessionHudShowElapsed !== false,
+      hudShowStateElapsed: ctx.sessionHudShowStateElapsed === true,
       hudShowContextUsage: ctx.sessionHudShowContextUsage !== false,
       hudShowQuota: ctx.sessionHudShowQuota !== false,
       hudPinned: ctx.sessionHudPinned === true,
