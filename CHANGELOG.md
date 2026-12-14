@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.8.0
+
+- Aviso opcional por ntfy no fim de turno do agente.
+- Contador de agentes esperando na bandeja.
+
+[Notas completas da v1.8.0](docs/releases/release-v1.8.0.md)
+
 ## v1.7.2
 
 - Gravidade e arremesso opcionais do mascote, bolinhas de malabarismo na frente dos acessórios e novo texto da opção de recolher nas bordas.
