@@ -21,6 +21,7 @@ const {
   pruneHistoryFiles,
   recordSessionHistoryFromStateBody,
   loadSessionHistory,
+  loadSessionHistoryAsync,
 } = require("../hooks/session-history");
 const {
   updateRecoveryLeaseFromStateBody,
@@ -700,6 +701,90 @@ describe("durable session history", () => {
         .map((name) => readHistoryFile(path.join(historyDir, name)).sessionId)
         .sort();
       assert.deepEqual(survivors, ["s-3", "s-4", "s-5"]);
+    });
+  });
+
+  describe("async reading", () => {
+    it("matches loadSessionHistory ranking and filters with zero fs.*Sync calls", async (t) => {
+      recordSessionHistoryFromStateBody(
+        body({ session_id: "old-open" }), writeOpts(T0),
+      );
+      recordSessionHistoryFromStateBody(
+        body({ session_id: "recent-closed", event: "SessionEnd", state: "idle" }),
+        writeOpts(T0 + 5000),
+      );
+      recordSessionHistoryFromStateBody(
+        body({ session_id: "older-closed", event: "SessionEnd", state: "idle" }),
+        writeOpts(T0 + 1000),
+      );
+      recordSessionHistoryFromStateBody(
+        body({ session_id: "future-row" }), writeOpts(BOOT_B + 600_000),
+      );
+
+      const syncCalls = [];
+      for (const key of Object.keys(fs)) {
+        if (key.endsWith("Sync") && typeof fs[key] === "function") {
+          t.mock.method(fs, key, (...args) => {
+            syncCalls.push(key);
+            throw new Error(`unexpected synchronous fs.${key}(${args[0]})`);
+          });
+        }
+      }
+
+      try {
+        const rows = await loadSessionHistoryAsync(readOpts(BOOT_B + 60_000, BOOT_B));
+        assert.deepEqual(syncCalls, []);
+        assert.deepEqual(rows.map((r) => r.sessionId), ["old-open", "recent-closed", "older-closed"]);
+        assert.deepEqual(rows.map((r) => r.interrupted), [true, false, false]);
+
+        const limited = await loadSessionHistoryAsync(readOpts(BOOT_B + 60_000, BOOT_B, { limit: 2 }));
+        assert.equal(limited.length, 2);
+
+        const gated = await loadSessionHistoryAsync(readOpts(BOOT_B + 60_000, BOOT_B, {
+          isAgentEnabled: () => false,
+        }));
+        assert.equal(gated.length, 0);
+      } finally {
+        t.mock.restoreAll();
+      }
+    });
+
+    it("reads each history file once and stays read-only without unlinking or lock cleanup", async (t) => {
+      recordSessionHistoryFromStateBody(body({ session_id: "fresh" }), writeOpts(T0));
+      recordSessionHistoryFromStateBody(body({ session_id: "expired" }), writeOpts(T0 - MAX_HISTORY_AGE_MS - 10_000));
+      const deadLockFile = getHistoryFilePath("claude-code", "dead-lock", { historyDir });
+      const lock = acquireLeaseLock(deadLockFile);
+      fs.writeFileSync(lock.ownerPath, `10001-${T0}-abc123`);
+
+      const realReadFile = fs.promises.readFile;
+      const readCounts = new Map();
+      t.mock.method(fs.promises, "readFile", async (filePath, ...args) => {
+        const key = path.resolve(String(filePath));
+        readCounts.set(key, (readCounts.get(key) || 0) + 1);
+        return realReadFile(filePath, ...args);
+      });
+
+      const rows = await loadSessionHistoryAsync(readOpts(T0 + 1000, BOOT_A));
+      assert.deepEqual(rows.map((r) => r.sessionId), ["fresh"]);
+      // Each of the 2 history files was read exactly once (no double-read from pruning).
+      assert.equal(readCounts.size, 2);
+      for (const count of readCounts.values()) {
+        assert.equal(count, 1);
+      }
+      // Read-only: expired file and dead lock directory are untouched on disk.
+      const expiredPath = getHistoryFilePath("claude-code", "expired", { historyDir });
+      assert.ok(fs.existsSync(expiredPath), "async read must not unlink expired history files");
+      assert.ok(fs.existsSync(lock.lockPath), "async read must not perform lock cleanup");
+    });
+
+    it("rejects symlink history files and directories", { skip: process.platform === "win32" }, async () => {
+      recordSessionHistoryFromStateBody(body({ session_id: "real" }), writeOpts(T0));
+      const realFile = getHistoryFilePath("claude-code", "real", { historyDir });
+      const linkPath = getHistoryFilePath("claude-code", "linked", { historyDir });
+      fs.symlinkSync(realFile, linkPath);
+
+      const rows = await loadSessionHistoryAsync(readOpts(T0 + 1000, BOOT_A));
+      assert.deepEqual(rows.map((r) => r.sessionId), ["real"]);
     });
   });
 });
