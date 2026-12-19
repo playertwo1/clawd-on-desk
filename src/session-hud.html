@@ -110,7 +110,49 @@ body { padding: 2px 3px 8px; }
   transition: background 80ms ease;
 }
 
+.row-action,
+.row-folded {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.row-action {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.row-action::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.row-action:focus-visible,
+.row-folded:focus-visible {
+  outline: 2px solid var(--done);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.row-folded {
+  width: 100%;
+}
+
 .row-unfocusable {
+  cursor: default;
+}
+
+.row-unfocusable .row-action {
   cursor: default;
 }
 
@@ -348,6 +390,8 @@ body { padding: 2px 3px 8px; }
 }
 
 .open-folder-button {
+  position: relative;
+  z-index: 1;
   flex: 0 0 auto;
   width: 18px;
   height: 18px;
@@ -360,6 +404,11 @@ body { padding: 2px 3px 8px; }
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.open-folder-button:focus-visible {
+  outline: 2px solid var(--done);
+  outline-offset: 1px;
 }
 
 .open-folder-button:disabled { opacity: 0.55; }

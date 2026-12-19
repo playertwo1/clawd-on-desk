@@ -62,6 +62,7 @@ const STRINGS = {
 
     toastConnected: "Connected to the desktop",
     toastReconnecting: "Still reconnecting… check the address, the port, or whether the desktop is running",
+    toastDismiss: "Dismiss notification",
 
     permUnsupported: "The desktop does not support permission preview",
     permDisabled: "Permission preview is off on the desktop",
@@ -141,6 +142,7 @@ const STRINGS = {
 
     toastConnected: "已连接到桌面端",
     toastReconnecting: "仍在重连…请检查地址、端口或桌面端是否已开启",
+    toastDismiss: "关闭通知",
 
     permUnsupported: "桌面端不支持权限预览",
     permDisabled: "桌面端未开启权限预览",
@@ -220,6 +222,7 @@ const STRINGS = {
 
     toastConnected: "已連線到桌面端",
     toastReconnecting: "仍在重新連線…請檢查位址、連接埠或桌面端是否已開啟",
+    toastDismiss: "關閉通知",
 
     permUnsupported: "桌面端不支援權限預覽",
     permDisabled: "桌面端未開啟權限預覽",
@@ -299,6 +302,7 @@ const STRINGS = {
 
     toastConnected: "데스크톱에 연결되었습니다",
     toastReconnecting: "아직 다시 연결 중입니다… 주소, 포트 또는 데스크톱이 실행 중인지 확인해 주세요",
+    toastDismiss: "알림 닫기",
 
     permUnsupported: "데스크톱이 권한 미리보기를 지원하지 않습니다",
     permDisabled: "데스크톱에서 권한 미리보기가 켜져 있지 않습니다",
@@ -378,6 +382,7 @@ const STRINGS = {
 
     toastConnected: "デスクトップに接続しました",
     toastReconnecting: "再接続中です…アドレス、ポート、デスクトップが起動しているか確認してください",
+    toastDismiss: "通知を閉じる",
 
     permUnsupported: "デスクトップは権限プレビューに対応していません",
     permDisabled: "デスクトップで権限プレビューが有効になっていません",
@@ -457,6 +462,7 @@ const STRINGS = {
 
     toastConnected: "Conectado ao desktop",
     toastReconnecting: "Ainda reconectando… verifique o endereço, a porta ou se o desktop está aberto",
+    toastDismiss: "Dispensar notificação",
 
     permUnsupported: "O desktop não suporta pré-visualização de permissões",
     permDisabled: "A pré-visualização de permissões está desativada no desktop",
@@ -536,6 +542,7 @@ const STRINGS = {
 
     toastConnected: "Conectado al escritorio",
     toastReconnecting: "Sigue reconectando… comprueba la dirección, el puerto o si el escritorio está abierto",
+    toastDismiss: "Descartar notificación",
 
     permUnsupported: "El escritorio no admite la vista previa de permisos",
     permDisabled: "La vista previa de permisos no está activada en el escritorio",

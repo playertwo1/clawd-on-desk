@@ -151,8 +151,10 @@ describe("pet-attached quota ring", () => {
     assert.doesNotMatch(quotaRingHtml, /\.overflow/);
   });
 
-  it("does not advertise unreachable keyboard controls in the non-focusable ring panel", () => {
-    assert.match(quotaRingHtml, /id="cluster"[^>]*aria-hidden="true"/);
+  it("renders accessible native button coin rows without wrapping #cluster in aria-hidden", () => {
+    assert.doesNotMatch(quotaRingHtml, /id="cluster"[^>]*aria-hidden="true"/);
+    assert.match(quotaRingRenderer, /document\.createElement\("button"\)/);
+    assert.match(quotaRingRenderer, /row\.setAttribute\("aria-label"/);
     assert.doesNotMatch(quotaRingRenderer, /tabindex/);
     assert.doesNotMatch(quotaRingRenderer, /addEventListener\("keydown"/);
     assert.doesNotMatch(quotaRingRenderer, /setAttribute\("role", "button"\)/);
