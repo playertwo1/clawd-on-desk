@@ -17,6 +17,8 @@ const prevBadges = new Map();
 const pendingFolderSessions = new Set();
 let sessionActionFeedback = null;
 let sessionActionFeedbackTimer = null;
+let ipcListenersBound = false;
+let elapsedTimerId = null;
 
 const hudEl = document.getElementById("hud");
 
@@ -291,6 +293,8 @@ function openFolderFailureText(result) {
 function createRowForSession(session, now) {
   const row = document.createElement("div");
   row.className = "row";
+  row.setAttribute("role", "button");
+  row.setAttribute("tabindex", "0");
   const canFocus = session.canFocus === true;
   const feedbackText = sessionFeedbackText(session.id, now);
   if (!canFocus) {
@@ -497,7 +501,12 @@ function createRowForSession(session, now) {
     row.title = row.title ? row.title + " · " + progressText : progressText;
   }
 
-  row.addEventListener("click", () => {
+  const rowAriaParts = [fullTitle];
+  if (chipInfo && chipInfo.label) rowAriaParts.push(chipInfo.label);
+  if (!canFocus) rowAriaParts.push(focusUnavailableTooltip(session));
+  row.setAttribute("aria-label", rowAriaParts.filter(Boolean).join(" — "));
+
+  function activateRow() {
     unreadSessions.delete(session.id);
     if (canFocus) {
       render();
@@ -513,6 +522,16 @@ function createRowForSession(session, now) {
         console.warn("ack completion threw:", err);
       });
     }
+  }
+
+  row.addEventListener("click", activateRow);
+  row.addEventListener("keydown", (event) => {
+    if (!event || (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar")) return;
+    if (event.target && typeof event.target.closest === "function" && event.target.closest(".open-folder-button")) {
+      return;
+    }
+    event.preventDefault();
+    activateRow();
   });
 
   return row;
@@ -521,6 +540,8 @@ function createRowForSession(session, now) {
 function createFoldedRow(count) {
   const row = document.createElement("div");
   row.className = "row row-folded";
+  row.setAttribute("role", "button");
+  row.setAttribute("tabindex", "0");
 
   const left = document.createElement("div");
   left.className = "left";
@@ -529,15 +550,23 @@ function createFoldedRow(count) {
   dot.className = "dot dot-idle";
   left.appendChild(dot);
 
+  const foldedText = t("sessionHudOtherActive").replace("{n}", count);
   const title = document.createElement("span");
   title.className = "title";
-  title.textContent = t("sessionHudOtherActive").replace("{n}", count);
+  title.textContent = foldedText;
   left.appendChild(title);
 
+  row.setAttribute("aria-label", `${foldedText} — ${t("openDashboard")}`);
   row.appendChild(left);
 
-  row.addEventListener("click", () => {
+  const openDashboard = () => {
     window.sessionHudAPI.openDashboard();
+  };
+  row.addEventListener("click", openDashboard);
+  row.addEventListener("keydown", (event) => {
+    if (!event || (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar")) return;
+    event.preventDefault();
+    openDashboard();
   });
 
   return row;
@@ -604,21 +633,59 @@ function updateElapsedLabels() {
   }
 }
 
+function renderInitError() {
+  if (!hudEl) return;
+  const titleRaw = t("dashboardInitErrorTitle");
+  const retryRaw = t("dashboardInitRetry");
+  const titleText = titleRaw === "dashboardInitErrorTitle" ? "Could not load sessions" : titleRaw;
+  const retryText = retryRaw === "dashboardInitRetry" ? "Retry" : retryRaw;
+
+  const card = document.createElement("div");
+  card.className = "hud-error";
+  card.setAttribute("role", "alert");
+
+  const message = document.createElement("span");
+  message.className = "hud-error-message";
+  message.textContent = titleText;
+  card.appendChild(message);
+
+  const retryButton = document.createElement("button");
+  retryButton.type = "button";
+  retryButton.className = "hud-error-retry";
+  retryButton.textContent = retryText;
+  retryButton.addEventListener("click", () => {
+    retryButton.disabled = true;
+    init().catch(handleInitError);
+  });
+  card.appendChild(retryButton);
+
+  hudEl.classList.remove("has-pin");
+  hudEl.replaceChildren(card);
+}
+
+function handleInitError(err) {
+  console.error("Session HUD init failed:", err);
+  renderInitError();
+}
+
 async function init() {
-  window.sessionHudAPI.onLangChange((payload) => {
-    i18nPayload = payload || i18nPayload;
-    render();
-  });
-  window.sessionHudAPI.onSessionSnapshot((nextSnapshot) => {
-    snapshot = nextSnapshot || snapshot;
-    render();
-  });
+  if (!ipcListenersBound) {
+    ipcListenersBound = true;
+    window.sessionHudAPI.onLangChange((payload) => {
+      i18nPayload = payload || i18nPayload;
+      render();
+    });
+    window.sessionHudAPI.onSessionSnapshot((nextSnapshot) => {
+      snapshot = nextSnapshot || snapshot;
+      render();
+    });
+  }
 
   i18nPayload = await window.sessionHudAPI.getI18n() || i18nPayload;
   render();
-  setInterval(updateElapsedLabels, 1000);
+  if (elapsedTimerId === null) {
+    elapsedTimerId = setInterval(updateElapsedLabels, 1000);
+  }
 }
 
-init().catch((err) => {
-  hudEl.textContent = err && err.message ? err.message : String(err);
-});
+init().catch(handleInitError);

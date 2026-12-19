@@ -179,7 +179,7 @@ describe("session HUD visual shell", () => {
   });
 
   it("reserves row-level space for the auto-hide pin button", () => {
-    assert.match(sessionHudHtml, /\.hud\.has-pin\s+\.row\s*\{[\s\S]*padding-right:\s*28px;[\s\S]*\}/);
+    assert.match(sessionHudHtml, /\.hud\.has-pin\s+\.row\s*\{[\s\S]*padding-right:\s*32px;[\s\S]*\}/);
     assert.doesNotMatch(sessionHudHtml, /\.hud\.has-pin\s+\.row\s+\.right\s*\{[\s\S]*padding-right:/);
   });
 
@@ -277,6 +277,28 @@ describe("session HUD visual shell", () => {
   it("honors reduced motion for HUD animations", () => {
     assert.match(sessionHudHtml, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*\.dot-running\s*\{[\s\S]*animation:\s*none;/);
     assert.match(sessionHudHtml, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*\.unread-bell svg\s*\{[\s\S]*animation:\s*none;/);
+  });
+
+  it("enforces 24x24px minimum target sizes and :focus-visible outlines on HUD controls", () => {
+    assert.match(sessionHudHtml, /\.pin-btn\s*\{[\s\S]*width:\s*24px;[\s\S]*height:\s*24px;[\s\S]*\}/);
+    assert.match(sessionHudHtml, /\.open-folder-button\s*\{[\s\S]*width:\s*24px;[\s\S]*height:\s*24px;[\s\S]*\}/);
+    assert.match(sessionHudHtml, /\.row:focus-visible\s*\{[\s\S]*outline:/);
+    assert.match(sessionHudHtml, /\.pin-btn:focus-visible\s*\{[\s\S]*outline:/);
+    assert.match(sessionHudHtml, /\.open-folder-button:focus-visible\s*\{[\s\S]*outline:/);
+  });
+
+  it("enforces dashboard in-place timer, polite status announcer, target sizes, contrast, and :focus-visible rules", () => {
+    const dashboardHtml = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard.html"), "utf8");
+    const dashboardRenderer = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8");
+    assert.match(dashboardRenderer, /function updateElapsedLabels\(\)/);
+    assert.match(dashboardRenderer, /setInterval\(updateElapsedLabels, 1000\)/);
+    assert.doesNotMatch(dashboardRenderer, /setInterval\(render, 1000\)/);
+    assert.doesNotMatch(dashboardHtml, /<main id="content"[^>]*aria-live="polite"/);
+    assert.match(dashboardHtml, /id="statusAnnouncer"[^>]*role="status"[^>]*aria-live="polite"/);
+    assert.doesNotMatch(dashboardHtml, /var\(--text-secondary\)/);
+    assert.match(dashboardHtml, /\.hide-session-button\s*\{[\s\S]*width:\s*24px;[\s\S]*height:\s*24px;[\s\S]*\}/);
+    assert.match(dashboardHtml, /\.rename-session-button\s*\{[\s\S]*width:\s*24px;[\s\S]*height:\s*24px;[\s\S]*\}/);
+    assert.match(dashboardHtml, /button:focus-visible\s*\{[\s\S]*outline:/);
   });
 });
 
