@@ -25,6 +25,7 @@ const irreversibleBadge = document.getElementById("irreversibleBadge");
 const elicitationForm = document.getElementById("elicitationForm");
 const elicitationProgress = document.getElementById("elicitationProgress");
 const planFeedbackForm = document.getElementById("planFeedbackForm");
+const planFeedbackLabel = document.getElementById("planFeedbackLabel");
 const planFeedbackTextarea = document.getElementById("planFeedbackTextarea");
 const planFeedbackBack = document.getElementById("planFeedbackBack");
 const planFeedbackSubmit = document.getElementById("planFeedbackSubmit");
@@ -105,6 +106,7 @@ const BUBBLE_STRINGS = {
     questionLabel: "Question {index}",
     other: "Other",
     otherPlaceholder: "Type your answer…",
+    otherAnswerLabel: "Custom answer",
     codexPermission: "Codex Permission",
     codexRemoteWaiting: "Codex on that computer may be waiting for you to confirm",
     codexToolApproval: "Codex Tool Approval",
@@ -134,6 +136,7 @@ const BUBBLE_STRINGS = {
     reject: "Reject",
     tellClaudeWhatToChange: "Suggest changes",
     planFeedbackPlaceholder: "What should be changed?",
+    planFeedbackLabel: "Plan feedback",
     submitFeedback: "Send",
     back: "Back",
     viewDetails: "View details",
@@ -174,6 +177,7 @@ const BUBBLE_STRINGS = {
     questionLabel: "\u95EE\u9898 {index}",
     other: "\u5176\u4ED6",
     otherPlaceholder: "\u8F93\u5165\u4F60\u7684\u56DE\u7B54\u2026",
+    otherAnswerLabel: "\u81EA\u5B9A\u4E49\u56DE\u7B54",
     codexPermission: "Codex \u6743\u9650\u8BF7\u6C42",
     codexRemoteWaiting: "\u90A3\u53F0\u7535\u8111\u4E0A\u7684 Codex \u53EF\u80FD\u5728\u7B49\u4F60\u786E\u8BA4",
     codexToolApproval: "Codex \u5DE5\u5177\u8C03\u7528\u5BA1\u6279",
@@ -203,6 +207,7 @@ const BUBBLE_STRINGS = {
     reject: "\u62D2\u7EDD",
     tellClaudeWhatToChange: "\u63D0\u4FEE\u6539\u610F\u89C1",
     planFeedbackPlaceholder: "\u54EA\u91CC\u9700\u8981\u6539?",
+    planFeedbackLabel: "\u8BA1\u5212\u4FEE\u6539\u610F\u89C1",
     submitFeedback: "\u53D1\u9001",
     back: "\u8FD4\u56DE",
     viewDetails: "\u67E5\u770B\u8BE6\u60C5",
@@ -243,6 +248,7 @@ const BUBBLE_STRINGS = {
     questionLabel: "問題 {index}",
     other: "其他",
     otherPlaceholder: "輸入你的回答…",
+    otherAnswerLabel: "自訂回答",
     codexPermission: "Codex 權限請求",
     codexRemoteWaiting: "那台電腦上的 Codex 可能在等你確認",
     codexToolApproval: "Codex 工具呼叫審批",
@@ -272,6 +278,7 @@ const BUBBLE_STRINGS = {
     reject: "拒絕",
     tellClaudeWhatToChange: "提修改意見",
     planFeedbackPlaceholder: "哪裡需要改?",
+    planFeedbackLabel: "計畫修改意見",
     submitFeedback: "傳送",
     back: "返回",
     viewDetails: "查看詳情",
@@ -312,6 +319,7 @@ const BUBBLE_STRINGS = {
     questionLabel: "\uC9C8\uBB38 {index}",
     other: "\uAE30\uD0C0",
     otherPlaceholder: "\uC9C1\uC811 \uC785\uB825\u2026",
+    otherAnswerLabel: "\uC9C1\uC811 \uC785\uB825 \uB2F5\uBCC0",
     codexPermission: "Codex \uAD8C\uD55C \uC694\uCCAD",
     codexRemoteWaiting: "\uADF8 \uCEF4\uD4E8\uD130\uC758 Codex\uAC00 \uD655\uC778\uC744 \uAE30\uB2E4\uB9AC\uACE0 \uC788\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4",
     codexToolApproval: "Codex \uB3C4\uAD6C \uD638\uCD9C \uC2B9\uC778",
@@ -341,6 +349,7 @@ const BUBBLE_STRINGS = {
     reject: "\uAC70\uBD80",
     tellClaudeWhatToChange: "\uC218\uC815 \uC694\uCCAD",
     planFeedbackPlaceholder: "\uC5B4\uB514\uB97C \uBC14\uAFD4\uC57C \uD558\uB098\uC694?",
+    planFeedbackLabel: "\uACC4\uD68D \uD53C\uB4DC\uBC31",
     submitFeedback: "\uBCF4\uB0B4\uAE30",
     back: "\uB4A4\uB85C",
     viewDetails: "\uC790\uC138\uD788 \uBCF4\uAE30",
@@ -381,6 +390,7 @@ const BUBBLE_STRINGS = {
     questionLabel: "質問 {index}",
     other: "その他",
     otherPlaceholder: "回答を入力…",
+    otherAnswerLabel: "自由入力の回答",
     codexPermission: "Codex 権限リクエスト",
     codexRemoteWaiting: "そのコンピューターの Codex が確認を待っている可能性があります",
     codexToolApproval: "Codex ツール呼び出しの承認",
@@ -410,6 +420,7 @@ const BUBBLE_STRINGS = {
     reject: "却下",
     tellClaudeWhatToChange: "修正を提案",
     planFeedbackPlaceholder: "どこを変更すべき?",
+    planFeedbackLabel: "計画へのフィードバック",
     submitFeedback: "送信",
     back: "戻る",
     viewDetails: "詳細を表示",
@@ -450,6 +461,7 @@ const BUBBLE_STRINGS = {
     questionLabel: "Pergunta {index}",
     other: "Outra",
     otherPlaceholder: "Digite sua resposta…",
+    otherAnswerLabel: "Resposta personalizada",
     codexPermission: "Permissão do Codex",
     codexRemoteWaiting: "O Codex nesse computador pode estar esperando você confirmar",
     codexToolApproval: "Aprovação de ferramenta do Codex",
@@ -479,6 +491,7 @@ const BUBBLE_STRINGS = {
     reject: "Recusar",
     tellClaudeWhatToChange: "Sugerir mudanças",
     planFeedbackPlaceholder: "O que deveria mudar?",
+    planFeedbackLabel: "Feedback do plano",
     submitFeedback: "Enviar",
     back: "Voltar",
     viewDetails: "Ver detalhes",
@@ -519,6 +532,7 @@ const BUBBLE_STRINGS = {
     questionLabel: "Pregunta {index}",
     other: "Otra",
     otherPlaceholder: "Escribe tu respuesta…",
+    otherAnswerLabel: "Respuesta personalizada",
     codexPermission: "Permiso de Codex",
     codexRemoteWaiting: "El Codex de ese equipo puede estar esperando tu confirmación",
     codexToolApproval: "Aprobación de herramienta de Codex",
@@ -548,6 +562,7 @@ const BUBBLE_STRINGS = {
     reject: "Rechazar",
     tellClaudeWhatToChange: "Sugerir cambios",
     planFeedbackPlaceholder: "¿Qué habría que cambiar?",
+    planFeedbackLabel: "Comentarios sobre el plan",
     submitFeedback: "Enviar",
     back: "Atrás",
     viewDetails: "Ver detalles",
@@ -1201,6 +1216,7 @@ function createElicitationQuestionCard(question, questionIndex) {
 
   const otherTextarea = document.createElement("textarea");
   otherTextarea.className = "option-item-textarea";
+  otherTextarea.setAttribute("aria-label", bubbleText(currentLang, "otherAnswerLabel"));
   otherTextarea.placeholder = bubbleText(currentLang, "otherPlaceholder");
   otherTextarea.value = answer.otherText || "";
   otherTextarea.setAttribute("data-other-textarea", "true");
@@ -1962,6 +1978,7 @@ function enterPlanFeedbackMode(lang) {
   btnDeny.style.display = "none";
   suggestionsContainer.style.display = "none";
   // Setup and show feedback form
+  if (planFeedbackLabel) planFeedbackLabel.textContent = bubbleText(lang, "planFeedbackLabel");
   planFeedbackTextarea.placeholder = bubbleText(lang, "planFeedbackPlaceholder");
   planFeedbackSubmit.textContent = bubbleText(lang, "submitFeedback");
   planFeedbackBack.textContent = bubbleText(lang, "back");

@@ -48,4 +48,27 @@ describe("AskUserQuestion bubble Other option", () => {
     assert.doesNotMatch(bubbleRenderer, /if \(target\) \{ target\.focus\(\); target\.click\(\); \}/);
     assert.doesNotMatch(bubbleRenderer, /const atEnd = otherTextarea\.selectionStart === otherTextarea\.value\.length/);
   });
+
+  it("assigns a localized aria-label to .option-item-textarea across all supported locales", () => {
+    const vm = require("node:vm");
+    const { SUPPORTED_LANGS } = require("../src/i18n");
+
+    assert.match(
+      bubbleRenderer,
+      /otherTextarea\.setAttribute\("aria-label", bubbleText\(currentLang, "otherAnswerLabel"\)\);/
+    );
+    const match = bubbleRenderer.match(/const BUBBLE_STRINGS = (\{[\s\S]*?\n\});/);
+    assert.ok(match, "BUBBLE_STRINGS should be defined");
+    const ctx = {};
+    vm.runInNewContext(`strings = ${match[1]};`, ctx);
+    for (const lang of SUPPORTED_LANGS) {
+      assert.strictEqual(typeof ctx.strings[lang].otherAnswerLabel, "string", `${lang} missing otherAnswerLabel`);
+      assert.ok(ctx.strings[lang].otherAnswerLabel.trim().length > 0, `${lang} empty otherAnswerLabel`);
+      assert.notStrictEqual(
+        ctx.strings[lang].otherAnswerLabel,
+        ctx.strings[lang].otherPlaceholder,
+        `${lang} otherAnswerLabel should be independent of placeholder`
+      );
+    }
+  });
 });
