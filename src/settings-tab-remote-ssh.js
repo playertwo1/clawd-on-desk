@@ -401,9 +401,24 @@
   }
 
   function renderProfileCard(profile) {
+    const isSelected = view.selectedProfileId === profile.id;
     const card = document.createElement("div");
     card.className = "remote-ssh-card";
-    if (view.selectedProfileId === profile.id) card.classList.add("selected");
+    if (isSelected) card.classList.add("selected");
+
+    const toggleSelect = () => {
+      view.selectedProfileId = view.selectedProfileId === profile.id ? null : profile.id;
+      ops.requestRender({ content: true });
+    };
+
+    const selectBtn = document.createElement("button");
+    selectBtn.type = "button";
+    selectBtn.className = "remote-ssh-card-select";
+    selectBtn.setAttribute("aria-expanded", String(isSelected));
+    selectBtn.addEventListener("click", (e) => {
+      if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+      toggleSelect();
+    });
 
     const meta = document.createElement("div");
     meta.className = "remote-ssh-card-meta";
@@ -415,6 +430,7 @@
     hostRow.textContent = profile.host + (profile.port && profile.port !== 22 ? `:${profile.port}` : "");
     meta.appendChild(label);
     meta.appendChild(hostRow);
+    selectBtn.appendChild(meta);
 
     const status = statusForProfile(profile.id);
     const badge = document.createElement("span");
@@ -467,11 +483,11 @@
     }
     actions.appendChild(connectBtn);
 
-    card.appendChild(meta);
+    card.appendChild(selectBtn);
     card.appendChild(actions);
-    card.addEventListener("click", () => {
-      view.selectedProfileId = view.selectedProfileId === profile.id ? null : profile.id;
-      ops.requestRender({ content: true });
+    card.addEventListener("click", (e) => {
+      if (e && e.target && typeof e.target.closest === "function" && e.target.closest("button")) return;
+      toggleSelect();
     });
     return card;
   }
