@@ -327,6 +327,7 @@
     if (!toastStack) return;
     const node = document.createElement("div");
     node.className = "toast" + (error ? " error" : "");
+    node.setAttribute("role", error ? "alert" : "status");
     node.textContent = message;
     toastStack.appendChild(node);
     node.offsetHeight;
