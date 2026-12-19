@@ -164,6 +164,7 @@ scripts/manual/reasonix-hook-budget/*
 !scripts/monitor-clawd-power.ps1
 !scripts/windows-process-chain-benchmark.js
 !scripts/windows-process-chain-observer.ps1
+!scripts/benchmark-wsl-deploy.js
 !scripts/validate-theme.js
 !scripts/create-theme.js
 !scripts/export-agent-icons.js
