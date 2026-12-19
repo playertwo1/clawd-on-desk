@@ -417,4 +417,39 @@ describe("permission plan-feedback handleDecide routing (IPC entry point)", () =
       perm.handleDecide(makeEventFor(makeFakeBubble()), { type: "plan-feedback", feedback: "x" })
     );
   });
+
+  it("associates a visually hidden localized label with #planFeedbackTextarea", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const vm = require("node:vm");
+    const { SUPPORTED_LANGS } = require("../src/i18n");
+
+    const bubbleHtml = fs.readFileSync(path.join(__dirname, "..", "src", "bubble.html"), "utf8");
+    const bubbleCss = fs.readFileSync(path.join(__dirname, "..", "src", "bubble.css"), "utf8");
+    const bubbleRenderer = fs.readFileSync(path.join(__dirname, "..", "src", "bubble-renderer.js"), "utf8");
+
+    assert.match(
+      bubbleHtml,
+      /<label class="sr-only" id="planFeedbackLabel" for="planFeedbackTextarea">[^<]+<\/label>/
+    );
+    assert.match(bubbleCss, /\.sr-only\s*\{[\s\S]*?position:\s*absolute;/);
+    assert.match(
+      bubbleRenderer,
+      /if \(planFeedbackLabel\) planFeedbackLabel\.textContent = bubbleText\(lang, "planFeedbackLabel"\);/
+    );
+
+    const match = bubbleRenderer.match(/const BUBBLE_STRINGS = (\{[\s\S]*?\n\});/);
+    assert.ok(match, "BUBBLE_STRINGS should be defined");
+    const ctx = {};
+    vm.runInNewContext(`strings = ${match[1]};`, ctx);
+    for (const lang of SUPPORTED_LANGS) {
+      assert.strictEqual(typeof ctx.strings[lang].planFeedbackLabel, "string", `${lang} missing planFeedbackLabel`);
+      assert.ok(ctx.strings[lang].planFeedbackLabel.trim().length > 0, `${lang} empty planFeedbackLabel`);
+      assert.notStrictEqual(
+        ctx.strings[lang].planFeedbackLabel,
+        ctx.strings[lang].planFeedbackPlaceholder,
+        `${lang} planFeedbackLabel should be independent of placeholder`
+      );
+    }
+  });
 });

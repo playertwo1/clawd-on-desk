@@ -1284,6 +1284,7 @@ function createTitle(session) {
     const input = document.createElement("input");
     input.className = "session-title-input";
     input.type = "text";
+    input.setAttribute("aria-label", t("dashboardRenameSessionLabel"));
     input.value = activeEdit.draft;
     input.addEventListener("input", () => {
       if (activeEdit && activeEdit.sessionId === session.id) {
