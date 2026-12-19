@@ -32,12 +32,22 @@ const {
   readStdinJsonDetailed,
   getPlatformConfig,
   applyOrcaPaneKey,
+  applyLocalProcessFields,
 } = require("./shared-process");
+const {
+  TOOL_MATCH_STRING_MAX,
+  TOOL_MATCH_ARRAY_MAX,
+  TOOL_MATCH_OBJECT_KEYS_MAX,
+  TOOL_MATCH_DEPTH_MAX,
+  createToolMatchHelpers,
+} = require("./tool-match");
 
-const TOOL_MATCH_STRING_MAX = 240;
-const TOOL_MATCH_ARRAY_MAX = 16;
-const TOOL_MATCH_OBJECT_KEYS_MAX = 32;
-const TOOL_MATCH_DEPTH_MAX = 6;
+const {
+  normalizeToolUseId,
+  normalizeToolMatchValue,
+  buildToolInputFingerprint,
+} = createToolMatchHelpers({ truncationSuffix: "..." });
+
 const DEFAULT_HOOK_DEBUG_MAX_BYTES = 256 * 1024;
 // 10s headroom under the installer's 600000ms PermissionRequest timeoutMs: the
 // HTTP wait must end before ZCode kills the hook, so a wedged server still
@@ -107,43 +117,6 @@ function getZcodePidResolverContext(hookName, payload) {
     lifecycle: EVENT_TO_PID_LIFECYCLE[hookName] || "event",
     cacheable: !!rawSessionId && !isDefaultSession && !!cacheCwd,
   };
-}
-
-function normalizeToolUseId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed || null;
-}
-
-function normalizeToolMatchValue(value, depth = 0) {
-  if (depth > TOOL_MATCH_DEPTH_MAX) return null;
-  if (Array.isArray(value)) {
-    return value
-      .slice(0, TOOL_MATCH_ARRAY_MAX)
-      .map((entry) => normalizeToolMatchValue(entry, depth + 1));
-  }
-  if (value && typeof value === "object") {
-    const out = {};
-    for (const key of Object.keys(value).sort().slice(0, TOOL_MATCH_OBJECT_KEYS_MAX)) {
-      out[key] = normalizeToolMatchValue(value[key], depth + 1);
-    }
-    return out;
-  }
-  if (typeof value === "string") {
-    return value.length > TOOL_MATCH_STRING_MAX
-      ? `${value.slice(0, Math.max(0, TOOL_MATCH_STRING_MAX - 3))}...`
-      : value;
-  }
-  return value;
-}
-
-function buildToolInputFingerprint(toolInput) {
-  if (!toolInput || typeof toolInput !== "object") return null;
-  const normalized = normalizeToolMatchValue(toolInput);
-  return require("crypto")
-    .createHash("sha1")
-    .update(JSON.stringify(normalized))
-    .digest("hex");
 }
 
 function resolveHookName(payload, argvEvent) {
@@ -223,16 +196,6 @@ function getZcodePlatformConfig(factory = getPlatformConfig) {
   });
 }
 
-function applyLocalProcessFields(body, resolved = {}) {
-  const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } = resolved;
-  if (Number.isFinite(stablePid) && stablePid > 0) body.source_pid = Math.floor(stablePid);
-  if (detectedEditor) body.editor = detectedEditor;
-  if (Number.isFinite(agentPid) && agentPid > 0) body.agent_pid = Math.floor(agentPid);
-  if (Array.isArray(pidChain) && pidChain.length) body.pid_chain = pidChain;
-  if (tmuxSocket) body.tmux_socket = tmuxSocket;
-  if (tmuxClient) body.tmux_client = tmuxClient;
-}
-
 function maybeAddToolMetadata(body, payload) {
   const toolName = typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
   const toolUseId = normalizeToolUseId(payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID);
@@ -282,7 +245,7 @@ function applySourceAndProcessFields(body, hookName, payload, resolve, options =
     applyWslSourceFields(body);
     applyOrcaPaneKey(body, options.env);
     const resolved = resolve(getZcodePidResolverContext(hookName, payload)) || {};
-    applyLocalProcessFields(body, resolved);
+    applyLocalProcessFields(body, resolved, { includeOrcaPaneKey: false });
     if (typeof options.onProcessMeta === "function") options.onProcessMeta(resolved);
   }
 }

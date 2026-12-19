@@ -227,10 +227,10 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
     for (const file of files) {
       if (stateOnly.has(path.relative(hooksDir, file))) continue;
       const src = fs.readFileSync(file, "utf8");
-      // pid_chain, not tmux_client: a producer that reports a process chain is one
-      // whose sessions can be focus targets, whether or not it ever grew tmux
-      // support.
-      if (!/["']?pid_chain["']?\s*[:=]/.test(src)) continue;
+      // pid_chain (or shared applyLocalProcessFields), not tmux_client: a
+      // producer that reports a process chain is one whose sessions can be
+      // focus targets, whether or not it ever grew tmux support.
+      if (!/(?:["']?pid_chain["']?\s*[:=]|\bapplyLocalProcessFields\s*\()/.test(src)) continue;
       // A CALL, not a mention: matching the bare name meant the `applyOrcaPaneKey`
       // in a producer's require destructure satisfied this on its own, so deleting
       // the actual call left an unused import and a green suite — and there is no
@@ -248,7 +248,7 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
     const files = fs.readdirSync(hooksDir)
       .filter((name) => name.endsWith("-hook.js"))
       .map((name) => path.join(hooksDir, name))
-      .filter((file) => /["']?pid_chain["']?\s*[:=]/.test(fs.readFileSync(file, "utf8")));
+      .filter((file) => /(?:["']?pid_chain["']?\s*[:=]|\bapplyLocalProcessFields\s*\()/.test(fs.readFileSync(file, "utf8")));
     const missing = [];
     let checked = 0;
 
@@ -269,7 +269,8 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
       }
     }
 
-    assert.ok(checked >= 18, `expected all remote body branches, checked ${checked}`);
+    // Qoder, QoderWork, and QwenWork share one remote branch in qoder-family-hook.js.
+    assert.ok(checked >= 17, `expected all remote body branches, checked ${checked}`);
     assert.deepStrictEqual(missing, [], "remote focus producers drop ORCA_PANE_KEY");
   });
 });
