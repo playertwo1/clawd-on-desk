@@ -48,9 +48,6 @@ const { resolveSessionIdentity } = require("./session-key");
 const { normalizeOpencodeAttachUrl } = require("./opencode-attach-target");
 const { normalizeTranscriptPath } = require("./transcript-path");
 const { createAccountQuotaStore } = require("./state-account-quota");
-const { normalizeQuotaGroup } = require("../hooks/quota-bucket");
-const { ANTIGRAVITY_QUOTA_FIELDS } = require("../hooks/antigravity-context-usage");
-const { CLAUDE_QUOTA_FIELDS } = require("../hooks/claude-rate-limits");
 const { getClaudeStopDisposition } = require("../hooks/claude-stop-disposition");
 const { createClaudeToolPhaseLedger } = require("./claude-tool-phase");
 const { classifyPermissionInteraction, INTERACTION_INTENT } = require("./permission-automation-policy");
@@ -4758,16 +4755,6 @@ function getSvgOverride(state) {
     stateSvgs: STATE_SVGS,
     pickVisualFile: stableVisualPicker.pick,
   });
-}
-
-// ── Session Dashboard ──
-function formatElapsed(ms) {
-  const sec = Math.floor(ms / 1000);
-  if (sec < 60) return ctx.t("sessionJustNow");
-  const min = Math.floor(sec / 60);
-  if (min < 60) return ctx.t("sessionMinAgo").replace("{n}", min);
-  const hr = Math.floor(min / 60);
-  return ctx.t("sessionHrAgo").replace("{n}", hr);
 }
 
 // ── Do Not Disturb ──

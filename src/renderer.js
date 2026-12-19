@@ -1535,12 +1535,6 @@ function setAccessorySlotsSnapshot(snapshot) {
   return true;
 }
 
-if (window.electronAPI && typeof window.electronAPI.onPetAccessoryChange === "function") {
-  window.electronAPI.onPetAccessoryChange((payload) => {
-    applyAccessorySlotPayload("head", payload);
-    refreshAccessoryMediaChannel();
-  });
-}
 if (window.electronAPI && typeof window.electronAPI.onPetAccessorySlotsChange === "function") {
   window.electronAPI.onPetAccessorySlotsChange(setAccessorySlotsSnapshot);
 }
@@ -3228,17 +3222,6 @@ function _unwrapAll(svgDoc) {
       parent.removeChild(wrapper);
     }
   } catch {}
-}
-
-/**
- * Calculate clamped offset for a layer (same formula as calico-test.html).
- * Maps raw distance to [0, maxOffset] with soft clamping.
- */
-function _calcLayerOffset(dx, dy, maxOffset) {
-  const dist = Math.sqrt(dx * dx + dy * dy);
-  if (dist === 0) return [0, 0];
-  const clamp = Math.min(dist, maxOffset * 40) / (maxOffset * 40) * maxOffset;
-  return [(dx / dist) * clamp, (dy / dist) * clamp];
 }
 
 function _getLayerTarget(layer, rawDx, rawDy) {

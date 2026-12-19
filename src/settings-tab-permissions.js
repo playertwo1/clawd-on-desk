@@ -228,13 +228,6 @@
     return meta;
   }
 
-  function setGeneralSwitchDisabled(key, disabled) {
-    const meta = getMountedGeneralSwitch(key);
-    if (!meta) return false;
-    meta.control.setState({ disabled: !!disabled });
-    return true;
-  }
-
   function render(parent) {
     const h1 = document.createElement("h1");
     h1.textContent = t("permissionsTitle");

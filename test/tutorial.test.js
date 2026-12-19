@@ -191,7 +191,6 @@ describe("tutorial window shell", () => {
     assert.ok(h.handlers.has("tutorial:register-shortcut"));
     assert.ok(h.handlers.has("tutorial:reset-shortcut"));
     assert.ok(h.listeners.has("tutorial:open-settings-tab"));
-    assert.ok(h.listeners.has("tutorial:open-shortcuts"));
     assert.ok(h.listeners.has("tutorial:finish"));
     assert.ok(h.listeners.has("tutorial:mark-seen"));
   });
@@ -256,13 +255,6 @@ describe("tutorial window shell", () => {
     assert.strictEqual(result.status, "ok");
     const after = h.sends.filter((s) => s.channel === "tutorial:state").length;
     assert.strictEqual(after, before + 1, "state re-pushed after install");
-  });
-
-  it("open-shortcuts routes to ctx.openSettingsTab('shortcuts')", () => {
-    const h = createHarness();
-    h.tutorial.open();
-    h.listeners.get("tutorial:open-shortcuts")({});
-    assert.deepStrictEqual(h.calls.openSettingsTab, ["shortcuts"]);
   });
 
   it("shortcut edits route to ctx commands and re-push state", async () => {
