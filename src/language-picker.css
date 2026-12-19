@@ -140,7 +140,7 @@
 }
 .language-picker-option.selected {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  color: var(--text-primary, var(--text));
   font-weight: 600;
 }
 .language-picker-option.selected::before {
