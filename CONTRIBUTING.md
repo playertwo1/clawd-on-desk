@@ -37,6 +37,7 @@ Useful commands:
 
 ```bash
 npm test                 # the full test suite (node --test); run it before every PR
+npm run lint:changed     # runs Biome lint and format checks on changed files
 npm run audit:assets     # checks repository assets after adding or changing artwork
 npm run create-theme     # scaffolds a new theme folder
 bash test-demo.sh        # plays the animation states for a quick visual check
