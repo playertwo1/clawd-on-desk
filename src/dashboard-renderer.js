@@ -704,6 +704,12 @@ function syncKimiQuotaRefreshControl() {
   );
   button.title = label;
   button.setAttribute("aria-label", label);
+  const labelEl = button.querySelector(".quota-refresh-label");
+  if (labelEl) {
+    labelEl.textContent = kimiQuotaRefreshBusy
+      ? t("dashboardKimiQuotaRefreshing")
+      : t("dashboardKimiQuotaRefreshShort");
+  }
   applyKimiQuotaRefreshFeedback();
 }
 

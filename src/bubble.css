@@ -674,3 +674,31 @@ body { padding: 6px; }
   white-space: pre-wrap;
   -webkit-line-clamp: unset;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .btn,
+  .btn-suggestion,
+  .btn-suggestion::after {
+    transition: none;
+  }
+
+  .tool-pill.is-marquee:hover > .tool-pill-text {
+    animation: none;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+
+:root[data-reduced-motion="true"] .card,
+:root[data-reduced-motion="true"] .btn,
+:root[data-reduced-motion="true"] .btn-suggestion,
+:root[data-reduced-motion="true"] .btn-suggestion::after {
+  transition: none;
+}
+
+:root[data-reduced-motion="true"] .tool-pill.is-marquee:hover > .tool-pill-text {
+  animation: none;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
