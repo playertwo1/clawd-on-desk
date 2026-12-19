@@ -647,7 +647,7 @@ describe("i18n locales", () => {
     const expected = {
       sidebarAnimOverrides: "Animación y sonido",
       sidebarRemoteSsh: "Hosts SSH",
-      permissionsChannelsIntro: "Los globos locales de permiso siguen apareciendo; al conectar un canal, la misma solicitud también se envía allí y gana la primera respuesta. Los secretos se guardan en este equipo, fuera de las preferencias.",
+      permissionsChannelsIntro: "Canales de aprobación bidireccional (Telegram y Feishu / Lark). Los globos locales de permiso siguen apareciendo; la misma solicitud también se envía a los canales conectados y gana la primera respuesta. Los secretos se guardan en este equipo, fuera de las preferencias.",
       telegramApprovalCardStarting: "Conectando con la aprobación nativa de Telegram…",
       telegramApprovalCardFailed: "La verificación nativa de Telegram falló. Corrige la configuración o vuelve a intentarlo.",
       telegramApprovalCompletionOutput: "Notificación de finalización",
@@ -709,6 +709,19 @@ describe("i18n locales", () => {
       assert.ok(text.trim(), lang);
     }
     assert.strictEqual(strings.zh.quotaRingProviderNoData, "当前没有额度数据。");
+  });
+
+  it("never labels the read-only mobile companion as LAN approval in any locale", () => {
+    const strings = loadSettingsI18nStrings();
+    const forbidden = /lan\s+approval|局域网审批|區域網路核准|LAN\s*승인|LAN\s*承認|aprovação na rede local|aprobación por lan/i;
+    for (const lang of SUPPORTED_LANGS) {
+      for (const [key, value] of Object.entries(strings[lang])) {
+        if (typeof value !== "string") continue;
+        assert.doesNotMatch(value, forbidden, `${lang}.${key} should not refer to LAN approval`);
+      }
+    }
+    assert.strictEqual(strings.en.permissionsSubtabLan, "LAN preview");
+    assert.strictEqual(strings.en.mobileChannelName, "LAN Preview");
   });
 
 });

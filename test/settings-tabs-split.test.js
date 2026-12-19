@@ -807,7 +807,7 @@ describe("settings tab split", () => {
     ]);
     const permissionPills = permissions.content.querySelector(".settings-tabs").querySelectorAll("button");
     assert.deepStrictEqual(permissionPills.map((button) => button.textContent), [
-      "本机处理", "IM 渠道", "局域网审批",
+      "本机处理", "IM 渠道", "局域网预览",
     ]);
 
     const general = createHarness({
@@ -1166,7 +1166,7 @@ describe("settings tab split", () => {
     const pills = () => harness.content.querySelector(".settings-tabs").querySelectorAll("button");
 
     assert.deepStrictEqual(pills().map((button) => button.textContent), [
-      "本机处理", "IM 渠道", "局域网审批",
+      "本机处理", "IM 渠道", "局域网预览",
     ]);
     assert.deepStrictEqual(pills().map((button) => button.getAttribute("aria-selected")), [
       "true", "false", "false",
@@ -1180,18 +1180,16 @@ describe("settings tab split", () => {
     const channelsPanel = visiblePanel();
     assert.strictEqual(channelsPanel.children[0].className, "subtitle");
     assert.strictEqual(channelsPanel.children[0].textContent,
-      "本机的权限气泡照常弹；接好渠道后，同一条请求也会发过去，哪边先点算哪边。密钥存在本机，不进 prefs。");
+      "双向审批渠道（Telegram 与飞书 / Lark）。本机的权限气泡照常弹；接好渠道后，同一条请求也会发过去，哪边先点算哪边。密钥存在本机，不进 prefs。");
     assert.deepStrictEqual(channelsPanel.children.slice(1).map((child) => [
       child.classList.contains("tg-approval-channel-card"),
       child.classList.contains("feishu-approval-channel-card"),
-      child.classList.contains("slack-notify-channel-card"),
-      child.classList.contains("ntfy-notify-channel-card"),
     ]), [
-      [true, false, false, false],
-      [false, true, false, false],
-      [false, false, true, false],
-      [false, false, false, true],
+      [true, false],
+      [false, true],
     ]);
+    assert.strictEqual(channelsPanel.querySelector(".slack-notify-channel-card"), null);
+    assert.strictEqual(channelsPanel.querySelector(".ntfy-notify-channel-card"), null);
     assert.strictEqual(harness.core.runtime.permissionsSubtab, "channels");
 
     pills()[2].click();
@@ -1313,9 +1311,9 @@ describe("settings tab split", () => {
     assert.strictEqual(cancelCount(), 3, "leaving the tab also cancels the lookup");
   });
 
-  it("keeps the IM channels scroll position and switch focus when a switch saves", async () => {
+  it("keeps the Push channels scroll position and switch focus when a switch saves or runtime status updates", async () => {
     const harness = createHarness({
-      tab: "permissions",
+      tab: "notifications",
       modelBrowserScroll: true,
       snapshot: makeSnapshot({
         slackNotify: {
@@ -1326,11 +1324,27 @@ describe("settings tab split", () => {
           notifyOnPermission: true,
           outputMode: "off",
         },
+        ntfyNotify: {
+          enabled: false,
+          serverUrl: "https://ntfy.sh",
+          topic: "clawd-topic",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
       }),
     });
     const pills = () => harness.content.querySelector(".settings-tabs").querySelectorAll("button");
+    assert.deepStrictEqual(pills().map((button) => button.textContent), [
+      "Desktop alerts", "Push channels",
+    ]);
     pills()[1].click();
     await harness.settle();
+
+    assert.ok(harness.content.querySelector(".slack-notify-channel-card"),
+      "Push channels renders the Slack card");
+    assert.ok(harness.content.querySelector(".ntfy-notify-channel-card"),
+      "Push channels renders the ntfy card");
 
     harness.content.scrollTop = 640;
     const switchFor = (labelKey) => harness.content.querySelectorAll(".switch")
@@ -1344,8 +1358,8 @@ describe("settings tab split", () => {
     assert.ok(harness.updateCalls.some((call) => call.key === "slackNotify"),
       "toggling the switch still persists through settingsAPI.update");
 
-    // Main answers with a settings-changed broadcast; that generic repaint used
-    // to drop the pane back to the top and lose the switch beneath the user.
+    // Main answers with a settings-changed broadcast; claiming slackNotify in
+    // Notifications preserves scroll and switch focus.
     harness.apply("slackNotify", {
       ...harness.core.state.snapshot.slackNotify,
       notifyOnDone: false,
@@ -1353,11 +1367,29 @@ describe("settings tab split", () => {
     await harness.settle();
 
     assert.strictEqual(harness.content.scrollTop, 640,
-      "repainting the channel cards must not move the settings pane");
+      "repainting the push channel cards must not move the settings pane");
     const focused = harness.document.activeElement;
     assert.ok(harness.content.contains(focused), "focus returns to the rebuilt switch");
     assert.strictEqual(focused.getAttribute("data-settings-focus-key"),
       "remote-approval-slack-slackNotifyEventDone");
+
+    // Receiving a runtime status event while viewing Push channels updates in
+    // place without jumping scroll position.
+    const beforeStatus = harness.renderCount();
+    assert.strictEqual(harness.core.tabs.notifications.refreshRuntimeStatus({ channel: "slack" }), true);
+    await harness.settle();
+    assert.ok(harness.renderCount() >= beforeStatus + 1);
+    assert.strictEqual(harness.content.scrollTop, 640);
+
+    // Switching back to Desktop alerts suppresses Push channels repaints on status events.
+    pills()[0].click();
+    await harness.settle();
+    const baselineDesktop = harness.renderCount();
+    harness.core.tabs.notifications.refreshRuntimeStatus({ channel: "slack" });
+    harness.core.tabs.notifications.refreshRuntimeStatus({ channel: "ntfy" });
+    await harness.settle();
+    assert.strictEqual(harness.renderCount(), baselineDesktop,
+      "Desktop alerts subtab does not repaint on Slack/ntfy status events");
   });
 
   it("keeps the LAN card scroll position and switch focus across its toggles", async () => {
@@ -1443,10 +1475,17 @@ describe("settings tab split", () => {
     assert.deepStrictEqual(bodyKeys, [
       "tgApproval",
       "feishuApproval",
-      "slackNotify",
-      "ntfyNotify",
       "mobilePreviewEnabled",
       "mobilePermissionPreviewEnabled",
+    ]);
+    const pushKeySet = source.match(
+      /const PUSH_CHANNELS_BODY_KEYS = Object\.freeze\(\[([\s\S]*?)\]\);/
+    );
+    assert.ok(pushKeySet, "the push-channels key set drives Notifications broadcast-claim path");
+    const pushKeys = [...pushKeySet[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+    assert.deepStrictEqual(pushKeys, [
+      "slackNotify",
+      "ntfyNotify",
     ]);
     assert.match(source, /data-settings-focus-key/);
   });

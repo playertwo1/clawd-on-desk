@@ -423,7 +423,7 @@
     });
   }
 
-  // Body of the LAN approval card inside the Permissions tab's LAN approval
+  // Body of the LAN preview card inside the Permissions tab's LAN preview
   // sub-page (the card frame — header, status sentence, collapse — is built by
   // settings-tab-telegram-approval.js next to the other channels).
   function renderChannelBody(container) {
@@ -535,7 +535,7 @@
     helpers = core.helpers;
     state = core.state;
     // No standalone tab registration: mobile renders as a channel card body
-    // inside the Permissions tab's LAN approval sub-page.
+    // inside the Permissions tab's LAN preview sub-page.
   }
 
   root.ClawdSettingsTabMobile = { init, renderChannelBody, buildChannelHeaderRow };
