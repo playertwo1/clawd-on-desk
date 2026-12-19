@@ -1693,7 +1693,7 @@ describe("settings tab split", () => {
     assert.strictEqual(permissions.runtime.permissionsSubtab, "local");
   });
 
-  it("wires the deep-link receiver for sessions and recap only", () => {
+  it("wires the deep-link receiver for all registered sidebar tabs with persist: false", () => {
     const source = fs.readFileSync(RENDERER, "utf8");
     const initStart = source.indexOf("globalThis.ClawdSettingsTabGeneral.init(core);");
     const wiringStart = source.indexOf("core.ops.restoreNavigationState();");
@@ -1702,6 +1702,21 @@ describe("settings tab split", () => {
     function run(consumeTab) {
       const selected = [];
       let requestedCallback = null;
+      const registeredTabs = {
+        general: {},
+        pet: {},
+        notifications: {},
+        sessions: {},
+        permissions: {},
+        agents: {},
+        "remote-ssh": {},
+        "discord-presence": {},
+        theme: {},
+        animOverrides: {},
+        shortcuts: {},
+        recap: {},
+        about: {},
+      };
       const core = {
         state: { activeTab: "general" },
         helpers: {
@@ -1722,7 +1737,7 @@ describe("settings tab split", () => {
             selected.push([tab, options]);
           },
         },
-        tabs: {},
+        tabs: registeredTabs,
       };
       const windowObject = {
         addEventListener() {},
@@ -1747,12 +1762,12 @@ describe("settings tab split", () => {
       const document = {
         title: "",
         getElementById: () => null,
-    createElement: (tagName) => new FakeElement(tagName),
-    createTextNode: (value) => {
-      const node = new FakeElement("#text");
-      node.textContent = String(value || "");
-      return node;
-    },
+        createElement: (tagName) => new FakeElement(tagName),
+        createTextNode: (value) => {
+          const node = new FakeElement("#text");
+          node.textContent = String(value || "");
+          return node;
+        },
       };
       vm.runInNewContext(slice, {
         ClawdSettingsCore: core,
@@ -1769,17 +1784,24 @@ describe("settings tab split", () => {
     sessions.requestedCallback("sessions");
     sessions.requestedCallback("recap");
     sessions.requestedCallback("agents");
+    sessions.requestedCallback("shortcuts");
+    sessions.requestedCallback("unknown-tab");
     assert.deepEqual(sessions.selected, [
       ["sessions", { persist: false }],
       ["sessions", { persist: false }],
       ["recap", { persist: false }],
+      ["agents", { persist: false }],
+      ["shortcuts", { persist: false }],
     ]);
 
     const recap = run("recap");
     assert.deepEqual(recap.selected, [["recap", { persist: false }]]);
 
     const agents = run("agents");
-    assert.deepEqual(agents.selected, []);
+    assert.deepEqual(agents.selected, [["agents", { persist: false }]]);
+
+    const unknown = run("nonexistent");
+    assert.deepEqual(unknown.selected, []);
   });
 
   it("saves the sound toggle optimistically and rolls back noop / failure / rejection", async () => {
