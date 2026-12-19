@@ -65,13 +65,30 @@ class FakeElement {
     if (!this.listeners.has(name)) this.listeners.set(name, []);
     this.listeners.get(name).push(listener);
   }
-  async dispatch(name) {
-    const event = { stopPropagation() {}, preventDefault() {}, key: "" };
+  async dispatch(name, eventOverrides = {}) {
+    const event = {
+      stopPropagation() {},
+      preventDefault() {},
+      key: "",
+      target: this,
+      ...eventOverrides,
+    };
     for (const listener of this.listeners.get(name) || []) await listener(event);
+    return event;
   }
   querySelector(selector) {
-    if (!selector.startsWith(".")) return null;
-    return byClass(this, selector.slice(1))[0] || null;
+    return this.querySelectorAll(selector)[0] || null;
+  }
+  querySelectorAll(selector) {
+    const match = /^(\.[A-Za-z0-9_-]+)?(?:\[([A-Za-z0-9_-]+)\])?$/.exec(selector);
+    if (!match) return [];
+    const className = match[1] ? match[1].slice(1) : null;
+    const attrName = match[2] || null;
+    return descendants(this).filter((el) => {
+      if (className && (!el.classList || !el.classList.contains(className))) return false;
+      if (attrName && (!el.hasAttribute || !el.hasAttribute(attrName))) return false;
+      return true;
+    });
   }
   contains(target) { return target === this || descendants(this).includes(target); }
   closest(selector) {
@@ -104,7 +121,13 @@ function createDocument(ids) {
     createTextNode: (text) => ({ textContent: String(text), children: [] }),
     createDocumentFragment: () => new FakeElement("fragment"),
     getElementById: (id) => elements.get(id) || null,
-    querySelectorAll: () => [],
+    querySelectorAll: (selector) => {
+      const results = [];
+      for (const el of elements.values()) {
+        results.push(...el.querySelectorAll(selector));
+      }
+      return results;
+    },
     contains: () => true,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -172,6 +195,17 @@ function translations() {
     dashboardKimiQuotaRefreshShort: "Refresh",
     dashboardModel: "Model",
     dashboardContextUsage: "Context usage",
+    dashboardRenameSession: "Rename session",
+    dashboardInitErrorTitle: "Could not load sessions",
+    dashboardInitErrorHint: "Something went wrong while connecting to Clawd. Try again.",
+    dashboardInitRetry: "Retry",
+    dashboardLastEventPrefix: "Last event",
+    dashboardQuotaResetIn: "resets in {time}",
+    dashboardQuotaResetHoursMinutes: "{h}h {m}m",
+    dashboardQuotaResetMinutes: "{m}m",
+    sessionWorking: "Working",
+    sessionHudOtherActive: "+{n} more active",
+    openDashboard: "Open Dashboard",
   };
 }
 
@@ -203,10 +237,12 @@ async function loadDashboard(
     "count",
     "content",
     "quotaSummary",
+    "statusAnnouncer",
   ]);
   const openCalls = [];
   const automationCalls = [];
   const kimiRefreshCalls = [];
+  const aliasCalls = [];
   let renderInterval = null;
   let snapshotListener = null;
   const api = {
@@ -225,6 +261,10 @@ async function loadDashboard(
     focusSession: () => {},
     ackCompletion: async () => ({ status: "noop" }),
     hideSession: async () => ({ status: "ok" }),
+    setSessionAlias: async (payload) => {
+      aliasCalls.push(payload);
+      return { status: "ok" };
+    },
     setSessionAutomationOverride: async (payload) => {
       automationCalls.push(["set", payload]);
       return typeof automationResult === "function"
@@ -263,9 +303,11 @@ async function loadDashboard(
   return {
     root: document.elements.get("content"),
     quotaSummary: document.elements.get("quotaSummary"),
+    statusAnnouncer: document.elements.get("statusAnnouncer"),
     openCalls,
     automationCalls,
     kimiRefreshCalls,
+    aliasCalls,
     tickRender: () => { if (renderInterval) renderInterval(); },
     pushSnapshot: (nextSnapshot) => {
       if (snapshotListener) snapshotListener(nextSnapshot);
@@ -277,6 +319,8 @@ async function loadDashboard(
 async function loadHud(sessions, openResult = { status: "ok" }) {
   const document = createDocument(["hud"]);
   const openCalls = [];
+  const focusCalls = [];
+  let openDashboardCalls = 0;
   let snapshotListener = null;
   let feedbackTimeout = null;
   const api = {
@@ -287,9 +331,9 @@ async function loadHud(sessions, openResult = { status: "ok" }) {
       openCalls.push(args);
       return typeof openResult === "function" ? openResult(...args) : openResult;
     },
-    focusSession: () => {},
+    focusSession: (id) => { focusCalls.push(id); },
     ackCompletion: async () => ({ status: "noop" }),
-    openDashboard: () => {},
+    openDashboard: () => { openDashboardCalls += 1; },
     setPinned: () => {},
   };
   const context = vm.createContext({
@@ -306,6 +350,8 @@ async function loadHud(sessions, openResult = { status: "ok" }) {
   return {
     root: document.elements.get("hud"),
     openCalls,
+    focusCalls,
+    getOpenDashboardCalls: () => openDashboardCalls,
     pushSnapshot: (nextSessions = sessions) => snapshotListener({
       sessions: nextSessions,
       orderedIds: nextSessions.map((entry) => entry.id),
@@ -619,10 +665,13 @@ test("Dashboard preserves a closed picker focus across ticks without reviving re
   for (let i = 0; i < 2; i++) {
     harness.tickRender();
     const next = byClass(harness.root, "language-picker-trigger")[0];
-    assert.notStrictEqual(next, trigger);
+    assert.strictEqual(next, trigger, "1-second timer tick updates labels in place without rebuilding DOM");
     assert.strictEqual(harness.document.activeElement, next);
-    trigger = next;
   }
+  harness.pushSnapshot({ sessions: [configured], groups: [{ host: "", ids: [configured.id] }] });
+  const rebuilt = byClass(harness.root, "language-picker-trigger")[0];
+  assert.notStrictEqual(rebuilt, trigger);
+  assert.strictEqual(harness.document.activeElement, rebuilt);
   harness.pushSnapshot({ sessions: [], groups: [] });
   assert.strictEqual(byClass(harness.root, "session-automation-picker").length, 0);
   assert.strictEqual(harness.document.activeElement, harness.document.body, "a removed session cannot regain focus");
@@ -692,12 +741,16 @@ test("Dashboard renders and revokes an orphan grant by exact grantId", async () 
 });
 
 test("Dashboard keeps session automation failure feedback visible after rerender", async () => {
-  const { root, tickRender } = await loadDashboard([
-    session("configurable", {
-      canConfigureSessionAutomation: true,
-      sessionAutomationMode: "inherit",
-    }),
-  ], { status: "ok" }, {}, { status: "full" });
+  const configured = session("configurable", {
+    canConfigureSessionAutomation: true,
+    sessionAutomationMode: "inherit",
+  });
+  const { root, tickRender, pushSnapshot } = await loadDashboard(
+    [configured],
+    { status: "ok" },
+    {},
+    { status: "full" }
+  );
   const picker = byClass(root, "session-automation-picker")[0];
   const autoToolsOption = byClass(picker, "language-picker-option")
     .find((option) => option.textContent === "Auto-allow tools");
@@ -705,6 +758,9 @@ test("Dashboard keeps session automation failure feedback visible after rerender
   await flush();
 
   tickRender();
+  assert.strictEqual(byClass(root, "session-automation-picker")[0], picker);
+
+  pushSnapshot({ sessions: [configured], groups: [{ host: "", ids: [configured.id] }] });
   const refreshedPicker = byClass(root, "session-automation-picker")[0];
   assert.notStrictEqual(refreshedPicker, picker);
   assert.strictEqual(byClass(refreshedPicker, "language-picker-value")[0].textContent, "Follow global");
@@ -845,5 +901,268 @@ test("model row is its own line, not a chip inside the clipped meta row", async 
 test("model copy exists in all supported languages", () => {
   for (const lang of SUPPORTED_LANGS) {
     assert.ok(i18n[lang].dashboardModel, `${lang}.dashboardModel is required`);
+  }
+});
+
+test("Dashboard 1-second timer updates elapsed and quota countdowns in place without wiping button focus", async () => {
+  const now = Date.now();
+  const harness = await loadDashboard(
+    [session("live", {
+      canFocus: true,
+      state: "working",
+      badge: "running",
+      stateEnteredAt: now - 10_000,
+      updatedAt: now - 20_000,
+      lastEvent: { rawEvent: "PreToolUse", at: now - 15_000 },
+    })],
+    { status: "ok" },
+    {
+      showStateElapsed: true,
+      accountQuota: [{
+        host: null,
+        claudeQuota: {
+          lastSeenAt: now,
+          group: {
+            claudeFiveHour: { usedPercent: 42, resetAt: now + 3_600_000 },
+          },
+        },
+      }],
+    }
+  );
+
+  const jumpButton = descendants(harness.root).find((el) => el.tagName === "BUTTON" && el.textContent === "Jump");
+  assert.ok(jumpButton);
+  jumpButton.focus();
+  assert.strictEqual(harness.document.activeElement, jumpButton);
+
+  const elapsedNodes = harness.document.querySelectorAll(".elapsed[data-updated-at]");
+  assert.strictEqual(elapsedNodes.length, 2, "both meta and event-row elapsed spans are stamped");
+  elapsedNodes[0].setAttribute("data-updated-at", String(now - 90_000));
+  elapsedNodes[1].setAttribute("data-updated-at", String(now - 45_000));
+
+  const stateEl = harness.document.querySelectorAll(".state-elapsed[data-state-entered-at]")[0];
+  assert.ok(stateEl);
+  stateEl.setAttribute("data-state-entered-at", String(now - 65_000));
+
+  const quotaPercentEl = harness.document.querySelectorAll(".quota-percent[data-quota-percent-text]")[0];
+  assert.ok(quotaPercentEl);
+  quotaPercentEl.setAttribute("data-quota-reset-at", String(now + 120_000));
+
+  harness.tickRender();
+
+  assert.strictEqual(
+    descendants(harness.root).find((el) => el.tagName === "BUTTON" && el.textContent === "Jump"),
+    jumpButton,
+    "button DOM node must not be replaced on 1-second tick"
+  );
+  assert.strictEqual(harness.document.activeElement, jumpButton, "focus must remain on active button");
+  assert.strictEqual(elapsedNodes[0].textContent, "1m");
+  assert.strictEqual(elapsedNodes[1].textContent, "45s");
+  assert.strictEqual(stateEl.textContent, "Working 1m5s");
+  assert.match(quotaPercentEl.textContent, /42% · resets in 2m/);
+});
+
+test("Dashboard announces transient folder and Kimi quota feedback via polite status announcer", async () => {
+  const harness = await loadDashboard(
+    [session("local")],
+    { status: "error", message: "permission denied" },
+    {},
+    { status: "applied" },
+    {
+      status: {
+        status: "ok",
+        configured: true,
+        decryptable: true,
+        collectionEnabled: true,
+        agentEnabled: true,
+      },
+    }
+  );
+
+  await byClass(harness.root, "open-folder-button")[0].dispatch("click");
+  assert.strictEqual(harness.statusAnnouncer.textContent, "Could not open folder: permission denied");
+
+  await byClass(harness.quotaSummary, "quota-refresh-button")[0].dispatch("click");
+  await flush();
+  assert.strictEqual(harness.statusAnnouncer.textContent, "Kimi quota updated.");
+});
+
+test("Dashboard keyboard rename trigger starts inline edit and restores focus on Enter and Escape", async () => {
+  const harness = await loadDashboard([session("alpha", { displayTitle: "Alpha" })]);
+  const renameBtn = byClass(harness.root, "rename-session-button")[0];
+  assert.ok(renameBtn, "rename trigger button should be rendered");
+  assert.strictEqual(renameBtn.getAttribute("aria-label"), "Rename session: Alpha");
+
+  await renameBtn.dispatch("click");
+  const input = byClass(harness.root, "session-title-input")[0];
+  assert.ok(input, "clicking rename button opens inline input");
+  assert.strictEqual(harness.document.activeElement, input);
+
+  // Cancel with Escape returns focus to the card's rename button
+  await input.dispatch("keydown", { key: "Escape" });
+  const renameAfterEscape = byClass(harness.root, "rename-session-button")[0];
+  assert.ok(renameAfterEscape);
+  assert.strictEqual(harness.document.activeElement, renameAfterEscape);
+  assert.strictEqual(harness.aliasCalls.length, 0);
+
+  // Edit and commit with Enter saves alias and returns focus to rename button
+  await renameAfterEscape.dispatch("click");
+  const input2 = byClass(harness.root, "session-title-input")[0];
+  input2.value = "Beta";
+  await input2.dispatch("input");
+  await input2.dispatch("keydown", { key: "Enter" });
+  await flush();
+
+  assert.strictEqual(harness.aliasCalls.length, 1);
+  assert.strictEqual(harness.aliasCalls[0].alias, "Beta");
+  const renameAfterCommit = byClass(harness.root, "rename-session-button")[0];
+  assert.strictEqual(harness.document.activeElement, renameAfterCommit);
+});
+
+test("Session HUD rows and folded rows are keyboard-operable and ignore nested open-folder keys", async () => {
+  const rows = [
+    session("s1", { canFocus: true, displayTitle: "First" }),
+    session("s2", { canFocus: false, displayTitle: "Second" }),
+    session("s3", { canFocus: true, displayTitle: "Third" }),
+    session("s4", { canFocus: true, displayTitle: "Fourth" }),
+    session("s5", { canFocus: true, displayTitle: "Fifth" }),
+    session("s6", { canFocus: true, displayTitle: "Sixth" }),
+  ];
+  const hud = await loadHud(rows);
+
+  const sessionRows = byClass(hud.root, "row").filter((el) => !el.classList.contains("row-folded"));
+  assert.strictEqual(sessionRows.length, 5);
+  assert.strictEqual(sessionRows[0].getAttribute("role"), "button");
+  assert.strictEqual(sessionRows[0].getAttribute("tabindex"), "0");
+  assert.ok(sessionRows[0].getAttribute("aria-label").includes("First"));
+
+  // Pressing Enter on focusable row focuses session
+  await sessionRows[0].dispatch("keydown", { key: "Enter" });
+  assert.deepStrictEqual(hud.focusCalls, ["s1"]);
+
+  // Pressing Space on nested open-folder button does not trigger row activation
+  const unfocusableRow = byClass(hud.root, "row-unfocusable")[0];
+  const openFolderBtn = byClass(unfocusableRow, "open-folder-button")[0];
+  assert.ok(openFolderBtn);
+  await unfocusableRow.dispatch("keydown", { key: " ", target: openFolderBtn });
+  assert.strictEqual(byClass(hud.root, "session-inline-feedback").length, 0);
+
+  // Pressing Space on the row itself activates it (showing feedback for unfocusable row)
+  await unfocusableRow.dispatch("keydown", { key: " " });
+  assert.strictEqual(byClass(hud.root, "session-inline-feedback").length, 1);
+
+  // Folded row exposes button semantics and opens Dashboard on Enter/Space
+  const foldedRow = byClass(hud.root, "row-folded")[0];
+  assert.ok(foldedRow);
+  assert.strictEqual(foldedRow.getAttribute("role"), "button");
+  assert.strictEqual(foldedRow.getAttribute("tabindex"), "0");
+  assert.ok(foldedRow.getAttribute("aria-label").includes("Open Dashboard"));
+  await foldedRow.dispatch("keydown", { key: "Enter" });
+  await foldedRow.dispatch("keydown", { key: " " });
+  assert.strictEqual(hud.getOpenDashboardCalls(), 2);
+});
+
+test("Dashboard and Session HUD render sanitized role=alert error card with working Retry on init failure", async () => {
+  // Dashboard init failure -> retry succeeds
+  let dashAttempt = 0;
+  const dashErrors = [];
+  const dashDoc = createDocument(["title", "count", "content", "quotaSummary", "statusAnnouncer"]);
+  const dashApi = {
+    onLangChange: () => {},
+    onSessionSnapshot: () => {},
+    getI18n: async () => ({ lang: "en", translations: translations() }),
+    getSnapshot: async () => {
+      dashAttempt += 1;
+      if (dashAttempt === 1) throw new Error("SENSITIVE_INTERNAL_IPC_SECRET");
+      return { sessions: [session("recovered")], groups: [{ host: "", ids: ["recovered"] }] };
+    },
+    getKimiQuotaStatus: async () => null,
+    focusSession: () => {},
+    hideSession: async () => ({ status: "ok" }),
+  };
+  const dashCtx = vm.createContext({
+    window: { dashboardAPI: dashApi },
+    document: dashDoc,
+    console: { ...console, error: (...args) => dashErrors.push(args) },
+    Intl, Date,
+    setInterval: () => 1,
+    setTimeout, clearTimeout,
+    requestAnimationFrame: (cb) => cb(),
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "session-focus-unavailable.js"), "utf8"), dashCtx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "language-picker.js"), "utf8"), dashCtx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8"), dashCtx);
+  await flush();
+
+  const dashContent = dashDoc.elements.get("content");
+  const dashAlert = byClass(dashContent, "init-error")[0];
+  assert.ok(dashAlert);
+  assert.strictEqual(dashAlert.getAttribute("role"), "alert");
+  const dashText = descendants(dashContent).map((el) => el.textContent).join(" ");
+  assert.ok(!dashText.includes("SENSITIVE_INTERNAL_IPC_SECRET"), "raw err.message must not appear in DOM");
+  assert.ok(dashText.includes("Could not load sessions"));
+  assert.strictEqual(dashErrors.length, 1);
+
+  const dashRetry = byClass(dashContent, "init-error-retry")[0];
+  assert.ok(dashRetry);
+  await dashRetry.dispatch("click");
+  await flush();
+  assert.strictEqual(byClass(dashContent, "card").length, 1, "Retry should recover and render sessions");
+
+  // Session HUD init failure -> retry succeeds
+  let hudAttempt = 0;
+  let hudSnapshotCb = null;
+  const hudErrors = [];
+  const hudDoc = createDocument(["hud"]);
+  const hudApi = {
+    onLangChange: () => {},
+    onSessionSnapshot: (cb) => { hudSnapshotCb = cb; },
+    getI18n: async () => {
+      hudAttempt += 1;
+      if (hudAttempt === 1) throw new Error("SENSITIVE_HUD_ERR");
+      return { lang: "en", translations: translations() };
+    },
+    focusSession: () => {},
+    openDashboard: () => {},
+    setPinned: () => {},
+  };
+  const hudCtx = vm.createContext({
+    window: { sessionHudAPI: hudApi },
+    document: hudDoc,
+    console: { ...console, error: (...args) => hudErrors.push(args) },
+    Date,
+    setInterval: () => 1,
+    setTimeout, clearTimeout,
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "session-focus-unavailable.js"), "utf8"), hudCtx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "session-hud-tagged-fallback.js"), "utf8"), hudCtx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "session-hud-renderer.js"), "utf8"), hudCtx);
+  await flush();
+
+  const hudRoot = hudDoc.elements.get("hud");
+  const hudAlert = byClass(hudRoot, "hud-error")[0];
+  assert.ok(hudAlert);
+  assert.strictEqual(hudAlert.getAttribute("role"), "alert");
+  const hudText = descendants(hudRoot).map((el) => el.textContent).join(" ");
+  assert.ok(!hudText.includes("SENSITIVE_HUD_ERR"), "raw err.message must not appear in HUD DOM");
+  assert.strictEqual(hudErrors.length, 1);
+
+  const hudRetry = byClass(hudRoot, "hud-error-retry")[0];
+  assert.ok(hudRetry);
+  await hudRetry.dispatch("click");
+  await flush();
+  hudSnapshotCb({ sessions: [session("hud-recovered")], orderedIds: ["hud-recovered"] });
+  assert.strictEqual(byClass(hudRoot, "row").length, 1, "HUD Retry should recover and render rows");
+});
+
+test("rename and init-error copy exists in all supported languages", () => {
+  const keys = [
+    "dashboardRenameSession",
+    "dashboardInitErrorTitle",
+    "dashboardInitErrorHint",
+    "dashboardInitRetry",
+  ];
+  for (const lang of SUPPORTED_LANGS) {
+    for (const key of keys) assert.ok(i18n[lang][key], `${lang}.${key} is required`);
   }
 });

@@ -38,6 +38,21 @@ const quotaSummaryEl = document.getElementById("quotaSummary");
 // Fixed node in the header. Keeping the mode banner outside the card tree
 // means entering the mode never reflows or rebuilds the user's content.
 const quickBannerEl = document.getElementById("quickBanner");
+const statusAnnouncerEl = document.getElementById("statusAnnouncer");
+
+const RENAME_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
+
+let ipcListenersBound = false;
+let elapsedTimerId = null;
+let quickModeInitialized = false;
+
+function announceStatus(message) {
+  if (!statusAnnouncerEl) return;
+  const text = String(message || "").trim();
+  statusAnnouncerEl.textContent = "";
+  if (!text) return;
+  statusAnnouncerEl.textContent = text;
+}
 
 // ── Dashboard keyboard mode ─────────────────────────────────────────────────
 // A temporary state of this same page: same DOM, same drafts, same scroll.
@@ -687,6 +702,7 @@ function applyKimiQuotaRefreshFeedback() {
 function setKimiQuotaRefreshFeedback(message, isError = false) {
   kimiQuotaRefreshFeedbackState = { text: message || "", isError: !!isError };
   applyKimiQuotaRefreshFeedback();
+  if (message) announceStatus(message);
 }
 
 function syncKimiQuotaRefreshControl() {
@@ -841,9 +857,8 @@ function quotaResetStyle(bucket, fallbackStyle) {
   return minutes >= 24 * 60 ? "date" : "countdown";
 }
 
-// renderQuotaSummary can run once a second (see the setInterval(render, 1000)
-// tick below) - cache the formatter per lang instead of constructing a new
-// Intl.DateTimeFormat on every call.
+// Cache the Intl.DateTimeFormat per lang instead of constructing a new one
+// on every quota summary render or in-place updateElapsedLabels tick.
 let resetDateFormatterLang = null;
 let resetDateFormatter = null;
 
@@ -923,7 +938,15 @@ function buildQuotaHalfBar(labelText, bucket, resetStyle, providerKey, ringSlot,
     ? formatAsOf(bucketSeenAt)
     : "";
   const details = [percentText, resetText, asOf].filter(Boolean).join(" · ");
-  labelRow.appendChild(createText("span", "quota-percent", details));
+  const percentEl = createText("span", "quota-percent", details);
+  if (typeof percentEl.setAttribute === "function") {
+    percentEl.setAttribute("data-quota-percent-text", percentText);
+    percentEl.setAttribute("data-quota-provider-key", providerKey);
+    percentEl.setAttribute("data-quota-reset-style", resetStyle);
+    if (Number.isFinite(bucket.resetAt)) percentEl.setAttribute("data-quota-reset-at", String(bucket.resetAt));
+    if (Number.isFinite(bucketSeenAt)) percentEl.setAttribute("data-quota-last-seen-at", String(bucketSeenAt));
+  }
+  labelRow.appendChild(percentEl);
   half.appendChild(labelRow);
 
   const track = document.createElement("div");
@@ -1235,18 +1258,35 @@ function beginTitleEdit(session) {
   render({ force: true });
 }
 
-function cancelTitleEdit() {
-  if (!activeEdit) return;
-  activeEdit = null;
-  render({ force: true });
+function focusRenameButton(sessionId) {
+  if (!sessionId || !contentEl) return;
+  const buttons = typeof contentEl.querySelectorAll === "function"
+    ? contentEl.querySelectorAll(".rename-session-button")
+    : (typeof document.querySelectorAll === "function" ? document.querySelectorAll(".rename-session-button") : []);
+  const target = Array.from(buttons || []).find(
+    (btn) => btn.getAttribute && btn.getAttribute("data-rename-session-id") === sessionId
+  );
+  if (target && typeof target.focus === "function") {
+    target.focus({ preventScroll: true });
+  }
 }
 
-async function commitTitleEdit() {
+function cancelTitleEdit(options = {}) {
+  if (!activeEdit) return;
+  const sessionId = activeEdit.sessionId;
+  activeEdit = null;
+  render({ force: true });
+  if (options.restoreFocus) focusRenameButton(sessionId);
+}
+
+async function commitTitleEdit(options = {}) {
   if (!activeEdit || activeEdit.committing) return;
   const edit = activeEdit;
+  const sessionId = edit.sessionId;
   if (edit.draft === edit.initialDraft) {
     activeEdit = null;
     render({ force: true });
+    if (options.restoreFocus) focusRenameButton(sessionId);
     return;
   }
   edit.committing = true;
@@ -1269,6 +1309,7 @@ async function commitTitleEdit() {
     }
     if (activeEdit === edit) activeEdit = null;
     render({ force: true });
+    if (options.restoreFocus) focusRenameButton(sessionId);
   } catch (err) {
     if (activeEdit === edit) {
       edit.committing = false;
@@ -1285,6 +1326,7 @@ function createTitle(session) {
     input.className = "session-title-input";
     input.type = "text";
     input.value = activeEdit.draft;
+    input.setAttribute("aria-label", t("dashboardRenameSession"));
     input.addEventListener("input", () => {
       if (activeEdit && activeEdit.sessionId === session.id) {
         activeEdit.draft = input.value;
@@ -1293,14 +1335,14 @@ function createTitle(session) {
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
-        commitTitleEdit();
+        commitTitleEdit({ restoreFocus: true });
       } else if (event.key === "Escape") {
         event.preventDefault();
-        cancelTitleEdit();
+        cancelTitleEdit({ restoreFocus: true });
       }
     });
     input.addEventListener("blur", () => {
-      commitTitleEdit();
+      commitTitleEdit({ restoreFocus: false });
     });
     requestAnimationFrame(() => {
       if (activeEdit && activeEdit.sessionId === session.id && document.contains(input)) {
@@ -1311,13 +1353,32 @@ function createTitle(session) {
     return input;
   }
 
+  const row = document.createElement("div");
+  row.className = "session-title-row";
   const title = createText("div", "session-title", text);
   title.title = text;
   title.addEventListener("dblclick", (event) => {
     event.stopPropagation();
     beginTitleEdit(session);
   });
-  return title;
+  row.appendChild(title);
+
+  if (session && session.id) {
+    const renameButton = document.createElement("button");
+    renameButton.type = "button";
+    renameButton.className = "rename-session-button";
+    renameButton.setAttribute("data-rename-session-id", session.id);
+    renameButton.title = t("dashboardRenameSession");
+    renameButton.setAttribute("aria-label", `${t("dashboardRenameSession")}: ${text}`);
+    renameButton.innerHTML = RENAME_SVG;
+    renameButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      beginTitleEdit(session);
+    });
+    row.appendChild(renameButton);
+  }
+
+  return row;
 }
 
 function appendMeta(main, session, now) {
@@ -1354,9 +1415,20 @@ function appendMeta(main, session, now) {
   const stateElapsedText = dashboardStateElapsedText(session, now);
   if (stateElapsedText) {
     meta.appendChild(document.createTextNode(" · "));
-    meta.appendChild(createText("span", "state-elapsed", stateElapsedText));
+    const stateElapsedEl = createText("span", "state-elapsed", stateElapsedText);
+    const effective = session.pendingAttention ? "notification" : (session.effectiveState || session.state);
+    const key = STATE_ELAPSED_LABEL_KEYS[effective];
+    if (key && Number.isFinite(session.stateEnteredAt)) {
+      stateElapsedEl.setAttribute("data-state-label", t(key));
+      stateElapsedEl.setAttribute("data-state-entered-at", String(session.stateEnteredAt));
+    }
+    meta.appendChild(stateElapsedEl);
   }
-  meta.appendChild(document.createTextNode(` · ${formatElapsed(now - session.updatedAt)}`));
+  meta.appendChild(document.createTextNode(" · "));
+  const updatedAt = Number(session.updatedAt);
+  const elapsedEl = createText("span", "elapsed", formatElapsed(now - session.updatedAt));
+  if (Number.isFinite(updatedAt)) elapsedEl.setAttribute("data-updated-at", String(updatedAt));
+  meta.appendChild(elapsedEl);
   if (session.headless) {
     meta.appendChild(document.createTextNode(` · ${t("dashboardHeadless")}`));
   }
@@ -1393,11 +1465,13 @@ function appendEvent(main, session, now) {
     : (session.lastEvent.rawEvent || "");
   if (!eventLabel) return;
   const eventAt = Number(session.lastEvent.at) || session.updatedAt;
-  main.appendChild(createText(
-    "div",
-    "event-row",
-    `${t("dashboardLastEventPrefix")}: ${eventLabel} · ${formatElapsed(now - eventAt)}`
-  ));
+  const eventRow = document.createElement("div");
+  eventRow.className = "event-row";
+  eventRow.appendChild(document.createTextNode(`${t("dashboardLastEventPrefix")}: ${eventLabel} · `));
+  const elapsedEl = createText("span", "elapsed", formatElapsed(now - eventAt));
+  if (Number.isFinite(Number(eventAt))) elapsedEl.setAttribute("data-updated-at", String(Number(eventAt)));
+  eventRow.appendChild(elapsedEl);
+  main.appendChild(eventRow);
 }
 
 // Own row, not a chip in `.meta`: that row is a single clipped line, so at the
@@ -1507,6 +1581,7 @@ function finishSessionFolderAction(sessionId, feedbackText = "") {
     feedbackText,
     feedbackUntil: Date.now() + SESSION_FOLDER_FEEDBACK_MS,
   });
+  announceStatus(feedbackText);
 }
 
 function createCard(session, now) {
@@ -1589,6 +1664,7 @@ function createCard(session, now) {
       folderState && folderState.feedbackUntil > now ? folderState.feedbackText : ""
     );
     feedback.setAttribute("aria-live", "polite");
+    feedback.setAttribute("data-folder-session-id", session.id);
     actions.appendChild(feedback);
 
     if (canOfferLocalFolder(session)) {
@@ -1650,6 +1726,7 @@ function createCard(session, now) {
         }
       } catch { feedbackText = t("dashboardOpenTerminalFailed"); }
       sessionTerminalActionState.set(session.id, { pending: false, feedback: feedbackText });
+      if (feedbackText) announceStatus(feedbackText);
       render();
     });
     actions.appendChild(openTerminal);
@@ -1781,6 +1858,7 @@ function appendSessionAutomation(container, session) {
             feedbackText,
           });
           feedback.textContent = feedbackText;
+          announceStatus(feedbackText);
         }
         return false;
       }
@@ -1908,10 +1986,12 @@ function createSessionAutomationOrphan(record) {
     if (result && ["applied", "equivalent"].includes(result.status)) {
       sessionAutomationActionState.delete(key);
     } else {
+      const feedbackText = t("sessionAutomationChangeFailed");
       sessionAutomationActionState.set(key, {
         pending: false,
-        feedbackText: t("sessionAutomationChangeFailed"),
+        feedbackText,
       });
+      announceStatus(feedbackText);
     }
     render();
   });
@@ -2053,6 +2133,7 @@ async function resumeHistoryRow(row) {
     return;
   }
   sessionHistoryActionState.set(key, { status: "error" });
+  announceStatus(t("dashboardHistoryResumeFailed"));
   render({ force: true });
 }
 
@@ -2094,7 +2175,13 @@ function createSessionHistoryCard(row, now) {
   const shortId = typeof row.sessionId === "string" ? row.sessionId.slice(0, 8) : "";
   const elapsed = formatElapsed(Math.max(0, now - row.lastEventAt));
   const parts = [folder, shortId].filter(Boolean);
-  meta.appendChild(document.createTextNode(parts.length ? `${parts.join(" · ")} · ${elapsed}` : elapsed));
+  if (parts.length) {
+    meta.appendChild(document.createTextNode(`${parts.join(" · ")} · `));
+  }
+  const elapsedEl = createText("span", "elapsed", elapsed);
+  const lastEventAt = Number(row.lastEventAt);
+  if (Number.isFinite(lastEventAt)) elapsedEl.setAttribute("data-updated-at", String(lastEventAt));
+  meta.appendChild(elapsedEl);
   main.appendChild(meta);
   card.appendChild(main);
 
@@ -2376,29 +2463,113 @@ function render(options = {}) {
   restoreSessionAutomationFocus(automationFocusKey);
 }
 
+function updateElapsedLabels() {
+  if (typeof document.querySelectorAll !== "function") return;
+  const now = Date.now();
+  for (const elapsed of document.querySelectorAll(".elapsed[data-updated-at]")) {
+    const updatedAt = Number(elapsed.getAttribute("data-updated-at"));
+    if (!Number.isFinite(updatedAt)) continue;
+    elapsed.textContent = formatElapsed(Math.max(0, now - updatedAt));
+  }
+  for (const stateEl of document.querySelectorAll(".state-elapsed[data-state-entered-at]")) {
+    const enteredAt = Number(stateEl.getAttribute("data-state-entered-at"));
+    const label = stateEl.getAttribute("data-state-label") || "";
+    if (!Number.isFinite(enteredAt) || !label) continue;
+    stateEl.textContent = `${label} ${formatStateDuration(now - enteredAt)}`;
+  }
+  for (const percentEl of document.querySelectorAll(".quota-percent[data-quota-percent-text]")) {
+    const percentText = percentEl.getAttribute("data-quota-percent-text") || "";
+    const providerKey = percentEl.getAttribute("data-quota-provider-key") || "";
+    const resetStyle = percentEl.getAttribute("data-quota-reset-style") || "countdown";
+    const resetAtRaw = percentEl.getAttribute("data-quota-reset-at");
+    const lastSeenAtRaw = percentEl.getAttribute("data-quota-last-seen-at");
+    const resetAt = resetAtRaw !== null ? Number(resetAtRaw) : NaN;
+    const lastSeenAt = lastSeenAtRaw !== null ? Number(lastSeenAtRaw) : NaN;
+    let resetText = "";
+    if (Number.isFinite(resetAt)) {
+      resetText = resetStyle === "date"
+        ? t("dashboardQuotaResetOn").replace("{date}", formatResetDate(resetAt))
+        : t("dashboardQuotaResetIn").replace("{time}", formatResetIn(resetAt));
+    }
+    const asOf = Number.isFinite(lastSeenAt)
+      && now - lastSeenAt > quotaStaleAfterMs(providerKey)
+      ? formatAsOf(lastSeenAt)
+      : "";
+    percentEl.textContent = [percentText, resetText, asOf].filter(Boolean).join(" · ");
+  }
+  for (const [sessionId, state] of sessionFolderActionState) {
+    if (!state.pending && (!state.feedbackText || state.feedbackUntil <= now)) {
+      sessionFolderActionState.delete(sessionId);
+      for (const feedbackEl of document.querySelectorAll(".session-action-feedback[data-folder-session-id]")) {
+        if (feedbackEl.getAttribute("data-folder-session-id") === sessionId) {
+          feedbackEl.textContent = "";
+        }
+      }
+    }
+  }
+}
+
+function renderInitError() {
+  if (!contentEl) return;
+  const titleRaw = t("dashboardInitErrorTitle");
+  const hintRaw = t("dashboardInitErrorHint");
+  const retryRaw = t("dashboardInitRetry");
+  const titleText = titleRaw === "dashboardInitErrorTitle" ? "Could not load sessions" : titleRaw;
+  const hintText = hintRaw === "dashboardInitErrorHint"
+    ? "Something went wrong while connecting to Clawd. Try again."
+    : hintRaw;
+  const retryText = retryRaw === "dashboardInitRetry" ? "Retry" : retryRaw;
+
+  const card = document.createElement("div");
+  card.className = "init-error";
+  card.setAttribute("role", "alert");
+  card.appendChild(createText("div", "init-error-title", titleText));
+  card.appendChild(createText("div", "init-error-hint", hintText));
+
+  const retryButton = document.createElement("button");
+  retryButton.type = "button";
+  retryButton.className = "init-error-retry";
+  retryButton.textContent = retryText;
+  retryButton.addEventListener("click", () => {
+    retryButton.disabled = true;
+    init().catch(handleInitError);
+  });
+  card.appendChild(retryButton);
+
+  contentEl.replaceChildren(card);
+}
+
+function handleInitError(err) {
+  console.error("Dashboard init failed:", err);
+  renderInitError();
+}
+
 async function init() {
-  window.dashboardAPI.onLangChange((payload) => {
-    i18nPayload = payload || i18nPayload;
-    render();
-    syncKimiQuotaRefreshControl();
-  });
-  window.dashboardAPI.onSessionSnapshot((nextSnapshot) => {
-    const hadKimiQuota = snapshotHasKimiQuota(snapshot);
-    const previousSessionKey = liveSessionKey(snapshot);
-    snapshot = nextSnapshot || snapshot;
-    if (hadKimiQuota !== snapshotHasKimiQuota(snapshot)) {
-      void reloadKimiQuotaStatus();
-    }
-    if (previousSessionKey !== liveSessionKey(snapshot)) {
-      void reloadSessionHistory({ rerender: false });
-    }
-    if (activeEdit && !snapshotHasSession(snapshot, activeEdit.sessionId)) {
-      activeEdit = null;
-      render({ force: true });
-      return;
-    }
-    render();
-  });
+  if (!ipcListenersBound) {
+    ipcListenersBound = true;
+    window.dashboardAPI.onLangChange((payload) => {
+      i18nPayload = payload || i18nPayload;
+      render();
+      syncKimiQuotaRefreshControl();
+    });
+    window.dashboardAPI.onSessionSnapshot((nextSnapshot) => {
+      const hadKimiQuota = snapshotHasKimiQuota(snapshot);
+      const previousSessionKey = liveSessionKey(snapshot);
+      snapshot = nextSnapshot || snapshot;
+      if (hadKimiQuota !== snapshotHasKimiQuota(snapshot)) {
+        void reloadKimiQuotaStatus();
+      }
+      if (previousSessionKey !== liveSessionKey(snapshot)) {
+        void reloadSessionHistory({ rerender: false });
+      }
+      if (activeEdit && !snapshotHasSession(snapshot, activeEdit.sessionId)) {
+        activeEdit = null;
+        render({ force: true });
+        return;
+      }
+      render();
+    });
+  }
 
   const [nextI18n, nextSnapshot, nextKimiQuotaStatus] = await Promise.all([
     window.dashboardAPI.getI18n(),
@@ -2413,9 +2584,14 @@ async function init() {
   render();
   void reloadSessionHistory();
 
-  setInterval(render, 1000);
+  if (elapsedTimerId === null) {
+    elapsedTimerId = setInterval(updateElapsedLabels, 1000);
+  }
 
-  initQuickMode();
+  if (!quickModeInitialized) {
+    quickModeInitialized = true;
+    initQuickMode();
+  }
 }
 
 function initQuickMode() {
@@ -2503,6 +2679,4 @@ function initQuickMode() {
   }
 }
 
-init().catch((err) => {
-  contentEl.textContent = err && err.message ? err.message : String(err);
-});
+init().catch(handleInitError);
