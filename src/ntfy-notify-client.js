@@ -135,10 +135,13 @@ function createNtfyNotifyClient({
     const config = readConfigSafe();
     const token = readTokenSafe();
     const state = settings.readiness(config);
-    const destinationKey = state.endpointUrl
-      ? crypto.createHash("sha256").update(JSON.stringify([state.endpointUrl, token])).digest("hex")
+    const safeState = settings.isValidServerUrl(config.serverUrl)
+      ? state
+      : { ready: false, reason: "invalid-server-url", message: "Server URL is invalid", config };
+    const destinationKey = safeState.ready && safeState.endpointUrl
+      ? crypto.createHash("sha256").update(JSON.stringify([safeState.endpointUrl, token])).digest("hex")
       : "";
-    return { config, token, state, destinationKey };
+    return { config, token, state: safeState, destinationKey };
   }
 
   function pruneRateWindow(currentNow) {
