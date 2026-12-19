@@ -15,6 +15,15 @@ const { recordSessionHistoryFromStateBody, resolveClaudeProfileFromEnv } = requi
 const { normalizeClaudeConfigDir } = require("./claude-config-dirs");
 const { normalizeModelId } = require("./claude-rate-limits");
 const { normalizeClaudePhaseId, extractClaudeBatchToolUseIds } = require("./claude-tool-batch");
+const {
+  normalizeToolUseId,
+  normalizeToolMatchValue,
+  buildToolInputFingerprint,
+} = require("./tool-match");
+const {
+  normalizeTitle,
+  extractPromptTitle,
+} = require("./prompt-title");
 // #634: the pid cache + lifecycle orchestration is owned by the shared resolver
 // now (hooks/shared-process.js); this adapter no longer touches pid-cache,
 // processAlive, or isWin directly.
@@ -39,20 +48,8 @@ const API_ERROR_TYPES = new Set([
   "unknown",
   "max_output_tokens",
 ]);
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
-// Claude Code reports its launcher in CLAUDE_CODE_ENTRYPOINT. Clawd only
-// forwards a small opaque token; the server decides what it means. The same
-// allowlist lives in src/server-route-state.js — keep the two in sync.
 const CLAUDE_ENTRYPOINT_MAX_LENGTH = 64;
 const CLAUDE_ENTRYPOINT_RE = /^[A-Za-z0-9._-]+$/;
-const SESSION_TITLE_MAX = 80;
-const PROMPT_TITLE_MAX = 40;
-const PROMPT_TITLE_SECRET_RE =
-  /\b(api[_-]?key|authorization|bearer|password|passwd|private[_-]?key|secret|token)\b|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|[A-Za-z0-9+/=_-]{32,}/i;
-const TOOL_MATCH_STRING_MAX = 240;
-const TOOL_MATCH_ARRAY_MAX = 16;
-const TOOL_MATCH_OBJECT_KEYS_MAX = 32;
-const TOOL_MATCH_DEPTH_MAX = 6;
 const ASSISTANT_OUTPUT_CONTROL_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001F\u007F-\u009F]+/g;
 const CURSOR_VERSION_MAX = 128;
 
@@ -74,40 +71,6 @@ function normalizeClaudeEntrypoint(value) {
     return null;
   }
   return trimmed;
-}
-
-function normalizeTitle(value) {
-  if (typeof value !== "string") return null;
-  const collapsed = value
-    .replace(SESSION_TITLE_CONTROL_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!collapsed) return null;
-  return collapsed.length > SESSION_TITLE_MAX
-    ? `${collapsed.slice(0, SESSION_TITLE_MAX - 1)}\u2026`
-    : collapsed;
-}
-
-function normalizeTitleWithMax(value, maxLen) {
-  const title = normalizeTitle(value);
-  if (!title || title.length <= maxLen) return title;
-  return `${title.slice(0, maxLen - 1)}\u2026`;
-}
-
-function looksSecretishPromptTitle(value) {
-  if (typeof value !== "string") return false;
-  return PROMPT_TITLE_SECRET_RE.test(value);
-}
-
-function extractPromptTitle(prompt) {
-  if (typeof prompt !== "string") return null;
-  for (const line of prompt.split(/\r?\n/)) {
-    const candidate = line.trim();
-    if (!candidate) continue;
-    if (looksSecretishPromptTitle(candidate)) return null;
-    return normalizeTitleWithMax(candidate, PROMPT_TITLE_MAX);
-  }
-  return null;
 }
 
 // Read the tail of a Claude Code transcript JSONL and return parsed entries.
@@ -331,43 +294,6 @@ function extractApiErrorFromEntries(entries, sessionId) {
   const rawType = entries[lastErrorIndex].error;
   const apiErrorType = API_ERROR_TYPES.has(rawType) ? rawType : "unknown";
   return { api_error_type: apiErrorType };
-}
-
-function normalizeToolUseId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed || null;
-}
-
-function normalizeToolMatchValue(value, depth = 0) {
-  if (depth > TOOL_MATCH_DEPTH_MAX) return null;
-  if (Array.isArray(value)) {
-    return value
-      .slice(0, TOOL_MATCH_ARRAY_MAX)
-      .map((entry) => normalizeToolMatchValue(entry, depth + 1));
-  }
-  if (value && typeof value === "object") {
-    const out = {};
-    for (const key of Object.keys(value).sort().slice(0, TOOL_MATCH_OBJECT_KEYS_MAX)) {
-      out[key] = normalizeToolMatchValue(value[key], depth + 1);
-    }
-    return out;
-  }
-  if (typeof value === "string") {
-    return value.length > TOOL_MATCH_STRING_MAX
-      ? `${value.slice(0, TOOL_MATCH_STRING_MAX - 1)}…`
-      : value;
-  }
-  return value;
-}
-
-function buildToolInputFingerprint(toolInput) {
-  if (!toolInput || typeof toolInput !== "object") return null;
-  const normalized = normalizeToolMatchValue(toolInput);
-  return crypto
-    .createHash("sha1")
-    .update(JSON.stringify(normalized))
-    .digest("hex");
 }
 
 // #1326: Claude Desktop's built-in end-of-turn tool. Kept in sync with

@@ -82,6 +82,8 @@ const HOOK_FILES = [
   "appimage-hook-materializer.js",
   "hook-dependency-preflight.js",
   "json-utils.js",
+  "tool-match.js",
+  "prompt-title.js",
   "shared-process.js",
   "pid-cache.js",
   "context-usage.js",
