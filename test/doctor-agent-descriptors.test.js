@@ -135,6 +135,7 @@ describe("doctor agent descriptors", () => {
     assert.strictEqual(getAgentDescriptor("pi").configPath, pi.DEFAULT_EXTENSION_DIR);
     assert.strictEqual(getAgentDescriptor("pi").marker, pi.EXTENSION_FILE);
     assert.strictEqual(getAgentDescriptor("pi").coreFile, pi.CORE_FILE);
+    assert.deepStrictEqual(getAgentDescriptor("pi").sharedFiles, pi.SHARED_FILES);
     assert.strictEqual(getAgentDescriptor("pi").markerFile, pi.MARKER_FILE);
 
     assert.strictEqual(getAgentDescriptor("openclaw").parentDir, openclaw.DEFAULT_STATE_DIR);
@@ -322,6 +323,7 @@ describe("doctor agent descriptors", () => {
     assert.strictEqual(descriptor.autoInstall, true);
     assert.strictEqual(descriptor.marker, omp.EXTENSION_FILE);
     assert.strictEqual(descriptor.coreFile, omp.CORE_FILE);
+    assert.deepStrictEqual(descriptor.sharedFiles, omp.SHARED_FILES);
     assert.strictEqual(descriptor.markerFile, omp.MARKER_FILE);
   });
 
