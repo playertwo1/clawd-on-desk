@@ -38,7 +38,7 @@
     connected:    { dot: "connected", textKey: "connConnected", color: "#22c55e" },
     connecting:   { dot: "connecting", textKey: "connConnecting", color: "#b45309" },
     reconnecting: { dot: "reconnecting", textKey: "connReconnecting", color: "#ef4444" },
-    disconnected: { dot: "", textKey: "", color: "#52525b" },
+    disconnected: { dot: "", textKey: "connDisconnected", color: "#52525b" },
     auth_failed:  { dot: "", textKey: "connAuthFailed", color: "#ef4444" },
   };
 
@@ -135,8 +135,16 @@
     }
   }
 
+  function announceStatus(message, priority) {
+    var announcer = window.ClawdLiveAnnouncer;
+    if (announcer && typeof announcer.announce === "function") {
+      announcer.announce(message, { priority: priority === "assertive" ? "assertive" : "polite" });
+    }
+  }
+
   function showToast(message, type, persist) {
     type = type || "info";
+    announceStatus(message, type === "error" ? "assertive" : "polite");
     var container = document.getElementById("toast-container");
     var toast = document.createElement("div");
     toast.className = "toast " + type + (persist ? " toast-persist" : "");
@@ -1199,9 +1207,13 @@
       var config = CONNECTION_STATES[state] || CONNECTION_STATES.disconnected;
       var dot = document.getElementById("connection-dot");
       var text = document.getElementById("connection-text");
+      var label = config.textKey ? t(config.textKey) : "";
       dot.className = "connection-dot " + config.dot;
-      text.textContent = state === "disconnected" ? "" : t(config.textKey);
+      text.textContent = state === "disconnected" ? "" : label;
       text.className = "connection-text" + (state === "connected" ? " connected" : "");
+      if (label) {
+        announceStatus(label, state === "auth_failed" ? "assertive" : "polite");
+      }
     }
 
   }
@@ -1215,6 +1227,7 @@
       RelativeTimeTicker: RelativeTimeTicker,
       SessionRenderer: SessionRenderer,
       formatWaitingAge: formatWaitingAge,
+      showToast: showToast,
     };
   }
 

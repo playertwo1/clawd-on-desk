@@ -78,7 +78,7 @@ describe("mobile PWA strings", () => {
     for (const token of ["__CLAWD_T_PAIR_LABEL__", "__CLAWD_T_PAIR_SUBMIT__", "__CLAWD_T_NAV_SESSIONS__", "__CLAWD_T_NAV_SETTINGS__"]) {
       assert.ok(HTML_SOURCE.includes(token), `${token} present`);
     }
-    // Existing asset-versioning contract (pwa-device-credentials asserts it too).
-    assert.equal((HTML_SOURCE.match(/__CLAWD_APP_VERSION__/g) || []).length, 3);
+    // Existing asset-versioning contract (style.css, live-announcer.js, icons.js, app.js).
+    assert.equal((HTML_SOURCE.match(/__CLAWD_APP_VERSION__/g) || []).length, 4);
   });
 });

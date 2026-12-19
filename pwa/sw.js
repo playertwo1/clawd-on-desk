@@ -3,6 +3,7 @@ const STATIC_ASSETS = [
   "/mobile/",
   "/mobile/index.html",
   "/mobile/style.css",
+  "/mobile/live-announcer.js",
   "/mobile/icons.js",
   "/mobile/app.js",
   "/mobile/manifest.json",
