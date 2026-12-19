@@ -10,7 +10,12 @@
 <body>
 <div class="app">
   <nav class="sidebar" id="sidebar"></nav>
-  <main class="content" id="content" data-language-picker-boundary></main>
+  <main class="content" id="content" data-language-picker-boundary>
+    <div class="settings-bootstrap-state settings-bootstrap-loading" role="status" aria-live="polite">
+      <span class="settings-bootstrap-spinner" aria-hidden="true"></span>
+      <span class="settings-bootstrap-message">Loading settings…</span>
+    </div>
+  </main>
 </div>
 <div class="toast-stack" id="toastStack"></div>
 <div id="modalRoot"></div>

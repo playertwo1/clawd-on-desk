@@ -713,6 +713,7 @@ function loadSharedChoiceHelpersForTest(document) {
     clearMountedControls: core.ops.clearMountedControls,
     buildSegmentedRadio: core.helpers.buildSegmentedRadio,
     registerMountedDisposable: core.helpers.registerMountedDisposable,
+    showSettingsDialog: core.helpers.showSettingsDialog,
   };
 }
 
@@ -10392,9 +10393,9 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(hint.hidden, false);
     assert.strictEqual(hint.classList.contains("bubble-policy-warning"), false);
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    assert.match(css, /\.size-over-max-hint\s*\{\s*color:\s*var\(--accent\);/);
+    assert.match(css, /\.size-over-max-hint\s*\{\s*color:\s*var\(--accent-text\);/);
     assert.match(css, /\.size-over-max-hint\[hidden\]\s*\{\s*display:\s*none;/);
-    assert.match(css, /\.size-readout\.over-max\s*\{\s*color:\s*var\(--accent\);/);
+    assert.match(css, /\.size-readout\.over-max\s*\{\s*color:\s*var\(--accent-text\);/);
     slider.dispatchEvent({ type: "pointerdown", bubbles: false });
     assert.strictEqual(readout.textContent, "100%");
     assert.strictEqual(hint.hidden, true);
@@ -10877,7 +10878,7 @@ describe("settings renderer browser environment", () => {
     assert.ok(pickerSource.includes(`role", "option"`));
     assert.ok(settingsHtml.includes(`href="language-picker.css"`));
     assert.ok(settingsHtml.includes(`src="language-picker.js"`));
-    assert.match(settingsHtml, /<main class="content" id="content" data-language-picker-boundary><\/main>/);
+    assert.match(settingsHtml, /<main class="content" id="content" data-language-picker-boundary>/);
     assert.match(settingsCss, /\.content\s*\{[^}]*overflow-y:\s*auto;[^}]*scrollbar-gutter:\s*stable;/);
     assert.match(settingsCss, /\.settings-language-select\s*\{[^}]*min-width:\s*128px;[^}]*width:\s*128px;/);
     assert.ok(!generalSource.includes("language-segmented"));
@@ -11940,7 +11941,7 @@ describe("settings renderer browser environment", () => {
     );
     assert.match(
       css,
-      /\.channel-foot-link:hover\s*\{[^}]*color:\s*var\(--accent\);/s
+      /\.channel-foot-link:hover\s*\{[^}]*color:\s*var\(--accent-text\);/s
     );
     assert.ok(!css.includes(".mobile-action-btn"));
   });

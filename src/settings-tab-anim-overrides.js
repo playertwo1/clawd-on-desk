@@ -1563,9 +1563,11 @@
     const chevron = helpers.createDisclosureChevron("anim-override-chevron");
     summary.appendChild(chevron);
 
-    const thumb = document.createElement("div");
+    const thumb = document.createElement("button");
+    thumb.type = "button";
     thumb.className = "anim-override-thumb";
     thumb.title = t("animOverridesPreview");
+    thumb.setAttribute("aria-label", t("animOverridesPreview"));
     if (!appendAnimationPreviewMedia(thumb, getCardPreviewUrl(card)) && (card.previewPosterPending || card.needsScriptedPreviewPoster)) {
       appendAnimationPreviewPending(thumb);
     }
@@ -1818,9 +1820,11 @@
 
     const head = document.createElement("div");
     head.className = "anim-override-drawer-head";
-    const bigPreview = document.createElement("div");
+    const bigPreview = document.createElement("button");
+    bigPreview.type = "button";
     bigPreview.className = "anim-override-drawer-preview";
     bigPreview.title = t("animOverridesPreview");
+    bigPreview.setAttribute("aria-label", t("animOverridesPreview"));
     if (!appendAnimationPreviewMedia(bigPreview, getCardPreviewUrl(card)) && (card.previewPosterPending || card.needsScriptedPreviewPoster)) {
       appendAnimationPreviewPending(bigPreview);
     }
@@ -2125,12 +2129,73 @@
     if (useBtn) useBtn.disabled = !selected;
   }
 
+  function populateAssetPickerList(list, assets, selected) {
+    const previousScrollTop = Number.isFinite(list.scrollTop) ? list.scrollTop : 0;
+    const activeEl = document.activeElement;
+    const wasFocusInList = !!(
+      activeEl
+      && activeEl.classList
+      && activeEl.classList.contains("asset-picker-item")
+      && (typeof list.contains !== "function" || list.contains(activeEl))
+    );
+    const focusedAssetName = wasFocusInList && activeEl.dataset ? activeEl.dataset.assetName : null;
+
+    list.innerHTML = "";
+    let restoredFocusItem = null;
+    let selectedItem = null;
+    if (!assets.length) {
+      const empty = document.createElement("div");
+      empty.className = "placeholder-desc";
+      empty.textContent = t("animOverridesModalEmpty");
+      list.appendChild(empty);
+    } else {
+      for (const asset of assets) {
+        const item = document.createElement("button");
+        item.type = "button";
+        const isActive = !!(selected && selected.name === asset.name);
+        item.className = "asset-picker-item" + (isActive ? " active" : "");
+        item.dataset.assetName = asset.name;
+        item.textContent = asset.name;
+        item.addEventListener("click", () => {
+          runtime.assetPicker.state.selectedFile = asset.name;
+          syncAssetPickerSelectionUi();
+        });
+        list.appendChild(item);
+        if (focusedAssetName && asset.name === focusedAssetName) restoredFocusItem = item;
+        if (isActive) selectedItem = item;
+      }
+    }
+
+    list.scrollTop = previousScrollTop;
+    if (wasFocusInList) {
+      const modal = typeof list.closest === "function" ? list.closest(".asset-picker-modal") : null;
+      const target = restoredFocusItem
+        || selectedItem
+        || (modal && modal.querySelector(".asset-picker-toolbar button"))
+        || (modal && modal.querySelector("button"));
+      if (target && typeof target.focus === "function") target.focus();
+    }
+  }
+
+  function patchOpenAssetPickerModal(existingModal, assets, selected) {
+    const list = existingModal.querySelector(".asset-picker-list");
+    if (list) populateAssetPickerList(list, assets, selected);
+    const detail = existingModal.querySelector(".asset-picker-detail");
+    if (detail) populateAssetPickerDetail(detail, selected);
+    const previewBtn = existingModal.querySelector(".asset-picker-preview-btn");
+    if (previewBtn) previewBtn.disabled = !selected;
+    const useBtn = existingModal.querySelector(".asset-picker-use-btn");
+    if (useBtn) useBtn.disabled = !selected;
+  }
+
   function renderAssetPickerModal() {
     const rootNode = document.getElementById("modalRoot");
     if (!rootNode) return;
-    captureAssetPickerScrollState();
-    rootNode.innerHTML = "";
-    if (!runtime.assetPicker.state || !runtime.animationOverridesData) return;
+    const existingModal = rootNode.querySelector(".asset-picker-modal");
+    if (!runtime.assetPicker.state || !runtime.animationOverridesData) {
+      if (existingModal) ops.closeAssetPicker();
+      return;
+    }
     const card = getAnimOverrideCardById(runtime.assetPicker.state.cardId);
     if (!card) {
       ops.closeAssetPicker();
@@ -2140,23 +2205,12 @@
     const assets = Array.isArray(runtime.animationOverridesData.assets) ? runtime.animationOverridesData.assets : [];
     const selected = getSelectedAnimationAsset();
 
-    const overlay = document.createElement("div");
-    overlay.className = "modal-backdrop";
-    overlay.addEventListener("click", (ev) => {
-      if (ev.target === overlay) ops.closeAssetPicker();
-    });
+    if (existingModal && existingModal.dataset && existingModal.dataset.cardId === String(card.id)) {
+      patchOpenAssetPickerModal(existingModal, assets, selected);
+      return;
+    }
 
-    const modal = document.createElement("div");
-    modal.className = "asset-picker-modal";
-
-    const title = document.createElement("h2");
-    title.textContent = t("animOverridesModalTitle");
-    modal.appendChild(title);
-
-    const subtitle = document.createElement("p");
-    subtitle.className = "subtitle";
-    subtitle.textContent = t("animOverridesModalSubtitle");
-    modal.appendChild(subtitle);
+    captureAssetPickerScrollState();
 
     const refreshRow = document.createElement("div");
     refreshRow.className = "asset-picker-toolbar";
@@ -2177,32 +2231,13 @@
     openAssetsBtn.textContent = t("animOverridesOpenAssets");
     helpers.attachActivation(openAssetsBtn, () => window.settingsAPI.openThemeAssetsDir());
     refreshRow.appendChild(openAssetsBtn);
-    modal.appendChild(refreshRow);
 
     const body = document.createElement("div");
     body.className = "asset-picker-body";
 
     const list = document.createElement("div");
     list.className = "asset-picker-list";
-    if (!assets.length) {
-      const empty = document.createElement("div");
-      empty.className = "placeholder-desc";
-      empty.textContent = t("animOverridesModalEmpty");
-      list.appendChild(empty);
-    } else {
-      for (const asset of assets) {
-        const item = document.createElement("button");
-        item.type = "button";
-        item.className = "asset-picker-item" + (selected && selected.name === asset.name ? " active" : "");
-        item.dataset.assetName = asset.name;
-        item.textContent = asset.name;
-        item.addEventListener("click", () => {
-          runtime.assetPicker.state.selectedFile = asset.name;
-          syncAssetPickerSelectionUi();
-        });
-        list.appendChild(item);
-      }
-    }
+    populateAssetPickerList(list, assets, selected);
     body.appendChild(list);
     restoreAssetPickerScrollState(list);
 
@@ -2210,7 +2245,6 @@
     detail.className = "asset-picker-detail";
     populateAssetPickerDetail(detail, selected);
     body.appendChild(detail);
-    modal.appendChild(body);
 
     const footer = document.createElement("div");
     footer.className = "asset-picker-footer";
@@ -2279,10 +2313,29 @@
       });
     });
     footer.appendChild(useBtn);
-    modal.appendChild(footer);
 
-    overlay.appendChild(modal);
-    rootNode.appendChild(overlay);
+    helpers.showSettingsDialog({
+      title: t("animOverridesModalTitle"),
+      detail: t("animOverridesModalSubtitle"),
+      detailClassName: "subtitle",
+      className: "asset-picker-modal",
+      dialogKind: "asset-picker",
+      bodyNodes: [refreshRow, body],
+      footerNode: footer,
+      dismissOnBackdrop: true,
+      dismissOnEscape: true,
+      initialFocus: (modalEl) => (
+        modalEl.querySelector(".asset-picker-item.active")
+        || modalEl.querySelector(".asset-picker-item")
+        || refreshBtn
+      ),
+      onClose: () => {
+        runtime.assetPicker.state = null;
+        ops.stopAssetPickerPolling();
+      },
+    });
+    const mountedModal = rootNode.querySelector(".asset-picker-modal");
+    if (mountedModal) mountedModal.dataset.cardId = String(card.id);
   }
 
   function onExit() {
