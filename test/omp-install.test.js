@@ -49,15 +49,16 @@ describe("omp-install", () => {
 
       assert.deepStrictEqual(
         fs.readdirSync(extensionDir).sort(),
-        [ompInstall.MARKER_FILE, ompInstall.CORE_FILE, ompInstall.EXTENSION_FILE].sort()
+        [ompInstall.MARKER_FILE, ompInstall.CORE_FILE, ompInstall.EXTENSION_FILE, ...ompInstall.SHARED_FILES].sort()
       );
       const marker = readMarker();
       assert.strictEqual(marker.integration, "omp");
       assert.strictEqual(marker.managed, true);
 
-      // The installed entry point must pull in the OMP core, not Pi's.
+      // The installed entry point must pull in the OMP core and shared runtime, not Pi's core.
       const entry = fs.readFileSync(path.join(extensionDir, ompInstall.EXTENSION_FILE), "utf8");
       assert.ok(entry.includes("omp-extension-core.js"));
+      assert.ok(entry.includes("pi-family-extension-runtime.js"));
       assert.ok(!entry.includes("pi-extension-core.js"));
       assert.ok(entry.includes("@oh-my-pi/pi-coding-agent"));
     });
