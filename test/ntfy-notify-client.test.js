@@ -319,4 +319,101 @@ describe("ntfyNotify client with local fake HTTP server", () => {
     await rateClient.drained();
     assert.strictEqual(hits429, 1);
   });
+
+  it("defers getToken reads on disabled, priming, non-completion, duplicate, and event-gated snapshots while preserving dedupe", async () => {
+    const requests = [];
+    const srv = await startFakeServer(({ headers, body, res }) => {
+      requests.push({ authorization: headers.authorization, body });
+      res.writeHead(200);
+      res.end("ok");
+    });
+
+    let cfg = {
+      enabled: false,
+      serverUrl: srv.url,
+      topic: "defer-topic",
+      notifyOnDone: true,
+      notifyOnError: true,
+      outputMode: "off",
+    };
+    let tokenReads = 0;
+    const client = createNtfyNotifyClient({
+      getConfig: () => cfg,
+      getToken: () => {
+        tokenReads += 1;
+        return "tk_deferred_secret_token";
+      },
+    });
+
+    // Priming and completions while disabled must not read token
+    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-0", turnId: "turn-0" })] });
+    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-1", turnId: "turn-1" })] });
+    await client.drained();
+    assert.strictEqual(tokenReads, 0);
+    assert.strictEqual(requests.length, 0);
+
+    // Enabling ntfy must not retroactively fire disabled completions or read token
+    cfg = { ...cfg, enabled: true };
+    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-1", turnId: "turn-1" })] });
+    // Non-completion snapshots must not read token
+    for (let i = 0; i < 10; i += 1) {
+      client.onSnapshot({
+        sessions: [
+          makeCompletedEntry({
+            id: "sess-working",
+            badge: "working",
+            turnId: `work-${i}`,
+            lastEvent: { rawEvent: "PreToolUse", at: 2000 + i },
+          }),
+        ],
+      });
+    }
+    // Event-gated completion (notifyOnDone: false) must not read token and stays deduped
+    cfg = { ...cfg, notifyOnDone: false };
+    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-gated", turnId: "turn-gated" })] });
+    cfg = { ...cfg, notifyOnDone: true };
+    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-gated", turnId: "turn-gated" })] });
+    await client.drained();
+    assert.strictEqual(tokenReads, 0);
+    assert.strictEqual(requests.length, 0);
+
+    // Real completion when ready reads token and sends with Bearer auth
+    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-live", turnId: "turn-live" })] });
+    await client.drained();
+    assert.strictEqual(requests.length, 1);
+    assert.strictEqual(requests[0].authorization, "Bearer tk_deferred_secret_token");
+    assert.ok(tokenReads >= 1);
+
+    // Subsequent duplicate completion and non-completion snapshots do not read token again
+    const readsAfterSend = tokenReads;
+    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-live", turnId: "turn-live" })] });
+    client.onSnapshot({
+      sessions: [
+        makeCompletedEntry({
+          id: "sess-live",
+          badge: "working",
+          turnId: "turn-next",
+          lastEvent: { rawEvent: "PreToolUse", at: 5000 },
+        }),
+      ],
+    });
+    await client.drained();
+    assert.strictEqual(tokenReads, readsAfterSend);
+    assert.strictEqual(requests.length, 1);
+
+    // Priming when already enabled must also make zero token reads and dedupe primed completions
+    let primedTokenReads = 0;
+    const primedClient = createNtfyNotifyClient({
+      getConfig: () => cfg,
+      getToken: () => {
+        primedTokenReads += 1;
+        return "tk_primed_secret";
+      },
+    });
+    primedClient.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-p", turnId: "turn-p" })] });
+    primedClient.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-p", turnId: "turn-p" })] });
+    await primedClient.drained();
+    assert.strictEqual(primedTokenReads, 0);
+    assert.strictEqual(requests.length, 1);
+  });
 });
