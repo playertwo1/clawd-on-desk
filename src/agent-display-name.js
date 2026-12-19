@@ -1,6 +1,16 @@
 "use strict";
 
-const { getAgent } = require("../agents/registry");
+const { getAllAgents, getAgent } = require("../agents/registry");
+
+function getAgentDisplayNameMap() {
+  const map = {};
+  for (const agent of getAllAgents()) {
+    if (agent && typeof agent.id === "string" && agent.id && typeof agent.name === "string" && agent.name) {
+      map[agent.id] = agent.name;
+    }
+  }
+  return map;
+}
 
 function resolveAgentDisplayName(agentId, customApplications = []) {
   if (typeof agentId !== "string" || !agentId) return "";
@@ -15,4 +25,4 @@ function resolveAgentDisplayName(agentId, customApplications = []) {
   return agentId;
 }
 
-module.exports = { resolveAgentDisplayName };
+module.exports = { getAgentDisplayNameMap, resolveAgentDisplayName };

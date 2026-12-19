@@ -11,6 +11,7 @@ const {
 } = require("./text-scale");
 const { createDashboardHost } = require("./dashboard-host");
 const { createDashboardQuickMode } = require("./dashboard-quick-mode");
+const { getAgentDisplayNameMap } = require("./agent-display-name");
 
 const DEFAULT_WIDTH = 480;
 const DEFAULT_HEIGHT = 600;
@@ -424,6 +425,7 @@ module.exports = function initDashboard(ctx) {
   function sendSnapshot(snapshot = getCurrentSnapshot()) {
     if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
     sendToPage("dashboard:session-snapshot", {
+      agentNames: getAgentDisplayNameMap(),
       ...(snapshot || {}),
       showStateElapsed: ctx.sessionHudShowStateElapsed === true,
     });

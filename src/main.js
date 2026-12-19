@@ -142,7 +142,7 @@ const telegramApprovalSettings = require("./telegram-approval-settings");
 const { sanitizeTelegramApprovalLogMeta } = require("./telegram-approval-log-meta");
 const discordPresenceSettings = require("./discord-presence-settings");
 const { createDiscordPresenceBridge } = require("./discord-presence-rpc");
-const { resolveAgentDisplayName } = require("./agent-display-name");
+const { getAgentDisplayNameMap, resolveAgentDisplayName } = require("./agent-display-name");
 const {
   FeishuApprovalClient,
   classifyFeishuSdkError,
@@ -5745,7 +5745,10 @@ const openOpencodeSessionInTerminal = createOpencodeSessionAttacher({
 
 registerSessionIpc({
   ipcMain,
-  getSessionSnapshot: () => _state.buildSessionSnapshot(),
+  getSessionSnapshot: () => ({
+    agentNames: getAgentDisplayNameMap(),
+    ..._state.buildSessionSnapshot(),
+  }),
   getI18n: () => getDashboardI18nPayload(),
   getDashboardWebContents: () => _dashboard.getWebContents(),
   quickMode: _dashboard.quick,

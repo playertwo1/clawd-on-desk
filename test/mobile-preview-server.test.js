@@ -681,7 +681,7 @@ describe("Mobile permission observation protocol", () => {
     assert.strictEqual(messages[0].type, "snapshot");
     assert.strictEqual(messages[1].type, "permission_snapshot");
     assert.deepStrictEqual(messages[0].features.permissionPreview, messages[1].feature);
-    assert.deepStrictEqual(messages[1].permissions, [record]);
+    assert.deepStrictEqual(messages[1].permissions, [{ ...record, agentName: "Claude Code" }]);
 
     observation.emit({ type: "upsert", record: { ...record, requestId: "2".repeat(32) } });
     const request = await client.waitFor("permission_request");

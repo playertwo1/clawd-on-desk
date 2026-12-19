@@ -3,25 +3,7 @@
 const { canOfferLocalFolder, focusUnavailableReasonKey } = globalThis.ClawdSessionFocusUnavailable;
 const { createLanguagePicker } = globalThis.ClawdLanguagePicker;
 
-const AGENT_LABELS = {
-  "claude-code": "Claude Code",
-  codex: "Codex",
-  "copilot-cli": "Copilot",
-  "cursor-agent": "Cursor Agent",
-  "gemini-cli": "Gemini",
-  "antigravity-cli": "Antigravity",
-  "kiro-cli": "Kiro",
-  "kimi-cli": "Kimi",
-  opencode: "opencode",
-  mimocode: "MiMo Code",
-  codebuddy: "CodeBuddy",
-  workbuddy: "WorkBuddy",
-  "grok-build": "Grok Build",
-  pi: "Pi",
-  openclaw: "OpenClaw",
-};
-
-let snapshot = { sessions: [], groups: [], orderedIds: [] };
+let snapshot = { sessions: [], groups: [], orderedIds: [], agentNames: {} };
 let i18nPayload = { lang: "en", translations: {} };
 let activeEdit = null;
 
@@ -1192,7 +1174,10 @@ function badgeLabel(badge) {
 }
 
 function agentLabel(agentId, agentName) {
-  return AGENT_LABELS[agentId] || agentName || agentId || t("dashboardUnknownAgent");
+  const registryName = snapshot && snapshot.agentNames && typeof snapshot.agentNames[agentId] === "string"
+    ? snapshot.agentNames[agentId]
+    : "";
+  return agentName || registryName || agentId || t("dashboardUnknownAgent");
 }
 
 function agentFallback(agentId, agentName) {
@@ -1871,7 +1856,7 @@ function createSessionAutomationOrphan(record) {
   main.appendChild(createText(
     "div",
     "automation-orphan-meta",
-    `${AGENT_LABELS[record.agentId] || record.agentId} · ${
+    `${agentLabel(record.agentId, record.agentName)} · ${
       record.mode === "auto-tools"
         ? t("sessionAutomationAutoTools")
         : t("sessionAutomationAsk")
