@@ -16,7 +16,7 @@ test("startup exposes prefs read failure and legacy Feishu approval after a wind
 
   const createWindowIndex = startup.indexOf("createWindow();");
   const prefsNudgeIndex = startup.indexOf("notifyPrefsAuthorityFailure();");
-  const feishuNudgeIndex = startup.indexOf("feishuApprovalMigrationNudge.sync({ allowNotify: true })");
+  const feishuNudgeIndex = startup.indexOf("feishuApprovalMain.syncMigrationNudge({ allowNotify: true })");
   assert.ok(createWindowIndex >= 0, "startup must create the main window");
   assert.ok(prefsNudgeIndex > createWindowIndex, "prefs failure should be visible after notification UI is ready");
   assert.ok(feishuNudgeIndex > createWindowIndex, "legacy Feishu/Lark setup should be visible after notification UI is ready");

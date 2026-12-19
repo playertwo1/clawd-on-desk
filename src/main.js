@@ -74,7 +74,6 @@ const { clampTextScale, scaleWidth, scaleHeight, resolveTextScaleForKey } = requ
 const { estimateHostBootTimeMs } = require("./host-boot-time");
 const path = require("path");
 const fs = require("fs");
-const crypto = require("crypto");
 const { pathToFileURL } = require("url");
 const { EventEmitter } = require("events");
 const {
@@ -136,33 +135,14 @@ const { dialog: electronDialog } = require("electron");
 const initPermission = require("./permission");
 const { createClaudeTurnAskReminder, reminderDelayMsFromMinutes } = require("./claude-turn-ask-reminder");
 const { createCompletionBubbleNotifier } = require("./completion-bubble");
-const { isPassiveNotifyEntry } = require("./passive-notify-entry");
 const { registerPermissionIpc } = initPermission;
-const telegramApprovalSettings = require("./telegram-approval-settings");
-const { sanitizeTelegramApprovalLogMeta } = require("./telegram-approval-log-meta");
 const discordPresenceSettings = require("./discord-presence-settings");
 const { createDiscordPresenceBridge } = require("./discord-presence-rpc");
 const { resolveAgentDisplayName } = require("./agent-display-name");
-const {
-  FeishuApprovalClient,
-  classifyFeishuSdkError,
-  lookupOpenIdByEmail,
-} = require("./feishu-approval-client");
-const feishuApprovalSettings = require("./feishu-approval-settings");
-const { createSlackNotifyClient } = require("./slack-notify-client");
-const slackNotifySettings = require("./slack-notify-settings");
-const { createNtfyNotifyClient } = require("./ntfy-notify-client");
-const ntfyNotifySettings = require("./ntfy-notify-settings");
-const { saveFeishuApproverByEmail } = require("./settings-actions");
-const {
-  buildTelegramApprovalStatus,
-  isNativeTelegramApprovalSelected,
-  buildTelegramStatusDiagnostic,
-  formatTelegramStatusDiagnostic,
-} = require("./telegram-approval-runtime-status");
-const { createTelegramMigrationController } = require("./telegram-migration-controller");
-const { createTelegramMigrationNudge } = require("./telegram-migration-nudge");
-const { createFeishuApprovalMigrationNudge } = require("./feishu-approval-migration-nudge");
+const { createTelegramApprovalMain } = require("./telegram-approval-main");
+const { createFeishuApprovalMain } = require("./feishu-approval-main");
+const { createSlackNotifyMain } = require("./slack-notify-main");
+const { createNtfyNotifyMain } = require("./ntfy-notify-main");
 const { createTrayBalloonOwner } = require("./tray-balloon-owner");
 const initUpdateBubble = require("./update-bubble");
 const { registerUpdateBubbleIpc } = initUpdateBubble;
@@ -528,15 +508,7 @@ let sessionAutomationStore = null;
 let systemWakeRecovery = null;
 let floatingWindowRuntime = null;
 let codexPetMain = null;
-let telegramApprovalIdentitySignature = "";
-let telegramDirectSendGateEnabled = null;
-let _telegramMigrationController = null;
-let telegramMigrationNudge = null;
-let feishuApprovalMigrationNudge = null;
 const trayBalloonOwner = createTrayBalloonOwner();
-let telegramNativeRunner = null;
-let telegramCompanion = null;
-let telegramDirectSend = null;
 let discordPresenceBridge = null;
 // Renderer-visible state animations can diverge from state.currentSvg (idle
 // rotation and reactions). Presence is fed only after the renderer confirms
@@ -544,22 +516,7 @@ let discordPresenceBridge = null;
 let lastDiscordPresenceVisual = null;
 let displayedVisualProjection = null;
 let lastAppliedVisualGeneration = 0;
-let suppressTelegramMigrationReconcile = 0;
 let _remoteSshTransportCoordinator = null;
-let feishuApprovalClient = null;
-const feishuApprovalCloseDrains = new Set();
-let feishuApprovalSyncPromise = Promise.resolve();
-let feishuApprovalConfigSignature = "";
-let feishuSessionAutomationRouteSignature = "";
-let feishuApprovalSecretsRevision = 0;
-// One-way Slack notifier. Unlike Feishu there is no connection to restart.
-// Queued automatic sends re-read the destination and the per-event gates before
-// each attempt, so a preference or secret change is picked up without a
-// revision counter that would also discard real backlogs on every settings
-// click.
-let slackNotifyClient = null;
-let ntfyNotifyClient = null;
-let ntfyTokenStore = null;
 const shortcutHandlers = {
   togglePet: () => togglePetVisibility(),
   quickSelectSession: () => showQuickSelect(),
@@ -644,17 +601,17 @@ const _settingsController = createSettingsController({
       _state && typeof _state.getActiveSessionAliasKeys === "function"
         ? _state.getActiveSessionAliasKeys()
         : new Set(),
-    writeTelegramApprovalToken: (token) => writeTelegramApprovalToken(token),
-    getTelegramApprovalStatus: () => getTelegramApprovalStatus(),
-    getTelegramApprovalTokenInfo: () => getTelegramApprovalTokenInfo(),
-    sendTelegramApprovalTest: () => sendTelegramApprovalTest(),
-    writeFeishuApprovalSecrets: (secrets) => writeFeishuApprovalSecrets(secrets),
-    getFeishuApprovalPrefs: () => getFeishuApprovalPrefs(),
-    getFeishuApprovalSecrets: () => getFeishuApprovalSecrets(),
-    getFeishuApprovalSecretsRevision: () => feishuApprovalSecretsRevision,
-    getFeishuApprovalStatus: () => getFeishuApprovalStatus(),
-    getFeishuApprovalSecretInfo: () => getFeishuApprovalSecretInfo(),
-    sendFeishuApprovalTest: (persisted) => sendFeishuApprovalTest(persisted),
+    writeTelegramApprovalToken: (token) => telegramApprovalMain.writeTelegramApprovalToken(token),
+    getTelegramApprovalStatus: () => telegramApprovalMain.getTelegramApprovalStatus(),
+    getTelegramApprovalTokenInfo: () => telegramApprovalMain.getTelegramApprovalTokenInfo(),
+    sendTelegramApprovalTest: () => telegramApprovalMain.sendTelegramApprovalTest(),
+    writeFeishuApprovalSecrets: (secrets) => feishuApprovalMain.writeFeishuApprovalSecrets(secrets),
+    getFeishuApprovalPrefs: () => feishuApprovalMain.getFeishuApprovalPrefs(),
+    getFeishuApprovalSecrets: () => feishuApprovalMain.getFeishuApprovalSecrets(),
+    getFeishuApprovalSecretsRevision: () => feishuApprovalMain.getFeishuApprovalSecretsRevision(),
+    getFeishuApprovalStatus: () => feishuApprovalMain.getFeishuApprovalStatus(),
+    getFeishuApprovalSecretInfo: () => feishuApprovalMain.getFeishuApprovalSecretInfo(),
+    sendFeishuApprovalTest: (persisted) => feishuApprovalMain.sendFeishuApprovalTest(persisted),
     resetMobileAccess: () => ensureMobilePreviewServer().resetMobileAccess(),
     refreshMobilePairCode: () => ensureMobilePreviewServer().refreshPairCode(),
     revokeMobileDevice: (id) => ensureMobilePreviewServer().revokeDevice(id),
@@ -663,18 +620,18 @@ const _settingsController = createSettingsController({
       code: 4001,
       reason: "Permission preview consent changed",
     }),
-    writeSlackNotifySecrets: (secrets) => writeSlackNotifySecrets(secrets),
-    getSlackNotifyStatus: () => getSlackNotifyStatus(),
-    getSlackNotifySecretInfo: () => getSlackNotifySecretInfo(),
-    sendSlackNotifyTest: () => sendSlackNotifyTest(),
-    writeNtfyNotifyToken: (token) => writeNtfyNotifyToken(token),
-    getNtfyNotifyStatus: () => getNtfyNotifyStatus(),
-    getNtfyNotifyTokenInfo: () => getNtfyNotifyTokenInfo(),
-    sendNtfyNotifyTest: () => sendNtfyNotifyTest(),
+    writeSlackNotifySecrets: (secrets) => slackNotifyMain.writeSlackNotifySecrets(secrets),
+    getSlackNotifyStatus: () => slackNotifyMain.getSlackNotifyStatus(),
+    getSlackNotifySecretInfo: () => slackNotifyMain.getSlackNotifySecretInfo(),
+    sendSlackNotifyTest: () => slackNotifyMain.sendSlackNotifyTest(),
+    writeNtfyNotifyToken: (token) => ntfyNotifyMain.writeNtfyNotifyToken(token),
+    getNtfyNotifyStatus: () => ntfyNotifyMain.getNtfyNotifyStatus(),
+    getNtfyNotifyTokenInfo: () => ntfyNotifyMain.getNtfyNotifyTokenInfo(),
+    sendNtfyNotifyTest: () => ntfyNotifyMain.sendNtfyNotifyTest(),
     // Lazy getter so settings-actions can use the controller even though it's
     // instantiated below (forward-reference).
     get telegramMigration() {
-      return _telegramMigrationController;
+      return telegramApprovalMain.getMigrationController();
     },
     // Theme runtime is wired after theme-loader.init(); keep these closures
     // lazy so settings actions never capture a pre-init runtime reference.
@@ -789,6 +746,72 @@ function ensureRemoteSshInstallationIdentity() {
 // assign directly.
 let lang = _settingsController.get("lang");
 const translate = createTranslator(() => lang);
+
+const telegramApprovalMain = createTelegramApprovalMain({
+  settingsController: _settingsController,
+  getUserDataDir: () => app.getPath("userData"),
+  getLang: () => _settingsController.get("lang") || lang || "en",
+  getRawLang: () => lang,
+  t: (key) => t(key),
+  translate: (key) => translate(key),
+  permLog: (msg) => permLog(msg),
+  broadcastSettingsWindow: (channel, payload) => broadcastSettingsWindow(channel, payload),
+  getState: () => _state,
+  getSessions: () => sessions,
+  getPendingPermissions: () => pendingPermissions,
+  focusDashboardSession: (sessionId, options) => focusDashboardSession(sessionId, options),
+  getSessionAutomationCoordinator: () => sessionAutomationCoordinator,
+  clipboard,
+  Notification,
+  getTray: () => (_menu && typeof _menu.getTray === "function" ? _menu.getTray() : null),
+  trayBalloonOwner,
+  openSettings: () => settingsWindowRuntime.open(),
+  sessionFactory: () => require("electron").session.fromPartition("clawd-telegram", { cache: false }),
+  fs,
+  path,
+  platform: process.platform,
+});
+
+const feishuApprovalMain = createFeishuApprovalMain({
+  settingsController: _settingsController,
+  getUserDataDir: () => app.getPath("userData"),
+  getLang: () => _settingsController.get("lang") || lang || "en",
+  translate: (key) => translate(key),
+  permLog: (msg) => permLog(msg),
+  broadcastSettingsWindow: (channel, payload) => broadcastSettingsWindow(channel, payload),
+  getSessionAutomationCoordinator: () => sessionAutomationCoordinator,
+  isQuitting: () => isQuitting,
+  getSettingsIpcRuntime: () => settingsIpcRuntime,
+  getRemoteSshRuntime: () => _remoteSshRuntime,
+  getTray: () => (_menu && typeof _menu.getTray === "function" ? _menu.getTray() : null),
+  trayBalloonOwner,
+  Notification,
+  openSettings: () => settingsWindowRuntime.open(),
+  fs,
+  path,
+  platform: process.platform,
+});
+
+const slackNotifyMain = createSlackNotifyMain({
+  settingsController: _settingsController,
+  getUserDataDir: () => app.getPath("userData"),
+  getLang: () => _settingsController.get("lang") || lang || "en",
+  permLog: (msg) => permLog(msg),
+  broadcastSettingsWindow: (channel, payload) => broadcastSettingsWindow(channel, payload),
+  fs,
+  path,
+  platform: process.platform,
+});
+
+const ntfyNotifyMain = createNtfyNotifyMain({
+  settingsController: _settingsController,
+  getUserDataDir: () => app.getPath("userData"),
+  safeStorage,
+  getLang: () => _settingsController.get("lang") || lang || "en",
+  permLog: (msg) => permLog(msg),
+  broadcastSettingsWindow: (channel, payload) => broadcastSettingsWindow(channel, payload),
+  fs,
+});
 
 function getDashboardI18nPayload() {
   const dict = i18n[lang] || i18n.en;
@@ -2367,9 +2390,9 @@ const _permCtx = {
   // permission.js still calls this legacy-shaped callback after the update
   // bubble has moved; only Orbit needs the second geometry pass here.
   repositionSessionHud: () => repositionQuotaRing(),
-  getTelegramApprovalClient: () => getTelegramApprovalClient(),
+  getTelegramApprovalClient: () => telegramApprovalMain.getTelegramApprovalClient(),
   getRemoteApprovalClients: () => {
-    const client = getFeishuApprovalClient();
+    const client = feishuApprovalMain.getFeishuApprovalClient();
     return client && typeof client.isConnected === "function" && client.isConnected()
       ? [{ name: "feishu", client }]
       : [];
@@ -2389,7 +2412,7 @@ const _permCtx = {
   // resolve the approval in this build (webhook is one-way), so this only
   // announces — the desktop bubble / other channels still own the decision.
   notifySlackPermission: (payload, options = {}) => {
-    const client = getSlackNotifyClient();
+    const client = slackNotifyMain.getSlackNotifyClient();
     if (client && typeof client.notifyPermissionRequest === "function") {
       try { client.notifyPermissionRequest(payload, options); } catch {}
     }
@@ -2678,27 +2701,11 @@ const _stateCtx = {
     repositionFloatingBubbles();
     // R1a: best-effort completion notifications. Must never throw or block the
     // broadcast — the companion computes synchronously and fires sends async.
-    if (telegramCompanion) {
-      try {
-        const telegramSnapshot = {
-          ...snapshot,
-          sessions: Array.isArray(snapshot && snapshot.sessions)
-            ? snapshot.sessions.map((entry) => {
-              const runtimeEntry = entry && entry.id ? sessions.get(String(entry.id)) : null;
-              return {
-                ...entry,
-                agentPid: runtimeEntry && runtimeEntry.agentPid || null,
-              };
-            })
-            : [],
-        };
-        telegramCompanion.onSnapshot(telegramSnapshot);
-      } catch {}
-    }
+    telegramApprovalMain.onSessionSnapshot(snapshot);
     // Slack completion pings ride the same fanout; the client dedupes internally
     // and fires sends async, so this never throws or blocks the broadcast.
-    try { getSlackNotifyClient().onSnapshot(snapshot); } catch {}
-    try { getNtfyNotifyClient().onSnapshot(snapshot); } catch {}
+    try { slackNotifyMain.getSlackNotifyClient().onSnapshot(snapshot); } catch {}
+    try { ntfyNotifyMain.getNtfyNotifyClient().onSnapshot(snapshot); } catch {}
     try { completionBubbleNotifier.onSnapshot(snapshot); } catch {}
     if (discordPresenceBridge) {
       try { discordPresenceBridge.onSnapshot(snapshot); } catch {}
@@ -2727,11 +2734,8 @@ const _stateCtx = {
     codexWorkingStaleMs,
     detachedIdleStaleMs,
   }),
-  hasReplyableCompletionMapping: (sessionId, session) => !!(
-    telegramDirectSend
-    && typeof telegramDirectSend.hasReplyableCompletionMapping === "function"
-    && telegramDirectSend.hasReplyableCompletionMapping(sessionId, session)
-  ),
+  hasReplyableCompletionMapping: (sessionId, session) =>
+    telegramApprovalMain.hasReplyableCompletionMapping(sessionId, session),
   getSessionAliases: () => _settingsController.get("sessionAliases"),
   getClaudeConfigDirs: () => effectiveClaudeConfigDirs(_getClaudeConfigDirEntries()),
   getSessionAutomationRecords: () =>
@@ -2893,11 +2897,8 @@ async function showSessionAutomationWarning(entry) {
 sessionAutomationStore = createSessionAutomationStore({
   onChange: (changes) => {
     try { _state.emitSessionSnapshot({ force: true }); } catch {}
-    for (const client of [telegramNativeRunner, feishuApprovalClient]) {
-      if (client && typeof client.handleSessionAutomationChanges === "function") {
-        try { client.handleSessionAutomationChanges(changes); } catch {}
-      }
-    }
+    telegramApprovalMain.handleSessionAutomationChanges(changes);
+    feishuApprovalMain.handleSessionAutomationChanges(changes);
   },
 });
 sessionAutomationCoordinator = createSessionAutomationCoordinator({
@@ -3598,1244 +3599,6 @@ function focusLog(msg) {
   rotatedAppend(focusDebugLog, `[${new Date().toISOString()}] ${msg}\n`);
 }
 
-function getTelegramApprovalClient() {
-  const controller = _telegramMigrationController;
-  if (controller && typeof controller.getSnapshot === "function") {
-    const snap = controller.getSnapshot() || {};
-    if (isNativeTelegramApprovalSelected(snap)) {
-      if (snap.state === "NATIVE_ACTIVE"
-        && telegramNativeRunner
-        && typeof telegramNativeRunner.isPolling === "function"
-        && telegramNativeRunner.isPolling()
-        && typeof telegramNativeRunner.requestApproval === "function") {
-        return telegramNativeRunner;
-      }
-      return null;
-    }
-  }
-  return null;
-}
-
-// Completion notifications are native-only.
-function getTelegramCompanionClient() {
-  const controller = _telegramMigrationController;
-  if (controller && typeof controller.getSnapshot === "function") {
-    const snap = controller.getSnapshot() || {};
-    if (snap.state === "NATIVE_ACTIVE"
-      && telegramNativeRunner
-      && typeof telegramNativeRunner.sendNotification === "function") {
-      return telegramNativeRunner;
-    }
-  }
-  return null;
-}
-
-function getFeishuApprovalClient() {
-  return feishuApprovalClient && typeof feishuApprovalClient.isConnected === "function" && feishuApprovalClient.isConnected()
-    ? feishuApprovalClient
-    : null;
-}
-
-function getConfiguredFeishuApprovalClient() {
-  return feishuApprovalClient && typeof feishuApprovalClient.isEnabled === "function" && feishuApprovalClient.isEnabled()
-    ? feishuApprovalClient
-    : null;
-}
-
-function telegramApprovalLog(level, message, meta = {}) {
-  const diagnosticMeta = sanitizeTelegramApprovalLogMeta(meta);
-  const parts = [`telegram approval ${level}: ${message}`];
-  if (meta && meta.text) parts.push(String(meta.text).trim());
-  if (meta && meta.error) parts.push(String(meta.error).trim());
-  for (const key of ["errorClass", "errorCode", "delayMs", "id", "sessionId", "messageId", "status", "reason", "fallbackReason"]) {
-    const value = meta && meta[key];
-    if (value !== undefined && value !== null && value !== "") {
-      parts.push(`${key}=${String(value).trim()}`);
-    }
-  }
-  for (const key of ["outcome", "mode", "proxy"]) {
-    const value = diagnosticMeta[key];
-    if (value) parts.push(`${key}=${value}`);
-  }
-  permLog(parts.filter(Boolean).join(" | "));
-}
-
-function feishuApprovalLog(level, message, meta = {}) {
-  const parts = [`feishu approval ${level}: ${message}`];
-  if (meta && meta.text) parts.push(String(meta.text).trim());
-  if (meta && meta.error) parts.push(String(meta.error).trim());
-  for (const key of ["requestId", "messageId", "decision", "matched", "code", "stage", "httpStatus", "businessCode", "networkCode"]) {
-    const value = meta && meta[key];
-    if (value !== undefined && value !== null && value !== "") {
-      parts.push(`${key}=${String(value).trim()}`);
-    }
-  }
-  const config = getFeishuApprovalPrefs();
-  const secrets = getFeishuApprovalSecrets();
-  const redactionSecrets = feishuApprovalSettings.redactionSecretsForFeishuApproval(config, secrets);
-  for (const secret of redactionSecrets) {
-    if (!secret) continue;
-    for (let i = 0; i < parts.length; i += 1) {
-      parts[i] = String(parts[i]).split(String(secret)).join("<redacted>");
-    }
-  }
-  permLog(parts.filter(Boolean).join(" | "));
-}
-
-function getTelegramApprovalPrefs() {
-  return telegramApprovalSettings.normalizeTelegramApproval(_settingsController.get("tgApproval"));
-}
-
-function getTelegramSessionAutomationRoute() {
-  const config = getTelegramApprovalPrefs();
-  const token = getTelegramApprovalTokenStatus();
-  const migration = getTelegramMigrationPrefs();
-  const key = config && config.targetSessionKey;
-  const match = typeof key === "string" ? key.match(/^telegram:(-?\d+)/) : null;
-  return {
-    transport: typeof migration.transport === "string" ? migration.transport : "off",
-    allowedUserId: (config && config.allowedTgUserId) || "",
-    chatId: match ? match[1] : "",
-    tokenStored: !!(token && token.tokenStored),
-    tokenFileMtimeMs: (token && token.tokenFileMtimeMs) || 0,
-    tokenFileDigest: telegramTokenFileDigest(getTelegramApprovalPaths().tokenEnvFilePath),
-  };
-}
-
-function syncTelegramSessionAutomationRoute(route = getTelegramSessionAutomationRoute()) {
-  if (
-    telegramNativeRunner
-    && typeof telegramNativeRunner.syncSessionAutomationRoute === "function"
-  ) {
-    telegramNativeRunner.syncSessionAutomationRoute(route);
-  }
-}
-
-function getFeishuApprovalPrefs() {
-  return feishuApprovalSettings.normalizeFeishuApproval(_settingsController.get("feishuApproval"));
-}
-
-function getTelegramMigrationPrefs() {
-  const raw = _settingsController.get("tgMigration");
-  return raw && typeof raw === "object" ? raw : {};
-}
-
-function readTelegramMigrationPrefsForController() {
-  const raw = { ...getTelegramMigrationPrefs() };
-  if (typeof raw.legacyEnabled !== "boolean") {
-    raw.legacyEnabled = getTelegramApprovalPrefs().enabled === true;
-  }
-  return raw;
-}
-
-function hasCompleteTelegramApprovalConfig(config, tokenInfo) {
-  return !!(
-    tokenInfo && tokenInfo.tokenStored === true
-    && config && config.allowedTgUserId
-    && config.targetSessionKey
-  );
-}
-
-function buildTelegramApprovalIdentitySignature(config) {
-  const normalized = telegramApprovalSettings.normalizeTelegramApproval(config);
-  return JSON.stringify({
-    allowedTgUserId: normalized.allowedTgUserId,
-    targetSessionKey: normalized.targetSessionKey,
-  });
-}
-
-async function applySettingsUpdateOrThrow(key, value, label) {
-  const result = await Promise.resolve(_settingsController.applyUpdate(key, value));
-  if (!result || result.status !== "ok") {
-    throw new Error((result && result.message) || `${label || key} update failed`);
-  }
-  return result;
-}
-
-async function setTelegramApprovalEnabledForMigration(enabled) {
-  const current = getTelegramApprovalPrefs();
-  if (current.enabled === enabled) return;
-  suppressTelegramMigrationReconcile += 1;
-  try {
-    await applySettingsUpdateOrThrow("tgApproval", { ...current, enabled }, "tgApproval");
-  } finally {
-    suppressTelegramMigrationReconcile = Math.max(0, suppressTelegramMigrationReconcile - 1);
-  }
-}
-
-async function persistTelegramMigrationPatch(patch) {
-  const cur = getTelegramMigrationPrefs();
-  // Disable the retired v0.8 flag before publishing the native/off transport
-  // decision. If either write fails, the controller never exposes the target
-  // state in memory; this ordering also prevents a partial write from reviving
-  // legacy behavior in an older build.
-  if (patch && (patch.transport === "native" || patch.transport === "off")) {
-    await setTelegramApprovalEnabledForMigration(false);
-  }
-  await applySettingsUpdateOrThrow("tgMigration", { ...cur, ...patch }, "tgMigration");
-}
-
-// Canonical paths only — no env-var override. The Settings "Save token" button,
-// native token store, and tokenStatus all share this single location so a
-// malicious or accidental env override cannot redirect the writer.
-function getTelegramApprovalPaths() {
-  const userDataDir = app.getPath("userData");
-  return {
-    userDataDir,
-    tokenEnvFilePath: telegramApprovalSettings.defaultTokenEnvFilePath(userDataDir),
-  };
-}
-
-function getFeishuApprovalPaths() {
-  const userDataDir = app.getPath("userData");
-  return {
-    userDataDir,
-    secretsEnvFilePath: feishuApprovalSettings.defaultSecretsEnvFilePath(userDataDir),
-  };
-}
-
-function getFeishuApprovalSecrets() {
-  const paths = getFeishuApprovalPaths();
-  return feishuApprovalSettings.readSecretsEnvFile({
-    fs,
-    filePath: paths.secretsEnvFilePath,
-  });
-}
-
-function getFeishuApprovalSecretInfo() {
-  const paths = getFeishuApprovalPaths();
-  return feishuApprovalSettings.readMaskedSecrets({
-    fs,
-    filePath: paths.secretsEnvFilePath,
-  });
-}
-
-// Anything that changes the live connection must be in here. `platform` in
-// particular: switching Feishu <-> Lark has to tear the client down so the WS
-// reconnects to the new host and the cached REST client (and its token cache,
-// which is per-domain) is dropped with it. `lang` is deliberately absent — the
-// translator reads it dynamically, so a language switch must not bounce the
-// long connection.
-function buildFeishuApprovalBindingSignatureFields(
-  config,
-  secrets,
-  revision = feishuApprovalSecretsRevision,
-) {
-  return {
-    enabled: config.enabled === true,
-    platform: config.platform,
-    credentialPlatform: secrets.credentialPlatform,
-    idType: config.idType,
-    approverId: config.approverId,
-    approverSource: config.approverSource,
-    approverBoundPlatform: config.approverBoundPlatform,
-    approverBoundAppId: config.approverBoundAppId,
-    appId: secrets.appId,
-    secretsRevision: revision,
-  };
-}
-
-function buildFeishuApprovalSignature(config, paths, secrets) {
-  return JSON.stringify({
-    ...buildFeishuApprovalBindingSignatureFields(config, secrets),
-    secretsEnvFilePath: paths.secretsEnvFilePath,
-    connectionTimeoutSeconds: config.connectionTimeoutSeconds,
-  });
-}
-
-function buildFeishuSessionAutomationRouteSignature(config, secrets, revision = feishuApprovalSecretsRevision) {
-  return JSON.stringify(buildFeishuApprovalBindingSignatureFields(config, secrets, revision));
-}
-
-function prepareFeishuSessionAutomationRouteChange(nextRouteSignature) {
-  const client = feishuApprovalClient;
-  if (
-    !client
-    || !feishuSessionAutomationRouteSignature
-    || nextRouteSignature === feishuSessionAutomationRouteSignature
-  ) {
-    return false;
-  }
-  if (typeof client.markSessionAutomationRouteStale === "function") {
-    client.markSessionAutomationRouteStale();
-  }
-  if (sessionAutomationCoordinator) {
-    sessionAutomationCoordinator.onRemoteClientRouteChange(client);
-  }
-  return true;
-}
-
-function getFeishuApprovalStatus() {
-  const config = getFeishuApprovalPrefs();
-  const secrets = getFeishuApprovalSecrets();
-  const ready = feishuApprovalSettings.readiness(config, secrets);
-  const credentialEvaluation = feishuApprovalSettings.evaluateFeishuApprovalConfiguration(
-    config,
-    secrets,
-    {
-      requireEnabled: false,
-      requireApprover: false,
-    },
-  );
-  const setupEvaluation = feishuApprovalSettings.evaluateFeishuApprovalConfiguration(
-    config,
-    secrets,
-    {
-      requireEnabled: false,
-      requireApprover: true,
-    },
-  );
-  const clientStatus = feishuApprovalClient && typeof feishuApprovalClient.getStatus === "function"
-    ? feishuApprovalClient.getStatus()
-    : { status: "stopped" };
-  return {
-    ...clientStatus,
-    enabled: config.enabled === true,
-    // The platform the runtime actually resolved, so the settings page renders
-    // the right brand/guide and a mismatch is visible while troubleshooting.
-    platform: config.platform,
-    configured: ready.ready === true,
-    reason: ready.reason || "",
-    message: clientStatus.message || ready.message || "",
-    credentialReady: credentialEvaluation.ok === true,
-    credentialReason: credentialEvaluation.ok ? "" : credentialEvaluation.code || "invalid-config",
-    configurationReady: setupEvaluation.ok === true,
-    setupReason: setupEvaluation.ok ? "" : setupEvaluation.code || "invalid-config",
-    connectionTimeoutSeconds: config.connectionTimeoutSeconds,
-    // Two different questions, deliberately two fields:
-    //   secretsStored     — is ANY secret on disk? (drives render gating only)
-    //   secretsConfigured — are the two REQUIRED ones both present?
-    // Conflating them lets a half-written env file (App ID but no App Secret,
-    // or just a Verification Token) render as a complete setup.
-    secretsStored: !!(secrets.appId || secrets.appSecret || secrets.verificationToken || secrets.encryptKey),
-    secretsConfigured: !!(secrets.appId && secrets.appSecret),
-  };
-}
-
-function broadcastFeishuApprovalStatus() {
-  broadcastSettingsWindow("remoteApproval:status-changed", {
-    channel: "feishu",
-    status: getFeishuApprovalStatus(),
-  });
-}
-
-function writeFeishuApprovalSecrets(secrets) {
-  const paths = getFeishuApprovalPaths();
-  const nextRouteSignature = buildFeishuSessionAutomationRouteSignature(
-    getFeishuApprovalPrefs(),
-    secrets && typeof secrets === "object" ? secrets : {},
-    feishuApprovalSecretsRevision + 1
-  );
-  const result = feishuApprovalSettings.writeSecretsEnvFile({
-    fs,
-    path,
-    filePath: paths.secretsEnvFilePath,
-    secrets,
-    platform: process.platform,
-  });
-  if (result && result.status === "ok") {
-    prepareFeishuSessionAutomationRouteChange(nextRouteSignature);
-    feishuApprovalSecretsRevision += 1;
-    queueFeishuApprovalSync("secrets");
-    if (feishuApprovalMigrationNudge) {
-      void feishuApprovalMigrationNudge.sync({ allowNotify: false });
-    }
-  }
-  return result;
-}
-
-async function startFeishuApprovalClient(persisted = null) {
-  const config = persisted && persisted.config
-    ? persisted.config
-    : getFeishuApprovalPrefs();
-  const paths = getFeishuApprovalPaths();
-  const secrets = persisted && persisted.secrets
-    ? persisted.secrets
-    : getFeishuApprovalSecrets();
-  const ready = feishuApprovalSettings.readiness(config, secrets);
-  if (!ready.ready) {
-    if (feishuApprovalClient) stopFeishuApprovalClient();
-    if (ready.reason !== "disabled") {
-      feishuApprovalLog("info", ready.reason || "not configured", {
-        error: ready.message || "",
-      });
-    }
-    return false;
-  }
-  const signature = buildFeishuApprovalSignature(config, paths, secrets);
-  const routeSignature = buildFeishuSessionAutomationRouteSignature(config, secrets);
-  if (feishuApprovalClient && feishuApprovalConfigSignature === signature) {
-    try {
-      await feishuApprovalClient.start();
-      return true;
-    } catch (err) {
-      feishuApprovalLog("warn", "start failed", classifyFeishuSdkError(err, "runtime-start"));
-      return false;
-    }
-  }
-  const handoffCardWork = feishuApprovalClient
-    && feishuSessionAutomationRouteSignature === routeSignature
-    ? feishuApprovalClient.sessionAutomationCardWork
-    : null;
-  prepareFeishuSessionAutomationRouteChange(routeSignature);
-  stopFeishuApprovalClient({ routeChanging: false, preserveRouteSignature: !!handoffCardWork });
-  feishuApprovalClient = new FeishuApprovalClient({
-    appId: secrets.appId,
-    appSecret: secrets.appSecret,
-    verificationToken: secrets.verificationToken,
-    encryptKey: secrets.encryptKey,
-    approverId: config.approverId,
-    idType: config.idType,
-    platform: config.platform,
-    connectionTimeoutSeconds: config.connectionTimeoutSeconds,
-    getLang: () => _settingsController.get("lang") || lang || "en",
-    log: feishuApprovalLog,
-    onStatusChange: () => broadcastFeishuApprovalStatus(),
-    sessionAutomationCardWork: handoffCardWork,
-    onSessionGrantRevoke: (grantId) =>
-      sessionAutomationCoordinator
-        ? sessionAutomationCoordinator.revokeRemoteGrant({ grantId })
-        : { status: "stale" },
-  });
-  feishuApprovalConfigSignature = signature;
-  feishuSessionAutomationRouteSignature = routeSignature;
-  try {
-    await feishuApprovalClient.start();
-    feishuApprovalLog("info", "starting");
-    return true;
-  } catch (err) {
-    feishuApprovalLog("warn", "start failed", classifyFeishuSdkError(err, "runtime-start"));
-    return false;
-  }
-}
-
-function stopFeishuApprovalClient(options = {}) {
-  const client = feishuApprovalClient;
-  if (options.routeChanging !== false) {
-    prepareFeishuSessionAutomationRouteChange("");
-  }
-  feishuApprovalClient = null;
-  feishuApprovalConfigSignature = "";
-  if (options.preserveRouteSignature !== true) {
-    feishuSessionAutomationRouteSignature = "";
-  }
-  if (client && typeof client.close === "function") {
-    try {
-      const closeResult = client.close();
-      if (closeResult && typeof closeResult.then === "function") {
-        const drain = Promise.resolve(closeResult);
-        feishuApprovalCloseDrains.add(drain);
-        void drain.then(
-          () => feishuApprovalCloseDrains.delete(drain),
-          () => feishuApprovalCloseDrains.delete(drain)
-        );
-      }
-      return closeResult;
-    } catch (err) {
-      feishuApprovalLog("warn", "stop failed", classifyFeishuSdkError(err, "runtime-stop"));
-    }
-  }
-}
-
-function settleDrainWithin(drain, timeoutMs) {
-  return new Promise((resolve) => {
-    let settled = false;
-    let timer = null;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      if (timer !== null) clearTimeout(timer);
-      resolve();
-    };
-    timer = setTimeout(finish, timeoutMs);
-    Promise.resolve(drain).then(finish, finish);
-  });
-}
-
-function drainRemoteSshAndFeishuBeforeQuit() {
-  const drains = [];
-  try {
-    settingsIpcRuntime.dispose();
-  } catch (err) {
-    console.error("settings IPC shutdown failed:", err && err.message);
-  }
-  if (_remoteSshRuntime && typeof _remoteSshRuntime.shutdown === "function") {
-    drains.push(
-      Promise.resolve(_remoteSshRuntime.shutdown({ timeoutMs: 5000 }))
-        .catch((err) => console.error("remote-ssh shutdown drain failed:", err && err.message))
-    );
-  }
-  stopFeishuApprovalClient();
-  drains.push(...Array.from(
-    feishuApprovalCloseDrains,
-    (drain) => settleDrainWithin(drain, 5000),
-  ));
-  return Promise.allSettled(drains);
-}
-
-async function syncFeishuApproval(reason = "settings", persisted = null) {
-  if (isQuitting) {
-    stopFeishuApprovalClient();
-    return false;
-  }
-  const config = persisted && persisted.config
-    ? persisted.config
-    : getFeishuApprovalPrefs();
-  const secrets = persisted && persisted.secrets
-    ? persisted.secrets
-    : getFeishuApprovalSecrets();
-  const ready = feishuApprovalSettings.readiness(config, secrets);
-  if (!ready.ready) {
-    stopFeishuApprovalClient();
-    return false;
-  }
-  const started = await startFeishuApprovalClient(persisted);
-  if (started) feishuApprovalLog("debug", `sync ${reason}`);
-  return started;
-}
-
-function queueFeishuApprovalSync(reason, persisted = null) {
-  feishuApprovalSyncPromise = feishuApprovalSyncPromise
-    .catch(() => {})
-    .then(() => syncFeishuApproval(reason, persisted));
-  return feishuApprovalSyncPromise;
-}
-
-// Brand-neutral: this channel now serves Feishu and Lark, and `message` is the
-// untranslated fallback shown when the renderer has no mapping for `code`.
-// Naming one brand here would tell half the users their working setup is wrong.
-function feishuApprovalUnavailableMessage(status) {
-  if (status && status.message) return status.message;
-  if (status && status.reason === "disabled") return "Remote approval is disabled";
-  if (status && status.reason === "missing-secret") return "App ID and App Secret are not configured";
-  if (status && status.reason === "invalid-config") return "Remote approval config is incomplete";
-  return "Remote approval client is not running";
-}
-
-// The `code` field lets the renderer map failures to localized, actionable
-// toasts; `message` stays as the untranslated fallback.
-function feishuApprovalUnavailableResult(status) {
-  return {
-    status: "error",
-    code: (status && status.reason) || "not-running",
-    message: feishuApprovalUnavailableMessage(status),
-  };
-}
-
-async function sendFeishuApprovalTest(persisted = null) {
-  const persistedReady = persisted && persisted.config && persisted.secrets
-    ? feishuApprovalSettings.readiness(persisted.config, persisted.secrets)
-    : null;
-  const beforeStatus = persistedReady
-    ? {
-      configured: persistedReady.ready === true,
-      reason: persistedReady.reason || "",
-      message: persistedReady.message || "",
-    }
-    : getFeishuApprovalStatus();
-  if (beforeStatus.configured !== true) {
-    return feishuApprovalUnavailableResult(beforeStatus);
-  }
-  await queueFeishuApprovalSync("test", persisted);
-  const client = getConfiguredFeishuApprovalClient();
-  if (!client || typeof client.requestApproval !== "function") {
-    return feishuApprovalUnavailableResult(persistedReady ? beforeStatus : getFeishuApprovalStatus());
-  }
-  if (typeof client.waitUntilConnected === "function") {
-    const config = persisted && persisted.config
-      ? persisted.config
-      : getFeishuApprovalPrefs();
-    const timeoutMs = Math.max(1, Number(config.connectionTimeoutSeconds) || 15) * 1000;
-    const connected = await client.waitUntilConnected(timeoutMs);
-    if (!connected) {
-      return {
-        ...feishuApprovalUnavailableResult(persistedReady ? beforeStatus : getFeishuApprovalStatus()),
-        code: "not-connected",
-      };
-    }
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 60 * 1000);
-  try {
-    // Title/detail go through the same dictionary the client uses for the
-    // buttons, so the test card can no longer mix an English heading with
-    // Chinese buttons.
-    const decision = await client.requestApproval({
-      title: translate("feishuCardTestTitle"),
-      detail: translate("feishuCardTestDetail"),
-    }, {
-      signal: controller.signal,
-      rejectOnSendError: true,
-      abortOutcome: { decision: "no-decision" },
-    });
-    if (decision === "allow" || decision === "deny") {
-      return { status: "ok", decision };
-    }
-    return { status: "error", code: "no-button-response", message: "Test card did not receive a button response" };
-  } catch (err) {
-    feishuApprovalLog("warn", "test card send failed", classifyFeishuSdkError(err, "send-card"));
-    return { status: "error", code: "card-send-failed" };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// --- Slack notifications (one-way) -----------------------------------------
-// Webhook / chat.postMessage are stateless HTTP, so there is no client to
-// restart on config change: the singleton reads current prefs+secrets lazily on
-// each send, and writing secrets just changes what the next read sees.
-function slackNotifyLog(level, message, meta = {}) {
-  const parts = [`slack notify ${level}: ${message}`];
-  if (meta && meta.errorClass) parts.push(`errorClass=${String(meta.errorClass).trim()}`);
-  if (meta && meta.error) parts.push(String(meta.error).trim());
-  if (meta && meta.id) parts.push(`id=${String(meta.id).trim()}`);
-  const config = getSlackNotifyPrefs();
-  const secrets = getSlackNotifySecrets();
-  const redactionSecrets = slackNotifySettings.redactionSecretsForSlackNotify(config, secrets);
-  for (const secret of redactionSecrets) {
-    if (!secret) continue;
-    for (let i = 0; i < parts.length; i += 1) {
-      parts[i] = String(parts[i]).split(String(secret)).join("<redacted>");
-    }
-  }
-  permLog(parts.filter(Boolean).join(" | "));
-}
-
-function getSlackNotifyPrefs() {
-  return slackNotifySettings.normalizeSlackNotify(_settingsController.get("slackNotify"));
-}
-
-// Canonical path only — no env-var override, mirroring the Feishu/Telegram
-// secret writers so a stray env var cannot redirect where the webhook lands.
-function getSlackNotifyPaths() {
-  const userDataDir = app.getPath("userData");
-  return {
-    userDataDir,
-    secretsEnvFilePath: slackNotifySettings.defaultSecretsEnvFilePath(userDataDir),
-  };
-}
-
-function getSlackNotifySecrets() {
-  const paths = getSlackNotifyPaths();
-  return slackNotifySettings.readSecretsEnvFile({ fs, filePath: paths.secretsEnvFilePath });
-}
-
-function getSlackNotifySecretInfo() {
-  const paths = getSlackNotifyPaths();
-  return slackNotifySettings.readMaskedSecrets({ fs, filePath: paths.secretsEnvFilePath });
-}
-
-function getSlackNotifyStatus() {
-  const config = getSlackNotifyPrefs();
-  const secrets = getSlackNotifySecrets();
-  const ready = slackNotifySettings.readiness(config, secrets);
-  // The UI needs these four apart, not collapsed: a stored-but-unusable
-  // credential, a usable one with sending switched off, and a fully live
-  // channel are three different things to say to the user.
-  const state = slackNotifySettings.describeTransport(config, secrets);
-  return {
-    credentialsPresent: state.credentialsPresent,
-    transportConfigured: !!state.transport,
-    transportReason: state.reason || "",
-    stored: state.stored,
-    enabled: config.enabled === true,
-    // `configured` remains as a compatibility alias, but means transport
-    // readiness rather than the master switch. `ready` is the live state.
-    configured: !!state.transport,
-    ready: ready.ready === true,
-    reason: ready.ready ? "ready" : (ready.reason || ""),
-    message: ready.message || "",
-    // From describeTransport, not readiness: readiness reports no transport
-    // whenever sending is switched off, which would contradict
-    // transportConfigured above and leave the card unable to name the
-    // credential it is about to use.
-    transport: state.transport,
-    notifyOnDone: config.notifyOnDone === true,
-    notifyOnError: config.notifyOnError === true,
-    notifyOnPermission: config.notifyOnPermission === true,
-    outputMode: config.outputMode,
-    secretsStored: !!(secrets.webhookUrl || secrets.botToken),
-    webhookConfigured: !!secrets.webhookUrl,
-    botTokenConfigured: !!secrets.botToken,
-  };
-}
-
-function broadcastSlackNotifyStatus() {
-  broadcastSettingsWindow("remoteApproval:status-changed", {
-    channel: "slack",
-    status: getSlackNotifyStatus(),
-  });
-}
-
-function writeSlackNotifySecrets(secrets) {
-  const paths = getSlackNotifyPaths();
-  const result = slackNotifySettings.writeSecretsEnvFile({
-    fs,
-    path,
-    filePath: paths.secretsEnvFilePath,
-    secrets,
-    platform: process.platform,
-  });
-  if (result && result.status === "ok") {
-    broadcastSlackNotifyStatus();
-  }
-  return result;
-}
-
-function getSlackNotifyClient() {
-  if (!slackNotifyClient) {
-    slackNotifyClient = createSlackNotifyClient({
-      getConfig: () => getSlackNotifyPrefs(),
-      getSecrets: () => getSlackNotifySecrets(),
-      getLang: () => _settingsController.get("lang") || lang || "en",
-      log: slackNotifyLog,
-    });
-  }
-  return slackNotifyClient;
-}
-
-async function sendSlackNotifyTest() {
-  const client = getSlackNotifyClient();
-  if (!client || typeof client.sendTest !== "function") {
-    return { status: "error", code: "not-running", message: "Slack notifier is not available" };
-  }
-  try {
-    return await client.sendTest();
-  } catch (err) {
-    return { status: "error", code: "threw", message: err && err.message ? err.message : String(err) };
-  }
-}
-
-function getNtfyNotifyPrefs() {
-  return ntfyNotifySettings.normalizeNtfyNotify(_settingsController.get("ntfyNotify"));
-}
-
-function getNtfyTokenStore() {
-  if (!ntfyTokenStore) {
-    ntfyTokenStore = ntfyNotifySettings.createNtfyTokenStore({
-      safeStorage,
-      fs,
-      userDataDir: app.getPath("userData"),
-    });
-  }
-  return ntfyTokenStore;
-}
-
-function getNtfyNotifyToken() {
-  return getNtfyTokenStore().readToken();
-}
-
-function getNtfyNotifyTokenInfo() {
-  return getNtfyTokenStore().readMaskedToken();
-}
-
-function ntfyNotifyLog(level, message, meta = {}) {
-  const parts = [`ntfy notify ${level}: ${message}`];
-  if (meta && meta.errorClass) parts.push(`errorClass=${String(meta.errorClass).trim()}`);
-  if (meta && meta.status) parts.push(`status=${Number(meta.status)}`);
-  if (meta && meta.error) parts.push(String(meta.error).trim());
-  const token = getNtfyNotifyToken();
-  const secrets = ntfyNotifySettings.redactionSecretsForNtfy(token);
-  for (const secret of secrets) {
-    for (let i = 0; i < parts.length; i += 1) {
-      parts[i] = String(parts[i]).split(secret).join("<redacted>");
-    }
-  }
-  permLog(parts.filter(Boolean).join(" | "));
-}
-
-function getNtfyNotifyStatus() {
-  const config = getNtfyNotifyPrefs();
-  const ready = ntfyNotifySettings.readiness(config);
-  const tokenInfo = getNtfyNotifyTokenInfo();
-  const clientErr = ntfyNotifyClient ? ntfyNotifyClient.getLastError() : null;
-  return {
-    enabled: config.enabled === true,
-    ready: ready.ready === true,
-    reason: ready.ready ? "ready" : (ready.reason || ""),
-    message: ready.message || "",
-    serverUrl: config.serverUrl,
-    topic: config.topic,
-    insecureHttp: ntfyNotifySettings.isInsecureHttpUrl(config.serverUrl),
-    notifyOnDone: config.notifyOnDone === true,
-    notifyOnError: config.notifyOnError === true,
-    outputMode: config.outputMode,
-    tokenConfigured: tokenInfo.configured === true,
-    lastError: clientErr || null,
-  };
-}
-
-function broadcastNtfyNotifyStatus() {
-  broadcastSettingsWindow("remoteApproval:status-changed", {
-    channel: "ntfy",
-    status: getNtfyNotifyStatus(),
-  });
-}
-
-function writeNtfyNotifyToken(token) {
-  const result = getNtfyTokenStore().writeToken(token);
-  if (result && result.status === "ok") {
-    broadcastNtfyNotifyStatus();
-  }
-  return result;
-}
-
-function getNtfyNotifyClient() {
-  if (!ntfyNotifyClient) {
-    ntfyNotifyClient = createNtfyNotifyClient({
-      getConfig: () => getNtfyNotifyPrefs(),
-      getToken: () => getNtfyNotifyToken(),
-      getLang: () => _settingsController.get("lang") || lang || "en",
-      log: ntfyNotifyLog,
-      onStatusChange: () => broadcastNtfyNotifyStatus(),
-    });
-  }
-  return ntfyNotifyClient;
-}
-
-async function sendNtfyNotifyTest() {
-  const client = getNtfyNotifyClient();
-  if (!client || typeof client.sendTest !== "function") {
-    return { status: "error", code: "not-running", message: "ntfy notifier is not available" };
-  }
-  try {
-    return await client.sendTest();
-  } catch (err) {
-    return { status: "error", code: "threw", message: err && err.message ? err.message : String(err) };
-  }
-}
-
-function getTelegramApprovalTokenStatus() {
-  const paths = getTelegramApprovalPaths();
-  return telegramApprovalSettings.tokenStatus({
-    fs,
-    filePath: paths.tokenEnvFilePath,
-  });
-}
-
-function getTelegramApprovalTokenInfo() {
-  const paths = getTelegramApprovalPaths();
-  const status = telegramApprovalSettings.tokenStatus({
-    fs,
-    filePath: paths.tokenEnvFilePath,
-  });
-  if (!status.tokenStored) return { configured: false, masked: "" };
-  return {
-    configured: true,
-    masked: telegramApprovalSettings.readMaskedBotToken({
-      fs,
-      filePath: paths.tokenEnvFilePath,
-    }),
-  };
-}
-
-function getTelegramApprovalStatus() {
-  const config = getTelegramApprovalPrefs();
-  const token = getTelegramApprovalTokenStatus();
-  const migrationSnapshot = _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
-    ? _telegramMigrationController.getSnapshot()
-    : null;
-  const nativePolling = telegramNativeRunner
-    && typeof telegramNativeRunner.isPolling === "function"
-    && telegramNativeRunner.isPolling();
-  return buildTelegramApprovalStatus({
-    config,
-    token,
-    migrationSnapshot,
-    nativePolling,
-  });
-}
-
-function getPendingTelegramApprovalCount() {
-  return pendingPermissions.filter((entry) => entry && !isPassiveNotifyEntry(entry)).length;
-}
-
-function getTelegramNativeRunnerStatus() {
-  if (telegramNativeRunner && typeof telegramNativeRunner.getStatus === "function") {
-    try { return telegramNativeRunner.getStatus(); } catch {}
-  }
-  return {
-    polling: !!(telegramNativeRunner
-      && typeof telegramNativeRunner.isPolling === "function"
-      && telegramNativeRunner.isPolling()),
-    pendingApprovalCount: telegramNativeRunner && telegramNativeRunner._pendingApprovals
-      ? telegramNativeRunner._pendingApprovals.size
-      : 0,
-    lastError: null,
-  };
-}
-
-function buildTelegramStatusCommandText(options = {}) {
-  const config = getTelegramApprovalPrefs();
-  const token = getTelegramApprovalTokenStatus();
-  const migrationSnapshot = _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
-    ? _telegramMigrationController.getSnapshot()
-    : null;
-  const nativeRunnerStatus = getTelegramNativeRunnerStatus();
-  const nativePolling = nativeRunnerStatus && nativeRunnerStatus.polling === true;
-  const approvalStatus = buildTelegramApprovalStatus({
-    config,
-    token,
-    migrationSnapshot,
-    nativePolling,
-  });
-  const sessionSnapshot = _state && typeof _state.buildSessionSnapshot === "function"
-    ? _state.buildSessionSnapshot()
-    : null;
-  const diagnostic = buildTelegramStatusDiagnostic({
-    config,
-    token,
-    approvalStatus,
-    migrationSnapshot,
-    nativeRunnerStatus,
-    nativePolling,
-    pendingApprovalCount: getPendingTelegramApprovalCount(),
-    sessionSnapshot,
-    now: Date.now(),
-    all: options && options.all === true,
-  });
-  return formatTelegramStatusDiagnostic(diagnostic, {
-    all: options && options.all === true,
-    lang: _settingsController.get("lang") || lang || "en",
-  });
-}
-
-function handleTelegramNativeCommand({ command, args } = {}) {
-  if (command !== "status") return null;
-  return buildTelegramStatusCommandText({ all: true });
-}
-
-function telegramTokenFileDigest(filePath) {
-  try {
-    return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
-  } catch {
-    return "";
-  }
-}
-
-function invalidateTelegramDirectSendMappings(reason, options = {}) {
-  if (!telegramDirectSend || typeof telegramDirectSend.invalidateMappings !== "function") return;
-  telegramDirectSend.invalidateMappings(options);
-  try { telegramApprovalLog("debug", "direct-send mappings invalidated", { reason }); } catch {}
-}
-
-function writeTelegramApprovalToken(token) {
-  const paths = getTelegramApprovalPaths();
-  const beforeDigest = telegramTokenFileDigest(paths.tokenEnvFilePath);
-  // Tighten active grants before mutating the credential. The temporary route
-  // also invalidates trust cards issued against the old token even if the
-  // replacement ultimately fails and leaves identical file metadata behind.
-  syncTelegramSessionAutomationRoute({
-    ...getTelegramSessionAutomationRoute(),
-    credentialWritePending: true,
-  });
-  let result;
-  try {
-    result = telegramApprovalSettings.writeTokenEnvFile({
-      fs,
-      path,
-      filePath: paths.tokenEnvFilePath,
-      token,
-      platform: process.platform,
-    });
-  } finally {
-    syncTelegramSessionAutomationRoute();
-  }
-  if (result && result.status === "ok") {
-    const identityChanged = beforeDigest !== telegramTokenFileDigest(paths.tokenEnvFilePath);
-    if (identityChanged) {
-      invalidateTelegramDirectSendMappings("token_changed");
-      if (telegramNativeRunner && typeof telegramNativeRunner.resetOffset === "function") {
-        telegramNativeRunner.resetOffset();
-      }
-    }
-    if (_telegramMigrationController
-      && typeof _telegramMigrationController.reconcileConfiguration === "function") {
-      void _telegramMigrationController.reconcileConfiguration({ identityChanged });
-    }
-  }
-  return result;
-}
-
-async function initTelegramMigrationController() {
-  if (_telegramMigrationController) return _telegramMigrationController;
-  const paths = getTelegramApprovalPaths();
-
-  // Native handle. The token remains in the canonical userData env file;
-  // neither migration state nor Settings snapshots receive its value.
-  const { envFileTokenStore } = require("./telegram-token-store");
-  const {
-    createClipboardFallbackDeliveryAdapter,
-    createTelegramDirectSend,
-  } = require("./telegram-direct-send");
-  const { createWindowsConsoleInputDeliveryAdapter } = require("./windows-console-input");
-  const { createCodexQueueDeliveryAdapter } = require("./codex-queue-delivery");
-  const { deriveCodexHomeFromTranscriptPath } = require("./codex-thread-id");
-  const {
-    isCodexCliOriginator,
-    isCodexDesktopOriginator,
-  } = require("../hooks/codex-originator");
-  const { createTelegramNativeRunner } = require("./telegram-native-runner");
-  const { createTelegramFetchTransport } = require("./telegram-fetch-transport");
-  const tokenStore = envFileTokenStore({ filePath: paths.tokenEnvFilePath });
-  const getTelegramDirectSendSnapshot = () => {
-    const snapshot = _state && typeof _state.buildSessionSnapshot === "function"
-      ? _state.buildSessionSnapshot()
-      : { sessions: [] };
-    const snapshotSessions = Array.isArray(snapshot.sessions) ? snapshot.sessions : [];
-    return {
-      ...snapshot,
-      sessions: snapshotSessions.map((entry) => {
-        const runtimeEntry = entry && entry.id ? sessions.get(String(entry.id)) : null;
-        return {
-          ...entry,
-          agentPid: runtimeEntry && runtimeEntry.agentPid || null,
-          // Direct Send keeps this main-process-only. It is derived from the
-          // authoritative rollout path and never enters the shared UI snapshot.
-          codexHome: deriveCodexHomeFromTranscriptPath(
-            runtimeEntry && runtimeEntry.transcriptPath,
-            process.platform,
-          ),
-        };
-      }),
-    };
-  };
-  const windowsConsoleDeliveryAdapter = createWindowsConsoleInputDeliveryAdapter();
-  const codexQueueDeliveryAdapter = createCodexQueueDeliveryAdapter({
-    osPlatform: process.platform,
-    log: telegramApprovalLog,
-  });
-  telegramDirectSend = createTelegramDirectSend({
-    getSessionSnapshot: getTelegramDirectSendSnapshot,
-    getPendingPermissions: () => pendingPermissions,
-    focusSession: (sessionId, options) => focusDashboardSession(sessionId, options),
-    deliveryAdapter: windowsConsoleDeliveryAdapter,
-    getDeliveryAdapter: ({ entry } = {}) => {
-      if (!entry || entry.agentId !== "codex") return windowsConsoleDeliveryAdapter;
-      const originator = entry.codexOriginator || entry.originator;
-      if (isCodexDesktopOriginator(originator)) return codexQueueDeliveryAdapter;
-      if (isCodexCliOriginator(originator) && entry.codexHome) return codexQueueDeliveryAdapter;
-      // A CLI session without store provenance keeps the established Windows
-      // Console path. On other hosts that adapter fails into clipboard fallback.
-      if (isCodexCliOriginator(originator)) return windowsConsoleDeliveryAdapter;
-      // An unknown originator must not inherit a known Codex delivery path.
-      // The queue adapter rejects it through canDeliver(), which sends this
-      // reply to the clipboard fallback without injecting OS input.
-      return codexQueueDeliveryAdapter;
-    },
-    fallbackAdapter: createClipboardFallbackDeliveryAdapter({ clipboard }),
-    isEnabled: () => {
-      const snap = _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
-        ? _telegramMigrationController.getSnapshot()
-        : null;
-      return !!(snap && snap.state === "NATIVE_ACTIVE"
-        && telegramNativeRunner && typeof telegramNativeRunner.isPolling === "function"
-        && telegramNativeRunner.isPolling()
-        && getTelegramApprovalPrefs().r3DirectSendEnabled === true);
-    },
-    getRouteGeneration: () => (
-      telegramNativeRunner
-      && typeof telegramNativeRunner.getRouteGeneration === "function"
-        ? telegramNativeRunner.getRouteGeneration()
-        : null
-    ),
-    osPlatform: process.platform,
-    getLang: () => lang,
-    log: telegramApprovalLog,
-  });
-  const nativeRunner = createTelegramNativeRunner({
-    tokenStore,
-    // issue #359: route the bot's HTTP through Electron's Chromium net stack so
-    // it follows the OS system proxy (and PAC/SOCKS), instead of Node's global
-    // fetch which ignores system/env proxy. Dedicated in-memory session.
-    transport: createTelegramFetchTransport({
-      tokenStore,
-      sessionFactory: () => require("electron").session.fromPartition("clawd-telegram", { cache: false }),
-      log: telegramApprovalLog,
-    }),
-    getDispatch: () => _telegramMigrationController && _telegramMigrationController.dispatch,
-    getLang: () => lang,
-    getChatId: () => {
-      const cfg = getTelegramApprovalPrefs();
-      const key = cfg && cfg.targetSessionKey;
-      // targetSessionKey is "telegram:<chat>:..." — extract chat id.
-      const m = typeof key === "string" ? key.match(/^telegram:(-?\d+)/) : null;
-      return m ? m[1] : "";
-    },
-    getAllowedUserId: () => {
-      const cfg = getTelegramApprovalPrefs();
-      return (cfg && cfg.allowedTgUserId) || "";
-    },
-    isCommandEnabled: () => {
-      const snap = _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
-        ? _telegramMigrationController.getSnapshot()
-        : null;
-      return !!(snap && snap.state === "NATIVE_ACTIVE");
-    },
-    onCommand: (payload) => handleTelegramNativeCommand(payload),
-    isTextMessageEnabled: () => {
-      const snap = _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
-        ? _telegramMigrationController.getSnapshot()
-        : null;
-      return !!(snap && snap.state === "NATIVE_ACTIVE"
-        && telegramNativeRunner && typeof telegramNativeRunner.isPolling === "function"
-        && telegramNativeRunner.isPolling()
-        && getTelegramApprovalPrefs().r3DirectSendEnabled === true);
-    },
-    onTextMessage: (payload) => telegramDirectSend && telegramDirectSend.handleTextMessage(payload),
-    getLang: () => _settingsController.get("lang") || lang || "en",
-    log: telegramApprovalLog,
-    onSessionGrantRevoke: (grantId) =>
-      sessionAutomationCoordinator
-        ? sessionAutomationCoordinator.revokeRemoteGrant({ grantId })
-        : { status: "stale" },
-    onSessionAutomationRouteChange: (client) => {
-      if (sessionAutomationCoordinator) {
-        sessionAutomationCoordinator.onRemoteClientRouteChange(client);
-      }
-    },
-  });
-  nativeRunner.syncSessionAutomationRoute(getTelegramSessionAutomationRoute());
-  telegramNativeRunner = nativeRunner;
-
-  // R1a: completion notifications ride the existing snapshot fanout. The
-  // companion holds its own dedupe state (the snapshot carries no prev) and
-  // only sends while native is the active owner + the user left the toggle on.
-  const { createTelegramCompanion } = require("./telegram-companion");
-  telegramCompanion = createTelegramCompanion({
-    getClient: () => getTelegramCompanionClient(),
-    getLang: () => _settingsController.get("lang") || lang || "en",
-    getCompletionOutputMode: () => getTelegramApprovalPrefs().completionOutputMode || "off",
-    getNotifyOnComplete: () => {
-      const prefs = getTelegramApprovalPrefs();
-      // Direct replies need a Telegram message to bind to even when the user
-      // keeps assistant output disabled. Treat the explicit reply opt-in as a
-      // bare completion-ping opt-in without changing the stored legacy flag.
-      return prefs.notifyOnComplete === true || prefs.r3DirectSendEnabled === true;
-    },
-    // Native-active client present. The companion still advances its dedupe map
-    // while native is inactive, and internally decides whether to send a bare
-    // ping or require assistant output based on tgApproval prefs.
-    isEnabled: () => !!getTelegramCompanionClient(),
-    getNotificationContext: (entry) => (
-      telegramDirectSend
-      && typeof telegramDirectSend.createCompletionNotificationContext === "function"
-        ? telegramDirectSend.createCompletionNotificationContext(entry)
-        : null
-    ),
-    isNotificationRouteCurrent: (context) => (
-      telegramDirectSend
-      && typeof telegramDirectSend.isCompletionNotificationRouteCurrent === "function"
-        ? telegramDirectSend.isCompletionNotificationRouteCurrent(context)
-        : false
-    ),
-    onNotificationSent: ({ entry, messageId, chatId, notificationContext }) => {
-      if (telegramDirectSend && typeof telegramDirectSend.registerCompletionNotification === "function") {
-        // The notification context freezes the live agent PID when completion
-        // is observed. Keep this lookup only as a compatibility fallback for
-        // callers that do not provide that context; registration always
-        // prefers the earlier frozen identity so a reused session id cannot be
-        // rebound while Telegram delivery is in flight.
-        const runtimeEntry = entry && entry.id
-          ? sessions.get(String(entry.id))
-          : null;
-        telegramDirectSend.registerCompletionNotification({
-          messageId,
-          chatId,
-          sessionId: entry && entry.id,
-          agentId: entry && entry.agentId,
-          sourcePid: entry && entry.sourcePid,
-          agentPid: runtimeEntry && runtimeEntry.agentPid || (entry && entry.agentPid),
-          editor: entry && entry.editor,
-          wtHwnd: entry && entry.wtHwnd,
-          orcaPaneKey: entry && entry.orcaPaneKey,
-          notificationContext,
-        });
-      }
-    },
-    log: telegramApprovalLog,
-  });
-
-  // Seed before publishing the controller. If Settings changes the recipient
-  // while init awaits native startup, the subscription below must recognize
-  // that first edit as an identity change and queue reconciliation behind init.
-  telegramApprovalIdentitySignature = buildTelegramApprovalIdentitySignature(
-    getTelegramApprovalPrefs()
-  );
-  telegramDirectSendGateEnabled = getTelegramApprovalPrefs().r3DirectSendEnabled === true;
-  _telegramMigrationController = createTelegramMigrationController({
-    native: nativeRunner,
-    readPrefs: () => readTelegramMigrationPrefsForController(),
-    writePrefs: (patch) => persistTelegramMigrationPatch(patch),
-    readFiles: () => {
-      const cfg = getTelegramApprovalPrefs();
-      const tokenInfo = getTelegramApprovalTokenStatus();
-      const configComplete = hasCompleteTelegramApprovalConfig(cfg, tokenInfo);
-      return {
-        nativeConfigComplete: configComplete,
-      };
-    },
-    onSnapshotChanged: ({ revision }) => {
-      syncTelegramSessionAutomationRoute();
-      broadcastSettingsWindow("remoteApproval:status-changed", {
-        channel: "telegram",
-        revision,
-      });
-      // State changes may clear a previously persisted warning after the user
-      // activates native transport or explicitly turns Telegram approval off.
-      // Only the post-window startup check below is allowed to display a nudge.
-      if (telegramMigrationNudge) {
-        void telegramMigrationNudge.sync({ allowNotify: false });
-      }
-    },
-    log: telegramApprovalLog,
-  });
-
-  telegramMigrationNudge = createTelegramMigrationNudge({
-    getSnapshot: () => _telegramMigrationController.getSnapshot(),
-    getLastSignature: () => _settingsController.get("telegramMigrationLastNotified") || "",
-    setLastSignature: (value) =>
-      _settingsController.applyUpdate("telegramMigrationLastNotified", value),
-    showNotification: ({ kind, onClick }) => {
-      const title = t("telegramMigrationNudgeTitle");
-      const body = t(kind === "legacy"
-        ? "telegramMigrationNudgeLegacyBody"
-        : "telegramMigrationNudgeNativeBody");
-      try {
-        const tray = _menu && typeof _menu.getTray === "function" ? _menu.getTray() : null;
-        if (process.platform === "win32" && trayBalloonOwner.show(tray, {
-          iconType: "warning",
-          title,
-          content: body,
-          onClick,
-        })) {
-          return true;
-        }
-        if (Notification && typeof Notification.isSupported === "function" && Notification.isSupported()) {
-          const notification = new Notification({ title, body });
-          notification.once("click", onClick);
-          notification.show();
-          return true;
-        }
-      } catch (err) {
-        console.warn("Clawd: Telegram migration nudge failed:", err && err.message);
-      }
-      console.warn(`Clawd: ${body}`);
-      return false;
-    },
-    openSettings: () => settingsWindowRuntime.open(),
-  });
-
-  await _telegramMigrationController.init();
-  // Re-read after init so the baseline always matches the committed Settings
-  // snapshot, including an edit that raced with native startup.
-  telegramApprovalIdentitySignature = buildTelegramApprovalIdentitySignature(
-    getTelegramApprovalPrefs()
-  );
-  telegramDirectSendGateEnabled = getTelegramApprovalPrefs().r3DirectSendEnabled === true;
-  return _telegramMigrationController;
-}
-
 // In-process IPC bridge fed by the session-snapshot subscription.
 function startDiscordPresence() {
   const config = _settingsController.getSnapshot().discordPresence;
@@ -4886,45 +3649,6 @@ function syncDiscordPresence(reason = "settings") {
   }
   try { sessionLog(`[discord-presence] sync ${reason}: on`); } catch {}
   return startDiscordPresence();
-}
-
-function telegramApprovalUnavailableMessage(status) {
-  if (status && status.message) return status.message;
-  if (status && status.reason === "disabled") return translate("telegramApprovalDisabledMessage");
-  if (status && status.reason === "missing-token") return translate("telegramApprovalMissingTokenMessage");
-  if (status && status.reason === "invalid-config") return translate("telegramApprovalIncompleteConfigMessage");
-  if (status && status.reason === "native-inactive") return translate("telegramApprovalNativeInactiveMessage");
-  if (status && status.reason === "native-testing") return translate("telegramApprovalNativeTestingMessage");
-  if (status && status.transport === "native") return translate("telegramApprovalNativeInactiveMessage");
-  return translate("telegramApprovalNativeInactiveMessage");
-}
-
-async function sendTelegramApprovalTest() {
-  const beforeStatus = getTelegramApprovalStatus();
-  if (beforeStatus.configured !== true) {
-    return { status: "error", message: telegramApprovalUnavailableMessage(beforeStatus) };
-  }
-  const client = getTelegramApprovalClient();
-  if (!client || typeof client.requestApproval !== "function") {
-    return { status: "error", message: telegramApprovalUnavailableMessage(getTelegramApprovalStatus()) };
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 60 * 1000);
-  try {
-    const decision = await client.requestApproval({
-      title: translate("telegramSettingsTestTitle"),
-      detail: translate("telegramSettingsTestDetail"),
-    }, { signal: controller.signal });
-    if (decision === "allow" || decision === "deny") {
-      return { status: "ok", decision };
-    }
-    if (decision && (decision.action === "allow" || decision.action === "deny")) {
-      return { status: "ok", decision: decision.action };
-    }
-    return { status: "error", message: translate("telegramApprovalNoButtonResponseMessage") };
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 // ── Menu — delegated to src/menu.js ──
@@ -5390,81 +4114,21 @@ const settingsEffectRouter = createSettingsEffectRouter({
   logWarn: console.warn,
 });
 settingsEffectRouter.start();
-feishuApprovalMigrationNudge = createFeishuApprovalMigrationNudge({
-  getConfig: () => getFeishuApprovalPrefs(),
-  getSecrets: () => getFeishuApprovalSecrets(),
-  getLastSignature: () => _settingsController.get("feishuApprovalMigrationLastNotified") || "",
-  setLastSignature: (value) =>
-    _settingsController.applyUpdate("feishuApprovalMigrationLastNotified", value),
-  showNotification: ({ onClick }) => {
-    const title = translate("feishuApprovalMigrationNudgeTitle");
-    const body = translate("feishuApprovalMigrationNudgeBody");
-    try {
-      const tray = _menu && typeof _menu.getTray === "function" ? _menu.getTray() : null;
-      if (process.platform === "win32" && trayBalloonOwner.show(tray, {
-        iconType: "warning",
-        title,
-        content: body,
-        onClick,
-      })) {
-        return true;
-      }
-      if (Notification && typeof Notification.isSupported === "function" && Notification.isSupported()) {
-        const notification = new Notification({ title, body });
-        notification.once("click", onClick);
-        notification.show();
-        return true;
-      }
-    } catch (err) {
-      console.warn("Clawd: Feishu/Lark upgrade nudge failed:", err && err.message);
-    }
-    console.warn(`Clawd: ${body}`);
-    return false;
-  },
-  openSettings: () => settingsWindowRuntime.open(),
-});
+feishuApprovalMain.initMigrationNudge();
 _settingsController.subscribeKey("tgApproval", (value) => {
-  syncTelegramSessionAutomationRoute();
-  if (suppressTelegramMigrationReconcile > 0) return;
-  const normalized = telegramApprovalSettings.normalizeTelegramApproval(value);
-  const nextDirectSendEnabled = normalized.r3DirectSendEnabled === true;
-  const directSendGateChanged = telegramDirectSendGateEnabled !== null
-    && nextDirectSendEnabled !== telegramDirectSendGateEnabled;
-  telegramDirectSendGateEnabled = nextDirectSendEnabled;
-  if (directSendGateChanged) {
-    invalidateTelegramDirectSendMappings("direct_send_toggle_changed", {
-      notificationRouteChanged: false,
-    });
-  }
-  const nextSignature = buildTelegramApprovalIdentitySignature(value);
-  const identityChanged = telegramApprovalIdentitySignature !== ""
-    && nextSignature !== telegramApprovalIdentitySignature;
-  telegramApprovalIdentitySignature = nextSignature;
-  if (!identityChanged) return;
-  invalidateTelegramDirectSendMappings("recipient_changed");
-  if (_telegramMigrationController
-    && typeof _telegramMigrationController.reconcileConfiguration === "function") {
-    void _telegramMigrationController.reconcileConfiguration({ identityChanged: true });
-  }
+  telegramApprovalMain.onSettingsChanged(value);
 });
 _settingsController.subscribeKey("discordPresence", () => {
   syncDiscordPresence("settings");
 });
 _settingsController.subscribeKey("feishuApproval", () => {
-  prepareFeishuSessionAutomationRouteChange(buildFeishuSessionAutomationRouteSignature(
-    getFeishuApprovalPrefs(),
-    getFeishuApprovalSecrets()
-  ));
-  queueFeishuApprovalSync("settings");
-  if (feishuApprovalMigrationNudge) {
-    void feishuApprovalMigrationNudge.sync({ allowNotify: false });
-  }
+  feishuApprovalMain.onSettingsChanged();
 });
 _settingsController.subscribeKey("slackNotify", () => {
-  broadcastSlackNotifyStatus();
+  slackNotifyMain.broadcastSlackNotifyStatus();
 });
 _settingsController.subscribeKey("ntfyNotify", () => {
-  broadcastNtfyNotifyStatus();
+  ntfyNotifyMain.broadcastNtfyNotifyStatus();
 });
 animationOverridesMain = createSettingsAnimationOverridesMain({
   app,
@@ -5555,7 +4219,7 @@ registerDoctorIpc({
   getPrefsReadFailure: () => _settingsController.hasReadFailure(),
   getPrefsRecovered: () => _initialPrefsRecovered && !_settingsController.hasReadFailure(),
   getPrefsRecoveryBackupFailed: () => _initialPrefsRecoveryBackupFailed,
-  getFeishuApprovalSecrets: () => getFeishuApprovalSecrets(),
+  getFeishuApprovalSecrets: () => feishuApprovalMain.getFeishuApprovalSecrets(),
   getDoNotDisturb: () => doNotDisturb,
   getLocale: () => _settingsController.get("lang") || "en",
   resolveAgentDisplayName: _resolveAgentDisplayName,
@@ -5694,19 +4358,7 @@ const settingsIpcRuntime = registerSettingsIpc({
   getDoNotDisturb: () => doNotDisturb,
   getSoundMuted: () => soundMuted,
   getSoundVolume: () => soundVolume,
-  saveFeishuApproverByEmail: ({ email, signal }) => saveFeishuApproverByEmail({ email, signal }, {
-    getFeishuApprovalPrefs,
-    getFeishuApprovalSecrets,
-    getFeishuApprovalSecretsRevision: () => feishuApprovalSecretsRevision,
-    lookupFeishuApproverByEmail: (params) => lookupOpenIdByEmail({
-      ...params,
-      log: feishuApprovalLog,
-    }),
-    commitResolvedApprover: (payload) => _settingsController.applyCommand(
-      "feishuApproval.commitResolvedApprover",
-      payload,
-    ),
-  }),
+  saveFeishuApproverByEmail: ({ email, signal }) => feishuApprovalMain.saveApproverByEmail({ email, signal }),
   getAllAgents,
   getHookServerPort: () => getHookServerPort(),
   getRecentHookEvents: (options) => _server.getRecentHookEvents(options),
@@ -6025,8 +4677,8 @@ function createWindow() {
       // first snapshot would be some later event — which its priming branch
       // swallows, losing the first completion after a restart. Prime it with
       // what is already history instead.
-      try { getSlackNotifyClient().prime(recoveredSnapshot); } catch {}
-      try { getNtfyNotifyClient().prime(recoveredSnapshot); } catch {}
+      try { slackNotifyMain.getSlackNotifyClient().prime(recoveredSnapshot); } catch {}
+      try { ntfyNotifyMain.getNtfyNotifyClient().prime(recoveredSnapshot); } catch {}
       if (!doNotDisturb && !_mini.getMiniMode()) {
         const recoveredState = resolveDisplayState();
         applyState(recoveredState, getSvgOverride(recoveredState));
@@ -6656,13 +5308,13 @@ if (!gotTheLock) {
     recordWindowsProcessChainShadow = createWindowsProcessChainShadowLogger({
       filePath: path.join(app.getPath("userData"), "windows-process-chain-shadow.log"),
     });
-    const telegramMigrationInit = initTelegramMigrationController().catch((err) => {
+    const telegramMigrationInit = telegramApprovalMain.initTelegramMigrationController().catch((err) => {
       console.warn("Clawd: migration controller init failed:", err && err.message);
       return null;
     });
     try { syncDiscordPresence("startup"); }
     catch (err) { console.warn("Clawd: discord presence startup failed:", err && err.message); }
-    queueFeishuApprovalSync("startup");
+    feishuApprovalMain.queueFeishuApprovalSync("startup");
     createWindow();
     try { recapRuntime.start(); }
     catch (err) { console.warn("Clawd: local recap startup failed:", err && err.code ? err.code : "storage-error"); }
@@ -6688,12 +5340,10 @@ if (!gotTheLock) {
     powerMonitor.on("suspend", () => _deepseekBalanceRuntime.suspend());
     powerMonitor.on("resume", () => _deepseekBalanceRuntime.resume());
     notifyPrefsAuthorityFailure();
-    if (feishuApprovalMigrationNudge) {
-      void feishuApprovalMigrationNudge.sync({ allowNotify: true });
-    }
+    void feishuApprovalMain.syncMigrationNudge({ allowNotify: true });
     void telegramMigrationInit.then((controller) => {
-      if (!controller || !telegramMigrationNudge) return;
-      return telegramMigrationNudge.sync({ allowNotify: true });
+      if (!controller) return;
+      return telegramApprovalMain.syncStartupMigrationNudge();
     }).catch((err) => {
       console.warn("Clawd: Telegram migration startup nudge failed:", err && err.message);
     });
@@ -6806,7 +5456,7 @@ if (!gotTheLock) {
       event.preventDefault();
       if (!appQuitDrainStarted) {
         appQuitDrainStarted = true;
-        void drainRemoteSshAndFeishuBeforeQuit()
+        void feishuApprovalMain.drainRemoteSshAndFeishuBeforeQuit()
           .finally(() => {
             appQuitDrainReady = true;
             app.quit();
@@ -6834,12 +5484,9 @@ if (!gotTheLock) {
     void settingsSizePreviewSession.cleanup();
     permissionAutomationConfirmationRuntime.dispose();
     roamFencePickerRuntime.dispose();
-    if (_telegramMigrationController
-      && typeof _telegramMigrationController.dispose === "function") {
-      void _telegramMigrationController.dispose();
-    }
+    void telegramApprovalMain.dispose();
     if (discordPresenceBridge) discordPresenceBridge.stop();
-    stopFeishuApprovalClient();
+    feishuApprovalMain.stopFeishuApprovalClient();
     if (_codexRemoteFallbackNotice) _codexRemoteFallbackNotice.dispose();
     claudeTurnAskReminder.dispose();
     _perm.cleanup();

@@ -5,43 +5,18 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const util = require("node:util");
-const vm = require("node:vm");
 const { classifyFeishuSdkError } = require("../src/feishu-approval-client");
 const feishuApprovalSettings = require("../src/feishu-approval-settings");
+const { createFeishuApprovalMain } = require("../src/feishu-approval-main");
+const { settleDrainWithin } = require("../src/channel-runtime-helpers");
 const { createSettingsController } = require("../src/settings-controller");
 const { commandRegistry, saveFeishuApproverByEmail } = require("../src/settings-actions");
 
-// main.js cannot be required here (it pulls in electron), so this follows the
-// existing main-*.test.js convention of reading the source. Where behavior can
-// actually be executed — the config signature — we lift the real function into
-// a VM instead of grepping for strings.
 const MAIN_SOURCE = fs.readFileSync(path.resolve(__dirname, "..", "src", "main.js"), "utf8");
-
-function extractFnSource(name) {
-  let start = MAIN_SOURCE.indexOf(`function ${name}(`);
-  assert.notEqual(start, -1, `${name} should exist in main.js`);
-  if (MAIN_SOURCE.slice(Math.max(0, start - 6), start) === "async ") start -= 6;
-  const end = MAIN_SOURCE.indexOf("\n}", start);
-  assert.notEqual(end, -1, `${name} should be terminated`);
-  return MAIN_SOURCE.slice(start, end + 2);
-}
-
-function loadFn(name, extraContext = {}) {
-  if (
-    (name === "buildFeishuApprovalSignature" || name === "buildFeishuSessionAutomationRouteSignature")
-    && typeof extraContext.buildFeishuApprovalBindingSignatureFields !== "function"
-  ) {
-    extraContext.buildFeishuApprovalBindingSignatureFields = loadFn(
-      "buildFeishuApprovalBindingSignatureFields",
-      extraContext,
-    );
-  }
-  const block = extractFnSource(name);
-  const context = extraContext;
-  context.globalThis = context;
-  vm.runInNewContext(`${block}\nresult = ${name};`, context);
-  return context.result;
-}
+const FEISHU_MAIN_SOURCE = fs.readFileSync(
+  path.resolve(__dirname, "..", "src", "feishu-approval-main.js"),
+  "utf8",
+);
 
 function createDeferred() {
   const deferred = {};
@@ -50,42 +25,6 @@ function createDeferred() {
     deferred.reject = reject;
   });
   return deferred;
-}
-
-function createFeishuApprovalTestHarness({ requestApproval, captureLogs = false }) {
-  const clearedTimers = [];
-  const logs = [];
-  let timerCallback = null;
-  let timerDelay = null;
-  let timerHandle = 0;
-  const client = { requestApproval };
-  const sendFeishuApprovalTest = loadFn("sendFeishuApprovalTest", {
-    getFeishuApprovalStatus: () => ({ configured: true }),
-    queueFeishuApprovalSync: async () => true,
-    getConfiguredFeishuApprovalClient: () => client,
-    AbortController,
-    setTimeout: (fn, ms) => {
-      timerCallback = fn;
-      timerDelay = ms;
-      timerHandle += 1;
-      return timerHandle;
-    },
-    clearTimeout: (id) => clearedTimers.push(id),
-    translate: (key) => key,
-    classifyFeishuSdkError,
-    feishuApprovalLog: captureLogs
-      ? (level, message, meta) => logs.push({ level, message, meta })
-      : () => {},
-  });
-  return {
-    sendFeishuApprovalTest,
-    clearedTimers,
-    logs,
-    timer: {
-      get callback() { return timerCallback; },
-      get delay() { return timerDelay; },
-    },
-  };
 }
 
 const SENTINELS = Object.freeze([
@@ -160,14 +99,106 @@ const CONFIG = {
   connectionTimeoutSeconds: 15,
 };
 
-describe("main Feishu/Lark approval platform wiring", () => {
-  it("changes the config signature when the platform changes", () => {
-    const buildFeishuApprovalSignature = loadFn("buildFeishuApprovalSignature", {
-      feishuApprovalSecretsRevision: 0,
-    });
+function makeFakeSettings(overrides = {}) {
+  return {
+    ...feishuApprovalSettings,
+    defaultSecretsEnvFilePath: () => PATHS.secretsEnvFilePath,
+    readSecretsEnvFile: () => ({ ...SECRETS }),
+    ...overrides,
+  };
+}
 
-    const feishu = buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS);
-    const lark = buildFeishuApprovalSignature({ ...CONFIG, platform: "lark" }, PATHS, SECRETS);
+function makeFeishuMain(overrides = {}) {
+  const config = overrides.config !== undefined ? overrides.config : CONFIG;
+  const secrets = overrides.secrets !== undefined ? overrides.secrets : SECRETS;
+  let lang = overrides.lang || "en";
+  return createFeishuApprovalMain({
+    settingsController: overrides.settingsController || {
+      get: (key) => {
+        if (key === "feishuApproval") return config;
+        if (key === "lang") return lang;
+        return null;
+      },
+    },
+    getUserDataDir: () => "/tmp",
+    getLang: overrides.getLang || (() => lang),
+    translate: overrides.translate || ((key) => key),
+    permLog: overrides.permLog || (() => {}),
+    onLog: overrides.onLog,
+    broadcastSettingsWindow: overrides.broadcastSettingsWindow || (() => {}),
+    getSessionAutomationCoordinator: overrides.getSessionAutomationCoordinator || (() => null),
+    isQuitting: overrides.isQuitting || (() => false),
+    getSettingsIpcRuntime: overrides.getSettingsIpcRuntime || (() => null),
+    getRemoteSshRuntime: overrides.getRemoteSshRuntime || (() => null),
+    settleDrainWithin: overrides.settleDrainWithin,
+    setTimeout: overrides.setTimeout,
+    clearTimeout: overrides.clearTimeout,
+    AbortController: overrides.AbortController,
+    fs: overrides.fs || {},
+    path: overrides.path || path,
+    platform: overrides.platform !== undefined ? overrides.platform : "test",
+    FeishuApprovalClient: overrides.FeishuApprovalClient,
+    classifyFeishuSdkError: overrides.classifyFeishuSdkError || classifyFeishuSdkError,
+    feishuApprovalSettings: overrides.feishuApprovalSettings || makeFakeSettings({
+      readSecretsEnvFile: () => ({ ...secrets }),
+    }),
+    feishuApprovalMigrationNudge: overrides.feishuApprovalMigrationNudge || null,
+    initialSecretsRevision: overrides.initialSecretsRevision,
+    logError: overrides.logError || (() => {}),
+    logWarn: overrides.logWarn || (() => {}),
+  });
+}
+
+function createFeishuApprovalTestHarness({ requestApproval, captureLogs = false }) {
+  const clearedTimers = [];
+  const logs = [];
+  let timerCallback = null;
+  let timerDelay = null;
+  let timerHandle = 0;
+
+  class FakeClient {
+    async start() { return true; }
+    isEnabled() { return true; }
+    requestApproval(card, options) {
+      return requestApproval(card, options);
+    }
+  }
+
+  const feishuMain = makeFeishuMain({
+    FeishuApprovalClient: FakeClient,
+    setTimeout: (fn, ms) => {
+      timerCallback = fn;
+      timerDelay = ms;
+      timerHandle += 1;
+      return timerHandle;
+    },
+    clearTimeout: (id) => clearedTimers.push(id),
+    onLog: captureLogs
+      ? (level, message, meta) => logs.push({ level, message, meta })
+      : undefined,
+  });
+
+  return {
+    sendFeishuApprovalTest: (persisted) => feishuMain.sendFeishuApprovalTest(persisted),
+    clearedTimers,
+    logs,
+    timer: {
+      get callback() { return timerCallback; },
+      get delay() { return timerDelay; },
+    },
+  };
+}
+
+describe("main Feishu/Lark approval platform wiring", () => {
+  it("main.js delegates Feishu approval runtime to createFeishuApprovalMain", () => {
+    assert.match(MAIN_SOURCE, /require\("\.\/feishu-approval-main"\)/);
+    assert.match(MAIN_SOURCE, /const feishuApprovalMain = createFeishuApprovalMain\(\{/);
+  });
+
+  it("changes the config signature when the platform changes", () => {
+    const feishuMain = makeFeishuMain({ initialSecretsRevision: 0 });
+    const feishu = feishuMain.buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS);
+    const lark = feishuMain.buildFeishuApprovalSignature({ ...CONFIG, platform: "lark" }, PATHS, SECRETS);
 
     // The signature is what startFeishuApprovalClient compares to decide
     // between "reuse the live client" and "tear it down and rebuild". If the
@@ -179,36 +210,32 @@ describe("main Feishu/Lark approval platform wiring", () => {
   });
 
   it("keeps the signature stable when nothing changes", () => {
-    const buildFeishuApprovalSignature = loadFn("buildFeishuApprovalSignature", {
-      feishuApprovalSecretsRevision: 0,
-    });
+    const feishuMain = makeFeishuMain({ initialSecretsRevision: 0 });
     assert.equal(
-      buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS),
-      buildFeishuApprovalSignature({ ...CONFIG }, PATHS, SECRETS),
+      feishuMain.buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS),
+      feishuMain.buildFeishuApprovalSignature({ ...CONFIG }, PATHS, SECRETS),
       "an unchanged config must not trigger a pointless reconnect"
     );
     // Sanity: fields that do matter still move it.
     for (const patch of [{ enabled: false }, { idType: "user_id" }, { approverId: "ou_2" }, { connectionTimeoutSeconds: 30 }]) {
       assert.notEqual(
-        buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS),
-        buildFeishuApprovalSignature({ ...CONFIG, ...patch }, PATHS, SECRETS),
+        feishuMain.buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS),
+        feishuMain.buildFeishuApprovalSignature({ ...CONFIG, ...patch }, PATHS, SECRETS),
         `${JSON.stringify(patch)} should change the signature`
       );
     }
   });
 
   it("binds runtime and route signatures to credential and approver provenance without Secrets", () => {
-    const context = { feishuApprovalSecretsRevision: 4 };
-    const buildRuntime = loadFn("buildFeishuApprovalSignature", context);
-    const buildRoute = loadFn("buildFeishuSessionAutomationRouteSignature", context);
+    const feishuMain = makeFeishuMain({ initialSecretsRevision: 4 });
     const secretSentinels = {
       ...SECRETS,
       appSecret: "runtime-signature-secret-sentinel",
       verificationToken: "runtime-signature-token-sentinel",
       encryptKey: "runtime-signature-encrypt-sentinel",
     };
-    const runtime = buildRuntime(CONFIG, PATHS, secretSentinels);
-    const route = buildRoute(CONFIG, secretSentinels, 4);
+    const runtime = feishuMain.buildFeishuApprovalSignature(CONFIG, PATHS, secretSentinels);
+    const route = feishuMain.buildFeishuSessionAutomationRouteSignature(CONFIG, secretSentinels, 4);
 
     for (const signature of [runtime, route]) {
       assert.match(signature, /"credentialPlatform":"feishu"/);
@@ -222,29 +249,34 @@ describe("main Feishu/Lark approval platform wiring", () => {
       { approverBoundPlatform: "lark" },
       { approverBoundAppId: "cli_other" },
     ]) {
-      assert.notEqual(buildRuntime(CONFIG, PATHS, SECRETS), buildRuntime({ ...CONFIG, ...patch }, PATHS, SECRETS));
-      assert.notEqual(buildRoute(CONFIG, SECRETS, 4), buildRoute({ ...CONFIG, ...patch }, SECRETS, 4));
+      assert.notEqual(
+        feishuMain.buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS),
+        feishuMain.buildFeishuApprovalSignature({ ...CONFIG, ...patch }, PATHS, SECRETS),
+      );
+      assert.notEqual(
+        feishuMain.buildFeishuSessionAutomationRouteSignature(CONFIG, SECRETS, 4),
+        feishuMain.buildFeishuSessionAutomationRouteSignature({ ...CONFIG, ...patch }, SECRETS, 4),
+      );
     }
     assert.notEqual(
-      buildRuntime(CONFIG, PATHS, SECRETS),
-      buildRuntime(CONFIG, PATHS, { ...SECRETS, credentialPlatform: "lark" }),
+      feishuMain.buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS),
+      feishuMain.buildFeishuApprovalSignature(CONFIG, PATHS, { ...SECRETS, credentialPlatform: "lark" }),
     );
   });
 
   it("Secret-only rotation rebuilds runtime without invalidating the bound approver", () => {
-    const context = { feishuApprovalSecretsRevision: 8 };
-    const buildRuntime = loadFn("buildFeishuApprovalSignature", context);
-    const before = buildRuntime(CONFIG, PATHS, SECRETS);
-    context.feishuApprovalSecretsRevision = 9;
+    const beforeMain = makeFeishuMain({ initialSecretsRevision: 8 });
+    const afterMain = makeFeishuMain({ initialSecretsRevision: 9 });
+    const before = beforeMain.buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS);
     const rotatedSecrets = { ...SECRETS, appSecret: "rotated-secret" };
-    const after = buildRuntime(CONFIG, PATHS, rotatedSecrets);
+    const after = afterMain.buildFeishuApprovalSignature(CONFIG, PATHS, rotatedSecrets);
 
     assert.notEqual(before, after);
     assert.equal(feishuApprovalSettings.readiness(CONFIG, SECRETS).ready, true);
     assert.equal(feishuApprovalSettings.readiness(CONFIG, rotatedSecrets).ready, true);
   });
 
-  it("failed credential persistence preserves the current route and session automation state", () => {
+  it("failed credential persistence preserves the current route and session automation state", async () => {
     const events = [];
     const failure = Object.freeze({ status: "error", code: "write-failed" });
     const prospectiveSecrets = { credentialPlatform: "feishu", appId: "cli_2" };
@@ -254,60 +286,48 @@ describe("main Feishu/Lark approval platform wiring", () => {
       activeGrants: ["grant-current"],
       cardWork: ["card-current"],
     };
-    const client = {
+    let activeClient = null;
+    class FakeClient {
+      constructor() {
+        activeClient = this;
+      }
+      async start() { return true; }
       markSessionAutomationRouteStale() {
         events.push("route-stale");
         routeState.current = false;
-      },
+      }
       markSessionAutomationRouteCurrent() {
         events.push("route-current");
         routeState.current = true;
-      },
-    };
-    const context = {
-      getFeishuApprovalPaths: () => PATHS,
-      getFeishuApprovalPrefs: () => CONFIG,
-      buildFeishuSessionAutomationRouteSignature: (_config, secrets, revision) => {
-        assert.strictEqual(secrets, prospectiveSecrets);
-        assert.equal(revision, 12);
-        return "prospective-route-r12";
-      },
-      feishuApprovalSecretsRevision: 11,
-      feishuApprovalSettings: {
+      }
+    }
+    const feishuMain = makeFeishuMain({
+      initialSecretsRevision: 11,
+      FeishuApprovalClient: FakeClient,
+      feishuApprovalSettings: makeFakeSettings({
         writeSecretsEnvFile: ({ secrets }) => {
           events.push("write");
           assert.strictEqual(secrets, prospectiveSecrets);
           return failure;
         },
-      },
-      fs: {},
-      path: {},
-      process: { platform: "test" },
-      feishuApprovalClient: client,
-      feishuSessionAutomationRouteSignature: "current-route-r11",
-      sessionAutomationCoordinator: {
+      }),
+      getSessionAutomationCoordinator: () => ({
         onRemoteClientRouteChange(receivedClient) {
           events.push("coordinator-route-change");
-          assert.strictEqual(receivedClient, client);
+          assert.strictEqual(receivedClient, activeClient);
           routeState.pendingCandidates.length = 0;
           routeState.activeGrants.length = 0;
           routeState.cardWork.length = 0;
         },
-      },
-      queueFeishuApprovalSync: () => events.push("sync"),
-    };
-    context.prepareFeishuSessionAutomationRouteChange = loadFn(
-      "prepareFeishuSessionAutomationRouteChange",
-      context,
-    );
-    const writeFeishuApprovalSecrets = loadFn("writeFeishuApprovalSecrets", context);
+      }),
+    });
 
-    const result = writeFeishuApprovalSecrets(prospectiveSecrets);
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
+    const result = feishuMain.writeFeishuApprovalSecrets(prospectiveSecrets);
 
     assert.strictEqual(result, failure, "the writer result must be returned unchanged");
     assert.deepEqual(events, ["write"]);
-    assert.equal(context.feishuApprovalSecretsRevision, 11);
-    assert.equal(context.feishuSessionAutomationRouteSignature, "current-route-r11");
+    assert.equal(feishuMain.getFeishuApprovalSecretsRevision(), 11);
     assert.deepEqual(routeState, {
       current: true,
       pendingCandidates: ["candidate-current"],
@@ -316,146 +336,102 @@ describe("main Feishu/Lark approval platform wiring", () => {
     });
   });
 
-  it("successful credential persistence writes before invalidating the prospective route and syncing once", () => {
+  it("successful credential persistence writes before invalidating the prospective route and syncing once", async () => {
     const events = [];
     const success = Object.freeze({ status: "ok" });
-    const prospectiveSecrets = { credentialPlatform: "feishu", appId: "cli_2" };
-    const client = {
-      routeCurrent: true,
-      cardWork: { pending: true },
+    const prospectiveSecrets = { ...SECRETS, appId: "cli_2" };
+    let storedSecrets = { ...SECRETS };
+    let firstClient = null;
+    let clientCount = 0;
+    class FakeClient {
+      constructor() {
+        clientCount += 1;
+        this.routeCurrent = true;
+        this.cardWork = { pending: true };
+        if (clientCount === 1) firstClient = this;
+      }
+      async start() {
+        if (clientCount > 1) events.push("sync-start");
+        return true;
+      }
       markSessionAutomationRouteStale() {
         events.push("route-stale");
         this.routeCurrent = false;
-      },
-    };
-    const context = {
-      getFeishuApprovalPaths: () => PATHS,
-      getFeishuApprovalPrefs: () => CONFIG,
-      buildFeishuSessionAutomationRouteSignature: (_config, secrets, revision) => {
-        events.push(`signature:${revision}`);
-        assert.strictEqual(secrets, prospectiveSecrets);
-        return `prospective-route-r${revision}`;
-      },
-      feishuApprovalSecretsRevision: 20,
-      feishuApprovalSettings: {
+      }
+    }
+    const feishuMain = makeFeishuMain({
+      initialSecretsRevision: 20,
+      FeishuApprovalClient: FakeClient,
+      feishuApprovalSettings: makeFakeSettings({
+        readSecretsEnvFile: () => ({ ...storedSecrets }),
         writeSecretsEnvFile: ({ secrets }) => {
           events.push("write");
           assert.strictEqual(secrets, prospectiveSecrets);
+          storedSecrets = { ...secrets };
           return success;
         },
-      },
-      fs: {},
-      path: {},
-      process: { platform: "test" },
-      feishuApprovalClient: client,
-      feishuSessionAutomationRouteSignature: "current-route-r20",
-      sessionAutomationCoordinator: {
+      }),
+      getSessionAutomationCoordinator: () => ({
         onRemoteClientRouteChange(receivedClient) {
           events.push("coordinator-route-change");
-          assert.strictEqual(receivedClient, client);
+          assert.strictEqual(receivedClient, firstClient);
           assert.deepEqual(receivedClient.cardWork, { pending: true });
         },
-      },
-      queueFeishuApprovalSync: (reason) => {
-        events.push(`sync:${reason}:r${context.feishuApprovalSecretsRevision}`);
-      },
+      }),
       feishuApprovalMigrationNudge: {
         sync(options) {
           assert.strictEqual(options && options.allowNotify, false);
           events.push("migration-nudge-sync");
         },
       },
-    };
-    const prepareRouteChange = loadFn("prepareFeishuSessionAutomationRouteChange", context);
-    context.prepareFeishuSessionAutomationRouteChange = (signature) => {
-      events.push(`invalidate:${signature}`);
-      return prepareRouteChange(signature);
-    };
-    const writeFeishuApprovalSecrets = loadFn("writeFeishuApprovalSecrets", context);
+    });
 
-    const result = writeFeishuApprovalSecrets(prospectiveSecrets);
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
+    const result = feishuMain.writeFeishuApprovalSecrets(prospectiveSecrets);
 
     assert.strictEqual(result, success);
     assert.deepEqual(events, [
-      "signature:21",
       "write",
-      "invalidate:prospective-route-r21",
       "route-stale",
       "coordinator-route-change",
-      "sync:secrets:r21",
       "migration-nudge-sync",
     ]);
-    assert.equal(context.feishuApprovalSecretsRevision, 21);
-    assert.equal(client.routeCurrent, false);
+    assert.equal(feishuMain.getFeishuApprovalSecretsRevision(), 21);
+    assert.equal(firstClient.routeCurrent, false);
   });
 
   it("status, start, sync, and Test all fail closed on the same saved identity mismatch", async () => {
     const mismatchedSecrets = { ...SECRETS, credentialPlatform: "lark" };
-    const status = loadFn("getFeishuApprovalStatus", {
-      getFeishuApprovalPrefs: () => CONFIG,
-      getFeishuApprovalSecrets: () => mismatchedSecrets,
-      feishuApprovalSettings,
-      feishuApprovalClient: null,
-    })();
+    let constructed = 0;
+    let cards = 0;
+    class ForbiddenClient {
+      constructor() { constructed += 1; }
+      async requestApproval() { cards += 1; return "allow"; }
+    }
+    const feishuMain = makeFeishuMain({
+      secrets: mismatchedSecrets,
+      FeishuApprovalClient: ForbiddenClient,
+    });
+
+    const status = feishuMain.getFeishuApprovalStatus();
     assert.equal(status.configured, false);
     assert.equal(status.reason, "credential-platform-mismatch");
 
-    let constructed = 0;
-    class ForbiddenClient { constructor() { constructed += 1; } }
-    const startContext = {
-      getFeishuApprovalPrefs: () => CONFIG,
-      getFeishuApprovalPaths: () => PATHS,
-      getFeishuApprovalSecrets: () => mismatchedSecrets,
-      feishuApprovalSettings,
-      feishuApprovalClient: null,
-      FeishuApprovalClient: ForbiddenClient,
-      feishuApprovalLog: () => {},
-    };
-    assert.equal(await loadFn("startFeishuApprovalClient", startContext)(), false);
+    assert.equal(await feishuMain.startFeishuApprovalClient(), false);
     assert.equal(constructed, 0);
 
-    let syncStarts = 0;
-    let syncStops = 0;
-    const sync = loadFn("syncFeishuApproval", {
-      isQuitting: false,
-      getFeishuApprovalPrefs: () => CONFIG,
-      getFeishuApprovalSecrets: () => mismatchedSecrets,
-      feishuApprovalSettings,
-      stopFeishuApprovalClient: () => { syncStops += 1; },
-      startFeishuApprovalClient: async () => { syncStarts += 1; return true; },
-      feishuApprovalLog: () => {},
-    });
-    assert.equal(await sync("test"), false);
-    assert.equal(syncStarts, 0);
-    assert.equal(syncStops, 1);
+    assert.equal(await feishuMain.syncFeishuApproval("test"), false);
+    assert.equal(constructed, 0);
 
-    let queued = 0;
-    let cards = 0;
-    const sendTest = loadFn("sendFeishuApprovalTest", {
-      getFeishuApprovalStatus: () => status,
-      feishuApprovalUnavailableResult: (snapshot) => ({
-        status: "error",
-        code: snapshot.reason,
-      }),
-      queueFeishuApprovalSync: async () => { queued += 1; return true; },
-      getConfiguredFeishuApprovalClient: () => ({
-        requestApproval: async () => { cards += 1; return "allow"; },
-      }),
-    });
-    const result = await sendTest();
+    const result = await feishuMain.sendFeishuApprovalTest();
     assert.equal(result.status, "error");
     assert.equal(result.code, "credential-platform-mismatch");
-    assert.equal(queued, 0);
+    assert.equal(constructed, 0);
     assert.equal(cards, 0);
   });
 
   it("exposes independent credential and setup readiness from the shared evaluator", () => {
-    const disabled = loadFn("getFeishuApprovalStatus", {
-      getFeishuApprovalPrefs: () => ({ ...CONFIG, enabled: false }),
-      getFeishuApprovalSecrets: () => SECRETS,
-      feishuApprovalSettings,
-      feishuApprovalClient: null,
-    })();
+    const disabled = makeFeishuMain({ config: { ...CONFIG, enabled: false } }).getFeishuApprovalStatus();
     assert.equal(disabled.credentialReady, true);
     assert.equal(disabled.credentialReason, "");
     assert.equal(disabled.configurationReady, true);
@@ -467,22 +443,14 @@ describe("main Feishu/Lark approval platform wiring", () => {
     delete legacy.approverSource;
     delete legacy.approverBoundPlatform;
     delete legacy.approverBoundAppId;
-    const legacyStatus = loadFn("getFeishuApprovalStatus", {
-      getFeishuApprovalPrefs: () => legacy,
-      getFeishuApprovalSecrets: () => SECRETS,
-      feishuApprovalSettings,
-      feishuApprovalClient: null,
-    })();
+    const legacyStatus = makeFeishuMain({ config: legacy }).getFeishuApprovalStatus();
     assert.equal(legacyStatus.credentialReady, true);
     assert.equal(legacyStatus.configurationReady, false);
     assert.equal(legacyStatus.setupReason, "approver-provenance-unknown");
 
-    const appMismatchStatus = loadFn("getFeishuApprovalStatus", {
-      getFeishuApprovalPrefs: () => ({ ...CONFIG, approverBoundAppId: "cli_other" }),
-      getFeishuApprovalSecrets: () => SECRETS,
-      feishuApprovalSettings,
-      feishuApprovalClient: null,
-    })();
+    const appMismatchStatus = makeFeishuMain({
+      config: { ...CONFIG, approverBoundAppId: "cli_other" },
+    }).getFeishuApprovalStatus();
     assert.equal(appMismatchStatus.configurationReady, false);
     assert.equal(appMismatchStatus.setupReason, "approver-app-mismatch");
   });
@@ -498,94 +466,118 @@ describe("main Feishu/Lark approval platform wiring", () => {
 
     let constructed = 0;
     class ForbiddenClient { constructor() { constructed += 1; } }
-    const context = {
-      getFeishuApprovalPrefs: () => legacy,
-      getFeishuApprovalPaths: () => PATHS,
-      getFeishuApprovalSecrets: () => SECRETS,
-      feishuApprovalSettings,
-      feishuApprovalClient: null,
+    const feishuMain = makeFeishuMain({
+      config: legacy,
       FeishuApprovalClient: ForbiddenClient,
-      feishuApprovalLog: () => {},
-    };
-    assert.equal(await loadFn("startFeishuApprovalClient", context)(), false);
+    });
+    assert.equal(await feishuMain.startFeishuApprovalClient(), false);
     assert.equal(constructed, 0);
   });
 
   it("route provenance changes still invalidate old work while exact routes hand card work off", async () => {
-    const routeChanges = [];
-    let constructedOptions;
-    class FakeClient {
-      constructor(options) { constructedOptions = options; }
-      async start() { return true; }
-    }
     const cardWork = { retained: true };
-    const context = {
-      getFeishuApprovalPrefs: () => CONFIG,
-      getFeishuApprovalPaths: () => PATHS,
-      getFeishuApprovalSecrets: () => SECRETS,
-      feishuApprovalSettings,
-      buildFeishuApprovalSignature: () => "new-runtime",
-      buildFeishuSessionAutomationRouteSignature: () => "same-route",
-      feishuApprovalClient: { sessionAutomationCardWork: cardWork },
-      feishuApprovalConfigSignature: "old-runtime",
-      feishuSessionAutomationRouteSignature: "same-route",
-      prepareFeishuSessionAutomationRouteChange: (value) => routeChanges.push(value),
-      stopFeishuApprovalClient: () => {},
+    const constructedOptionsList = [];
+    const routeChanges = [];
+    let currentConfig = { ...CONFIG, connectionTimeoutSeconds: 15 };
+
+    class FakeClient {
+      constructor(options) {
+        constructedOptionsList.push(options);
+        this.sessionAutomationCardWork = options.sessionAutomationCardWork || cardWork;
+      }
+      async start() { return true; }
+      markSessionAutomationRouteStale() { routeChanges.push("stale"); }
+    }
+
+    const feishuMain = makeFeishuMain({
+      settingsController: {
+        get: (key) => (key === "feishuApproval" ? currentConfig : "en"),
+      },
       FeishuApprovalClient: FakeClient,
-      _settingsController: { get: () => "en" },
-      lang: "en",
-      sessionAutomationCoordinator: null,
-      broadcastFeishuApprovalStatus: () => {},
-      feishuApprovalLog: () => {},
-    };
-    assert.equal(await loadFn("startFeishuApprovalClient", context)(), true);
-    assert.deepEqual(routeChanges, ["same-route"]);
-    assert.equal(constructedOptions.sessionAutomationCardWork, cardWork);
+      getSessionAutomationCoordinator: () => ({
+        onRemoteClientRouteChange: () => routeChanges.push("coordinator"),
+      }),
+    });
+
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
+    // Changing connectionTimeoutSeconds changes the runtime signature without
+    // changing the route signature, so card work must be handed off cleanly.
+    currentConfig = { ...CONFIG, connectionTimeoutSeconds: 30 };
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
+    assert.deepEqual(routeChanges, []);
+    assert.equal(constructedOptionsList.length, 2);
+    assert.equal(constructedOptionsList[1].sessionAutomationCardWork, cardWork);
   });
 
   it("does not put the language in the signature", () => {
     // Cards read the language dynamically through getLang. Putting lang in the
     // signature would drop and rebuild the long connection on every language
     // switch.
-    const start = MAIN_SOURCE.indexOf("function buildFeishuApprovalSignature(");
-    const block = MAIN_SOURCE.slice(start, MAIN_SOURCE.indexOf("\n}", start));
-    assert.ok(!/\blang\b/.test(block), "lang must not be part of the Feishu approval signature");
+    const enMain = makeFeishuMain({ lang: "en" });
+    const zhMain = makeFeishuMain({ lang: "zh" });
+    assert.equal(
+      enMain.buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS),
+      zhMain.buildFeishuApprovalSignature(CONFIG, PATHS, SECRETS),
+      "lang must not be part of the Feishu approval signature",
+    );
   });
 
-  it("constructs the approval client with the configured platform and a dynamic language source", () => {
-    const start = MAIN_SOURCE.indexOf("feishuApprovalClient = new FeishuApprovalClient({");
-    assert.notEqual(start, -1, "main.js should construct FeishuApprovalClient");
-    const block = MAIN_SOURCE.slice(start, MAIN_SOURCE.indexOf("});", start));
-    assert.match(block, /platform:\s*config\.platform/, "the resolved platform must be passed to the client");
-    assert.match(block, /getLang:\s*\(\)\s*=>/, "a dynamic getLang must be injected for card i18n");
+  it("constructs the approval client with the configured platform and a dynamic language source", async () => {
+    let currentLang = "en";
+    let constructedOptions = null;
+    class FakeClient {
+      constructor(options) { constructedOptions = options; }
+      async start() { return true; }
+    }
+    const feishuMain = makeFeishuMain({
+      config: { ...CONFIG, platform: "lark", approverBoundPlatform: "lark" },
+      secrets: { ...SECRETS, credentialPlatform: "lark" },
+      getLang: () => currentLang,
+      FeishuApprovalClient: FakeClient,
+    });
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
+    assert.equal(constructedOptions.platform, "lark");
+    assert.equal(constructedOptions.getLang(), "en");
+    currentLang = "zh";
+    assert.equal(constructedOptions.getLang(), "zh");
   });
 
   it("reports the resolved platform in the status snapshot", () => {
-    const start = MAIN_SOURCE.indexOf("function getFeishuApprovalStatus(");
-    assert.notEqual(start, -1);
-    const block = MAIN_SOURCE.slice(start, MAIN_SOURCE.indexOf("\n}", start));
-    assert.match(block, /platform:\s*config\.platform/, "status should expose the platform for the settings page");
+    const feishuStatus = makeFeishuMain({ config: { ...CONFIG, platform: "feishu" } }).getFeishuApprovalStatus();
+    const larkStatus = makeFeishuMain({ config: { ...CONFIG, platform: "lark" } }).getFeishuApprovalStatus();
+    assert.equal(feishuStatus.platform, "feishu");
+    assert.equal(larkStatus.platform, "lark");
   });
 
-  it("localizes the settings test card instead of hardcoding English", () => {
-    const start = MAIN_SOURCE.indexOf("async function sendFeishuApprovalTest(");
-    assert.notEqual(start, -1);
-    const block = MAIN_SOURCE.slice(start, MAIN_SOURCE.indexOf("\n}", start));
-    assert.match(block, /title:\s*translate\("feishuCardTestTitle"\)/);
-    assert.match(block, /detail:\s*translate\("feishuCardTestDetail"\)/);
-    // The old card paired an English title with Chinese buttons.
-    assert.ok(!block.includes("Clawd Feishu approval test"), "the test card title must not be hardcoded");
+  it("localizes the settings test card instead of hardcoding English", async () => {
+    let receivedCard = null;
+    class FakeClient {
+      async start() { return true; }
+      isEnabled() { return true; }
+      async requestApproval(card) {
+        receivedCard = card;
+        return "allow";
+      }
+    }
+    const feishuMain = makeFeishuMain({
+      FeishuApprovalClient: FakeClient,
+      translate: (key) => `i18n:${key}`,
+    });
+    const result = await feishuMain.sendFeishuApprovalTest();
+    assert.equal(result.status, "ok");
+    assert.deepEqual(receivedCard, {
+      title: "i18n:feishuCardTestTitle",
+      detail: "i18n:feishuCardTestDetail",
+    });
   });
 
   it("keeps user-visible runtime fallbacks brand-neutral", () => {
-    const start = MAIN_SOURCE.indexOf("function feishuApprovalUnavailableMessage(");
-    assert.notEqual(start, -1);
-    const block = MAIN_SOURCE.slice(start, MAIN_SOURCE.indexOf("\n}", start));
-    const strings = block.match(/"[^"]*"/g) || [];
-    for (const literal of strings) {
+    const feishuMain = makeFeishuMain();
+    for (const reason of ["disabled", "missing-secret", "invalid-config", "not-running", ""]) {
+      const msg = feishuMain.feishuApprovalUnavailableMessage({ reason });
       assert.ok(
-        !/feishu|lark/i.test(literal),
-        `unavailable-message fallback must not name a brand: ${literal}`
+        !/feishu|lark/i.test(msg),
+        `unavailable-message fallback must not name a brand: ${msg}`,
       );
     }
   });
@@ -593,22 +585,22 @@ describe("main Feishu/Lark approval platform wiring", () => {
   it("main approval restart failure logs only allowlisted SDK metadata", async () => {
     const error = createSentinelSdkError();
     const logs = [];
-    const context = {
-      getFeishuApprovalPrefs: () => CONFIG,
-      getFeishuApprovalPaths: () => PATHS,
-      getFeishuApprovalSecrets: () => SECRETS,
-      feishuApprovalSettings: { readiness: () => ({ ready: true }) },
-      buildFeishuApprovalSignature: () => "same-signature",
-      buildFeishuSessionAutomationRouteSignature: () => "same-route",
-      feishuApprovalClient: { start: async () => { throw error; } },
-      feishuApprovalConfigSignature: "same-signature",
-      feishuSessionAutomationRouteSignature: "same-route",
-      classifyFeishuSdkError,
-      feishuApprovalLog: (level, message, meta) => logs.push({ level, message, meta }),
-    };
-    const startFeishuApprovalClient = loadFn("startFeishuApprovalClient", context);
+    let starts = 0;
+    class FakeClient {
+      async start() {
+        starts += 1;
+        if (starts === 2) throw error;
+        return true;
+      }
+    }
+    const feishuMain = makeFeishuMain({
+      FeishuApprovalClient: FakeClient,
+      onLog: (level, message, meta) => logs.push({ level, message, meta }),
+    });
 
-    assert.equal(await startFeishuApprovalClient(), false);
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
+    logs.length = 0;
+    assert.equal(await feishuMain.startFeishuApprovalClient(), false);
     assert.equal(logs.length, 1);
     assert.equal(logs[0].level, "warn");
     assert.equal(logs[0].message, "start failed");
@@ -620,74 +612,61 @@ describe("main Feishu/Lark approval platform wiring", () => {
     const error = createSentinelSdkError();
     const cardWork = { pending: new Map() };
     const logs = [];
-    const stopped = [];
-    const routeChanges = [];
-    let constructedOptions;
+    let constructedCount = 0;
+    let secondOptions = null;
+    let currentConfig = { ...CONFIG, connectionTimeoutSeconds: 15 };
+
     class FakeFeishuApprovalClient {
       constructor(options) {
-        constructedOptions = options;
+        constructedCount += 1;
+        this.sessionAutomationCardWork = options.sessionAutomationCardWork || cardWork;
+        if (constructedCount === 2) secondOptions = options;
       }
-
       async start() {
-        throw error;
+        if (constructedCount === 2) throw error;
+        return true;
       }
     }
-    const context = {
-      getFeishuApprovalPrefs: () => CONFIG,
-      getFeishuApprovalPaths: () => PATHS,
-      getFeishuApprovalSecrets: () => SECRETS,
-      feishuApprovalSettings: { readiness: () => ({ ready: true }) },
-      buildFeishuApprovalSignature: () => "new-signature",
-      buildFeishuSessionAutomationRouteSignature: () => "same-route",
-      feishuApprovalClient: { sessionAutomationCardWork: cardWork },
-      feishuApprovalConfigSignature: "old-signature",
-      feishuSessionAutomationRouteSignature: "same-route",
-      prepareFeishuSessionAutomationRouteChange: (signature) => routeChanges.push(signature),
-      stopFeishuApprovalClient: (options) => stopped.push(options),
-      FeishuApprovalClient: FakeFeishuApprovalClient,
-      _settingsController: { get: () => "en" },
-      lang: "en",
-      sessionAutomationCoordinator: null,
-      broadcastFeishuApprovalStatus: () => {},
-      classifyFeishuSdkError,
-      feishuApprovalLog: (level, message, meta) => logs.push({ level, message, meta }),
-    };
-    const startFeishuApprovalClient = loadFn("startFeishuApprovalClient", context);
 
-    assert.equal(await startFeishuApprovalClient(), false);
-    assert.deepEqual(routeChanges, ["same-route"]);
-    assert.equal(stopped.length, 1);
-    assert.equal(stopped[0].routeChanging, false);
-    assert.equal(stopped[0].preserveRouteSignature, true);
-    assert.equal(constructedOptions.sessionAutomationCardWork, cardWork);
-    assert.equal(context.feishuApprovalConfigSignature, "new-signature");
-    assert.equal(context.feishuSessionAutomationRouteSignature, "same-route");
+    const feishuMain = makeFeishuMain({
+      settingsController: {
+        get: (key) => (key === "feishuApproval" ? currentConfig : "en"),
+      },
+      FeishuApprovalClient: FakeFeishuApprovalClient,
+      onLog: (level, message, meta) => logs.push({ level, message, meta }),
+    });
+
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
+    logs.length = 0;
+    currentConfig = { ...CONFIG, connectionTimeoutSeconds: 30 };
+    assert.equal(await feishuMain.startFeishuApprovalClient(), false);
+    assert.equal(secondOptions.sessionAutomationCardWork, cardWork);
     assert.equal(logs.length, 1);
     assert.equal(logs[0].message, "start failed");
     assertAllowlistedSdkMetadata(logs[0].meta, "runtime-start");
     assertNoSentinels(logs, "new-client startup log");
   });
 
-  it("main approval shutdown failure logs only allowlisted SDK metadata", () => {
+  it("main approval shutdown failure logs only allowlisted SDK metadata", async () => {
     const error = createSentinelSdkError();
     const logs = [];
     const routeChanges = [];
-    const context = {
-      feishuApprovalClient: { close: () => { throw error; } },
-      feishuApprovalConfigSignature: "configured",
-      feishuSessionAutomationRouteSignature: "route",
-      prepareFeishuSessionAutomationRouteChange: (signature) => routeChanges.push(signature),
-      classifyFeishuSdkError,
-      feishuApprovalLog: (level, message, meta) => logs.push({ level, message, meta }),
-    };
-    const stopFeishuApprovalClient = loadFn("stopFeishuApprovalClient", context);
+    class FakeClient {
+      async start() { return true; }
+      markSessionAutomationRouteStale() { routeChanges.push("stale"); }
+      close() { throw error; }
+    }
+    const feishuMain = makeFeishuMain({
+      FeishuApprovalClient: FakeClient,
+      onLog: (level, message, meta) => logs.push({ level, message, meta }),
+    });
 
-    stopFeishuApprovalClient();
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
+    logs.length = 0;
+    feishuMain.stopFeishuApprovalClient();
 
-    assert.equal(context.feishuApprovalClient, null);
-    assert.equal(context.feishuApprovalConfigSignature, "");
-    assert.equal(context.feishuSessionAutomationRouteSignature, "");
-    assert.deepEqual(routeChanges, [""]);
+    assert.equal(feishuMain.getFeishuApprovalClient(), null);
+    assert.deepEqual(routeChanges, ["stale"]);
     assert.equal(logs.length, 1);
     assert.equal(logs[0].message, "stop failed");
     assertAllowlistedSdkMetadata(logs[0].meta, "runtime-stop");
@@ -696,18 +675,14 @@ describe("main Feishu/Lark approval platform wiring", () => {
 
   it("main approval shutdown returns the client close drain", async () => {
     const closeDrain = createDeferred();
-    const context = {
-      feishuApprovalClient: { close: () => closeDrain.promise },
-      feishuApprovalConfigSignature: "configured",
-      feishuSessionAutomationRouteSignature: "route",
-      feishuApprovalCloseDrains: new Set(),
-      prepareFeishuSessionAutomationRouteChange: () => {},
-      classifyFeishuSdkError,
-      feishuApprovalLog: () => {},
-    };
-    const stopFeishuApprovalClient = loadFn("stopFeishuApprovalClient", context);
+    class FakeClient {
+      async start() { return true; }
+      close() { return closeDrain.promise; }
+    }
+    const feishuMain = makeFeishuMain({ FeishuApprovalClient: FakeClient });
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
 
-    const result = stopFeishuApprovalClient();
+    const result = feishuMain.stopFeishuApprovalClient();
     assert.equal(result, closeDrain.promise);
     closeDrain.resolve();
     await result;
@@ -716,32 +691,33 @@ describe("main Feishu/Lark approval platform wiring", () => {
   it("app quit drain waits for both Remote SSH and Feishu card shutdown", async () => {
     const remoteDrain = createDeferred();
     const feishuDrain = createDeferred();
-    const closeDrains = new Set();
     const calls = [];
-    const drainRemoteSshAndFeishuBeforeQuit = loadFn("drainRemoteSshAndFeishuBeforeQuit", {
-      settingsIpcRuntime: {
+    class FakeClient {
+      async start() { return true; }
+      close() {
+        calls.push(["feishu"]);
+        return feishuDrain.promise;
+      }
+    }
+    const feishuMain = makeFeishuMain({
+      FeishuApprovalClient: FakeClient,
+      getSettingsIpcRuntime: () => ({
         dispose: () => calls.push(["settings-ipc"]),
-      },
-      _remoteSshRuntime: {
+      }),
+      getRemoteSshRuntime: () => ({
         shutdown: ({ timeoutMs }) => {
           calls.push(["remote", timeoutMs]);
           return remoteDrain.promise;
         },
-      },
-      stopFeishuApprovalClient: () => {
-        calls.push(["feishu"]);
-        closeDrains.add(feishuDrain.promise);
-      },
+      }),
       settleDrainWithin: (drain, timeoutMs) => {
         calls.push(["feishu-timeout", timeoutMs]);
         return drain;
       },
-      feishuApprovalCloseDrains: closeDrains,
-      console: { error: () => {} },
-      Promise,
     });
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
 
-    const result = drainRemoteSshAndFeishuBeforeQuit();
+    const result = feishuMain.drainRemoteSshAndFeishuBeforeQuit();
     let settled = false;
     result.then(() => { settled = true; });
     assert.deepEqual(calls, [
@@ -762,31 +738,21 @@ describe("main Feishu/Lark approval platform wiring", () => {
 
   it("app quit drain retains a client stopped before quit", async () => {
     const priorClientDrain = createDeferred();
-    const closeDrains = new Set();
-    const context = {
-      feishuApprovalClient: { close: () => priorClientDrain.promise },
-      feishuApprovalConfigSignature: "configured",
-      feishuSessionAutomationRouteSignature: "route",
-      feishuApprovalCloseDrains: closeDrains,
-      prepareFeishuSessionAutomationRouteChange: () => {},
-      classifyFeishuSdkError,
-      feishuApprovalLog: () => {},
-      Promise,
-    };
-    const stopFeishuApprovalClient = loadFn("stopFeishuApprovalClient", context);
-    const priorStopResult = stopFeishuApprovalClient();
+    class FakeClient {
+      async start() { return true; }
+      close() { return priorClientDrain.promise; }
+    }
+    const feishuMain = makeFeishuMain({
+      FeishuApprovalClient: FakeClient,
+      getSettingsIpcRuntime: () => ({ dispose: () => {} }),
+      getRemoteSshRuntime: () => null,
+      settleDrainWithin: (drain) => drain,
+    });
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
+    const priorStopResult = feishuMain.stopFeishuApprovalClient();
     assert.equal(priorStopResult, priorClientDrain.promise);
 
-    const drainRemoteSshAndFeishuBeforeQuit = loadFn("drainRemoteSshAndFeishuBeforeQuit", {
-      settingsIpcRuntime: { dispose: () => {} },
-      _remoteSshRuntime: null,
-      stopFeishuApprovalClient: () => undefined,
-      settleDrainWithin: (drain) => drain,
-      feishuApprovalCloseDrains: closeDrains,
-      console: { error: () => {} },
-      Promise,
-    });
-    const quitDrain = drainRemoteSshAndFeishuBeforeQuit();
+    const quitDrain = feishuMain.drainRemoteSshAndFeishuBeforeQuit();
     let settled = false;
     quitDrain.then(() => { settled = true; });
     await Promise.resolve();
@@ -801,18 +767,17 @@ describe("main Feishu/Lark approval platform wiring", () => {
     let timeoutCallback = null;
     let timeoutDelay = null;
     const cleared = [];
-    const settleDrainWithin = loadFn("settleDrainWithin", {
-      Promise,
+    const timers = {
       setTimeout: (callback, delay) => {
         timeoutCallback = callback;
         timeoutDelay = delay;
         return 17;
       },
       clearTimeout: (handle) => cleared.push(handle),
-    });
+    };
 
     let settled = false;
-    const hung = settleDrainWithin(new Promise(() => {}), 5000);
+    const hung = settleDrainWithin(new Promise(() => {}), 5000, timers);
     hung.then(() => { settled = true; });
     await Promise.resolve();
     assert.equal(settled, false);
@@ -824,7 +789,7 @@ describe("main Feishu/Lark approval platform wiring", () => {
     assert.deepEqual(cleared, [17]);
 
     const completed = createDeferred();
-    const early = settleDrainWithin(completed.promise, 5000);
+    const early = settleDrainWithin(completed.promise, 5000, timers);
     completed.resolve();
     await early;
     assert.deepEqual(cleared, [17, 17]);
@@ -833,46 +798,45 @@ describe("main Feishu/Lark approval platform wiring", () => {
   it("main retains the Settings IPC runtime and refuses Feishu sync after quit starts", async () => {
     assert.match(MAIN_SOURCE, /const settingsIpcRuntime = registerSettingsIpc\(\{/);
     const calls = [];
-    const syncFeishuApproval = loadFn("syncFeishuApproval", {
-      isQuitting: true,
-      stopFeishuApprovalClient: () => calls.push("stop"),
-      startFeishuApprovalClient: () => {
-        calls.push("start");
-        return true;
-      },
+    class FakeClient {
+      async start() { calls.push("start"); return true; }
+      close() { calls.push("stop"); }
+    }
+    let quitting = false;
+    const feishuMain = makeFeishuMain({
+      FeishuApprovalClient: FakeClient,
+      isQuitting: () => quitting,
     });
+    assert.equal(await feishuMain.startFeishuApprovalClient(), true);
+    calls.length = 0;
 
-    assert.equal(await syncFeishuApproval("settings"), false);
+    quitting = true;
+    assert.equal(await feishuMain.syncFeishuApproval("settings"), false);
     assert.deepEqual(calls, ["stop"]);
   });
 
   it("settings approval test never returns a raw SDK error message", async () => {
     const error = createSentinelSdkError();
     const logs = [];
-    const client = {
-      requestApproval: async () => { throw error; },
-    };
-    const sendFeishuApprovalTest = loadFn("sendFeishuApprovalTest", {
-      getFeishuApprovalStatus: () => ({ configured: true }),
-      queueFeishuApprovalSync: async () => true,
-      getConfiguredFeishuApprovalClient: () => client,
-      AbortController,
-      setTimeout,
-      clearTimeout,
-      translate: (key) => key,
-      classifyFeishuSdkError,
-      feishuApprovalLog: (level, message, meta) => logs.push({ level, message, meta }),
+    class FakeClient {
+      async start() { return true; }
+      isEnabled() { return true; }
+      async requestApproval() { throw error; }
+    }
+    const feishuMain = makeFeishuMain({
+      FeishuApprovalClient: FakeClient,
+      onLog: (level, message, meta) => logs.push({ level, message, meta }),
     });
 
-    const result = await sendFeishuApprovalTest();
+    const result = await feishuMain.sendFeishuApprovalTest();
 
     assert.equal(result.status, "error");
     assert.equal(result.code, "card-send-failed");
     assert.deepEqual(Object.keys(result).sort(), ["code", "status"]);
     assertNoSentinels(result, "Settings test result");
-    assert.equal(logs.length, 1);
-    assert.equal(logs[0].message, "test card send failed");
-    assertAllowlistedSdkMetadata(logs[0].meta, "send-card");
+    const testCardLogs = logs.filter((entry) => entry.message === "test card send failed");
+    assert.equal(testCardLogs.length, 1);
+    assertAllowlistedSdkMetadata(testCardLogs[0].meta, "send-card");
     assertNoSentinels(logs, "test-card application log");
   });
 
@@ -968,7 +932,7 @@ describe("main Feishu/Lark approval platform wiring", () => {
     });
 
     const pending = harness.sendFeishuApprovalTest();
-    for (let i = 0; i < 10 && !harness.timer.callback; i += 1) {
+    for (let i = 0; i < 20 && !harness.timer.callback; i += 1) {
       await Promise.resolve();
     }
     assert.equal(harness.timer.delay, 60 * 1000);
@@ -1022,17 +986,25 @@ describe("main Feishu/Lark approval platform wiring", () => {
     assert.deepEqual(Object.keys(result).sort(), ["code", "status"]);
     assert.deepEqual(harness.clearedTimers, [1]);
     assertNoSentinels(result, "send-failure result");
-    assert.equal(harness.logs.length, 1);
-    assert.equal(harness.logs[0].message, "test card send failed");
-    assertAllowlistedSdkMetadata(harness.logs[0].meta, "send-card");
+    const testCardLogs = harness.logs.filter((entry) => entry.message === "test card send failed");
+    assert.equal(testCardLogs.length, 1);
+    assertAllowlistedSdkMetadata(testCardLogs[0].meta, "send-card");
     assertNoSentinels(harness.logs, "send-failure logs");
   });
 
   it("Feishu main-process runtime block contains no raw error forwarding", () => {
+    const extractFromFeishuMain = (name) => {
+      let start = FEISHU_MAIN_SOURCE.indexOf(`function ${name}(`);
+      assert.notEqual(start, -1, `${name} should exist in feishu-approval-main.js`);
+      if (FEISHU_MAIN_SOURCE.slice(Math.max(0, start - 6), start) === "async ") start -= 6;
+      const end = FEISHU_MAIN_SOURCE.indexOf("\n  }", start);
+      assert.notEqual(end, -1, `${name} should be terminated`);
+      return FEISHU_MAIN_SOURCE.slice(start, end + 4);
+    };
     const block = [
-      extractFnSource("startFeishuApprovalClient"),
-      extractFnSource("stopFeishuApprovalClient"),
-      extractFnSource("sendFeishuApprovalTest"),
+      extractFromFeishuMain("startFeishuApprovalClient"),
+      extractFromFeishuMain("stopFeishuApprovalClient"),
+      extractFromFeishuMain("sendFeishuApprovalTest"),
     ].join("\n");
     assert.doesNotMatch(block, /\berr\.message\b/);
     assert.doesNotMatch(block, /\bString\s*\(\s*err\s*\)/);
