@@ -25,7 +25,6 @@ contextBridge.exposeInMainWorld("tutorialAPI", {
   setLang: (lang) => ipcRenderer.send("tutorial:set-lang", lang),
   // Deep-links into Settings (e.g. the Agents or Shortcuts tab).
   openSettingsTab: (tab) => ipcRenderer.send("tutorial:open-settings-tab", tab),
-  openShortcuts: () => ipcRenderer.send("tutorial:open-shortcuts"),
   // Finish = persist "seen" and close. markSeen persists without closing (used
   // defensively if the user dismisses via the window chrome mid-flow).
   finish: () => ipcRenderer.send("tutorial:finish"),
