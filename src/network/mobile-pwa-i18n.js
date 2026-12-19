@@ -24,6 +24,7 @@ const STRINGS = {
     connConnected: "Connected",
     connConnecting: "Connecting...",
     connReconnecting: "Reconnecting...",
+    connDisconnected: "Disconnected",
     connAuthFailed: "Auth failed",
 
     eventUserPromptSubmit: "User input",
@@ -103,6 +104,7 @@ const STRINGS = {
     connConnected: "已连接",
     connConnecting: "连接中...",
     connReconnecting: "重连中...",
+    connDisconnected: "已断开",
     connAuthFailed: "认证失败",
 
     eventUserPromptSubmit: "用户输入",
@@ -182,6 +184,7 @@ const STRINGS = {
     connConnected: "已連線",
     connConnecting: "連線中...",
     connReconnecting: "重新連線中...",
+    connDisconnected: "已斷線",
     connAuthFailed: "驗證失敗",
 
     eventUserPromptSubmit: "使用者輸入",
@@ -261,6 +264,7 @@ const STRINGS = {
     connConnected: "연결됨",
     connConnecting: "연결 중...",
     connReconnecting: "다시 연결 중...",
+    connDisconnected: "연결 끊김",
     connAuthFailed: "인증 실패",
 
     eventUserPromptSubmit: "사용자 입력",
@@ -340,6 +344,7 @@ const STRINGS = {
     connConnected: "接続済み",
     connConnecting: "接続中...",
     connReconnecting: "再接続中...",
+    connDisconnected: "切断されました",
     connAuthFailed: "認証失敗",
 
     eventUserPromptSubmit: "ユーザー入力",
@@ -419,6 +424,7 @@ const STRINGS = {
     connConnected: "Conectado",
     connConnecting: "Conectando...",
     connReconnecting: "Reconectando...",
+    connDisconnected: "Desconectado",
     connAuthFailed: "Falha de autenticação",
 
     eventUserPromptSubmit: "Entrada do usuário",
@@ -498,6 +504,7 @@ const STRINGS = {
     connConnected: "Conectado",
     connConnecting: "Conectando...",
     connReconnecting: "Reconectando...",
+    connDisconnected: "Desconectado",
     connAuthFailed: "Error de autenticación",
 
     eventUserPromptSubmit: "Entrada del usuario",
