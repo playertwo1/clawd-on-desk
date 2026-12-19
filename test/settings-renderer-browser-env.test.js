@@ -10877,7 +10877,7 @@ describe("settings renderer browser environment", () => {
     assert.ok(pickerSource.includes(`role", "option"`));
     assert.ok(settingsHtml.includes(`href="language-picker.css"`));
     assert.ok(settingsHtml.includes(`src="language-picker.js"`));
-    assert.match(settingsHtml, /<main class="content" id="content" data-language-picker-boundary><\/main>/);
+    assert.match(settingsHtml, /<main class="content" id="content" data-language-picker-boundary\b[^>]*>[\s\S]*<\/main>/);
     assert.match(settingsCss, /\.content\s*\{[^}]*overflow-y:\s*auto;[^}]*scrollbar-gutter:\s*stable;/);
     assert.match(settingsCss, /\.settings-language-select\s*\{[^}]*min-width:\s*128px;[^}]*width:\s*128px;/);
     assert.ok(!generalSource.includes("language-segmented"));

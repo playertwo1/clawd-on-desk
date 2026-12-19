@@ -9,8 +9,35 @@
 </head>
 <body>
 <div class="app">
-  <nav class="sidebar" id="sidebar"></nav>
-  <main class="content" id="content" data-language-picker-boundary></main>
+  <nav class="sidebar" id="sidebar" aria-busy="true">
+    <div class="settings-bootstrap-skeleton-sidebar" aria-hidden="true">
+      <div class="settings-bootstrap-skeleton-pill"></div>
+      <div class="settings-bootstrap-skeleton-nav-item"></div>
+      <div class="settings-bootstrap-skeleton-nav-item"></div>
+      <div class="settings-bootstrap-skeleton-nav-item"></div>
+      <div class="settings-bootstrap-skeleton-nav-item"></div>
+      <div class="settings-bootstrap-skeleton-nav-item"></div>
+      <div class="settings-bootstrap-skeleton-divider"></div>
+      <div class="settings-bootstrap-skeleton-nav-item"></div>
+      <div class="settings-bootstrap-skeleton-nav-item"></div>
+      <div class="settings-bootstrap-skeleton-nav-item"></div>
+    </div>
+  </nav>
+  <main class="content" id="content" data-language-picker-boundary aria-busy="true">
+    <div class="settings-bootstrap-skeleton-content" role="status" aria-live="polite" aria-label="Loading settings…">
+      <div class="settings-bootstrap-skeleton-heading"></div>
+      <div class="settings-bootstrap-skeleton-subtitle"></div>
+      <div class="settings-bootstrap-skeleton-card">
+        <div class="settings-bootstrap-skeleton-row"></div>
+        <div class="settings-bootstrap-skeleton-row short"></div>
+      </div>
+      <div class="settings-bootstrap-skeleton-card">
+        <div class="settings-bootstrap-skeleton-row"></div>
+        <div class="settings-bootstrap-skeleton-row medium"></div>
+        <div class="settings-bootstrap-skeleton-row short"></div>
+      </div>
+    </div>
+  </main>
 </div>
 <div class="toast-stack" id="toastStack"></div>
 <div id="modalRoot"></div>

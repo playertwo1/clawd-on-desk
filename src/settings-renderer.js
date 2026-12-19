@@ -6,20 +6,52 @@ const core = globalThis.ClawdSettingsCore;
 // not as emoji/unicode glyphs \u2014 those rendered inconsistently across
 // system fonts and didn't dark-mode well.
 const SIDEBAR_TABS = [
-  { id: "general", labelKey: "sidebarGeneral", available: true },
-  { id: "pet", labelKey: "sidebarPet", available: true },
-  { id: "notifications", labelKey: "sidebarNotifications", available: true },
-  { id: "sessions", labelKey: "sidebarSessions", available: true },
-  { id: "permissions", labelKey: "sidebarPermissions", available: true },
-  { id: "agents", labelKey: "sidebarAgents", available: true, groupStart: true },
-  { id: "remote-ssh", labelKey: "sidebarRemoteSsh", available: true },
-  { id: "discord-presence", labelKey: "sidebarDiscordPresence", available: true },
-  { id: "theme", labelKey: "sidebarTheme", available: true, groupStart: true },
-  { id: "animOverrides", labelKey: "sidebarAnimOverrides", available: true },
-  { id: "shortcuts", labelKey: "sidebarShortcuts", available: true },
-  { id: "recap", labelKey: "sidebarRecap", available: true, groupStart: true },
-  { id: "about", labelKey: "sidebarAbout", available: true },
+  { id: "general", labelKey: "sidebarGeneral", titleKey: "generalTitle", subtitleKey: "generalSubtitle", available: true },
+  { id: "pet", labelKey: "sidebarPet", titleKey: "petTitle", subtitleKey: "petSubtitle", available: true },
+  { id: "notifications", labelKey: "sidebarNotifications", titleKey: "notificationsTitle", subtitleKey: "notificationsSubtitle", available: true },
+  { id: "sessions", labelKey: "sidebarSessions", titleKey: "sessionsTitle", subtitleKey: "sessionsSubtitle", available: true },
+  { id: "permissions", labelKey: "sidebarPermissions", titleKey: "permissionsTitle", subtitleKey: "permissionsSubtitle", available: true },
+  { id: "agents", labelKey: "sidebarAgents", titleKey: "agentsTitle", subtitleKey: "agentsSubtitle", available: true, groupStart: true },
+  { id: "remote-ssh", labelKey: "sidebarRemoteSsh", titleKey: "remoteSshTitle", subtitleKey: "remoteSshSubtitle", available: true },
+  { id: "discord-presence", labelKey: "sidebarDiscordPresence", titleKey: "discordPresenceTitle", subtitleKey: "discordPresenceSubtitle", available: true },
+  { id: "theme", labelKey: "sidebarTheme", titleKey: "themeTitle", subtitleKey: "themeSubtitle", available: true, groupStart: true },
+  { id: "animOverrides", labelKey: "sidebarAnimOverrides", titleKey: "animOverridesTitle", subtitleKey: "animOverridesSubtitle", available: true },
+  { id: "shortcuts", labelKey: "sidebarShortcuts", titleKey: "shortcutsTitle", subtitleKey: "shortcutsSubtitle", available: true },
+  { id: "recap", labelKey: "sidebarRecap", titleKey: "recapTitle", subtitleKey: "recapSubtitle", available: true, groupStart: true },
+  { id: "about", labelKey: "sidebarAbout", titleKey: "aboutTitle", subtitleKey: "aboutSubtitle", available: true },
 ];
+
+const BOOTSTRAP_ERROR_ICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<circle cx="12" cy="12" r="9"/>' +
+  '<path d="M12 8v5"/>' +
+  '<path d="M12 16.25h.01"/>' +
+  "</svg>";
+
+function translateWithFallback(key, fallback) {
+  if (core && core.helpers && typeof core.helpers.t === "function") {
+    const translated = core.helpers.t(key);
+    if (typeof translated === "string" && translated && translated !== key) {
+      return translated;
+    }
+  }
+  return fallback;
+}
+
+function escapeHtmlSafe(value) {
+  if (core && core.helpers && typeof core.helpers.escapeHtml === "function") {
+    return core.helpers.escapeHtml(value);
+  }
+  return String(value).replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function isSelectableSidebarTab(tabId) {
+  if (typeof tabId !== "string" || !tabId) return false;
+  const entry = SIDEBAR_TABS.find((item) => item.id === tabId);
+  return !!(entry && entry.available && core && core.tabs && core.tabs[tabId]);
+}
 
 function getTabIcon(tabId) {
   const icons = globalThis.ClawdSettingsIcons;
@@ -28,11 +60,26 @@ function getTabIcon(tabId) {
 }
 
 let sidebarTabs = null;
+let bootstrapState = "idle";
+let bootstrapInFlight = null;
+let pendingRequestedTab = null;
+
+function handleSidebarTabChange(value) {
+  if (!isSelectableSidebarTab(value)) return;
+  if (bootstrapState === "loading" || bootstrapState === "error") {
+    core.state.activeTab = value;
+    pendingRequestedTab = value;
+    if (bootstrapState === "error") renderBootstrapError();
+    return;
+  }
+  core.ops.selectTab(value);
+}
 
 function renderSidebar() {
-  document.title = core.helpers.t("settingsWindowTitle");
+  document.title = translateWithFallback("settingsWindowTitle", "Clawd Settings");
   const sidebar = document.getElementById("sidebar");
   if (!sidebar) return;
+  sidebar.removeAttribute("aria-busy");
   const panels = sidebarTabs?.panels;
   if (sidebarTabs) sidebarTabs.dispose();
   sidebar.innerHTML = "";
@@ -44,24 +91,137 @@ function renderSidebar() {
   }
   sidebarTabs = core.helpers.buildTabs({
     id: "settings-navigation",
-    ariaLabel: core.helpers.t("settingsWindowTitle"),
+    ariaLabel: translateWithFallback("settingsWindowTitle", "Clawd Settings"),
     orientation: "vertical",
     className: "settings-sidebar-tabs",
     buttonClassName: "sidebar-item",
     value: core.state.activeTab,
     panels,
     options: SIDEBAR_TABS.map((tab) => ({ ...tab, value: tab.id, disabled: !tab.available })),
-    onChange: (value) => core.ops.selectTab(value),
+    onChange: handleSidebarTabChange,
     renderLabel(item, tab) {
       item.classList.toggle("sidebar-item-group-start", tab.groupStart === true);
       // Icons come from the bundled settings-icons.js, never user input.
       item.innerHTML =
         `<span class="sidebar-item-icon" aria-hidden="true">${getTabIcon(tab.id)}</span>` +
-        `<span class="sidebar-item-label">${core.helpers.escapeHtml(core.helpers.t(tab.labelKey))}</span>` +
-        (tab.available ? "" : `<span class="sidebar-item-soon">${core.helpers.escapeHtml(core.helpers.t("sidebarSoon"))}</span>`);
+        `<span class="sidebar-item-label">${escapeHtmlSafe(core.helpers.t(tab.labelKey))}</span>` +
+        (tab.available ? "" : `<span class="sidebar-item-soon">${escapeHtmlSafe(core.helpers.t("sidebarSoon"))}</span>`);
     },
   });
   sidebar.appendChild(sidebarTabs.element);
+}
+
+function renderBootstrapLoading() {
+  const sidebar = document.getElementById("sidebar");
+  const content = document.getElementById("content");
+  const loadingLabel = translateWithFallback("settingsBootstrapLoading", "Loading settings…");
+  if (sidebar) {
+    if (sidebarTabs) {
+      sidebarTabs.dispose();
+      sidebarTabs = null;
+    }
+    sidebar.setAttribute("aria-busy", "true");
+    sidebar.innerHTML =
+      '<div class="settings-bootstrap-skeleton-sidebar" aria-hidden="true">' +
+      '<div class="settings-bootstrap-skeleton-pill"></div>' +
+      '<div class="settings-bootstrap-skeleton-nav-item"></div>' +
+      '<div class="settings-bootstrap-skeleton-nav-item"></div>' +
+      '<div class="settings-bootstrap-skeleton-nav-item"></div>' +
+      '<div class="settings-bootstrap-skeleton-nav-item"></div>' +
+      '<div class="settings-bootstrap-skeleton-nav-item"></div>' +
+      '<div class="settings-bootstrap-skeleton-divider"></div>' +
+      '<div class="settings-bootstrap-skeleton-nav-item"></div>' +
+      '<div class="settings-bootstrap-skeleton-nav-item"></div>' +
+      '<div class="settings-bootstrap-skeleton-nav-item"></div>' +
+      "</div>";
+  }
+  if (content) {
+    content.setAttribute("aria-busy", "true");
+    content.innerHTML =
+      `<div class="settings-bootstrap-skeleton-content" role="status" aria-live="polite" aria-label="${escapeHtmlSafe(loadingLabel)}">` +
+      '<div class="settings-bootstrap-skeleton-heading"></div>' +
+      '<div class="settings-bootstrap-skeleton-subtitle"></div>' +
+      '<div class="settings-bootstrap-skeleton-card">' +
+      '<div class="settings-bootstrap-skeleton-row"></div>' +
+      '<div class="settings-bootstrap-skeleton-row short"></div>' +
+      "</div>" +
+      '<div class="settings-bootstrap-skeleton-card">' +
+      '<div class="settings-bootstrap-skeleton-row"></div>' +
+      '<div class="settings-bootstrap-skeleton-row medium"></div>' +
+      '<div class="settings-bootstrap-skeleton-row short"></div>' +
+      "</div>" +
+      "</div>";
+  }
+}
+
+function renderBootstrapError() {
+  renderSidebar();
+  const content = document.getElementById("content");
+  if (!content) return;
+  core.ops.clearMountedControls();
+  content.removeAttribute("aria-busy");
+  content.innerHTML = "";
+
+  const activeEntry = SIDEBAR_TABS.find((item) => item.id === core.state.activeTab) || SIDEBAR_TABS[0];
+  const pageTitle = activeEntry
+    ? translateWithFallback(activeEntry.titleKey, translateWithFallback(activeEntry.labelKey, "Clawd Settings"))
+    : translateWithFallback("settingsWindowTitle", "Clawd Settings");
+  const pageSubtitle = activeEntry && activeEntry.subtitleKey
+    ? translateWithFallback(activeEntry.subtitleKey, "")
+    : "";
+
+  const page = document.createElement("div");
+  page.className = "bootstrap-error-page";
+
+  const heading = document.createElement("h1");
+  heading.textContent = pageTitle;
+  page.appendChild(heading);
+
+  if (pageSubtitle) {
+    const subtitle = document.createElement("p");
+    subtitle.className = "subtitle";
+    subtitle.textContent = pageSubtitle;
+    page.appendChild(subtitle);
+  }
+
+  const shell = document.createElement("div");
+  shell.className = "bootstrap-error-shell";
+
+  const card = document.createElement("div");
+  card.className = "bootstrap-error-card";
+  card.setAttribute("role", "alert");
+
+  const icon = document.createElement("div");
+  icon.className = "bootstrap-error-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = BOOTSTRAP_ERROR_ICON_SVG;
+  card.appendChild(icon);
+
+  const title = document.createElement("h2");
+  title.className = "bootstrap-error-title";
+  title.textContent = translateWithFallback("settingsBootstrapErrorTitle", "Unable to load settings");
+  card.appendChild(title);
+
+  const body = document.createElement("p");
+  body.className = "bootstrap-error-body";
+  body.textContent = translateWithFallback(
+    "settingsBootstrapErrorBody",
+    "Clawd could not load your settings snapshot. Check that Clawd is running and retry without closing this window."
+  );
+  card.appendChild(body);
+
+  const retryButton = document.createElement("button");
+  retryButton.type = "button";
+  retryButton.className = "bootstrap-retry-btn";
+  retryButton.textContent = translateWithFallback("settingsBootstrapRetry", "Retry");
+  retryButton.addEventListener("click", () => {
+    bootstrapSettings({ fromRetry: true, retryButton });
+  });
+  card.appendChild(retryButton);
+
+  shell.appendChild(card);
+  page.appendChild(shell);
+  content.appendChild(page);
 }
 
 function renderPlaceholder(parent) {
@@ -69,15 +229,17 @@ function renderPlaceholder(parent) {
   div.className = "placeholder";
   div.innerHTML =
     `<div class="placeholder-icon">${getTabIcon("placeholder")}</div>` +
-    `<div class="placeholder-title">${core.helpers.escapeHtml(core.helpers.t("placeholderTitle"))}</div>` +
-    `<div class="placeholder-desc">${core.helpers.escapeHtml(core.helpers.t("placeholderDesc"))}</div>`;
+    `<div class="placeholder-title">${escapeHtmlSafe(core.helpers.t("placeholderTitle"))}</div>` +
+    `<div class="placeholder-desc">${escapeHtmlSafe(core.helpers.t("placeholderDesc"))}</div>`;
   parent.appendChild(div);
 }
 
 function renderContent() {
+  if (bootstrapState === "loading" || bootstrapState === "error") return;
   const content = document.getElementById("content");
   if (!content) return;
   core.ops.clearMountedControls();
+  content.removeAttribute("aria-busy");
   content.innerHTML = "";
   if (!sidebarTabs) renderSidebar();
   sidebarTabs.setValue(core.state.activeTab);
@@ -119,10 +281,19 @@ if (globalThis.ClawdSettingsTabRemoteSsh) globalThis.ClawdSettingsTabRemoteSsh.i
 if (globalThis.ClawdSettingsTabMobile) globalThis.ClawdSettingsTabMobile.init(core);
 
 core.ops.restoreNavigationState();
+if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") {
+  bootstrapState = "loading";
+}
 function selectRequestedTab(tab) {
-  if (tab === "recap" || tab === "sessions") {
-    core.ops.selectTab(tab, { persist: false });
+  if (!isSelectableSidebarTab(tab)) return false;
+  if (bootstrapState === "loading" || bootstrapState === "error") {
+    pendingRequestedTab = tab;
+    core.state.activeTab = tab;
+    if (bootstrapState === "error") renderBootstrapError();
+    return true;
   }
+  pendingRequestedTab = null;
+  return core.ops.selectTab(tab, { persist: false });
 }
 if (window.settingsAPI && typeof window.settingsAPI.onRequestedTab === "function") {
   window.settingsAPI.onRequestedTab(selectRequestedTab);
@@ -212,7 +383,21 @@ if (window.settingsAPI && typeof window.settingsAPI.getShortcutFailures === "fun
   });
 }
 
-if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") {
+function bootstrapSettings({ fromRetry = false, retryButton = null } = {}) {
+  if (!window.settingsAPI || typeof window.settingsAPI.getSnapshot !== "function") {
+    return Promise.resolve(false);
+  }
+  if (bootstrapInFlight) return bootstrapInFlight;
+
+  if (fromRetry && retryButton) {
+    retryButton.disabled = true;
+    retryButton.setAttribute("aria-busy", "true");
+    retryButton.textContent = translateWithFallback("settingsBootstrapRetrying", "Retrying…");
+  } else {
+    bootstrapState = "loading";
+    renderBootstrapLoading();
+  }
+
   const tintOptionsPromise =
     typeof window.settingsAPI.getPetTintOptions === "function"
       ? window.settingsAPI.getPetTintOptions().catch((err) => {
@@ -234,12 +419,15 @@ if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") 
         return [];
       })
       : Promise.resolve([]);
-  Promise.all([
+
+  const run = Promise.all([
     window.settingsAPI.getSnapshot(),
     tintOptionsPromise,
     accessoryOptionsPromise,
     mouthAccessoryOptionsPromise,
   ]).then(([snapshot, petTintOptions, petAccessoryOptions, petMouthAccessoryOptions]) => {
+    bootstrapInFlight = null;
+    bootstrapState = "ready";
     core.runtime.petTintOptions = Array.isArray(petTintOptions) ? petTintOptions : [];
     core.runtime.petAccessoryOptions = Array.isArray(petAccessoryOptions)
       ? petAccessoryOptions
@@ -247,8 +435,26 @@ if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") 
     core.runtime.petMouthAccessoryOptions = Array.isArray(petMouthAccessoryOptions)
       ? petMouthAccessoryOptions
       : [];
+    if (pendingRequestedTab && isSelectableSidebarTab(pendingRequestedTab)) {
+      core.state.activeTab = pendingRequestedTab;
+    }
+    pendingRequestedTab = null;
     core.ops.applyBootstrap(snapshot);
+    return true;
+  }).catch((err) => {
+    bootstrapInFlight = null;
+    bootstrapState = "error";
+    console.warn("settings: getSnapshot failed", err);
+    renderBootstrapError();
+    return false;
   });
+
+  bootstrapInFlight = run;
+  return run;
+}
+
+if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") {
+  bootstrapSettings();
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.listAgents === "function") {

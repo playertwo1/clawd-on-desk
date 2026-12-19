@@ -5573,3 +5573,185 @@ html, body {
   opacity: 0.55;
   cursor: default;
 }
+
+/* ── Bootstrap loading skeleton & inline error recovery ── */
+.settings-bootstrap-skeleton-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-bootstrap-skeleton-pill,
+.settings-bootstrap-skeleton-nav-item,
+.settings-bootstrap-skeleton-heading,
+.settings-bootstrap-skeleton-subtitle,
+.settings-bootstrap-skeleton-row {
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text-tertiary) 16%, transparent);
+}
+.settings-bootstrap-skeleton-pill {
+  height: 34px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-bg);
+}
+.settings-bootstrap-skeleton-nav-item {
+  height: 30px;
+}
+.settings-bootstrap-skeleton-divider {
+  height: 1px;
+  margin: 6px 10px;
+  background: var(--border);
+}
+.settings-bootstrap-skeleton-content {
+  max-width: 680px;
+}
+.settings-bootstrap-skeleton-heading {
+  width: 180px;
+  height: 24px;
+  margin-bottom: 8px;
+}
+.settings-bootstrap-skeleton-subtitle {
+  width: 300px;
+  max-width: 70%;
+  height: 13px;
+  margin-bottom: 24px;
+}
+.settings-bootstrap-skeleton-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.settings-bootstrap-skeleton-row {
+  height: 13px;
+  width: 78%;
+}
+.settings-bootstrap-skeleton-row.medium {
+  width: 58%;
+}
+.settings-bootstrap-skeleton-row.short {
+  width: 38%;
+}
+.settings-bootstrap-skeleton-pill::after,
+.settings-bootstrap-skeleton-nav-item::after,
+.settings-bootstrap-skeleton-heading::after,
+.settings-bootstrap-skeleton-subtitle::after,
+.settings-bootstrap-skeleton-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--panel-bg) 55%, transparent),
+    transparent
+  );
+  animation: settings-bootstrap-sheen 1.25s ease-in-out infinite;
+}
+@keyframes settings-bootstrap-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-bootstrap-skeleton-pill::after,
+  .settings-bootstrap-skeleton-nav-item::after,
+  .settings-bootstrap-skeleton-heading::after,
+  .settings-bootstrap-skeleton-subtitle::after,
+  .settings-bootstrap-skeleton-row::after {
+    animation: none;
+    display: none;
+  }
+}
+
+.bootstrap-error-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  max-width: 680px;
+}
+.bootstrap-error-shell {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 24px;
+}
+.bootstrap-error-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 36px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.bootstrap-error-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+.bootstrap-error-icon svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+.bootstrap-error-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+.bootstrap-error-body {
+  margin: 0 0 22px;
+  max-width: 320px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.bootstrap-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 84px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, opacity 0.14s ease;
+}
+.bootstrap-retry-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.bootstrap-retry-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bootstrap-retry-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
