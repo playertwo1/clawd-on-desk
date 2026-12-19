@@ -172,6 +172,12 @@ function translations() {
     dashboardKimiQuotaRefreshShort: "Refresh",
     dashboardModel: "Model",
     dashboardContextUsage: "Context usage",
+    sessionWorking: i18n.en.sessionWorking,
+    dashboardQuotaResetIn: i18n.en.dashboardQuotaResetIn,
+    dashboardQuotaResetMinutes: i18n.en.dashboardQuotaResetMinutes,
+    dashboardHistoryResume: i18n.en.dashboardHistoryResume,
+    dashboardHistoryResuming: i18n.en.dashboardHistoryResuming,
+    dashboardHistoryNotConfirmed: i18n.en.dashboardHistoryNotConfirmed,
   };
 }
 
@@ -196,7 +202,8 @@ async function loadDashboard(
   openResult = { status: "ok" },
   snapshotOverrides = {},
   automationResult = { status: "applied" },
-  kimiOptions = {}
+  kimiOptions = {},
+  runtimeOptions = {}
 ) {
   const document = createDocument([
     "title",
@@ -204,6 +211,44 @@ async function loadDashboard(
     "content",
     "quotaSummary",
   ]);
+  const counters = {
+    createdElements: 0,
+    createdTextNodes: 0,
+    replaceChildrenCalls: 0,
+    jsonStringifyCalls: 0,
+  };
+  const origCreateElement = document.createElement.bind(document);
+  document.createElement = (tag) => {
+    counters.createdElements += 1;
+    return origCreateElement(tag);
+  };
+  const origCreateTextNode = document.createTextNode.bind(document);
+  document.createTextNode = (text) => {
+    counters.createdTextNodes += 1;
+    return origCreateTextNode(text);
+  };
+  const contentEl = document.elements.get("content");
+  const origReplaceChildren = contentEl.replaceChildren.bind(contentEl);
+  contentEl.replaceChildren = (...args) => {
+    counters.replaceChildrenCalls += 1;
+    return origReplaceChildren(...args);
+  };
+
+  let currentNow = Number.isFinite(runtimeOptions.now) ? runtimeOptions.now : null;
+  const ContextDate = currentNow !== null
+    ? class extends Date {
+      constructor(...args) { super(...(args.length ? args : [currentNow])); }
+      static now() { return currentNow; }
+    }
+    : Date;
+  const trackedJSON = {
+    parse: JSON.parse,
+    stringify: (...args) => {
+      counters.jsonStringifyCalls += 1;
+      return JSON.stringify(...args);
+    },
+  };
+
   const openCalls = [];
   const automationCalls = [];
   const kimiRefreshCalls = [];
@@ -249,8 +294,18 @@ async function loadDashboard(
       return kimiOptions.refreshResult || { status: "ok" };
     },
   };
+  if (runtimeOptions.history !== undefined) {
+    api.getSessionHistory = async () => (
+      typeof runtimeOptions.history === "function" ? runtimeOptions.history() : runtimeOptions.history
+    );
+    api.resumeSession = async () => (
+      typeof runtimeOptions.resumeResult === "function"
+        ? runtimeOptions.resumeResult()
+        : (runtimeOptions.resumeResult || { status: "submitted", retryAt: ContextDate.now() + 30_000 })
+    );
+  }
   const context = vm.createContext({
-    window: { dashboardAPI: api }, document, console, Intl, Date,
+    window: { dashboardAPI: api }, document, console, Intl, Date: ContextDate, JSON: trackedJSON,
     setInterval: (callback) => { renderInterval = callback; return 1; },
     setTimeout,
     clearTimeout,
@@ -261,11 +316,23 @@ async function loadDashboard(
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8"), context);
   await flush();
   return {
-    root: document.elements.get("content"),
+    root: contentEl,
     quotaSummary: document.elements.get("quotaSummary"),
     openCalls,
     automationCalls,
     kimiRefreshCalls,
+    counters,
+    resetCounters: () => {
+      counters.createdElements = 0;
+      counters.createdTextNodes = 0;
+      counters.replaceChildrenCalls = 0;
+      counters.jsonStringifyCalls = 0;
+    },
+    advanceNow: (ms) => {
+      if (currentNow === null) throw new Error("advanceNow requires runtimeOptions.now");
+      currentNow += ms;
+      return currentNow;
+    },
     tickRender: () => { if (renderInterval) renderInterval(); },
     pushSnapshot: (nextSnapshot) => {
       if (snapshotListener) snapshotListener(nextSnapshot);
@@ -611,18 +678,24 @@ test("Dashboard renders unsupported Codex Desktop automation as an explained rea
   );
 });
 
-test("Dashboard preserves a closed picker focus across ticks without reviving removed sessions", async () => {
+test("Dashboard preserves a closed picker focus across ticks and snapshots without reviving removed sessions", async () => {
   const configured = session("focused", { canConfigureSessionAutomation: true });
   const harness = await loadDashboard([configured]);
-  let trigger = byClass(harness.root, "language-picker-trigger")[0];
+  const trigger = byClass(harness.root, "language-picker-trigger")[0];
   trigger.focus();
   for (let i = 0; i < 2; i++) {
     harness.tickRender();
     const next = byClass(harness.root, "language-picker-trigger")[0];
-    assert.notStrictEqual(next, trigger);
-    assert.strictEqual(harness.document.activeElement, next);
-    trigger = next;
+    assert.strictEqual(next, trigger, "idle 1-second ticks must keep the trigger node intact");
+    assert.strictEqual(harness.document.activeElement, trigger);
   }
+  harness.pushSnapshot({
+    sessions: [configured],
+    groups: [{ host: "", ids: [configured.id] }],
+  });
+  const rebuilt = byClass(harness.root, "language-picker-trigger")[0];
+  assert.notStrictEqual(rebuilt, trigger, "snapshot updates rebuild the card tree");
+  assert.strictEqual(harness.document.activeElement, rebuilt, "focus restores onto the rebuilt trigger");
   harness.pushSnapshot({ sessions: [], groups: [] });
   assert.strictEqual(byClass(harness.root, "session-automation-picker").length, 0);
   assert.strictEqual(harness.document.activeElement, harness.document.body, "a removed session cannot regain focus");
@@ -691,13 +764,17 @@ test("Dashboard renders and revokes an orphan grant by exact grantId", async () 
   ]);
 });
 
-test("Dashboard keeps session automation failure feedback visible after rerender", async () => {
-  const { root, tickRender } = await loadDashboard([
-    session("configurable", {
-      canConfigureSessionAutomation: true,
-      sessionAutomationMode: "inherit",
-    }),
-  ], { status: "ok" }, {}, { status: "full" });
+test("Dashboard keeps session automation failure feedback visible across ticks and rerenders", async () => {
+  const configured = session("configurable", {
+    canConfigureSessionAutomation: true,
+    sessionAutomationMode: "inherit",
+  });
+  const { root, tickRender, pushSnapshot } = await loadDashboard(
+    [configured],
+    { status: "ok" },
+    {},
+    { status: "full" }
+  );
   const picker = byClass(root, "session-automation-picker")[0];
   const autoToolsOption = byClass(picker, "language-picker-option")
     .find((option) => option.textContent === "Auto-allow tools");
@@ -705,6 +782,21 @@ test("Dashboard keeps session automation failure feedback visible after rerender
   await flush();
 
   tickRender();
+  assert.strictEqual(
+    byClass(root, "session-automation-picker")[0],
+    picker,
+    "idle 1-second tick keeps the existing picker node"
+  );
+  assert.strictEqual(byClass(picker, "language-picker-value")[0].textContent, "Follow global");
+  assert.strictEqual(
+    byClass(root, "session-automation-feedback")[0].textContent,
+    "Could not update session automation."
+  );
+
+  pushSnapshot({
+    sessions: [configured],
+    groups: [{ host: "", ids: [configured.id] }],
+  });
   const refreshedPicker = byClass(root, "session-automation-picker")[0];
   assert.notStrictEqual(refreshedPicker, picker);
   assert.strictEqual(byClass(refreshedPicker, "language-picker-value")[0].textContent, "Follow global");
@@ -846,4 +938,241 @@ test("model copy exists in all supported languages", () => {
   for (const lang of SUPPORTED_LANGS) {
     assert.ok(i18n[lang].dashboardModel, `${lang}.dashboardModel is required`);
   }
+});
+
+test("Dashboard 1-second tick updates elapsed labels in place without rebuilding card nodes", async () => {
+  const startNow = 1_760_000_040_000;
+  const liveSession = session("live-1", {
+    badge: "running",
+    state: "working",
+    effectiveState: "working",
+    stateEnteredAt: startNow - 10_000,
+    updatedAt: startNow - 6_000,
+    canConfigureSessionAutomation: true,
+    lastEvent: { labelKey: "sessionEventToolUse", at: startNow - 8_000 },
+  });
+  const history = [{
+    agentId: "claude-code",
+    sessionId: "hist-12345678",
+    historyKey: "h".repeat(32),
+    cwd: "/Users/dev/project",
+    title: "Previous task",
+    lastState: "working",
+    firstSeenAt: startNow - 600_000,
+    lastEventAt: startNow - 15_000,
+    endedAt: null,
+    interrupted: false,
+    transcriptPresent: true,
+    group: "confirmed",
+  }];
+  const harness = await loadDashboard(
+    [liveSession],
+    { status: "ok" },
+    { showStateElapsed: true },
+    { status: "applied" },
+    {},
+    { now: startNow, history }
+  );
+
+  const liveCard = byClass(harness.root, "card")[0];
+  const historyCard = byClass(harness.root, "session-history-card")[0];
+  const picker = byClass(harness.root, "session-automation-picker")[0];
+  const stateElapsed = byClass(harness.root, "state-elapsed")[0];
+  const updatedElapsed = byClass(harness.root, "updated-elapsed")[0];
+  const eventElapsed = byClass(harness.root, "event-elapsed")[0];
+  const historyElapsed = byClass(harness.root, "session-history-elapsed")[0];
+
+  assert.strictEqual(stateElapsed.textContent, "Working 10s");
+  assert.strictEqual(updatedElapsed.textContent, "6s");
+  assert.strictEqual(eventElapsed.textContent, "8s");
+  assert.strictEqual(historyElapsed.textContent, "15s");
+
+  harness.resetCounters();
+  harness.advanceNow(5_000);
+  harness.tickRender();
+
+  assert.strictEqual(byClass(harness.root, "card")[0], liveCard, "live card DOM node must not be replaced");
+  assert.strictEqual(byClass(harness.root, "session-history-card")[0], historyCard, "history card DOM node must not be replaced");
+  assert.strictEqual(byClass(harness.root, "session-automation-picker")[0], picker, "automation picker must not be disposed");
+  assert.strictEqual(harness.counters.createdElements, 0, "idle tick must create zero DOM elements");
+  assert.strictEqual(harness.counters.createdTextNodes, 0, "idle tick must create zero text nodes");
+  assert.strictEqual(harness.counters.replaceChildrenCalls, 0, "idle tick must not call contentEl.replaceChildren");
+
+  assert.strictEqual(stateElapsed.textContent, "Working 15s");
+  assert.strictEqual(updatedElapsed.textContent, "11s");
+  assert.strictEqual(eventElapsed.textContent, "13s");
+  assert.strictEqual(historyElapsed.textContent, "20s");
+});
+
+test("Dashboard 1-second tick updates elapsed labels during title edit and open automation picker", async () => {
+  const startNow = 1_760_000_040_000;
+  const liveSession = session("editing", {
+    badge: "running",
+    state: "working",
+    effectiveState: "working",
+    stateEnteredAt: startNow - 10_000,
+    updatedAt: startNow - 10_000,
+    canConfigureSessionAutomation: true,
+  });
+  const harness = await loadDashboard(
+    [liveSession],
+    { status: "ok" },
+    { showStateElapsed: true },
+    { status: "applied" },
+    {},
+    { now: startNow }
+  );
+
+  // Open inline title editor
+  await byClass(harness.root, "session-title")[0].dispatch("dblclick");
+  const titleInput = byClass(harness.root, "session-title-input")[0];
+  assert.ok(titleInput);
+  titleInput.focus();
+  const stateElapsedDuringEdit = byClass(harness.root, "state-elapsed")[0];
+  const updatedElapsedDuringEdit = byClass(harness.root, "updated-elapsed")[0];
+
+  harness.resetCounters();
+  harness.advanceNow(3_000);
+  harness.tickRender();
+
+  assert.strictEqual(byClass(harness.root, "session-title-input")[0], titleInput);
+  assert.strictEqual(harness.document.activeElement, titleInput);
+  assert.strictEqual(stateElapsedDuringEdit.textContent, "Working 13s");
+  assert.strictEqual(updatedElapsedDuringEdit.textContent, "13s");
+  assert.strictEqual(harness.counters.replaceChildrenCalls, 0);
+
+  // Cancel edit and open automation picker
+  await titleInput.dispatch("keydown", { key: "Escape" });
+  const picker = byClass(harness.root, "session-automation-picker")[0];
+  await byClass(picker, "language-picker-trigger")[0].dispatch("click");
+  assert.strictEqual(picker.classList.contains("open"), true);
+  const stateElapsedDuringMenu = byClass(harness.root, "state-elapsed")[0];
+
+  harness.resetCounters();
+  harness.advanceNow(4_000);
+  harness.tickRender();
+
+  assert.strictEqual(byClass(harness.root, "session-automation-picker")[0], picker);
+  assert.strictEqual(picker.classList.contains("open"), true);
+  assert.strictEqual(stateElapsedDuringMenu.textContent, "Working 17s");
+  assert.strictEqual(harness.counters.replaceChildrenCalls, 0);
+});
+
+test("Dashboard 1-second tick refreshes quota summary only on minute boundaries", async () => {
+  const startNow = 1_760_000_040_000; // aligned to minute boundary (:00)
+  const harness = await loadDashboard(
+    [session("quota-live", { updatedAt: startNow })],
+    { status: "ok" },
+    {
+      accountQuota: [{
+        sourceKey: "local",
+        claudeQuota: {
+          lastSeenAt: startNow,
+          group: {
+            claudeFiveHour: { usedPercent: 45, resetAt: startNow + 125_000, windowMinutes: 300 },
+          },
+        },
+      }],
+    },
+    { status: "applied" },
+    {},
+    { now: startNow }
+  );
+
+  const initialSection = byClass(harness.quotaSummary, "quota-section")[0];
+  assert.ok(initialSection);
+  assert.strictEqual(byClass(harness.quotaSummary, "quota-percent")[0].textContent, "45% · Resets in 2m");
+
+  // Same minute: no JSON.stringify and no quota DOM rebuild
+  harness.resetCounters();
+  harness.advanceNow(30_000);
+  harness.tickRender();
+
+  assert.strictEqual(harness.counters.jsonStringifyCalls, 0, "must avoid JSON.stringify within the same minute");
+  assert.strictEqual(byClass(harness.quotaSummary, "quota-section")[0], initialSection);
+
+  // Next minute: countdown refreshes
+  harness.advanceNow(30_000);
+  harness.tickRender();
+
+  assert.strictEqual(harness.counters.jsonStringifyCalls, 1);
+  assert.strictEqual(byClass(harness.quotaSummary, "quota-percent")[0].textContent, "45% · Resets in 1m");
+
+  // Past resetAt on a subsequent minute: expired bucket resets to 0%
+  harness.advanceNow(120_000);
+  harness.tickRender();
+  assert.strictEqual(byClass(harness.quotaSummary, "quota-bar-fill")[0].style.width, "0%");
+  assert.ok(byClass(harness.quotaSummary, "quota-percent")[0].textContent.startsWith("0%"));
+});
+
+test("Dashboard 1-second tick clears expired folder feedback and re-enables timed-out history resume", async () => {
+  const startNow = 1_760_000_040_000;
+  const history = [{
+    agentId: "claude-code",
+    sessionId: "hist-timeout",
+    historyKey: "t".repeat(32),
+    cwd: "/Users/dev/project",
+    title: "Resume me",
+    lastState: "working",
+    firstSeenAt: startNow - 600_000,
+    lastEventAt: startNow - 60_000,
+    endedAt: null,
+    interrupted: true,
+    transcriptPresent: true,
+    group: "confirmed",
+  }];
+  const harness = await loadDashboard(
+    [session("local-folder", { updatedAt: startNow })],
+    { status: "error", message: "missing dir" },
+    {},
+    { status: "applied" },
+    {},
+    {
+      now: startNow,
+      history,
+      resumeResult: { status: "submitted", retryAt: startNow + 10_000 },
+    }
+  );
+
+  // Trigger folder error feedback (4000ms TTL) and history resume (10000ms retryAt)
+  await byClass(harness.root, "open-folder-button")[0].dispatch("click");
+  await byClass(harness.root, "session-history-resume")[0].dispatch("click");
+  await flush();
+
+  assert.strictEqual(byClass(harness.root, "session-action-feedback")[0].textContent, "Could not open folder: missing dir");
+  assert.strictEqual(byClass(harness.root, "session-history-resume")[0].disabled, true);
+
+  // Before either deadline expires: tick stays in-place
+  harness.resetCounters();
+  harness.advanceNow(2_000);
+  harness.tickRender();
+  assert.strictEqual(harness.counters.replaceChildrenCalls, 0);
+  assert.strictEqual(byClass(harness.root, "session-action-feedback")[0].textContent, "Could not open folder: missing dir");
+
+  // Past SESSION_FOLDER_FEEDBACK_MS (4000ms): folder feedback clears
+  harness.advanceNow(2_000);
+  harness.tickRender();
+  assert.strictEqual(byClass(harness.root, "session-action-feedback")[0].textContent, "");
+  assert.strictEqual(byClass(harness.root, "session-history-resume")[0].disabled, true);
+
+  // Next tick before retryAt: back to in-place updates
+  harness.resetCounters();
+  harness.advanceNow(1_000);
+  harness.tickRender();
+  assert.strictEqual(harness.counters.replaceChildrenCalls, 0);
+
+  // Past retryAt (10000ms): resume button re-enables with dashboardHistoryNotConfirmed feedback
+  harness.advanceNow(5_000);
+  harness.tickRender();
+  assert.strictEqual(byClass(harness.root, "session-history-resume")[0].disabled, false);
+  assert.strictEqual(
+    byClass(harness.root, "session-history-feedback")[0].textContent,
+    i18n.en.dashboardHistoryNotConfirmed
+  );
+
+  // Subsequent ticks must not keep rebuilding once the timeout has rendered
+  harness.resetCounters();
+  harness.advanceNow(1_000);
+  harness.tickRender();
+  assert.strictEqual(harness.counters.replaceChildrenCalls, 0);
 });
