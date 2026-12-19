@@ -9,16 +9,16 @@
   --sidebar-active-text: #0a0a0c;
   --text-primary: #18181b;
   --text-secondary: #6b6b70;
-  --text-tertiary: #9b9ba0;
+  --text-tertiary: var(--color-text-subtle, #66666b);
   --border: rgba(0, 0, 0, 0.08);
   --row-border: rgba(0, 0, 0, 0.06);
-  --accent: #d97757;
-  --accent-hover: #c4684a;
+  --accent: var(--color-accent-text, #b84e2b);
+  --accent-hover: var(--color-accent-fill-hover, #9e3f20);
   --warning-action: #d05d14;
   --danger-action: #c4473a;
   --danger-action-hover: #ad392f;
   --switch-off: #d4d4d8;
-  --switch-on: #d97757;
+  --switch-on: var(--color-accent-fill, #b84e2b);
   --switch-knob: #ffffff;
   --toast-bg: #18181b;
   --toast-text: #f5f5f7;
@@ -41,7 +41,7 @@
     --sidebar-active-text: #f5f5f7;
     --text-primary: #f4f4f5;
     --text-secondary: #a1a1aa;
-    --text-tertiary: #71717a;
+    --text-tertiary: var(--color-text-subtle, #94949e);
     --border: rgba(255, 255, 255, 0.08);
     --row-border: rgba(255, 255, 255, 0.06);
     --switch-off: #3f3f46;
@@ -3731,8 +3731,8 @@ html, body {
   transition: opacity 0.1s ease, transform 0.12s ease;
 }
 .settings-confirm-checkbox input:checked {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--color-accent-fill, #b84e2b);
+  background: var(--color-accent-fill, #b84e2b);
 }
 .settings-confirm-checkbox input:checked::before {
   opacity: 1;
@@ -4132,8 +4132,9 @@ html, body {
   cursor: pointer;
 }
 .doctor-fix-button:hover:not(:disabled) {
-  background: var(--accent);
-  color: #ffffff;
+  border-color: var(--color-accent-fill, #b84e2b);
+  background: var(--color-accent-fill, #b84e2b);
+  color: var(--color-accent-on-fill, #ffffff);
 }
 .doctor-fix-button:disabled {
   cursor: default;
@@ -4582,8 +4583,8 @@ html, body {
 }
 .about-info-value a:hover { text-decoration: underline; }
 .about-check-update-btn {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--color-accent-fill, #b84e2b);
+  color: var(--color-accent-on-fill, #ffffff);
   border: none;
   border-radius: 6px;
   padding: 6px 14px;
@@ -4592,7 +4593,7 @@ html, body {
   cursor: pointer;
   transition: background 0.15s ease;
 }
-.about-check-update-btn:hover { background: var(--accent-hover); }
+.about-check-update-btn:hover { background: var(--color-accent-fill-hover, #9e3f20); }
 .about-check-update-btn:disabled { opacity: 0.6; cursor: default; }
 .about-check-update-btn.checking::before {
   content: "";

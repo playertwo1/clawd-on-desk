@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: file:">
 <title>Sessions</title>
+<link rel="stylesheet" href="theme-tokens.css">
 <link rel="stylesheet" href="language-picker.css">
 <style>
 * { box-sizing: border-box; }
@@ -14,11 +15,11 @@
   --surface-alt: #ececef;
   --text: #18181b;
   --muted: #6b6b70;
-  --subtle: #9b9ba0;
+  --subtle: var(--color-text-subtle, #66666b);
   --border: rgba(0, 0, 0, 0.08);
   --row-border: rgba(0, 0, 0, 0.06);
-  --accent: #d97757;
-  --accent-hover: #c4684a;
+  --accent: var(--color-accent-fill, #b84e2b);
+  --accent-hover: var(--color-accent-fill-hover, #9e3f20);
   --running: #16803c;
   --done: #2563eb;
   --interrupted: #b45309;
@@ -34,7 +35,7 @@
     --surface-alt: #18181b;
     --text: #f4f4f5;
     --muted: #a1a1aa;
-    --subtle: #71717a;
+    --subtle: var(--color-text-subtle, #94949e);
     --border: rgba(255, 255, 255, 0.08);
     --row-border: rgba(255, 255, 255, 0.06);
     --running: #22c55e;
@@ -818,7 +819,7 @@ h1 {
 
 .mark-read-button:hover:not(:disabled) {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--color-accent-on-fill, #ffffff);
   border-color: transparent;
 }
 
@@ -828,7 +829,7 @@ button {
   border: 1px solid transparent;
   border-radius: 7px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--color-accent-on-fill, #ffffff);
   font: inherit;
   font-size: 12px;
   font-weight: 700;

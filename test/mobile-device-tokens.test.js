@@ -1054,10 +1054,13 @@ test("index responses substitute the package version while other assets stay byt
     const result = await f.staticResponse(route);
     assert.equal(result.status, 200);
     assert.equal(result.body.includes("__CLAWD_APP_VERSION__"), false);
-    for (const asset of ["app.js", "icons.js", "style.css"]) assert.ok(result.body.includes(`/mobile/${asset}?v=${version}`));
+    for (const asset of ["app.js", "icons.js", "style.css", "theme-tokens.css"]) assert.ok(result.body.includes(`/mobile/${asset}?v=${version}`));
   }
   const js = await f.staticResponse("/mobile/app.js?v=ignored");
   assert.equal(js.body, fs.readFileSync(path.join(__dirname, "../pwa/app.js"), "utf8"));
+  const tokens = await f.staticResponse("/mobile/theme-tokens.css?v=ignored");
+  assert.equal(tokens.status, 200);
+  assert.equal(tokens.body, fs.readFileSync(path.join(__dirname, "../src/theme-tokens.css"), "utf8"));
 });
 
 test("mobile server and device store expose no plaintext-token getter", async (t) => {

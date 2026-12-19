@@ -1,0 +1,48 @@
+/* Shared semantic color tokens with WCAG 2.2 Level AA (>= 4.5:1) contrast pairs.
+ * Paired foreground/background tokens follow WCAG Technique G18 and avoid Failure F24.
+ */
+:root {
+  /* Accent fills (solid primary buttons and badges paired with white text) */
+  --color-accent-fill: #b84e2b;
+  --color-accent-fill-hover: #9e3f20;
+  --color-accent-on-fill: #ffffff;
+
+  /* Accent text (role-split by surface theme) */
+  --color-accent-text-light: #b84e2b;
+  --color-accent-text-dark: #d97757;
+  --color-accent-text: var(--color-accent-text-light);
+
+  /* Muted and secondary text tokens */
+  --color-text-subtle: #66666b;
+  --color-session-tag-text: #52525b;
+  --color-hud-text-muted: #6b6b70;
+
+  /* Dark-surface PWA muted text tokens (always rendered on #111318 / #1a1d26 / #232330) */
+  --color-pwa-text-faint: #8c8c96;
+  --color-pwa-text-subtle: #9a9aa4;
+
+  /* Status and tool pill fills (paired with --color-pill-on-fill at >= 5.0:1) */
+  --color-pill-on-fill: #ffffff;
+  --color-pill-neutral-fill: #52525b;
+  --color-pill-bash-fill: #b84e2b;
+  --color-pill-edit-fill: #2e62b5;
+  --color-pill-write-fill: #6655a8;
+  --color-pill-read-fill: #2f7546;
+  --color-pill-search-fill: #2b7380;
+  --color-pill-agent-fill: #a3436d;
+  --color-pill-kimi-fill: #2563eb;
+  --color-pill-error-fill: #b93838;
+
+  /* Status text tokens */
+  --color-status-error-text: #b93838;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-accent-text: var(--color-accent-text-dark);
+    --color-text-subtle: #94949e;
+    --color-session-tag-text: #a1a1aa;
+    --color-hud-text-muted: #b4b4bd;
+    --color-status-error-text: #f87171;
+  }
+}
