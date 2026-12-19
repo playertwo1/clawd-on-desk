@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'">
+<link rel="stylesheet" href="theme-tokens.css">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
@@ -23,7 +24,7 @@ body { padding: 6px; }
   --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
   --card-inset: none;
   --text-main: #18181b;
-  --text-muted: #71717a;
+  --text-muted: var(--color-text-subtle, #66666b);
   --header-color: #374151;
   --cmd-bg: #f4f4f5;
   --cmd-border: rgba(0, 0, 0, 0.06);
@@ -36,10 +37,10 @@ body { padding: 6px; }
   --deny-border: #d1d5db;
   --deny-hover-bg: #f9fafb;
   --deny-hover-border: #9ca3af;
-  --primary-bg: #d97757;
-  --primary-hover-bg: #c4684a;
-  --danger-bg: #dc2626;
-  --danger-hover-bg: #b91c1c;
+  --primary-bg: var(--color-accent-fill, #b84e2b);
+  --primary-hover-bg: var(--color-accent-fill-hover, #9e3f20);
+  --danger-bg: var(--color-pill-error-fill, #b93838);
+  --danger-hover-bg: #9f2d2d;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -49,7 +50,7 @@ body { padding: 6px; }
     --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
     --card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     --text-main: #f4f4f5;
-    --text-muted: #a1a1aa;
+    --text-muted: var(--color-text-subtle, #94949e);
     --header-color: #e4e4e7;
     --cmd-bg: #09090b;
     --cmd-border: rgba(255, 255, 255, 0.06);
@@ -62,10 +63,10 @@ body { padding: 6px; }
     --deny-border: rgba(255, 255, 255, 0.1);
     --deny-hover-bg: rgba(255, 255, 255, 0.1);
     --deny-hover-border: rgba(255, 255, 255, 0.15);
-    --primary-bg: #d97757;
-    --primary-hover-bg: #c4684a;
-    --danger-bg: #ef4444;
-    --danger-hover-bg: #dc2626;
+    --primary-bg: var(--color-accent-fill, #b84e2b);
+    --primary-hover-bg: var(--color-accent-fill-hover, #9e3f20);
+    --danger-bg: var(--color-pill-error-fill, #b93838);
+    --danger-hover-bg: #9f2d2d;
   }
 }
 
@@ -93,7 +94,7 @@ body { padding: 6px; }
   box-shadow: 0 6px 22px rgba(153, 27, 27, 0.2), var(--card-inset, none);
 }
 .card[data-mode="error"] .title {
-  color: #d15a5a;
+  color: var(--color-status-error-text, #b93838);
   font-weight: 700;
 }
 .card.visible {
@@ -127,16 +128,16 @@ body { padding: 6px; }
   border-radius: 6px;
   font-size: 11px;
   font-weight: 700;
-  color: #fff;
+  color: var(--color-pill-on-fill, #ffffff);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  background: #52525b;
+  background: var(--color-pill-neutral-fill, #52525b);
 }
-.pill[data-mode="checking"] { background: #5a9eab; }
-.pill[data-mode="available"] { background: #5b8dd9; }
-.pill[data-mode="downloading"] { background: #d97757; }
-.pill[data-mode="ready"] { background: #5a9e6f; }
-.pill[data-mode="error"] { background: #d15a5a; }
+.pill[data-mode="checking"] { background: var(--color-pill-search-fill, #2b7380); }
+.pill[data-mode="available"] { background: var(--color-pill-edit-fill, #2e62b5); }
+.pill[data-mode="downloading"] { background: var(--color-pill-bash-fill, #b84e2b); }
+.pill[data-mode="ready"] { background: var(--color-pill-read-fill, #2f7546); }
+.pill[data-mode="error"] { background: var(--color-pill-error-fill, #b93838); }
 
 .message {
   font-size: 13px;
@@ -208,8 +209,8 @@ body { padding: 6px; }
 .btn:active:not(:disabled) { transform: scale(0.96); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary {
-  background: #d97757;
-  color: #fff;
+  background: var(--primary-bg);
+  color: var(--color-accent-on-fill, #ffffff);
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--primary-hover-bg);

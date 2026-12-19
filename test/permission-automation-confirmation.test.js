@@ -366,7 +366,7 @@ describe("permission automation confirmation document", () => {
       path.join(__dirname, "../src/permission-automation-confirmation.css"),
       "utf8"
     );
-    assert.match(css, /--accent:\s*#d97757/);
+    assert.match(css, /--accent:\s*var\(--color-accent-fill/);
     assert.doesNotMatch(css, /\.dialog-card\s*\{/);
     assert.match(css, /grid-template-rows:\s*40px minmax\(0, 1fr\) auto/);
     assert.match(css, /\.brand-icon\s*\{[\s\S]*width:\s*20px;[\s\S]*height:\s*20px;/);

@@ -2,6 +2,7 @@ const CACHE_NAME = "clawd-mobile-v9";
 const STATIC_ASSETS = [
   "/mobile/",
   "/mobile/index.html",
+  "/mobile/theme-tokens.css",
   "/mobile/style.css",
   "/mobile/icons.js",
   "/mobile/app.js",

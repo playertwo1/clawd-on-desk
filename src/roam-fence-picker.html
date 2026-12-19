@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'">
   <title>Choose Clawd activity area</title>
+  <link rel="stylesheet" href="theme-tokens.css">
   <style>
     :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     * { box-sizing: border-box; }
@@ -55,7 +56,8 @@
       border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff;
       border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
     }
-    button.primary { background: #d97757; border-color: #e58b6f; }
+    button.primary { background: var(--color-accent-fill, #b84e2b); color: var(--color-accent-on-fill, #ffffff); border-color: var(--color-accent-fill, #b84e2b); }
+    button.primary:hover:not(:disabled) { background: var(--color-accent-fill-hover, #9e3f20); border-color: var(--color-accent-fill-hover, #9e3f20); }
     button:disabled { opacity: .45; cursor: not-allowed; }
     button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   </style>

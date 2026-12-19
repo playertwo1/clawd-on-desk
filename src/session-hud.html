@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' data: file:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: file:;">
 <title>Session HUD</title>
+<link rel="stylesheet" href="theme-tokens.css">
 <style>
 * { box-sizing: border-box; }
 
@@ -11,7 +12,7 @@
   --hud-bg: rgba(255, 255, 255, 0.88);
   --hud-border: rgba(0, 0, 0, 0.12);
   --text: #242427;
-  --text-muted: #6b6b70;
+  --text-muted: var(--color-hud-text-muted, #6b6b70);
   --shadow: rgba(0, 0, 0, 0.16);
   --running: #16a34a;
   --done: #2563eb;
@@ -24,7 +25,7 @@
     --hud-bg: rgba(32, 32, 36, 0.88);
     --hud-border: rgba(255, 255, 255, 0.12);
     --text: #f4f4f5;
-    --text-muted: #a1a1aa;
+    --text-muted: var(--color-hud-text-muted, #b4b4bd);
     --shadow: rgba(0, 0, 0, 0.34);
     --done: #60a5fa;
     --idle: #71717a;

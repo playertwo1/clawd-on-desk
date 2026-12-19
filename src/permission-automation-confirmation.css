@@ -7,11 +7,11 @@
   --surface-subtle: #faf8f6;
   --text-primary: #18181b;
   --text-secondary: #64646c;
-  --text-tertiary: #8b8b94;
+  --text-tertiary: var(--color-text-subtle, #66666b);
   --border: rgba(24, 24, 27, 0.1);
   --border-strong: rgba(24, 24, 27, 0.16);
-  --accent: #d97757;
-  --accent-strong: #c4684a;
+  --accent: var(--color-accent-fill, #b84e2b);
+  --accent-strong: var(--color-accent-fill-hover, #9e3f20);
   --accent-soft: rgba(217, 119, 87, 0.11);
   --danger: #c4473a;
   --danger-hover: #ad392f;
@@ -299,7 +299,7 @@ input[type="checkbox"]:checked::before {
     --surface-subtle: #242327;
     --text-primary: #f4f4f5;
     --text-secondary: #b4b4bd;
-    --text-tertiary: #85858f;
+    --text-tertiary: var(--color-text-subtle, #94949e);
     --border: rgba(255, 255, 255, 0.09);
     --border-strong: rgba(255, 255, 255, 0.17);
     --accent-soft: rgba(217, 119, 87, 0.16);

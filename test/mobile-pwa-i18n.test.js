@@ -79,6 +79,6 @@ describe("mobile PWA strings", () => {
       assert.ok(HTML_SOURCE.includes(token), `${token} present`);
     }
     // Existing asset-versioning contract (pwa-device-credentials asserts it too).
-    assert.equal((HTML_SOURCE.match(/__CLAWD_APP_VERSION__/g) || []).length, 3);
+    assert.equal((HTML_SOURCE.match(/__CLAWD_APP_VERSION__/g) || []).length, 4);
   });
 });
