@@ -28,6 +28,8 @@
     repairRunId: 0,
     modalEntering: false,
     modalEnteringTimer: null,
+    previousFocus: null,
+    modalKeydownHandler: null,
   };
 
   const AGENT_WARNING_STATUSES = new Set([
@@ -94,12 +96,12 @@
       error: !!(options && options.error),
     };
     clearActionNoticeTimer();
-    if (state.modalOpen) refreshModal(core);
+    if (state.modalOpen) updateActionNoticeDom(core);
     if (typeof setTimeout === "function") {
       state.actionNoticeTimer = setTimeout(() => {
         state.actionNotice = null;
         state.actionNoticeTimer = null;
-        if (state.modalOpen) refreshModal(core);
+        if (state.modalOpen) updateActionNoticeDom(core);
       }, 3200);
     }
   }
@@ -539,6 +541,7 @@
         `</div>` +
         `<div class="doctor-check-detail">${escape(core, detail)}</div>` +
         progress +
+        `<div class="doctor-sr-only doctor-connection-sr-status" role="status" aria-live="polite"></div>` +
       `</div>`
     );
   }
@@ -550,21 +553,83 @@
     return Math.round(((total - remaining) / total) * 100);
   }
 
-  function renderActionNotice(core) {
+  function renderActionNoticeInner(core) {
     const notice = state.actionNotice;
-    if (!notice || !notice.message) return `<div class="doctor-action-notice-slot" aria-live="polite"></div>`;
+    if (!notice || !notice.message) return "";
     const cls = notice.error ? "error" : "ok";
     const iconPath = notice.error
       ? "M10 5v6M10 15h.01M10 2a8 8 0 100 16 8 8 0 000-16z"
       : "M5 10.5l3 3L15 7";
     return (
-      `<div class="doctor-action-notice-slot" aria-live="polite">` +
-        `<div class="doctor-action-notice ${cls}" role="status">` +
-          `<span class="doctor-action-notice-icon" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="${iconPath}"></path></svg></span>` +
-          `<span class="doctor-action-notice-text">${escape(core, notice.message)}</span>` +
-        `</div>` +
+      `<div class="doctor-action-notice ${cls}" role="status">` +
+        `<span class="doctor-action-notice-icon" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="${iconPath}"></path></svg></span>` +
+        `<span class="doctor-action-notice-text">${escape(core, notice.message)}</span>` +
       `</div>`
     );
+  }
+
+  function renderActionNotice(core) {
+    return `<div class="doctor-action-notice-slot" aria-live="polite">${renderActionNoticeInner(core)}</div>`;
+  }
+
+  function updateActionNoticeDom(core) {
+    const rootEl = typeof document !== "undefined" && document.getElementById
+      ? document.getElementById("modalRoot")
+      : null;
+    if (!rootEl || typeof rootEl.querySelector !== "function") return;
+    const slot = rootEl.querySelector(".doctor-action-notice-slot");
+    if (!slot) return;
+    slot.innerHTML = renderActionNoticeInner(core);
+  }
+
+  function updateConnectionTestDom(core, { announce = null } = {}) {
+    const rootEl = typeof document !== "undefined" && document.getElementById
+      ? document.getElementById("modalRoot")
+      : null;
+    if (!rootEl || typeof rootEl.querySelector !== "function") return;
+    const panel = rootEl.querySelector(".doctor-connection-panel");
+    if (!panel) return;
+    const test = state.connectionTest;
+    const cls = `${connectionStatusClass(test)}${state.connectionTesting ? " testing" : ""}`;
+    const detail = state.connectionTesting
+      ? t(core, "doctorConnectionInstruction")
+      : connectionDetailText(core, test);
+    panel.className = `doctor-connection-panel ${cls}`;
+    const statusEl = panel.querySelector(".doctor-check-status");
+    if (statusEl) statusEl.textContent = connectionStatusLabel(core, test);
+    const detailEl = panel.querySelector(".doctor-check-detail");
+    if (detailEl) detailEl.textContent = detail;
+
+    let progressEl = panel.querySelector(".doctor-connection-progress");
+    if (state.connectionTesting) {
+      if (!progressEl && typeof document.createElement === "function") {
+        progressEl = document.createElement("div");
+        progressEl.className = "doctor-connection-progress";
+        progressEl.setAttribute("aria-hidden", "true");
+        const bar = document.createElement("span");
+        progressEl.appendChild(bar);
+        const srNode = panel.querySelector(".doctor-connection-sr-status");
+        if (srNode && typeof panel.insertBefore === "function") {
+          panel.insertBefore(progressEl, srNode);
+        } else if (typeof panel.appendChild === "function") {
+          panel.appendChild(progressEl);
+        }
+      }
+      const bar = progressEl && typeof progressEl.querySelector === "function"
+        ? progressEl.querySelector("span")
+        : null;
+      if (bar && bar.style) bar.style.width = `${connectionProgressPercent()}%`;
+    } else if (progressEl && typeof progressEl.remove === "function") {
+      progressEl.remove();
+    }
+
+    const testBtn = rootEl.querySelector('[data-action="test-connection"]');
+    if (testBtn) testBtn.disabled = !!state.connectionTesting;
+
+    if (announce) {
+      const srStatus = panel.querySelector(".doctor-connection-sr-status");
+      if (srStatus) srStatus.textContent = String(announce);
+    }
   }
 
   function renderModalBody(core, result, options = {}) {
@@ -575,10 +640,10 @@
     const fixConfirm = renderFixConfirm(core);
     const modalClass = options.entering ? "doctor-modal doctor-modal-entering" : "doctor-modal";
     return (
-      `<div class="${modalClass}">` +
+      `<div class="${modalClass}" role="dialog" aria-modal="true" aria-labelledby="doctor-modal-title" tabindex="-1">` +
         `<div class="doctor-modal-header">` +
           `<div class="doctor-title-row">` +
-            `<h2>${escape(core, t(core, "doctorTitle"))}</h2>` +
+            `<h2 id="doctor-modal-title">${escape(core, t(core, "doctorTitle"))}</h2>` +
             `<div class="doctor-overall ${overallClass(result)}">` +
               `<span class="doctor-overall-dot"></span>` +
               `<span>${escape(core, overallText(core, result))}</span>` +
@@ -608,8 +673,123 @@
     );
   }
 
+  function isElementInertOrHidden(el, boundary) {
+    let current = el;
+    while (current && current !== boundary) {
+      if (current.inert === true || current.hidden === true) return true;
+      if (typeof current.getAttribute === "function") {
+        if (current.getAttribute("inert") != null) return true;
+        if (current.getAttribute("aria-hidden") === "true") return true;
+      }
+      current = current.parentNode || current.parentElement || null;
+    }
+    return false;
+  }
+
+  function getModalFocusableElements(modal) {
+    if (!modal || typeof modal.querySelectorAll !== "function") return [];
+    const candidates = modal.querySelectorAll("button, [href], input, select, textarea, [tabindex]");
+    const list = [];
+    for (const el of candidates) {
+      if (!el || el.disabled === true) continue;
+      const tabIndexAttr = typeof el.getAttribute === "function" ? el.getAttribute("tabindex") : null;
+      if (tabIndexAttr === "-1" || el.tabIndex === -1) continue;
+      if (isElementInertOrHidden(el, modal)) continue;
+      list.push(el);
+    }
+    return list;
+  }
+
+  function detachModalKeydown() {
+    if (
+      state.modalKeydownHandler
+      && typeof document !== "undefined"
+      && typeof document.removeEventListener === "function"
+    ) {
+      document.removeEventListener("keydown", state.modalKeydownHandler, true);
+    }
+    state.modalKeydownHandler = null;
+  }
+
+  function attachModalKeydown() {
+    if (
+      state.modalKeydownHandler
+      || typeof document === "undefined"
+      || typeof document.addEventListener !== "function"
+    ) {
+      return;
+    }
+    state.modalKeydownHandler = (ev) => {
+      if (!state.modalOpen) return;
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeModal();
+        return;
+      }
+      if (ev.key !== "Tab") return;
+      const rootEl = document.getElementById ? document.getElementById("modalRoot") : null;
+      const modal = rootEl && typeof rootEl.querySelector === "function"
+        ? rootEl.querySelector(".doctor-modal")
+        : null;
+      const focusable = getModalFocusableElements(modal);
+      if (focusable.length === 0) return;
+      const currentIndex = focusable.indexOf(document.activeElement);
+      const nextIndex = ev.shiftKey
+        ? (currentIndex <= 0 ? focusable.length - 1 : currentIndex - 1)
+        : (currentIndex < 0 || currentIndex === focusable.length - 1 ? 0 : currentIndex + 1);
+      ev.preventDefault();
+      if (typeof focusable[nextIndex].focus === "function") {
+        focusable[nextIndex].focus();
+      }
+    };
+    document.addEventListener("keydown", state.modalKeydownHandler, true);
+  }
+
+  function captureModalFocusDescriptor(modal) {
+    if (!modal || typeof document === "undefined") return null;
+    const active = document.activeElement;
+    if (!active || (typeof modal.contains === "function" && !modal.contains(active))) return null;
+    const getAttr = (name) => (typeof active.getAttribute === "function" ? active.getAttribute(name) : null);
+    return {
+      isClose: !!(active.classList && typeof active.classList.contains === "function" && active.classList.contains("doctor-close")),
+      action: getAttr("data-action") || "",
+      fixKey: getAttr("data-fix-key") || "",
+      checkId: getAttr("data-check-id") || "",
+    };
+  }
+
+  function restoreModalFocus(modal, descriptor) {
+    if (!modal) return;
+    let target = null;
+    if (descriptor && typeof modal.querySelector === "function") {
+      if (descriptor.isClose) {
+        target = modal.querySelector(".doctor-close");
+      } else if (descriptor.action) {
+        const candidates = typeof modal.querySelectorAll === "function"
+          ? modal.querySelectorAll("button")
+          : [];
+        for (const btn of candidates) {
+          const getAttr = (name) => (typeof btn.getAttribute === "function" ? btn.getAttribute(name) : "");
+          if (getAttr("data-action") !== descriptor.action) continue;
+          if (descriptor.fixKey && getAttr("data-fix-key") !== descriptor.fixKey) continue;
+          if (descriptor.checkId && getAttr("data-check-id") !== descriptor.checkId) continue;
+          if (btn.disabled !== true) {
+            target = btn;
+            break;
+          }
+        }
+      }
+    }
+    if (!target) {
+      const focusable = getModalFocusableElements(modal);
+      target = focusable[0] || modal;
+    }
+    if (target && typeof target.focus === "function") target.focus();
+  }
+
   function closeModal() {
     disposeDoctorDisclosures();
+    detachModalKeydown();
     state.modalOpen = false;
     state.connectionRunId += 1;
     state.repairRunId += 1;
@@ -626,8 +806,23 @@
     state.repairFeedback = {};
     state.pendingConfirmAction = null;
     state.lastRepairFeedback = null;
+    const restoreTarget = state.previousFocus || state.indicator;
+    state.previousFocus = null;
     const rootEl = document.getElementById("modalRoot");
     if (rootEl) rootEl.innerHTML = "";
+    if (
+      restoreTarget
+      && restoreTarget.isConnected !== false
+      && typeof restoreTarget.focus === "function"
+    ) {
+      restoreTarget.focus();
+    } else if (
+      state.indicator
+      && state.indicator.isConnected !== false
+      && typeof state.indicator.focus === "function"
+    ) {
+      state.indicator.focus();
+    }
   }
 
   function stopConnectionCountdown() {
@@ -650,11 +845,18 @@
 
   function mountModal(core, result) {
     const opening = !state.modalOpen;
-    if (opening) startModalEntering();
+    if (opening) {
+      state.previousFocus = (typeof document !== "undefined" && document.activeElement) || state.indicator || null;
+      startModalEntering();
+    }
     const entering = state.modalEntering;
     state.modalOpen = true;
     const rootEl = document.getElementById("modalRoot");
     if (!rootEl) return;
+    const existingModal = !opening && typeof rootEl.querySelector === "function"
+      ? rootEl.querySelector(".doctor-modal")
+      : null;
+    const focusDescriptor = captureModalFocusDescriptor(existingModal);
     disposeDoctorDisclosures();
     rootEl.innerHTML = (
       `<div class="modal-backdrop doctor-modal-backdrop">` +
@@ -746,6 +948,10 @@
       });
       state.disclosureControllers.push(controller);
     }
+    attachModalKeydown();
+    if (opening || focusDescriptor) {
+      restoreModalFocus(modal, focusDescriptor);
+    }
   }
 
   async function startFixAction(core, action) {
@@ -816,9 +1022,9 @@
     stopConnectionCountdown();
     state.connectionTimer = setInterval(() => {
       state.connectionRemainingSeconds = Math.max(0, state.connectionRemainingSeconds - 1);
-      refreshModal(core);
+      updateConnectionTestDom(core);
     }, 1000);
-    refreshModal(core);
+    updateConnectionTestDom(core, { announce: connectionStatusLabel(core, null) });
     let nextConnectionTest = null;
     try {
       nextConnectionTest = await root.doctor.testConnection(durationMs);
@@ -834,7 +1040,7 @@
       state.connectionTesting = false;
       state.connectionRemainingSeconds = 0;
       stopConnectionCountdown();
-      refreshModal(core);
+      updateConnectionTestDom(core, { announce: connectionStatusLabel(core, nextConnectionTest) });
     }
   }
 
@@ -874,7 +1080,8 @@
   }
 
   function renderSidebarIndicator(sidebar, core) {
-    const item = document.createElement("div");
+    const item = document.createElement("button");
+    item.type = "button";
     item.className = "sidebar-item doctor-indicator";
     item.innerHTML =
       `<span class="doctor-indicator-dot"></span>` +

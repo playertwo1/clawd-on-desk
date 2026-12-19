@@ -212,7 +212,43 @@ if (window.settingsAPI && typeof window.settingsAPI.getShortcutFailures === "fun
   });
 }
 
-if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") {
+function renderBootstrapError(err) {
+  const content = document.getElementById("content");
+  if (!content) return;
+  content.innerHTML = "";
+  const banner = document.createElement("div");
+  banner.className = "settings-bootstrap-error";
+  banner.setAttribute("role", "alert");
+
+  const title = document.createElement("div");
+  title.className = "settings-bootstrap-error-title";
+  title.textContent = "Failed to load settings.";
+  banner.appendChild(title);
+
+  const detailText = err && err.message ? String(err.message) : "Unable to read the current settings snapshot.";
+  const detail = document.createElement("div");
+  detail.className = "settings-bootstrap-error-detail";
+  detail.textContent = detailText;
+  banner.appendChild(detail);
+
+  const retryBtn = document.createElement("button");
+  retryBtn.type = "button";
+  retryBtn.className = "soft-btn accent settings-bootstrap-retry";
+  const translatedRetry = core.helpers && typeof core.helpers.t === "function"
+    ? core.helpers.t("themeOfficialRetry")
+    : "";
+  retryBtn.textContent = translatedRetry && translatedRetry !== "themeOfficialRetry" ? translatedRetry : "Retry";
+  retryBtn.addEventListener("click", () => {
+    retryBtn.disabled = true;
+    bootstrapSettings();
+  });
+  banner.appendChild(retryBtn);
+
+  content.appendChild(banner);
+}
+
+function bootstrapSettings() {
+  if (!window.settingsAPI || typeof window.settingsAPI.getSnapshot !== "function") return;
   const tintOptionsPromise =
     typeof window.settingsAPI.getPetTintOptions === "function"
       ? window.settingsAPI.getPetTintOptions().catch((err) => {
@@ -248,8 +284,13 @@ if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") 
       ? petMouthAccessoryOptions
       : [];
     core.ops.applyBootstrap(snapshot);
+  }).catch((err) => {
+    console.error("settings: bootstrap failed", err);
+    renderBootstrapError(err);
   });
 }
+
+bootstrapSettings();
 
 if (window.settingsAPI && typeof window.settingsAPI.listAgents === "function") {
   window.settingsAPI.listAgents().then((list) => {

@@ -2,7 +2,8 @@
 
 /* ── Theme variables ── */
 :root {
-  --ease-spring: var(--ease-spring);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --focus-ring: #b84f2f;
   --card-bg: #ffffff;
   --card-border: rgba(0, 0, 0, 0.08);
   --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
@@ -33,6 +34,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
+    --focus-ring: #f18a65;
     --card-bg: #18181b;
     --card-border: rgba(255, 255, 255, 0.1);
     --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
@@ -125,7 +127,7 @@ body { padding: 6px; }
   border-color: var(--sug-hover-border);
 }
 .card.codex-user-input-focus-card:focus-visible {
-  outline: 2px solid var(--sug-hover-border);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 
@@ -162,6 +164,10 @@ body { padding: 6px; }
   cursor: pointer;
 }
 .collapse-button:hover { background: var(--sug-hover-bg); }
+.collapse-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .card.expanded .collapse-button { display: block; }
 .header-title {
   font-size: 13px;
@@ -218,14 +224,14 @@ body { padding: 6px; }
   from { transform: translateX(0); }
   to   { transform: translateX(var(--marquee-shift, 0)); }
 }
-.tool-pill[data-tool="Bash"]  { background: #d97757; }
-.tool-pill[data-tool="Edit"]  { background: #5b8dd9; }
+.tool-pill[data-tool="Bash"]  { background: #b84f2f; }
+.tool-pill[data-tool="Edit"]  { background: #3162b5; }
 .tool-pill[data-tool="Write"] { background: #8b7ec7; }
-.tool-pill[data-tool="Read"]  { background: #5a9e6f; }
-.tool-pill[data-tool="Glob"]  { background: #5a9eab; }
-.tool-pill[data-tool="Grep"]  { background: #5a9eab; }
+.tool-pill[data-tool="Read"]  { background: #2e7548; }
+.tool-pill[data-tool="Glob"]  { background: #2f7482; }
+.tool-pill[data-tool="Grep"]  { background: #2f7482; }
 .tool-pill[data-tool="Agent"] { background: #c47a9a; }
-.tool-pill[data-tool="Shell"] { background: #d97757; }
+.tool-pill[data-tool="Shell"] { background: #b84f2f; }
 .tool-pill[data-tool="CodexExec"] { background: #2563eb; }
 .tool-pill[data-tool="KimiPermission"] { background: #3b82f6; }
 
@@ -333,6 +339,10 @@ body { padding: 6px; }
 }
 .btn-expand.visible { display: block; }
 .btn-expand:hover { background: var(--sug-hover-bg); border-color: var(--sug-hover-border); }
+.btn-expand:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .card.expanded .btn-expand { display: none !important; }
 
 /* ── Elicitation form ── */
@@ -400,6 +410,10 @@ body { padding: 6px; }
 .question-summary:hover {
   background: var(--sug-hover-bg);
   border-color: var(--sug-hover-border);
+}
+.question-summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .question-summary-title {
   font-size: 11px;
@@ -524,7 +538,11 @@ body { padding: 6px; }
 }
 .option-item-textarea.visible { display: block; }
 .option-item-textarea:focus {
-  border-color: #d97757;
+  border-color: var(--focus-ring);
+}
+.option-item-textarea:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 /* ── Action buttons ── */
@@ -551,16 +569,20 @@ body { padding: 6px; }
   transition: all 0.2s var(--ease-spring);
   outline: none;
 }
+.btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .btn:active:not(:disabled) { transform: scale(0.96); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .btn-allow {
-  background: #d97757;
+  background: #b84f2f;
   color: #fff;
   border: 1px solid transparent;
 }
 .btn-allow:hover:not(:disabled) {
-  background: #c4684a;
+  background: #a34224;
 }
 
 .btn-deny {
@@ -620,6 +642,10 @@ body { padding: 6px; }
   transform: translateX(0);
 }
 
+.btn-suggestion:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .btn-suggestion:active:not(:disabled) { transform: scale(0.98); }
 .btn-suggestion:disabled { opacity: 0.4; cursor: not-allowed; }
 
@@ -655,7 +681,11 @@ body { padding: 6px; }
   box-sizing: border-box;
 }
 .plan-feedback-textarea:focus {
-  border-color: #d97757;
+  border-color: var(--focus-ring);
+}
+.plan-feedback-textarea:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .plan-feedback-actions {
@@ -673,4 +703,16 @@ body { padding: 6px; }
   display: block;
   white-space: pre-wrap;
   -webkit-line-clamp: unset;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .btn,
+  .btn-suggestion,
+  .btn-suggestion::after {
+    transition: none;
+  }
+  .tool-pill.is-marquee:hover > .tool-pill-text {
+    animation: none;
+  }
 }

@@ -18,6 +18,7 @@ body { padding: 6px; }
 
 :root {
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --focus-ring: #b84f2f;
   --card-bg: #ffffff;
   --card-border: rgba(0, 0, 0, 0.08);
   --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
@@ -36,14 +37,15 @@ body { padding: 6px; }
   --deny-border: #d1d5db;
   --deny-hover-bg: #f9fafb;
   --deny-hover-border: #9ca3af;
-  --primary-bg: #d97757;
-  --primary-hover-bg: #c4684a;
+  --primary-bg: #b84f2f;
+  --primary-hover-bg: #a34224;
   --danger-bg: #dc2626;
   --danger-hover-bg: #b91c1c;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --focus-ring: #f18a65;
     --card-bg: #18181b;
     --card-border: rgba(255, 255, 255, 0.1);
     --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
@@ -62,8 +64,8 @@ body { padding: 6px; }
     --deny-border: rgba(255, 255, 255, 0.1);
     --deny-hover-bg: rgba(255, 255, 255, 0.1);
     --deny-hover-border: rgba(255, 255, 255, 0.15);
-    --primary-bg: #d97757;
-    --primary-hover-bg: #c4684a;
+    --primary-bg: #b84f2f;
+    --primary-hover-bg: #a34224;
     --danger-bg: #ef4444;
     --danger-hover-bg: #dc2626;
   }
@@ -132,10 +134,10 @@ body { padding: 6px; }
   text-transform: uppercase;
   background: #52525b;
 }
-.pill[data-mode="checking"] { background: #5a9eab; }
-.pill[data-mode="available"] { background: #5b8dd9; }
-.pill[data-mode="downloading"] { background: #d97757; }
-.pill[data-mode="ready"] { background: #5a9e6f; }
+.pill[data-mode="checking"] { background: #2f7482; }
+.pill[data-mode="available"] { background: #3162b5; }
+.pill[data-mode="downloading"] { background: #b84f2f; }
+.pill[data-mode="ready"] { background: #2e7548; }
 .pill[data-mode="error"] { background: #d15a5a; }
 
 .message {
@@ -205,10 +207,14 @@ body { padding: 6px; }
   transition: all 0.2s var(--ease-spring);
   outline: none;
 }
+.btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .btn:active:not(:disabled) { transform: scale(0.96); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary {
-  background: #d97757;
+  background: #b84f2f;
   color: #fff;
 }
 .btn-primary:hover:not(:disabled) {
@@ -229,6 +235,12 @@ body { padding: 6px; }
 }
 .btn-danger:hover:not(:disabled) {
   background: var(--danger-hover-bg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .btn {
+    transition: none;
+  }
 }
 </style>
 </head>
