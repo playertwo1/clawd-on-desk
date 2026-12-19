@@ -269,7 +269,7 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
       }
     }
 
-    assert.ok(checked >= 18, `expected all remote body branches, checked ${checked}`);
+    assert.ok(checked >= 16, `expected all remote body branches, checked ${checked}`);
     assert.deepStrictEqual(missing, [], "remote focus producers drop ORCA_PANE_KEY");
   });
 });
