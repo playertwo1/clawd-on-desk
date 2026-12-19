@@ -162,20 +162,38 @@
 
   class NotificationManager {
     constructor() {
-      this.permission = "default";
+      this.permission = this.isSupported() ? Notification.permission : "unsupported";
       this.lastStates = new Map();
       this.activePermissionIds = new Set();
       this.pendingPermissionNotifications = new Map();
       this.fallbackPermissionNotifications = new Map();
     }
 
+    isSupported() {
+      return ("Notification" in window) && typeof Notification !== "undefined";
+    }
+
+    getPermission() {
+      if (!this.isSupported()) return "unsupported";
+      this.permission = Notification.permission;
+      return this.permission;
+    }
+
     requestPermission() {
-      if (!("Notification" in window)) return;
-      if (Notification.permission === "granted") { this.permission = "granted"; return; }
-      if (Notification.permission !== "denied") {
-        var self = this;
-        Notification.requestPermission().then(function(p) { self.permission = p; });
+      if (!this.isSupported()) return Promise.resolve("unsupported");
+      if (Notification.permission === "granted") {
+        this.permission = "granted";
+        return Promise.resolve("granted");
       }
+      if (Notification.permission === "denied") {
+        this.permission = "denied";
+        return Promise.resolve("denied");
+      }
+      var self = this;
+      return Promise.resolve(Notification.requestPermission()).then(function(p) {
+        self.permission = p;
+        return p;
+      });
     }
 
     onStateChange(sessionId, data) {
@@ -185,7 +203,7 @@
       var s = data.state;
       var config = STATE_CONFIG[s];
       if (!config) return;
-      var label = data.title || data.agentId || "Agent";
+      var label = data.title || data.agentName || data.agentId || "Agent";
       var stateText = t(config.labelKey);
       if (s === "error" || s === "attention") {
         this._notify(stateText, label + " - " + stateText, s);
@@ -437,6 +455,25 @@
       this.authBlocked = false;
       clearTimeout(this.reconnectTimer);
       this._doConnect();
+    }
+
+    reconnectNow() {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+      this.reconnectDelay = 1000;
+      this.retryCount = 0;
+      this.authBlocked = false;
+      this.latestSwitches = 0;
+      this.prevTried = false;
+      if (!this.config) {
+        this.start();
+        return;
+      }
+      this._doConnect();
+    }
+
+    openPairingForm(message) {
+      this._showPairing(message || t("pairPrompt"));
     }
 
     rePair(code) {
@@ -833,6 +870,7 @@
         record: {
           requestId: String(record.requestId),
           agentId: String(record.agentId || ""),
+          agentName: String(record.agentName || ""),
           toolName: String(record.toolName || ""),
           summary: String(record.summary || ""),
           folder: String(record.folder || ""),
@@ -883,7 +921,7 @@
       this.records.forEach(function(entry) {
         var record = entry.record;
         html += '<article class="permission-card">';
-        html += '<div class="permission-card-header"><span class="permission-agent">' + esc(record.agentId || "AGENT") + '</span>';
+        html += '<div class="permission-card-header"><span class="permission-agent">' + esc(record.agentName || record.agentId || "AGENT") + '</span>';
         html += '<span class="permission-readonly-badge">' + t("permReadonlyBadge") + '</span></div>';
         html += '<div class="permission-tool">' + esc(record.toolName || t("permFallbackTool")) + '</div>';
         if (record.summary) html += '<div class="permission-summary">' + esc(record.summary) + '</div>';
@@ -935,10 +973,11 @@
     }
 
     removeSession(sessionId) { this.sessions.delete(sessionId); this.expandedSet.delete(sessionId); this.render(); }
-    toggleExpand(sid) {
+    toggleExpand(sid, restoreFocus) {
       var wasExpanded = this.expandedSet.has(sid);
       if (wasExpanded) this.expandedSet.delete(sid); else this.expandedSet.add(sid);
       this._animatingSid = sid;
+      this._focusSid = restoreFocus ? sid : null;
       this.render();
     }
 
@@ -960,10 +999,15 @@
       }
 
       var html = '<div class="section-label">' + t("sessionsActiveCount", { n: entries.length }) + '</div>';
-      for (var i = 0; i < entries.length; i++) html += this._renderCard(entries[i][0], entries[i][1]);
+      for (var i = 0; i < entries.length; i++) html += this._renderCard(entries[i][0], entries[i][1], i);
       this.container.innerHTML = html;
+      var focusSid = this._focusSid;
+      this._focusSid = null;
       this.container.querySelectorAll(".card-footer").forEach(function(el) {
-        el.addEventListener("click", function() { self.toggleExpand(this.getAttribute("data-sid")); });
+        el.addEventListener("click", function() { self.toggleExpand(this.getAttribute("data-sid"), true); });
+        if (focusSid && el.getAttribute("data-sid") === focusSid && typeof el.focus === "function") {
+          el.focus();
+        }
       });
       if (this._animatingSid) {
         var animatingSid = this._animatingSid;
@@ -981,13 +1025,14 @@
       }
     }
 
-    _renderCard(sid, s) {
+    _renderCard(sid, s, index) {
       var config = STATE_CONFIG[s.state] || STATE_CONFIG.idle;
       var isExpanded = this.expandedSet.has(sid);
       var events = s.recentEvents || [];
       var stateKey = s.state || "idle";
-      var agentLabel = (s.agentId || "agent").toUpperCase();
+      var agentLabel = s.agentName || s.agentId || "Agent";
       var sessionTitle = s.title || "";
+      var eventsId = "events-" + (index !== undefined ? index : 0);
       var html = '<div class="session-card">';
       html += '<div class="card-header"><div class="card-agent"><div class="agent-dot"></div>';
       html += '<span class="agent-name">' + esc(agentLabel) + '</span></div>';
@@ -998,17 +1043,18 @@
       if (s.updatedAt) { html += '<span class="meta-sep">&middot;</span><span class="meta-item meta-time" data-ts="' + s.updatedAt + '">' + formatAgo(s.updatedAt) + '</span>'; }
       html += '</div>';
       html += '<div class="card-divider"></div>';
-      html += '<div class="card-footer" data-sid="' + sid + '"><div class="footer-events">' + icon("activity") + '<span>' + t("recentEvents") + '</span>';
+      html += '<button type="button" class="card-footer" data-sid="' + esc(sid) + '" aria-expanded="' + (isExpanded ? "true" : "false") + '"' + (events.length ? ' aria-controls="' + eventsId + '"' : '') + '>';
+      html += '<span class="footer-events">' + icon("activity") + '<span>' + t("recentEvents") + '</span>';
       if (events.length) html += '<span class="event-count">' + events.length + '</span>';
-      html += '</div><span class="footer-chevron">' + (isExpanded ? icon("collapse") : icon("expand")) + '</span></div>';
-      if (events.length) html += this._renderEvents(events, isExpanded, this._animatingSid === sid);
+      html += '</span><span class="footer-chevron" aria-hidden="true">' + (isExpanded ? icon("collapse") : icon("expand")) + '</span></button>';
+      if (events.length) html += this._renderEvents(events, isExpanded, this._animatingSid === sid, eventsId);
       html += '</div>';
       return html;
     }
 
-    _renderEvents(events, expanded, animate) {
+    _renderEvents(events, expanded, animate, eventsId) {
       var showClass = (expanded && !animate) ? ' show' : '';
-      var html = '<div class="event-history' + showClass + '"><div class="event-timeline">';
+      var html = '<div id="' + esc(eventsId || "") + '" class="event-history' + showClass + '"><div class="event-timeline">';
       for (var i = 0; i < events.length; i++) {
         var ev = events[i]; var c = STATE_CONFIG[ev.state] || STATE_CONFIG.idle;
         html += '<div class="event-row"><div class="event-dot" style="background:' + c.color + '"></div>';
@@ -1045,28 +1091,82 @@
   class SettingsRenderer {
     constructor(container) { this.container = container; }
 
-    render(connection) {
+    render(connection, options) {
+      options = options || {};
+      var notifier = options.notifier || null;
       var html = '';
 
-      // Connection status
+      // Connection status + recovery actions
       html += '<div class="settings-section">';
       html += '<div class="settings-section-title">' + t("settingsConnection") + '</div>';
       var st = connection.state;
       var stCfg = CONNECTION_STATES[st] || CONNECTION_STATES.disconnected;
       html += '<div class="conn-status">';
       html += '<span class="conn-status-dot ' + stCfg.dot + '"></span>';
-      html += '<span class="conn-status-text">' + t(stCfg.textKey) + '</span>';
+      html += '<span class="conn-status-text">' + (stCfg.textKey ? t(stCfg.textKey) : "") + '</span>';
       if (connection.config) html += '<span class="conn-status-addr">' + esc(connection.config.host) + ':' + connection.config.port + '</span>';
       html += '</div>';
+      html += '<div class="btn-group">';
+      html += '<button type="button" class="primary-btn" id="btn-reconnect">' + t("settingsReconnect") + '</button>';
+      html += '<button type="button" class="secondary-btn" id="btn-repair">' + t("settingsRePair") + '</button>';
+      html += '</div>';
+      html += '</div>';
+
+      // Notifications status + opt-in control
+      var perm = notifier ? notifier.getPermission() : "unsupported";
+      var permStatusText = perm === "granted"
+        ? t("notifyStatusEnabled")
+        : perm === "denied"
+          ? t("notifyStatusBlocked")
+          : perm === "default"
+            ? t("notifyStatusOff")
+            : t("notifyStatusUnsupported");
+      html += '<div class="settings-section">';
+      html += '<div class="settings-section-title">' + t("settingsNotifications") + '</div>';
+      html += '<div class="settings-row">';
+      html += '<span class="settings-label">' + t("notifyStatusLabel") + '</span>';
+      html += '<span class="settings-value" id="notify-status-value">' + permStatusText + '</span>';
+      html += '</div>';
+      if (perm === "default") {
+        html += '<div class="btn-group">';
+        html += '<button type="button" class="primary-btn" id="btn-settings-enable-alerts">' + t("notifyEnableBtn") + '</button>';
+        html += '</div>';
+      } else if (perm === "denied") {
+        html += '<p class="settings-hint">' + t("notifyBlockedHint") + '</p>';
+      }
       html += '</div>';
 
       // Log section (collapsed by default)
       html += '<div class="log-section">';
-      html += '<button class="log-toggle" id="btn-toggle-log">' + t("settingsLogCount", { n: _logBuffer.length }) + '</button>';
+      html += '<button type="button" class="log-toggle" id="btn-toggle-log" aria-expanded="false" aria-controls="settings-log-content">' + t("settingsLogCount", { n: _logBuffer.length }) + '</button>';
       html += '<div class="log-body" id="settings-log-content"></div>';
       html += '</div>';
 
       this.container.innerHTML = html;
+
+      var reconnectBtn = document.getElementById("btn-reconnect");
+      if (reconnectBtn) {
+        reconnectBtn.addEventListener("click", function() {
+          if (typeof options.onReconnect === "function") options.onReconnect();
+          else if (connection && typeof connection.reconnectNow === "function") connection.reconnectNow();
+        });
+      }
+
+      var repairBtn = document.getElementById("btn-repair");
+      if (repairBtn) {
+        repairBtn.addEventListener("click", function() {
+          if (typeof options.onRePair === "function") options.onRePair();
+          else if (connection && typeof connection.openPairingForm === "function") connection.openPairingForm();
+        });
+      }
+
+      var enableAlertsBtn = document.getElementById("btn-settings-enable-alerts");
+      if (enableAlertsBtn) {
+        enableAlertsBtn.addEventListener("click", function() {
+          if (typeof options.onEnableAlerts === "function") options.onEnableAlerts();
+          else if (notifier && typeof notifier.requestPermission === "function") notifier.requestPermission();
+        });
+      }
 
       // Render buffered log lines
       var logEl = document.getElementById("settings-log-content");
@@ -1083,9 +1183,10 @@
       var logBody = document.getElementById("settings-log-content");
       if (logToggle && logBody) {
         logToggle.addEventListener("click", function() {
-          logToggle.classList.toggle("open");
-          logBody.classList.toggle("open");
-          if (logBody.classList.contains("open")) logBody.scrollTop = logBody.scrollHeight;
+          var isOpen = logToggle.classList.toggle("open");
+          logBody.classList.toggle("open", isOpen);
+          logToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+          if (isOpen) logBody.scrollTop = logBody.scrollHeight;
         });
       }
     }
@@ -1105,16 +1206,72 @@
         this.relativeTimeTicker
       );
       this.settingsRenderer = new SettingsRenderer(document.getElementById("settings-content"));
+      this.notificationBannerEl = document.getElementById("notification-banner-container");
+      this.notificationBannerDismissed = this._readNotificationBannerDismissed();
       this.activeTab = "sessions";
 
       window._clawdApp = this;
 
       this._bindNav();
       this._bindConnection();
+      this._renderNotificationBanner();
       this.renderer.startStaleCleanup();
 
       if (navigator.serviceWorker) navigator.serviceWorker.register("/mobile/sw.js").catch(function() {});
       this._autoConnect();
+    }
+
+    _readNotificationBannerDismissed() {
+      try {
+        return localStorage.getItem("clawd-notify-banner-dismissed") === "1";
+      } catch {
+        return false;
+      }
+    }
+
+    _dismissNotificationBanner() {
+      this.notificationBannerDismissed = true;
+      try { localStorage.setItem("clawd-notify-banner-dismissed", "1"); } catch {}
+    }
+
+    _renderNotificationBanner() {
+      var container = this.notificationBannerEl;
+      if (!container) return;
+      var shouldShow = this.notifier.isSupported()
+        && this.notifier.getPermission() === "default"
+        && !this.notificationBannerDismissed;
+      if (!shouldShow) {
+        container.classList.add("hidden");
+        container.innerHTML = "";
+        return;
+      }
+      var self = this;
+      container.classList.remove("hidden");
+      container.innerHTML =
+        '<section class="notification-banner" aria-label="' + esc(t("settingsNotifications")) + '">' +
+        '<div class="notification-banner-icon" aria-hidden="true">' + icon("notification") + '</div>' +
+        '<div class="notification-banner-body">' +
+        '<p class="notification-banner-text">' + esc(t("notifyBannerText")) + '</p>' +
+        '<div class="notification-banner-actions">' +
+        '<button type="button" class="primary-btn" id="btn-enable-alerts">' + esc(t("notifyEnableBtn")) + '</button>' +
+        '<button type="button" class="ghost-btn" id="btn-dismiss-alerts">' + esc(t("notifyDismissBtn")) + '</button>' +
+        '</div></div></section>';
+      var enableBtn = document.getElementById("btn-enable-alerts");
+      if (enableBtn) {
+        enableBtn.addEventListener("click", function() {
+          self.notifier.requestPermission().then(function() {
+            self._renderNotificationBanner();
+            if (self.activeTab === "settings") self._renderSettings();
+          });
+        });
+      }
+      var dismissBtn = document.getElementById("btn-dismiss-alerts");
+      if (dismissBtn) {
+        dismissBtn.addEventListener("click", function() {
+          self._dismissNotificationBanner();
+          self._renderNotificationBanner();
+        });
+      }
     }
 
     _autoConnect() {
@@ -1130,15 +1287,32 @@
 
     _bindNav() {
       var self = this;
-      document.querySelectorAll(".nav-tab").forEach(function(tab) {
+      var tabs = Array.prototype.slice.call(document.querySelectorAll(".nav-tab"));
+      tabs.forEach(function(tab, index) {
         tab.addEventListener("click", function() { self._switchTab(this.getAttribute("data-tab")); });
+        tab.addEventListener("keydown", function(event) {
+          var key = event && event.key;
+          var nextIndex = -1;
+          if (key === "ArrowRight" || key === "ArrowDown") nextIndex = (index + 1) % tabs.length;
+          else if (key === "ArrowLeft" || key === "ArrowUp") nextIndex = (index - 1 + tabs.length) % tabs.length;
+          else if (key === "Home") nextIndex = 0;
+          else if (key === "End") nextIndex = tabs.length - 1;
+          if (nextIndex === -1) return;
+          event.preventDefault();
+          var target = tabs[nextIndex];
+          self._switchTab(target.getAttribute("data-tab"));
+          if (typeof target.focus === "function") target.focus();
+        });
       });
     }
 
     _switchTab(tabId) {
       this.activeTab = tabId;
-      document.querySelectorAll(".nav-tab").forEach(function(t) {
-        t.classList.toggle("active", t.getAttribute("data-tab") === tabId);
+      document.querySelectorAll(".nav-tab").forEach(function(tab) {
+        var isSelected = tab.getAttribute("data-tab") === tabId;
+        tab.classList.toggle("active", isSelected);
+        tab.setAttribute("aria-selected", isSelected ? "true" : "false");
+        tab.setAttribute("tabindex", isSelected ? "0" : "-1");
       });
       document.getElementById("page-sessions").classList.toggle("hidden", tabId !== "sessions");
       document.getElementById("page-settings").classList.toggle("hidden", tabId !== "settings");
@@ -1148,15 +1322,32 @@
     }
 
     _renderSettings() {
-      this.settingsRenderer.render(this.connection);
+      var self = this;
+      this.settingsRenderer.render(this.connection, {
+        notifier: this.notifier,
+        onReconnect: function() {
+          self.connection.reconnectNow();
+        },
+        onRePair: function() {
+          self._switchTab("sessions");
+          self.connection.openPairingForm();
+          var input = document.getElementById("pair-code");
+          if (input && typeof input.focus === "function") input.focus();
+        },
+        onEnableAlerts: function() {
+          self.notifier.requestPermission().then(function() {
+            self._renderNotificationBanner();
+            if (self.activeTab === "settings") self._renderSettings();
+          });
+        },
+      });
     }
 
     _bindConnection() {
       var self = this;
       this.connection.onStateChange = function(state) {
         self._updateConnectionStatus(state);
-        if (state === "connected") self.notifier.requestPermission();
-        else self.permissionBanner.setDisconnected(true);
+        if (state !== "connected") self.permissionBanner.setDisconnected(true);
         if (self.activeTab === "settings") self._renderSettings();
       };
       this.connection.onDisconnected = function() {
@@ -1214,6 +1405,7 @@
       PermissionBanner: PermissionBanner,
       RelativeTimeTicker: RelativeTimeTicker,
       SessionRenderer: SessionRenderer,
+      SettingsRenderer: SettingsRenderer,
       formatWaitingAge: formatWaitingAge,
     };
   }

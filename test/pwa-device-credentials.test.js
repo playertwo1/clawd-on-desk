@@ -367,6 +367,7 @@ test("HTML versions app.js, icons.js and style.css with a server-filled placehol
 test("each socket announces only its first snapshot while all snapshots still update sessions", () => {
   const h = deviceHarness();
   let permissionRequests = 0;
+  let connectedStates = 0;
   let snapshots = 0;
   const app = Object.create(h.classes.App.prototype);
   Object.assign(app, {
@@ -375,18 +376,20 @@ test("each socket announces only its first snapshot while all snapshots still up
     renderer: { updateFromSnapshot() { snapshots++; } },
     permissionBanner: { setDisconnected() {}, setFeature() {}, replace() {} },
     activeTab: "sessions",
-    _updateConnectionStatus() {},
+    _updateConnectionStatus(state) { if (state === "connected") connectedStates++; },
   });
   app._bindConnection();
   h.socket().message({ type: "snapshot" });
   h.socket().message({ type: "snapshot" });
   assert.equal(snapshots, 2);
-  assert.equal(permissionRequests, 1);
+  assert.equal(connectedStates, 1);
+  assert.equal(permissionRequests, 0);
   assert.equal(h.elements.get("toast-container").children.filter((el) => el.textContent === "已连接到桌面端").length, 1);
   h.socket().end(4001);
   h.reconnect();
   h.socket().message({ type: "snapshot" });
-  assert.equal(permissionRequests, 2);
+  assert.equal(connectedStates, 2);
+  assert.equal(permissionRequests, 0);
   assert.equal(snapshots, 3);
 });
 

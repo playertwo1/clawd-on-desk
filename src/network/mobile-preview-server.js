@@ -15,6 +15,7 @@ const { createMobileDeviceStore, hash, CID_RE, MAX_DEVICES, newPairing } = requi
 const { sessionDisplayFolder } = require("../state-session-snapshot");
 const { buildPairQrSvg } = require("../mobile-pair-qr");
 const { resolveStrings } = require("./mobile-pwa-i18n");
+const { resolveAgentDisplayName } = require("../agent-display-name");
 
 const APP_VERSION = require("../../package.json").version;
 const PROTOCOL_VERSION = "v1";
@@ -115,10 +116,19 @@ function initMobilePreviewServer(ctx) {
     };
   }
 
+  function enrichPermissionRecord(record) {
+    if (!record || typeof record !== "object") return record;
+    const agentId = typeof record.agentId === "string" ? record.agentId : "";
+    const agentName = (typeof record.agentName === "string" && record.agentName)
+      ? record.agentName
+      : (agentId ? resolveAgentDisplayName(agentId) : "");
+    return { ...record, agentName };
+  }
+
   function buildPermissionSnapshotPayload(snapshot = readPermissionObservationSnapshot()) {
     return {
       feature: buildPermissionFeature(snapshot),
-      permissions: snapshot.records,
+      permissions: snapshot.records.map(enrichPermissionRecord),
     };
   }
 
@@ -141,13 +151,15 @@ function initMobilePreviewServer(ctx) {
           supported: event.feature && event.feature.supported === true,
           enabled: event.feature && event.feature.enabled === true,
         },
-        permissions: Array.isArray(event.records) ? event.records : [],
+        permissions: Array.isArray(event.records) ? event.records.map(enrichPermissionRecord) : [],
       }));
       logPermissionFanout("permission_snapshot", delivered, { source: "replace" });
       return;
     }
     if (event.type === "upsert" && event.record) {
-      const delivered = broadcast(buildMessage("permission_request", { permission: event.record }));
+      const delivered = broadcast(buildMessage("permission_request", {
+        permission: enrichPermissionRecord(event.record),
+      }));
       logPermissionFanout("permission_request", delivered, { requestId: event.record.requestId });
       return;
     }
@@ -475,6 +487,7 @@ function initMobilePreviewServer(ctx) {
       .replaceAll("__CLAWD_STRINGS_JSON__", stringsJson)
       .replaceAll("__CLAWD_T_PAIR_LABEL__", strings.pairLabel)
       .replaceAll("__CLAWD_T_PAIR_SUBMIT__", strings.pairSubmit)
+      .replaceAll("__CLAWD_T_NAV_LABEL__", strings.navLabel)
       .replaceAll("__CLAWD_T_NAV_SESSIONS__", strings.navSessions)
       .replaceAll("__CLAWD_T_NAV_SETTINGS__", strings.navSettings);
   }
@@ -720,9 +733,14 @@ function initMobilePreviewServer(ctx) {
     const folderSource = Object.prototype.hasOwnProperty.call(session, "displayFolder")
       ? session.displayFolder
       : sessionDisplayFolder(sid, session);
+    const agentId = session.agentId || null;
+    const agentName = (typeof session.agentName === "string" && session.agentName)
+      ? session.agentName
+      : (agentId ? resolveAgentDisplayName(agentId) : null);
     return {
       sessionId: sid,
-      agentId: session.agentId || null,
+      agentId,
+      agentName,
       title: session.sessionTitle || null,
       basename: folderSource ? path.basename(String(folderSource)) : null,
       state: session.state || "idle",
