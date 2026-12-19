@@ -2,6 +2,7 @@
 
 const { describe, it, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -12,8 +13,11 @@ const {
   LEGACY_HISTORY_VERSION,
   HISTORY_VERSION,
   HISTORY_FILE_PREFIX,
+  PRUNE_MARKER_FILE,
   MAX_HISTORY_AGE_MS,
+  MAX_HISTORY_FILES,
   REFRESH_INTERVAL_MS,
+  PRUNE_INTERVAL_MS,
   getHistoryFilePath,
   getBootApproxAt,
   isSameBoot,
@@ -700,6 +704,173 @@ describe("durable session history", () => {
         .map((name) => readHistoryFile(path.join(historyDir, name)).sessionId)
         .sort();
       assert.deepEqual(survivors, ["s-3", "s-4", "s-5"]);
+    });
+
+    it("skips directory scans and other-file reads when updating an existing session within the prune cadence", (t) => {
+      for (let i = 0; i < MAX_HISTORY_FILES; i++) {
+        recordSessionHistoryFromStateBody(
+          body({ session_id: `sess-${i}` }),
+          writeOpts(T0 + i * 1000),
+        );
+      }
+
+      const targetPath = getHistoryFilePath("claude-code", "sess-0", { historyDir });
+      const markerPath = path.join(historyDir, PRUNE_MARKER_FILE);
+      if (process.platform !== "win32") {
+        assert.equal(fs.statSync(markerPath).mode & 0o777, 0o600);
+      }
+      const markerRaw = fs.readFileSync(markerPath, "utf8");
+      assert.ok(!markerRaw.includes("sess-0"));
+      assert.ok(!markerRaw.includes("Refactor the lease store"));
+
+      const origReadFileSync = fs.readFileSync;
+      const origReaddirSync = fs.readdirSync;
+      const otherSessionReads = [];
+      let dirScans = 0;
+
+      t.mock.method(fs, "readFileSync", (filePath, ...args) => {
+        const str = String(filePath);
+        if (str.startsWith(path.join(historyDir, HISTORY_FILE_PREFIX)) && str.endsWith(".json") && str !== targetPath) {
+          otherSessionReads.push(str);
+        }
+        return origReadFileSync.call(fs, filePath, ...args);
+      });
+      t.mock.method(fs, "readdirSync", (dirPath, ...args) => {
+        if (path.resolve(String(dirPath)) === path.resolve(historyDir)) dirScans++;
+        return origReaddirSync.call(fs, dirPath, ...args);
+      });
+
+      const updated = recordSessionHistoryFromStateBody(
+        body({ session_id: "sess-0", state: "working" }),
+        writeOpts(T0 + 500_000),
+      );
+      assert.equal(updated.written, true);
+      assert.equal(dirScans, 0, "existing-session update inside cadence must not scan historyDir");
+      assert.deepEqual(otherSessionReads, [], "existing-session update must not read other session files");
+    });
+
+    it("triggers age pruning on an existing-session update once the prune interval elapses", () => {
+      recordSessionHistoryFromStateBody(body({ session_id: "ancient" }), writeOpts(T0));
+      recordSessionHistoryFromStateBody(body({ session_id: "active" }), writeOpts(T0 + 1000));
+
+      const expiredAt = T0 + MAX_HISTORY_AGE_MS + PRUNE_INTERVAL_MS;
+      const updated = recordSessionHistoryFromStateBody(
+        body({ session_id: "active", state: "working" }),
+        writeOpts(expiredAt),
+      );
+      assert.equal(updated.written, true);
+      assert.equal(readOne("ancient"), null, "expired session must be pruned once cadence elapses");
+      assert.notEqual(readOne("active"), null);
+    });
+
+    it("triggers count pruning when a 201st valid session file is created while preserving foreign and locked files", () => {
+      const foreignPath = path.join(historyDir, `${HISTORY_FILE_PREFIX}${"a".repeat(32)}.json`);
+      fs.writeFileSync(foreignPath, JSON.stringify({ version: HISTORY_VERSION + 1, unknown: true }));
+
+      for (let i = 0; i < MAX_HISTORY_FILES; i++) {
+        recordSessionHistoryFromStateBody(
+          body({ session_id: `cap-${i}` }),
+          writeOpts(T0 + i * 1000),
+        );
+      }
+
+      // Lock the oldest session (cap-0) so cap-1 should be evicted instead.
+      const lockedPath = getHistoryFilePath("claude-code", "cap-0", { historyDir });
+      const lock = acquireLeaseLock(lockedPath);
+      try {
+        const overflow = recordSessionHistoryFromStateBody(
+          body({ session_id: `cap-${MAX_HISTORY_FILES}` }),
+          writeOpts(T0 + MAX_HISTORY_FILES * 1000),
+        );
+        assert.equal(overflow.written, true);
+      } finally {
+        releaseLeaseLock(lock);
+      }
+
+      assert.ok(fs.existsSync(foreignPath), "foreign file must remain untouched");
+      assert.ok(fs.existsSync(lockedPath), "locked oldest file must remain untouched");
+      assert.equal(readOne("cap-1"), null, "oldest unlocked valid record must be evicted");
+      assert.notEqual(readOne(`cap-${MAX_HISTORY_FILES}`), null);
+
+      const validFiles = fs.readdirSync(historyDir)
+        .filter((name) => name.startsWith(HISTORY_FILE_PREFIX) && name.endsWith(".json"))
+        .map((name) => readHistoryFile(path.join(historyDir, name)))
+        .filter(Boolean);
+      assert.equal(validFiles.length, MAX_HISTORY_FILES);
+    });
+
+    it("avoids repeated prune scans when unreadable foreign files push raw count above maxFiles", (t) => {
+      for (let i = 0; i < 4; i++) {
+        fs.writeFileSync(
+          path.join(historyDir, `${HISTORY_FILE_PREFIX}${"b".repeat(31)}${i}.json`),
+          "not valid json",
+        );
+      }
+      // First write initializes the marker with ignoredCount=4.
+      recordSessionHistoryFromStateBody(
+        body({ session_id: "valid-0" }),
+        writeOpts(T0, BOOT_A, { maxFiles: 3 }),
+      );
+
+      const origReadFileSync = fs.readFileSync;
+      const readTargets = [];
+      t.mock.method(fs, "readFileSync", (filePath, ...args) => {
+        const str = String(filePath);
+        if (str.startsWith(path.join(historyDir, HISTORY_FILE_PREFIX)) && str.endsWith(".json")) {
+          readTargets.push(str);
+        }
+        return origReadFileSync.call(fs, filePath, ...args);
+      });
+
+      // valid-1 and valid-2 push raw count to 6 and 7 (> maxFiles=3), but valid count is <= 3.
+      recordSessionHistoryFromStateBody(
+        body({ session_id: "valid-1" }),
+        writeOpts(T0 + 1000, BOOT_A, { maxFiles: 3 }),
+      );
+      recordSessionHistoryFromStateBody(
+        body({ session_id: "valid-2" }),
+        writeOpts(T0 + 2000, BOOT_A, { maxFiles: 3 }),
+      );
+      // Neither write should have scanned the foreign files or other valid files.
+      assert.equal(readTargets.length, 0, "foreign files within budget must not trigger repeated full scans");
+
+      // valid-3 is the 4th valid record (> maxFiles=3), so it must trigger pruning and evict valid-0.
+      recordSessionHistoryFromStateBody(
+        body({ session_id: "valid-3" }),
+        writeOpts(T0 + 3000, BOOT_A, { maxFiles: 3 }),
+      );
+      assert.equal(readOne("valid-0"), null, "oldest valid record must be evicted once valid count exceeds maxFiles");
+      assert.notEqual(readOne("valid-3"), null);
+    });
+
+    it("reads each surviving file once and hashes it once during loadSessionHistory", (t) => {
+      for (let i = 0; i < MAX_HISTORY_FILES; i++) {
+        recordSessionHistoryFromStateBody(
+          body({ session_id: `load-${i}` }),
+          writeOpts(T0 + i * 1000),
+        );
+      }
+
+      const origReadFileSync = fs.readFileSync;
+      const origCreateHash = crypto.createHash;
+      let readCount = 0;
+      let sha256Count = 0;
+
+      t.mock.method(fs, "readFileSync", (filePath, ...args) => {
+        if (String(filePath).startsWith(path.join(historyDir, HISTORY_FILE_PREFIX))) {
+          readCount++;
+        }
+        return origReadFileSync.call(fs, filePath, ...args);
+      });
+      t.mock.method(crypto, "createHash", (alg, ...args) => {
+        if (alg === "sha256") sha256Count++;
+        return origCreateHash.call(crypto, alg, ...args);
+      });
+
+      const rows = loadSessionHistory(readOpts(T0 + MAX_HISTORY_FILES * 1000 + 1000, BOOT_A));
+      assert.equal(rows.length, MAX_HISTORY_FILES);
+      assert.equal(readCount, MAX_HISTORY_FILES, "loadSessionHistory must read each surviving file once");
+      assert.equal(sha256Count, MAX_HISTORY_FILES, "loadSessionHistory must compute SHA-256 once per file");
     });
   });
 });
