@@ -1,10 +1,10 @@
 "use strict";
 
-// Remote approval bodies for the Permissions & approval tab: the IM channels
-// sub-page (Telegram / Feishu / Slack cards) and the LAN approval card, plus
-// their status refreshes and the Feishu lookup/draft cleanup on leave. This
-// module does not register a tab of its own; the shell resolves it at render
-// time, so load order in settings.html does not matter.
+// Remote channel bodies for Settings: Permissions & approval's IM channels
+// (Telegram / Feishu) and LAN preview card, plus Notifications' Push channels
+// (Slack / ntfy), along with their status refreshes and Feishu lookup/draft
+// cleanup on leave. This module does not register a tab of its own; the shells
+// resolve it at render time, so load order in settings.html does not matter.
 (function initSettingsTabTelegramApproval(root) {
   const recipientApi = root.ClawdFeishuApprovalRecipient || {};
   let state = null;
@@ -480,10 +480,15 @@
     }));
   }
 
-  // Status refreshes only repaint when their cards are on screen: the
-  // Permissions tab is active and the user is on the IM channels or LAN sub-page.
+  // Status refreshes only repaint when their cards are on screen: Permissions
+  // hosts the IM channels and LAN preview sub-pages; Notifications hosts the
+  // Push channels sub-page (Slack and ntfy).
   function isRemoteBodyVisible() {
     return state.activeTab === "permissions" && coreRef.runtime.permissionsSubtab !== "local";
+  }
+
+  function isPushChannelsBodyVisible() {
+    return state.activeTab === "notifications" && coreRef.runtime.notificationsSubtab === "channels";
   }
 
   // Repaint of the mounted remote body. Every repaint from this module has to
@@ -496,23 +501,31 @@
     ops.requestRender({ content: true, preserveScroll: true });
   }
 
-  // Snapshot keys the two remote bodies render. Settings-changed broadcasts for
-  // these keys reach `applyChanges`, whose generic fallback repaints the whole
-  // tab *without* preserveScroll; claiming the change in patchInPlace() below
-  // lets this module repaint with the pane scroll intact instead.
+  // Snapshot keys rendered by the Permissions remote bodies (IM channels + LAN
+  // preview) and the Notifications Push channels body (Slack + ntfy). Claiming
+  // settings-changed broadcasts in patchInPlace() / patchPushChannelsInPlace()
+  // lets this module repaint with the pane scroll and switch focus intact.
   const REMOTE_APPROVAL_BODY_KEYS = Object.freeze([
     "tgApproval",
     "feishuApproval",
-    "slackNotify",
-    "ntfyNotify",
     "mobilePreviewEnabled",
     "mobilePermissionPreviewEnabled",
+  ]);
+  const PUSH_CHANNELS_BODY_KEYS = Object.freeze([
+    "slackNotify",
+    "ntfyNotify",
   ]);
 
   function isRemoteApprovalBodyChangeSet(changes) {
     const keys = changes && typeof changes === "object" ? Object.keys(changes) : [];
     return keys.length > 0
       && keys.every((key) => REMOTE_APPROVAL_BODY_KEYS.includes(key));
+  }
+
+  function isPushChannelsBodyChangeSet(changes) {
+    const keys = changes && typeof changes === "object" ? Object.keys(changes) : [];
+    return keys.length > 0
+      && keys.every((key) => PUSH_CHANNELS_BODY_KEYS.includes(key));
   }
 
   // Card switches survive a repaint as focus targets: requestRender looks the
@@ -732,10 +745,6 @@
     refreshTokenInfo();
     refreshFeishuStatus();
     refreshFeishuSecretInfo();
-    refreshSlackStatus();
-    refreshSlackSecretInfo();
-    refreshNtfyStatus();
-    refreshNtfyTokenInfo();
     // The native-only snapshot controls both the upgrade gate and the Step-3
     // enable switch, so keep it live even while another status request is in
     // flight.
@@ -746,10 +755,23 @@
     subtitle.textContent = t("permissionsChannelsIntro");
     parent.appendChild(subtitle);
 
-    // Each remote approval channel renders as its own collapsible card so the
-    // page can stay tidy as external approval channels grow.
+    // Each two-way approval channel renders as its own collapsible card.
     parent.appendChild(buildTelegramChannelCard());
     parent.appendChild(buildFeishuChannelCard());
+  }
+
+  function renderPushChannelsBody(parent) {
+    refreshSlackStatus();
+    refreshSlackSecretInfo();
+    refreshNtfyStatus();
+    refreshNtfyTokenInfo();
+
+    const subtitle = document.createElement("p");
+    subtitle.className = "subtitle";
+    subtitle.textContent = t("notificationsPushChannelsIntro");
+    parent.appendChild(subtitle);
+
+    // One-way push notification channels live under Notifications.
     parent.appendChild(buildSlackChannelCard());
     parent.appendChild(buildNtfyChannelCard());
   }
@@ -764,6 +786,16 @@
       refreshFeishuStatus({ forceRender: true });
       return true;
     }
+    if (payload.channel === "telegram") {
+      refreshMigrationSnapshot();
+      refreshStatus({ forceRender: true });
+      return true;
+    }
+    return false;
+  }
+
+  function refreshPushChannelsStatus(payload) {
+    if (!payload) return false;
     if (payload.channel === "slack") {
       refreshSlackStatus({ forceRender: true });
       refreshSlackSecretInfo({ forceRender: true });
@@ -772,11 +804,6 @@
     if (payload.channel === "ntfy") {
       refreshNtfyStatus({ forceRender: true });
       refreshNtfyTokenInfo({ forceRender: true });
-      return true;
-    }
-    if (payload.channel === "telegram") {
-      refreshMigrationSnapshot();
-      refreshStatus({ forceRender: true });
       return true;
     }
     return false;
@@ -2569,6 +2596,12 @@
     return true;
   }
 
+  function patchPushChannelsInPlace(changes) {
+    if (!isPushChannelsBodyChangeSet(changes)) return false;
+    if (isPushChannelsBodyVisible()) requestBodyRender();
+    return true;
+  }
+
   // ── Slack (one-way notifications) ──────────────────────────────────────────
   // Webhook / chat.postMessage are stateless, so this card is simpler than the
   // Feishu one: no platform switch, no connection timeout, and no "starting"
@@ -2701,7 +2734,7 @@
       const changed = updated && slackStatusRenderKey(previousStatus) !== slackStatusRenderKey(nextStatus);
       if (updated) slackView.status = result.state || null;
       const initialVisibleChange = !hadStatus && slackStatusNeedsRender(nextStatus);
-      if ((shouldForceRender || (updated && (initialVisibleChange || (hadStatus && changed)))) && isRemoteBodyVisible()) {
+      if ((shouldForceRender || (updated && (initialVisibleChange || (hadStatus && changed)))) && isPushChannelsBodyVisible()) {
         requestBodyRender();
       }
     });
@@ -2729,7 +2762,7 @@
       const changed = updated && slackSecretInfoRenderKey(previous) !== slackSecretInfoRenderKey(next);
       if (updated) slackView.secretInfo = next;
       const initialVisibleChange = !previous && slackSecretInfoNeedsRender(next);
-      if ((shouldForceRender || (updated && (initialVisibleChange || (previous && changed)))) && isRemoteBodyVisible()) {
+      if ((shouldForceRender || (updated && (initialVisibleChange || (previous && changed)))) && isPushChannelsBodyVisible()) {
         requestBodyRender();
       }
     });
@@ -3202,7 +3235,7 @@
       ntfyView.statusLoading = false;
       if (seq !== ntfyView.statusSeq) return;
       if (res && res.status === "ok" && res.state) ntfyView.status = res.state;
-      if (options.forceRender && isRemoteBodyVisible()) requestBodyRender();
+      if (options.forceRender && isPushChannelsBodyVisible()) requestBodyRender();
     }).catch(() => {
       ntfyView.statusLoading = false;
     });
@@ -3218,7 +3251,7 @@
       if (res && res.status === "ok") {
         ntfyView.tokenInfo = { configured: !!res.configured, masked: res.masked || "" };
       }
-      if (options.forceRender && isRemoteBodyVisible()) requestBodyRender();
+      if (options.forceRender && isPushChannelsBodyVisible()) requestBodyRender();
     }).catch(() => {
       ntfyView.tokenInfoLoading = false;
     });
@@ -3489,9 +3522,12 @@
   root.ClawdSettingsTabTelegramApproval = {
     init,
     renderChannelsBody,
+    renderPushChannelsBody,
     renderLanBody,
     refreshRuntimeStatus,
+    refreshPushChannelsStatus,
     patchInPlace,
+    patchPushChannelsInPlace,
     leave: leaveFeishuLookupUi,
   };
 })(globalThis);

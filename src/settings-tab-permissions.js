@@ -1,7 +1,7 @@
 "use strict";
 
 // Permissions & approval tab: a three-sub-page shell (on this machine / IM
-// channels / LAN approval). The local rows live here; the IM and LAN bodies,
+// channels / LAN preview). The local rows live here; the IM and LAN bodies,
 // their status refreshes and their leave-cleaning come from
 // ClawdSettingsTabTelegramApproval, resolved only when a body renders.
 // patchInPlace owns PERMISSIONS_IN_PLACE_KEYS first, then delegates the rest.

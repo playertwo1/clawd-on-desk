@@ -2070,6 +2070,7 @@ function loadPermissionsTabForTest({
   confirm = () => true,
   console: consoleOverride = console,
   showConfirmModal = () => Promise.resolve("confirm"),
+  tab = "permissions",
   subtab = "channels",
   requestAnimationFrame: requestAnimationFrameOverride = (cb) => {
     cb();
@@ -2189,6 +2190,7 @@ function loadPermissionsTabForTest({
   vm.runInContext(fs.readFileSync(FEISHU_APPROVAL_RECIPIENT, "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-mobile.js"), "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-telegram-approval.js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-notifications.js"), "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-permissions.js"), "utf8"), context);
   const buttonHelpers = loadSharedButtonHelpersForTest(document, api, () => core.helpers.t);
   const sharedCoreHelpers = loadSettingsCoreForTest(api, { document }).helpers;
@@ -2208,10 +2210,12 @@ function loadPermissionsTabForTest({
           connectionTimeoutSeconds: 15,
         },
       },
-      activeTab: "permissions",
+      activeTab: tab,
       mountedControls: {
         settingsSelects: new Set(),
         generalSwitches: new Map(),
+        bubblePolicyControls: new Map(),
+        sessionCleanupControls: new Map(),
         permissionAutomationMode: null,
         agentPermissionModes: new Map(),
       },
@@ -2219,7 +2223,10 @@ function loadPermissionsTabForTest({
         generalSwitches: new Map(),
       },
     },
-    runtime: { permissionsSubtab: subtab },
+    runtime: {
+      permissionsSubtab: subtab,
+      notificationsSubtab: tab === "notifications" ? subtab : "desktop",
+    },
     helpers: {
       ...loadSharedChoiceHelpersForTest(document),
       t: (key) => key,
@@ -2434,11 +2441,12 @@ function loadPermissionsTabForTest({
     core.state.mountedControls.agentPermissionModes.clear();
   };
   context.ClawdSettingsTabMobile.init(core);
+  context.ClawdSettingsTabNotifications.init(core);
   context.ClawdSettingsTabPermissions.init(core);
   context.ClawdSettingsTabTelegramApproval.init(core);
   function render() {
     content.innerHTML = "";
-    core.tabs.permissions.render(content, core);
+    core.tabs[tab].render(content, core);
   }
   render();
 
@@ -2453,6 +2461,10 @@ function loadPermissionsTabForTest({
     timers,
     clipboardWrites,
   };
+}
+
+function loadPushChannelsTabForTest(options = {}) {
+  return loadPermissionsTabForTest({ ...options, tab: "notifications", subtab: "channels" });
 }
 
 function createFeishuCredentialDraftLifecycleHarness({
@@ -8243,7 +8255,7 @@ describe("settings renderer browser environment", () => {
     const strings = loadSettingsI18nForTest().en;
 
     async function renderSlack({ config, status, secretInfo }) {
-      const harness = loadPermissionsTabForTest({
+      const harness = loadPushChannelsTabForTest({
         snapshot: {
           tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
           feishuApproval: { enabled: false, platform: "feishu", idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
@@ -8372,7 +8384,7 @@ describe("settings renderer browser environment", () => {
 
   it("accepts a legacy Slack status payload without explicit readiness axes", async () => {
     const strings = loadSettingsI18nForTest().en;
-    const harness = loadPermissionsTabForTest({
+    const harness = loadPushChannelsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
         feishuApproval: { enabled: false, platform: "feishu", idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
@@ -8402,7 +8414,7 @@ describe("settings renderer browser environment", () => {
   it("localizes common bot channel and scope failures from Send Test", async () => {
     const strings = loadSettingsI18nForTest().en;
     let testCode = "slack-missing_scope";
-    const harness = loadPermissionsTabForTest({
+    const harness = loadPushChannelsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
         feishuApproval: { enabled: false, platform: "feishu", idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
@@ -8454,7 +8466,7 @@ describe("settings renderer browser environment", () => {
     let deferClear = false;
     let resolveClear = null;
     const updateCalls = [];
-    const harness = loadPermissionsTabForTest({
+    const harness = loadPushChannelsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
         feishuApproval: { enabled: false, platform: "feishu", idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
@@ -8966,7 +8978,7 @@ describe("settings renderer browser environment", () => {
       },
     ];
     for (const entry of slackCases) {
-      const harness = loadPermissionsTabForTest({
+      const harness = loadPushChannelsTabForTest({
         snapshot: {
           slackNotify: {
             enabled: false, channelId: "C1", notifyOnDone: true,
@@ -9083,7 +9095,7 @@ describe("settings renderer browser environment", () => {
     assert.ok(feishuDescribedBy);
     assert.equal(feishuCard.querySelector(".settings-status-text").id, feishuDescribedBy);
 
-    const slack = loadPermissionsTabForTest({
+    const slack = loadPushChannelsTabForTest({
       snapshot: {
         slackNotify: {
           enabled: false, channelId: "C1", notifyOnDone: true,
@@ -9155,7 +9167,15 @@ describe("settings renderer browser environment", () => {
     assert.equal(feishu.querySelector(".feishu-approval-timeout-select"), null);
     assert.equal(feishu.querySelector(".channel-foot-link"), null);
 
-    const slack = harness.content.querySelector(".slack-notify-channel-card");
+    const slackHarness = loadPushChannelsTabForTest({
+      snapshot: {
+        slackNotify: { enabled: false, channelId: "", notifyOnDone: true, notifyOnError: true, notifyOnPermission: true, outputMode: "off" },
+      },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    slackHarness.render();
+    const slack = slackHarness.content.querySelector(".slack-notify-channel-card");
     assert.equal(slack.querySelectorAll(".channel-setup-step").length, 1);
     assert.equal(slack.querySelectorAll(".channel-setup-step .row").length, 2);
     assert.equal(slack.querySelector(".slack-notify-oneway-row"), null);
@@ -9229,7 +9249,31 @@ describe("settings renderer browser environment", () => {
       .lastIndexOf(true);
     assert.ok(guideIndex > lastGroupIndex, "the subscription guide follows the groups");
 
-    const slack = harness.content.querySelector(".slack-notify-channel-card");
+    const slackHarness = loadPushChannelsTabForTest({
+      snapshot: {
+        slackNotify: {
+          enabled: false, channelId: "C1", notifyOnDone: true,
+          notifyOnError: true, notifyOnPermission: true, outputMode: "off",
+        },
+      },
+      settingsAPI: {
+        command: (name) => {
+          if (name === "slackNotify.status") {
+            return Promise.resolve({ status: "ok", state: {
+              enabled: false, ready: false, transportConfigured: true, transport: "webhook",
+            } });
+          }
+          if (name === "slackNotify.secretInfo") {
+            return Promise.resolve({ status: "ok", configured: true, webhookUrl: "hooks", botToken: "" });
+          }
+          return Promise.resolve({ status: "ok" });
+        },
+      },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    slackHarness.render();
+    const slack = slackHarness.content.querySelector(".slack-notify-channel-card");
     assert.deepStrictEqual(groupLabels(slack), ["settingsGroupConnection", "settingsGroupNotifications"]);
     const slackSwitches = slack.querySelectorAll(".settings-detail-group-rows .row .switch");
     assert.equal(slackSwitches.length, 4);
@@ -9705,7 +9749,7 @@ describe("settings renderer browser environment", () => {
 
   it("gates the Slack test footer and keeps the transport note beside it", async () => {
     async function renderSlack({ config = {}, state, secretInfo, testCommand }) {
-      const harness = loadPermissionsTabForTest({
+      const harness = loadPushChannelsTabForTest({
         snapshot: {
           slackNotify: {
             enabled: false,

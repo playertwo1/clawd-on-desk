@@ -1,8 +1,11 @@
 "use strict";
 
-// Notifications tab: every way the pet gets your attention — sound, tray
-// flashing, and bubble visibility/placement. patchInPlace only accepts
-// NOTIFICATIONS_IN_PLACE_KEYS; the sound toggle owns its own optimistic save.
+// Notifications tab: a two-sub-page shell (Desktop alerts / Push channels).
+// Desktop alerts (sound, tray flashing, bubbles) live here; one-way push
+// channels (Slack / ntfy) and their status refreshes come from
+// ClawdSettingsTabTelegramApproval, resolved only when the body renders.
+// patchInPlace owns NOTIFICATIONS_IN_PLACE_KEYS first, then delegates push
+// channel keys to the remote module.
 (function initSettingsTabNotifications(root) {
   const NOTIFICATIONS_IN_PLACE_KEYS = new Set([
     "soundMuted",
@@ -39,12 +42,30 @@
     "claudeTurnAskReminderMinutes",
   ]);
   const BUBBLE_SECONDS_AUTO_COMMIT_DELAY_MS = 600;
+  // Sub-page navigation uses `id`, never `key`: the tab-split test treats every
+  // `key`-colon string literal in this module as a pref key.
+  const SUBTABS = [
+    { id: "desktop", labelKey: "notificationsSubtabDesktop" },
+    { id: "channels", labelKey: "notificationsSubtabChannels" },
+  ];
 
   let state = null;
+  let runtime = null;
   let readers = null;
   let helpers = null;
   let ops = null;
   let i18n = null;
+  let mountedSubtabs = null;
+  let mountedHost = null;
+
+  function remote() {
+    return root.ClawdSettingsTabTelegramApproval;
+  }
+
+  function currentSubtab() {
+    const value = runtime && runtime.notificationsSubtab;
+    return value === "channels" ? "channels" : "desktop";
+  }
 
   function t(key) {
     return helpers.t(key);
@@ -673,6 +694,45 @@
     subtitle.textContent = t("notificationsSubtitle");
     parent.appendChild(subtitle);
 
+    if (mountedSubtabs) mountedSubtabs.dispose();
+    if (mountedHost) mountedHost.dispose();
+    mountedHost = helpers.createSubpageHost({ disposeBody: () => ops.clearMountedControls() });
+    const switcher = buildSubtabSwitcher();
+    mountedSubtabs = switcher.control;
+    parent.appendChild(switcher.wrap);
+    for (const panel of switcher.control.panels.values()) parent.appendChild(panel);
+    mountedHost.render(switcher.control.panels.get(switcher.control.getValue()), renderSubtabBody);
+  }
+
+  function renderSubtabBody(parent) {
+    if (currentSubtab() === "channels") {
+      const remoteApi = remote();
+      if (remoteApi && typeof remoteApi.renderPushChannelsBody === "function") {
+        remoteApi.renderPushChannelsBody(parent);
+      }
+      return;
+    }
+    renderDesktopBody(parent);
+  }
+
+  function buildSubtabSwitcher() {
+    const wrap = document.createElement("div");
+    wrap.className = "anim-override-subtabs";
+    const control = helpers.buildTabs({
+      id: "settings-notifications",
+      ariaLabel: t("notificationsTitle"),
+      value: currentSubtab(),
+      options: SUBTABS.map((entry) => ({ value: entry.id, label: t(entry.labelKey) })),
+      onChange(value) {
+        runtime.notificationsSubtab = value;
+        mountedHost.render(control.panels.get(value), renderSubtabBody, { scrollTop: 0 });
+      },
+    });
+    wrap.appendChild(control.element);
+    return { wrap, control };
+  }
+
+  function renderDesktopBody(parent) {
     const soundSection = helpers.buildSection(t("sectionSound"), [
       buildSoundEnabledRow(),
       buildVolumeSliderRow(),
@@ -770,10 +830,15 @@
     ]));
   }
 
-  function patchInPlace(changes) {
+  function patchInPlace(changes, context) {
     const keys = changes ? Object.keys(changes) : [];
     if (keys.length === 0) return false;
-    if (!keys.every((key) => NOTIFICATIONS_IN_PLACE_KEYS.has(key))) return false;
+    if (!keys.every((key) => NOTIFICATIONS_IN_PLACE_KEYS.has(key))) {
+      const remoteApi = remote();
+      return !!(remoteApi && typeof remoteApi.patchPushChannelsInPlace === "function"
+        && remoteApi.patchPushChannelsInPlace(changes, context));
+    }
+    if (currentSubtab() !== "desktop") return true;
     if (keys.includes("soundVolume") || keys.includes("soundMuted")) {
       const vc = state.mountedControls.soundVolume;
       if (!vc || !document.body.contains(vc.row)) return false;
@@ -836,8 +901,22 @@
     return true;
   }
 
+  function refreshRuntimeStatus(payload) {
+    const remoteApi = remote();
+    if (!remoteApi || typeof remoteApi.refreshPushChannelsStatus !== "function") return false;
+    return remoteApi.refreshPushChannelsStatus(payload);
+  }
+
+  function onExit() {
+    if (mountedSubtabs) mountedSubtabs.dispose();
+    if (mountedHost) mountedHost.dispose();
+    mountedSubtabs = null;
+    mountedHost = null;
+  }
+
   function init(core) {
     state = core.state;
+    runtime = core.runtime;
     readers = core.readers;
     helpers = core.helpers;
     ops = core.ops;
@@ -845,6 +924,8 @@
     core.tabs.notifications = {
       render,
       patchInPlace,
+      refreshRuntimeStatus,
+      onExit,
     };
   }
 
