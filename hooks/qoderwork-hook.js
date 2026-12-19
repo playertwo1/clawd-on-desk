@@ -8,14 +8,13 @@
 // PermissionRequest / PermissionDenied are observed as passive `working`
 // state only and QoderWork's native permission flow stays in control.
 
-const crypto = require("crypto");
 const { postStateToRunningServer, readHostPrefix, applyWslSourceFields } = require("./server-config");
 const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
-
-const TOOL_MATCH_STRING_MAX = 240;
-const TOOL_MATCH_ARRAY_MAX = 16;
-const TOOL_MATCH_OBJECT_KEYS_MAX = 32;
-const TOOL_MATCH_DEPTH_MAX = 6;
+const {
+  normalizeToolUseId,
+  normalizeToolMatchValue,
+  buildToolInputFingerprint,
+} = require("./tool-match");
 
 // QoderWork hook event → { state, event } for the Clawd state machine. Every
 // event returns `{}` (no gating) in Phase 1.
@@ -45,43 +44,6 @@ const NO_DECISION_OUTPUT = "{}";
 function normalizeSessionId(value) {
   const raw = value != null && value !== "" ? String(value) : "default";
   return raw.startsWith("qoderwork:") ? raw : `qoderwork:${raw}`;
-}
-
-function normalizeToolUseId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed || null;
-}
-
-function normalizeToolMatchValue(value, depth = 0) {
-  if (depth > TOOL_MATCH_DEPTH_MAX) return null;
-  if (Array.isArray(value)) {
-    return value
-      .slice(0, TOOL_MATCH_ARRAY_MAX)
-      .map((entry) => normalizeToolMatchValue(entry, depth + 1));
-  }
-  if (value && typeof value === "object") {
-    const out = {};
-    for (const key of Object.keys(value).sort().slice(0, TOOL_MATCH_OBJECT_KEYS_MAX)) {
-      out[key] = normalizeToolMatchValue(value[key], depth + 1);
-    }
-    return out;
-  }
-  if (typeof value === "string") {
-    return value.length > TOOL_MATCH_STRING_MAX
-      ? `${value.slice(0, Math.max(0, TOOL_MATCH_STRING_MAX - 3))}...`
-      : value;
-  }
-  return value;
-}
-
-function buildToolInputFingerprint(toolInput) {
-  if (!toolInput || typeof toolInput !== "object") return null;
-  const normalized = normalizeToolMatchValue(toolInput);
-  return crypto
-    .createHash("sha1")
-    .update(JSON.stringify(normalized))
-    .digest("hex");
 }
 
 // Match `QoderWork` as an executable token (bounded by path separators,

@@ -335,7 +335,7 @@ describe("ZCode hook PermissionRequest path", () => {
     const huge = "x".repeat(500);
     const normalized = normalizeToolMatchValue({ command: huge });
     assert.strictEqual(normalized.command.length, 240);
-    assert.ok(normalized.command.endsWith("..."));
+    assert.ok(normalized.command.endsWith("…"));
   });
 
   it("fails closed when tool_input exceeds any content budget (long Bash with dangerous tail)", () => {

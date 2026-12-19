@@ -92,6 +92,7 @@ const HOOK_FILES = [
   "codex-rate-limits.js",
   "quota-bucket.js",
   "state-payload-size.js",
+  "tool-match.js",
   "claude-stop-disposition.js",
   "claude-tool-batch.js",
   "claude-config-dirs.js",
