@@ -70,6 +70,7 @@ const FROZEN_KEYS = [
   "fullscreenAutoHide",
   "petAlwaysOnTop",
   "openAtLogin",
+  "reducedMotion",
   "disableHardwareAcceleration",
   "hideBubbles",
   "bubbleFollowPet",
@@ -91,6 +92,7 @@ const EXPECTED_KEYS = {
   general: [
     "textScale",
     "textScaleByDisplay",
+    "reducedMotion",
     "lowPowerIdleMode",
     "keepAwakeWhileWorking",
     "showTray",
@@ -817,7 +819,7 @@ describe("settings tab split", () => {
     });
     assert.deepStrictEqual(sectionTitles(general), ["界面", "启动与系统"]);
     assert.deepStrictEqual(sectionRowLabels(general), [
-      ["语言", "文字大小"],
+      ["语言", "文字大小", "减少动态效果"],
       ["开机自启", "在菜单栏显示", "在 Dock 显示", "低功耗 idle", "工作时阻止休眠"],
     ]);
   });

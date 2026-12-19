@@ -52,6 +52,26 @@
 
   var MAX_LOG_LINES = 200;
   var _logBuffer = [];
+  var REDUCED_MOTION_STORAGE_KEY = "clawd-reduced-motion";
+
+  function readReducedMotionPref() {
+    try {
+      return localStorage.getItem(REDUCED_MOTION_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function applyReducedMotionPref(enabled) {
+    var on = !!enabled;
+    if (on) document.documentElement.dataset.reducedMotion = "true";
+    else delete document.documentElement.dataset.reducedMotion;
+    try {
+      if (on) localStorage.setItem(REDUCED_MOTION_STORAGE_KEY, "1");
+      else localStorage.removeItem(REDUCED_MOTION_STORAGE_KEY);
+    } catch {}
+    return on;
+  }
 
   // === Utilities ===
 
@@ -1060,6 +1080,19 @@
       html += '</div>';
       html += '</div>';
 
+      // Accessibility: Reduce motion toggle
+      var reducedMotion = readReducedMotionPref();
+      html += '<div class="settings-section">';
+      html += '<div class="settings-section-title">' + t("settingsAccessibility") + '</div>';
+      html += '<label class="settings-toggle-row" for="toggle-reduced-motion">';
+      html += '<span class="settings-toggle-copy">';
+      html += '<span class="settings-toggle-label">' + t("settingsReduceMotion") + '</span>';
+      html += '<span class="settings-toggle-desc">' + t("settingsReduceMotionDesc") + '</span>';
+      html += '</span>';
+      html += '<input type="checkbox" class="settings-toggle-input" id="toggle-reduced-motion"' + (reducedMotion ? ' checked' : '') + '>';
+      html += '</label>';
+      html += '</div>';
+
       // Log section (collapsed by default)
       html += '<div class="log-section">';
       html += '<button class="log-toggle" id="btn-toggle-log">' + t("settingsLogCount", { n: _logBuffer.length }) + '</button>';
@@ -1076,6 +1109,14 @@
           div.textContent = _logBuffer[li];
           logEl.appendChild(div);
         }
+      }
+
+      // Bind reduce motion toggle
+      var motionToggle = document.getElementById("toggle-reduced-motion");
+      if (motionToggle) {
+        motionToggle.addEventListener("change", function() {
+          applyReducedMotionPref(this.checked);
+        });
       }
 
       // Bind log toggle
@@ -1106,6 +1147,7 @@
       );
       this.settingsRenderer = new SettingsRenderer(document.getElementById("settings-content"));
       this.activeTab = "sessions";
+      applyReducedMotionPref(readReducedMotionPref());
 
       window._clawdApp = this;
 

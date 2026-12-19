@@ -19,6 +19,7 @@
     "verify:electron": "node scripts/verify-electron-install.js",
     "postinstall": "node scripts/verify-electron-install.js --context postinstall",
     "test": "node test/run-tests.js",
+    "test:a11y": "node --test test/a11y-audit.test.js",
     "audit:assets": "node scripts/audit-repository-assets.js",
     "audit:pr-history-assets": "node scripts/audit-pr-history-assets.js",
     "audit:native-package": "node scripts/audit-packaged-native.js",
@@ -215,10 +216,12 @@
   },
   "devDependencies": {
     "@electron/asar": "^3.4.1",
+    "axe-core": "^4.14.1",
     "electron": "^41.10.4",
     "electron-builder": "^26.15.7",
     "esbuild": "^0.28.2",
-    "js-yaml": "^4.1.0"
+    "js-yaml": "^4.1.0",
+    "playwright-core": "^1.66.1"
   },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "^1.71.1",

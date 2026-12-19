@@ -222,7 +222,7 @@
   function renderWelcome() {
     const wrap = el("div", { class: "welcome" });
     wrap.appendChild(heroNode("hero-art hero-lg"));
-    wrap.appendChild(el("h2", { class: "step-title" }, i18n("tutorialWelcomeTitle", "Welcome to Clawd on Desk")));
+    wrap.appendChild(el("h1", { class: "step-title" }, i18n("tutorialWelcomeTitle", "Welcome to Clawd on Desk")));
     wrap.appendChild(el("p", { class: "step-sub" }, i18n("tutorialWelcomeBody",
       "Clawd follows the AI tools you choose, then reacts on your desktop when they work, wait for approval, or finish.")));
     wrap.appendChild(renderLangPicker());
@@ -343,7 +343,7 @@
   function renderAgents() {
     const ag = STATE.agents;
     const wrap = el("div", {});
-    wrap.appendChild(el("h2", { class: "step-title" }, i18n("tutorialAgentsTitle", "Let Clawd follow your AI tools")));
+    wrap.appendChild(el("h1", { class: "step-title" }, i18n("tutorialAgentsTitle", "Let Clawd follow your AI tools")));
     wrap.appendChild(el("p", { class: "step-sub" }, i18n("tutorialAgentsSub",
       "This only changes Clawd's connection. It won't install or remove the tools themselves.")));
     const notice = activeAgentNoticeNode();
@@ -673,7 +673,7 @@
 
   function renderShortcuts() {
     const wrap = el("div", {});
-    wrap.appendChild(el("h2", { class: "step-title" }, i18n("tutorialShortcutsTitle", "Set your shortcuts")));
+    wrap.appendChild(el("h1", { class: "step-title" }, i18n("tutorialShortcutsTitle", "Set your shortcuts")));
     wrap.appendChild(el("p", { class: "step-sub" }, i18n("tutorialShortcutsSub",
       "Change the shortcuts you will actually use. Built-in keys are listed below for reference.")));
 
@@ -700,7 +700,7 @@
 
   function renderFeatures() {
     const wrap = el("div", {});
-    wrap.appendChild(el("h2", { class: "step-title" }, i18n("tutorialFeaturesTitle", "Useful things to try later")));
+    wrap.appendChild(el("h1", { class: "step-title" }, i18n("tutorialFeaturesTitle", "Useful things to try later")));
     wrap.appendChild(el("p", { class: "step-sub" }, i18n("tutorialFeaturesSub",
       "Nothing here is required for setup. These are handy once Clawd is running.")));
     const platformStarter = isMac()
@@ -725,7 +725,7 @@
   function renderDone() {
     const wrap = el("div", { class: "done" });
     wrap.appendChild(heroNode("hero-art hero-sm hero-svg", "done"));
-    wrap.appendChild(el("h2", { class: "step-title" }, i18n("tutorialDoneTitle", "You're all set")));
+    wrap.appendChild(el("h1", { class: "step-title" }, i18n("tutorialDoneTitle", "You're all set")));
     wrap.appendChild(el("p", { class: "step-sub" }, i18n("tutorialDoneBody",
       "Start a connected AI tool and Clawd will react on your desktop. You can reopen this guide from Settings → General.")));
     wrap.appendChild(el("div", { style: "margin-top:14px" },
