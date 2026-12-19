@@ -8,16 +8,16 @@
 // PermissionDenied are observed as passive `notification` state only and
 // Qoder's native permission flow stays in control.
 
-const crypto = require("crypto");
 const { postStateToRunningServer, readHostPrefix, applyWslSourceFields } = require("./server-config");
 const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
+const {
+  normalizeToolUseId,
+  normalizeToolMatchValue,
+  buildToolInputFingerprint,
+} = require("./tool-match");
 
 const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
 const SESSION_TITLE_MAX = 80;
-const TOOL_MATCH_STRING_MAX = 240;
-const TOOL_MATCH_ARRAY_MAX = 16;
-const TOOL_MATCH_OBJECT_KEYS_MAX = 32;
-const TOOL_MATCH_DEPTH_MAX = 6;
 
 // Qoder hook event → { state, event } for the Clawd state machine. Every
 // event returns `{}` (no gating) in Phase 1.
@@ -65,43 +65,6 @@ function normalizeSessionTitle(value) {
   return characters.length > SESSION_TITLE_MAX
     ? `${characters.slice(0, SESSION_TITLE_MAX - 1).join("")}\u2026`
     : collapsed;
-}
-
-function normalizeToolUseId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed || null;
-}
-
-function normalizeToolMatchValue(value, depth = 0) {
-  if (depth > TOOL_MATCH_DEPTH_MAX) return null;
-  if (Array.isArray(value)) {
-    return value
-      .slice(0, TOOL_MATCH_ARRAY_MAX)
-      .map((entry) => normalizeToolMatchValue(entry, depth + 1));
-  }
-  if (value && typeof value === "object") {
-    const out = {};
-    for (const key of Object.keys(value).sort().slice(0, TOOL_MATCH_OBJECT_KEYS_MAX)) {
-      out[key] = normalizeToolMatchValue(value[key], depth + 1);
-    }
-    return out;
-  }
-  if (typeof value === "string") {
-    return value.length > TOOL_MATCH_STRING_MAX
-      ? `${value.slice(0, Math.max(0, TOOL_MATCH_STRING_MAX - 3))}...`
-      : value;
-  }
-  return value;
-}
-
-function buildToolInputFingerprint(toolInput) {
-  if (!toolInput || typeof toolInput !== "object") return null;
-  const normalized = normalizeToolMatchValue(toolInput);
-  return crypto
-    .createHash("sha1")
-    .update(JSON.stringify(normalized))
-    .digest("hex");
 }
 
 // Match `qoder` / `qodercli` / `qoder-cli` as an executable token (bounded by
