@@ -39,6 +39,7 @@ const HISTORY_FILE_PREFIX = "session-history-v1-";
 const MAX_HISTORY_BYTES = 16 * 1024;
 const MAX_HISTORY_FILES = 200;
 const MAX_HISTORY_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const DEFAULT_ASYNC_READ_CONCURRENCY = 12;
 // Hook traffic is high-frequency (tens of events per task). A session that is
 // merely still running does not need a new row every event; only first sight,
 // a terminal event, or changed identity fields bypass this.
@@ -265,6 +266,37 @@ function readHistoryFile(filePath) {
   } catch {
     return null;
   }
+}
+
+async function readHistoryFileAsync(filePath) {
+  try {
+    const stat = await fs.promises.lstat(filePath);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size <= 0 || stat.size > MAX_HISTORY_BYTES) {
+      return null;
+    }
+    const raw = await fs.promises.readFile(filePath, "utf8");
+    return validateRecord(JSON.parse(raw), { filePath });
+  } catch {
+    return null;
+  }
+}
+
+async function mapWithConcurrency(items, concurrency, worker) {
+  const results = new Array(items.length);
+  if (items.length === 0) return results;
+  const limit = Math.max(1, Math.min(concurrency, items.length));
+  let nextIndex = 0;
+  async function runWorker() {
+    while (nextIndex < items.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      results[index] = await worker(items[index], index);
+    }
+  }
+  const workers = [];
+  for (let i = 0; i < limit; i++) workers.push(runWorker());
+  await Promise.all(workers);
+  return results;
 }
 
 function listHistoryFiles(dir) {
@@ -512,6 +544,84 @@ function loadSessionHistory(options = {}) {
   return records.slice(0, limit);
 }
 
+/**
+ * Non-blocking, read-only counterpart to loadSessionHistory for the Electron
+ * main process. Each history file is read at most once with bounded
+ * concurrency; destructive pruning and dead-lock cleanup stay on the hook
+ * writer / synchronous CLI path.
+ */
+async function loadSessionHistoryAsync(options = {}) {
+  const dir = getHistoryDir(options);
+  try {
+    const [parentStat, dirStat] = await Promise.all([
+      fs.promises.lstat(path.dirname(dir)),
+      fs.promises.lstat(dir),
+    ]);
+    if (!parentStat.isDirectory() || parentStat.isSymbolicLink()) return [];
+    if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) return [];
+  } catch {
+    return [];
+  }
+
+  let names;
+  try {
+    names = (await fs.promises.readdir(dir))
+      .filter((name) => name.startsWith(HISTORY_FILE_PREFIX) && name.endsWith(".json"));
+  } catch {
+    return [];
+  }
+  if (names.length === 0) return [];
+
+  const now = Number.isFinite(options.now) ? options.now : Date.now();
+  const maxAgeMs = Number.isFinite(options.maxAgeMs) && options.maxAgeMs > 0
+    ? options.maxAgeMs
+    : MAX_HISTORY_AGE_MS;
+  const maxFiles = Number.isFinite(options.maxFiles) && options.maxFiles > 0
+    ? options.maxFiles
+    : MAX_HISTORY_FILES;
+  const concurrency = Number.isFinite(options.ioConcurrency) && options.ioConcurrency > 0
+    ? Math.floor(options.ioConcurrency)
+    : DEFAULT_ASYNC_READ_CONCURRENCY;
+  const currentBootApproxAt = getBootApproxAt({ now, uptime: options.uptime });
+  const isAgentEnabled = typeof options.isAgentEnabled === "function"
+    ? options.isAgentEnabled
+    : () => true;
+
+  const loaded = await mapWithConcurrency(
+    names,
+    concurrency,
+    (name) => readHistoryFileAsync(path.join(dir, name)),
+  );
+
+  // Apply the same retention window in-memory without touching disk.
+  let retained = loaded.filter((record) => record && now - record.lastEventAt <= maxAgeMs);
+  if (retained.length > maxFiles) {
+    retained = retained
+      .slice()
+      .sort((a, b) => b.lastEventAt - a.lastEventAt)
+      .slice(0, maxFiles);
+  }
+
+  const records = [];
+  for (const record of retained) {
+    if (!isAgentEnabled(record.agentId)) continue;
+    // Clock stepped backwards far enough that the row claims the future.
+    if (record.lastEventAt > now + 60_000) continue;
+    records.push({
+      ...record,
+      interrupted: record.endedAt === null
+        && !isSameBoot(record.bootApproxAt, currentBootApproxAt, options.bootToleranceMs),
+    });
+  }
+
+  records.sort((a, b) => {
+    if (a.interrupted !== b.interrupted) return a.interrupted ? -1 : 1;
+    return b.lastEventAt - a.lastEventAt;
+  });
+  const limit = Number.isFinite(options.limit) && options.limit > 0 ? options.limit : records.length;
+  return records.slice(0, limit);
+}
+
 module.exports = {
   LEGACY_HISTORY_VERSION,
   HISTORY_VERSION,
@@ -529,8 +639,10 @@ module.exports = {
   getBootApproxAt,
   isSameBoot,
   readHistoryFile,
+  readHistoryFileAsync,
   validateRecord,
   pruneHistoryFiles,
   recordSessionHistoryFromStateBody,
   loadSessionHistory,
+  loadSessionHistoryAsync,
 };
