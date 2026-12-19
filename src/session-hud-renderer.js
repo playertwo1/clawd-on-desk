@@ -298,7 +298,11 @@ function createRowForSession(session, now) {
     row.title = focusUnavailableTooltip(session);
   }
 
-  const left = document.createElement("div");
+  const action = document.createElement("button");
+  action.type = "button";
+  action.className = "row-action";
+
+  const left = document.createElement("span");
   left.className = "left";
 
   const dot = document.createElement("span");
@@ -466,7 +470,8 @@ function createRowForSession(session, now) {
     hasRightContent = true;
   }
 
-  row.appendChild(left);
+  action.appendChild(left);
+  row.appendChild(action);
   if (hasRightContent) {
     if (fallbackTag) {
       // The elapsed column contributes zero to the grid's intrinsic floor;
@@ -497,7 +502,7 @@ function createRowForSession(session, now) {
     row.title = row.title ? row.title + " · " + progressText : progressText;
   }
 
-  row.addEventListener("click", () => {
+  action.addEventListener("click", () => {
     unreadSessions.delete(session.id);
     if (canFocus) {
       render();
@@ -519,10 +524,11 @@ function createRowForSession(session, now) {
 }
 
 function createFoldedRow(count) {
-  const row = document.createElement("div");
+  const row = document.createElement("button");
+  row.type = "button";
   row.className = "row row-folded";
 
-  const left = document.createElement("div");
+  const left = document.createElement("span");
   left.className = "left";
 
   const dot = document.createElement("span");

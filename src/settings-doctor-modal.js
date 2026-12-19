@@ -874,10 +874,12 @@
   }
 
   function renderSidebarIndicator(sidebar, core) {
-    const item = document.createElement("div");
+    const item = document.createElement("button");
+    item.type = "button";
     item.className = "sidebar-item doctor-indicator";
+    item.setAttribute("aria-haspopup", "dialog");
     item.innerHTML =
-      `<span class="doctor-indicator-dot"></span>` +
+      `<span class="doctor-indicator-dot" aria-hidden="true"></span>` +
       `<span class="sidebar-item-label">${escape(core, t(core, "doctorSidebarLabel"))}</span>` +
       `<span class="doctor-indicator-status">${escape(core, t(core, "doctorStatusUnknown"))}</span>`;
     item.addEventListener("click", () => runAndOpen(core));

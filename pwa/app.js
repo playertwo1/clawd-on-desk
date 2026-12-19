@@ -142,10 +142,15 @@
     toast.className = "toast " + type + (persist ? " toast-persist" : "");
     toast.textContent = message;
     if (persist) {
-      var close = document.createElement("span");
+      var close = document.createElement("button");
+      close.type = "button";
       close.className = "toast-close";
-      close.textContent = "✕";
-      close.onclick = function() { toast.remove(); };
+      close.setAttribute("aria-label", t("toastDismiss"));
+      var glyph = document.createElement("span");
+      glyph.setAttribute("aria-hidden", "true");
+      glyph.textContent = "✕";
+      close.appendChild(glyph);
+      close.addEventListener("click", function() { toast.remove(); });
       toast.appendChild(close);
     }
     container.appendChild(toast);
@@ -944,6 +949,11 @@
 
     render() {
       var self = this;
+      var focusedSid = null;
+      var activeEl = document.activeElement;
+      if (activeEl && this.container.contains(activeEl) && activeEl.classList && activeEl.classList.contains("card-footer")) {
+        focusedSid = activeEl.getAttribute("data-sid");
+      }
       var entries = [];
       this.sessions.forEach(function(v, k) { entries.push([k, v]); });
       entries.sort(function(a, b) {
@@ -962,9 +972,19 @@
       var html = '<div class="section-label">' + t("sessionsActiveCount", { n: entries.length }) + '</div>';
       for (var i = 0; i < entries.length; i++) html += this._renderCard(entries[i][0], entries[i][1]);
       this.container.innerHTML = html;
-      this.container.querySelectorAll(".card-footer").forEach(function(el) {
+      var footerButtons = this.container.querySelectorAll(".card-footer");
+      footerButtons.forEach(function(el) {
         el.addEventListener("click", function() { self.toggleExpand(this.getAttribute("data-sid")); });
       });
+      if (focusedSid !== null) {
+        for (var j = 0; j < footerButtons.length; j++) {
+          if (footerButtons[j].getAttribute("data-sid") === focusedSid) {
+            try { footerButtons[j].focus({ preventScroll: true }); }
+            catch (_) { footerButtons[j].focus(); }
+            break;
+          }
+        }
+      }
       if (this._animatingSid) {
         var animatingSid = this._animatingSid;
         this._animatingSid = null;
@@ -981,6 +1001,12 @@
       }
     }
 
+    _eventHistoryId(sid) {
+      return "event-history-" + String(sid).replace(/[^a-zA-Z0-9_-]/g, function(ch) {
+        return "_" + ch.charCodeAt(0).toString(16) + "_";
+      });
+    }
+
     _renderCard(sid, s) {
       var config = STATE_CONFIG[s.state] || STATE_CONFIG.idle;
       var isExpanded = this.expandedSet.has(sid);
@@ -988,6 +1014,7 @@
       var stateKey = s.state || "idle";
       var agentLabel = (s.agentId || "agent").toUpperCase();
       var sessionTitle = s.title || "";
+      var historyId = this._eventHistoryId(sid);
       var html = '<div class="session-card">';
       html += '<div class="card-header"><div class="card-agent"><div class="agent-dot"></div>';
       html += '<span class="agent-name">' + esc(agentLabel) + '</span></div>';
@@ -998,17 +1025,18 @@
       if (s.updatedAt) { html += '<span class="meta-sep">&middot;</span><span class="meta-item meta-time" data-ts="' + s.updatedAt + '">' + formatAgo(s.updatedAt) + '</span>'; }
       html += '</div>';
       html += '<div class="card-divider"></div>';
-      html += '<div class="card-footer" data-sid="' + sid + '"><div class="footer-events">' + icon("activity") + '<span>' + t("recentEvents") + '</span>';
+      html += '<button type="button" class="card-footer" data-sid="' + esc(sid) + '" aria-expanded="' + (isExpanded ? "true" : "false") + '" aria-controls="' + historyId + '"><span class="footer-events"><span class="footer-events-icon" aria-hidden="true">' + icon("activity") + '</span><span>' + t("recentEvents") + '</span>';
       if (events.length) html += '<span class="event-count">' + events.length + '</span>';
-      html += '</div><span class="footer-chevron">' + (isExpanded ? icon("collapse") : icon("expand")) + '</span></div>';
-      if (events.length) html += this._renderEvents(events, isExpanded, this._animatingSid === sid);
+      html += '</span><span class="footer-chevron" aria-hidden="true">' + (isExpanded ? icon("collapse") : icon("expand")) + '</span></button>';
+      html += this._renderEvents(events, isExpanded, this._animatingSid === sid, historyId);
       html += '</div>';
       return html;
     }
 
-    _renderEvents(events, expanded, animate) {
+    _renderEvents(events, expanded, animate, historyId) {
       var showClass = (expanded && !animate) ? ' show' : '';
-      var html = '<div class="event-history' + showClass + '"><div class="event-timeline">';
+      var idAttr = historyId ? ' id="' + historyId + '"' : '';
+      var html = '<div' + idAttr + ' class="event-history' + showClass + '"><div class="event-timeline">';
       for (var i = 0; i < events.length; i++) {
         var ev = events[i]; var c = STATE_CONFIG[ev.state] || STATE_CONFIG.idle;
         html += '<div class="event-row"><div class="event-dot" style="background:' + c.color + '"></div>';
@@ -1138,7 +1166,10 @@
     _switchTab(tabId) {
       this.activeTab = tabId;
       document.querySelectorAll(".nav-tab").forEach(function(t) {
-        t.classList.toggle("active", t.getAttribute("data-tab") === tabId);
+        var isActive = t.getAttribute("data-tab") === tabId;
+        t.classList.toggle("active", isActive);
+        if (isActive) t.setAttribute("aria-current", "page");
+        else t.removeAttribute("aria-current");
       });
       document.getElementById("page-sessions").classList.toggle("hidden", tabId !== "sessions");
       document.getElementById("page-settings").classList.toggle("hidden", tabId !== "settings");

@@ -472,14 +472,15 @@ function formatBalanceAmount(amount, currency) {
 }
 
 function buildCoinRow(model, now = Date.now()) {
-  const row = document.createElement("div");
+  const row = document.createElement("button");
+  row.type = "button";
   row.className = `coin-row is-${model.state}`;
-  // The hosting Electron panel is intentionally non-focusable so checking
-  // quota never steals focus from the terminal. Treat the ring as a decorative
-  // pointer convenience; keyboard/screen-reader access remains in Dashboard.
+  // The hosting Electron panel stays non-focusable so passive updates never
+  // steal focus from the terminal, while the DOM exposes semantic native
+  // button controls with accessible names.
   row.addEventListener("click", () => window.quotaRingAPI.openDashboard());
 
-  const readout = document.createElement("div");
+  const readout = document.createElement("span");
   readout.className = "readout";
   const pct = document.createElement("span");
   pct.className = "pct";
@@ -505,6 +506,17 @@ function buildCoinRow(model, now = Date.now()) {
   readout.append(pct, win);
   const foot = buildReadoutFoot(model);
   if (foot) readout.appendChild(foot);
+
+  const labelParts = [model.label];
+  if (model.sourceMarker) labelParts.push(model.sourceMarker);
+  const valueParts = [pct.textContent, win.textContent];
+  if (model.kind !== "balance" && quotaDisplayMode() === "remaining") {
+    valueParts.push(t("quotaRingRemainingWord"));
+  }
+  const valueSummary = valueParts.filter(Boolean).join(" ");
+  if (valueSummary) labelParts.push(valueSummary);
+  labelParts.push(t("openDashboard"));
+  row.setAttribute("aria-label", labelParts.filter(Boolean).join(" — "));
 
   row.append(readout, buildCoinSvg(model));
   return row;

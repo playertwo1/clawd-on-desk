@@ -183,10 +183,22 @@ body { padding: 6px 6px 8px; }
 .cluster.side-right { align-items: flex-start; }
 
 .coin-row {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
+}
+.coin-row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 .cluster.side-right .coin-row { flex-direction: row-reverse; }
 
@@ -306,7 +318,7 @@ body { padding: 6px 6px 8px; }
 </style>
 </head>
 <body>
-  <div id="cluster" class="cluster side-left" aria-hidden="true"></div>
+  <div id="cluster" class="cluster side-left"></div>
   <script src="./quota-balance.js"></script>
   <script src="./quota-ring-renderer.js"></script>
 </body>
