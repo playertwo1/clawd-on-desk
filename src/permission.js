@@ -48,6 +48,15 @@ const {
   isValidInteraction,
   isDecisionInteraction,
 } = require("./permission-automation-policy");
+const {
+  isUsableRect,
+  rectsIntersect,
+  normalizeAvoidRects,
+  computeBubbleStackLayout,
+  createPermissionPresentation,
+} = require("./permission-presentation");
+const { createRemoteApprovalCoordinator } = require("./permission-remote-approval");
+const { createPermissionDecisionResolver } = require("./permission-decision-resolver");
 
 const isMac = process.platform === "darwin";
 const isLinux = process.platform === "linux";
@@ -395,305 +404,6 @@ function computePermissionAutoCloseRemainingMs(entry, autoCloseMs, now = Date.no
   return Math.max(0, timeout - elapsed);
 }
 
-const FOLLOW_PREFERENCES = new Set(["auto", "left", "right"]);
-const FIXED_CORNERS = new Set(["top-left", "top-right", "bottom-left", "bottom-right"]);
-
-function normalizeFollowPreference(value) {
-  return FOLLOW_PREFERENCES.has(value) ? value : "auto";
-}
-
-function normalizeFixedCorner(value) {
-  return FIXED_CORNERS.has(value) ? value : "bottom-right";
-}
-
-function isUsableRect(rect) {
-  return !!(
-    rect
-    && Number.isFinite(rect.x)
-    && Number.isFinite(rect.y)
-    && Number.isFinite(rect.width)
-    && rect.width > 0
-    && Number.isFinite(rect.height)
-    && rect.height > 0
-  );
-}
-
-function rectsIntersect(a, b) {
-  return a.x < b.x + b.width
-    && a.x + a.width > b.x
-    && a.y < b.y + b.height
-    && a.y + a.height > b.y;
-}
-
-function normalizeAvoidRects(avoidRects) {
-  return Array.isArray(avoidRects) ? avoidRects.filter(isUsableRect) : [];
-}
-
-function stackBoundsFromTop(bubbleHeights, x, yTop, width, gap) {
-  const bounds = new Array(bubbleHeights.length);
-  let y = yTop;
-  for (let i = 0; i < bubbleHeights.length; i++) {
-    const height = bubbleHeights[i];
-    bounds[i] = { x, y, width, height };
-    y += height + gap;
-  }
-  return bounds;
-}
-
-function alignVariableBubbleBounds(bounds, bubbleSizes, options) {
-  if (!Array.isArray(bounds) || !Array.isArray(bubbleSizes) || bounds.length !== bubbleSizes.length) {
-    return bounds;
-  }
-  const maxWidth = Math.max(...bubbleSizes.map((size) => size.width));
-  const first = bounds[0];
-  let alignment = "right";
-  if (options.followPet && options.hitRect) {
-    const hitLeft = Math.round(options.hitRect.left);
-    const hitRight = Math.round(options.hitRect.right);
-    const fallbackRight = options.workArea.x + options.workArea.width - maxWidth - options.margin;
-    if (first.x === hitRight) alignment = "left";
-    else if (first.x + maxWidth === hitLeft) alignment = "right";
-    else if (first.x === fallbackRight) alignment = "right";
-    else alignment = "center";
-  } else {
-    alignment = normalizeFixedCorner(options.fixedCorner).endsWith("left") ? "left" : "right";
-  }
-
-  const result = bounds.map((bound, index) => {
-    const size = bubbleSizes[index];
-    let x = bound.x;
-    if (alignment === "right") x += maxWidth - size.width;
-    else if (alignment === "center") x += Math.round((maxWidth - size.width) / 2);
-    return { x, y: bound.y, width: size.width, height: size.height };
-  });
-
-  const expandedIndex = Number.isInteger(options.expandedIndex) ? options.expandedIndex : -1;
-  const expanded = result[expandedIndex];
-  if (!expanded) return result;
-  const minTop = options.workArea.y + options.margin;
-  const maxBottom = options.workArea.y + options.workArea.height - options.margin;
-  let shiftY = 0;
-  if (expanded.y < minTop) shiftY = minTop - expanded.y;
-  if (expanded.y + expanded.height + shiftY > maxBottom) {
-    shiftY += maxBottom - (expanded.y + expanded.height + shiftY);
-  }
-  if (shiftY !== 0) {
-    for (const bound of result) bound.y += shiftY;
-  }
-  return result;
-}
-
-function findNonOverlappingStackTop({
-  x,
-  width,
-  totalHeight,
-  idealTop,
-  workArea,
-  margin,
-  gap,
-  avoidRects,
-}) {
-  const minTop = workArea.y + margin;
-  const maxTop = workArea.y + workArea.height - margin - totalHeight;
-  const rects = normalizeAvoidRects(avoidRects);
-  if (maxTop < minTop) {
-    const overflowRect = { x, y: minTop, width, height: totalHeight };
-    return rects.some((rect) => rectsIntersect(overflowRect, rect)) ? null : minTop;
-  }
-
-  const clampedIdeal = Math.max(minTop, Math.min(idealTop, maxTop));
-  const candidates = new Set([clampedIdeal, minTop, maxTop]);
-  for (const rect of rects) {
-    if (x >= rect.x + rect.width || x + width <= rect.x) continue;
-    candidates.add(rect.y - gap - totalHeight);
-    candidates.add(rect.y + rect.height + gap);
-  }
-
-  return [...candidates]
-    .filter((candidate) => Number.isFinite(candidate) && candidate >= minTop && candidate <= maxTop)
-    .sort((a, b) => Math.abs(a - idealTop) - Math.abs(b - idealTop) || a - b)
-    .find((candidate) => {
-      const stackRect = { x, y: candidate, width, height: totalHeight };
-      return !rects.some((rect) => rectsIntersect(stackRect, rect));
-    });
-}
-
-function findDownwardStackTop({
-  x,
-  width,
-  totalHeight,
-  idealTop,
-  workArea,
-  gap,
-  avoidRects,
-}) {
-  const minTop = workArea.y;
-  const maxTop = workArea.y + workArea.height - totalHeight;
-  if (maxTop < minTop || idealTop > maxTop) return null;
-  let y = Math.max(minTop, idealTop);
-  const rects = normalizeAvoidRects(avoidRects);
-
-  for (let pass = 0; pass <= rects.length; pass++) {
-    const stackRect = { x, y, width, height: totalHeight };
-    const collisions = rects.filter((rect) => rectsIntersect(stackRect, rect));
-    if (collisions.length === 0) return y;
-    y = Math.max(y, ...collisions.map((rect) => rect.y + rect.height + gap));
-    if (y > maxTop) return null;
-  }
-  return null;
-}
-
-// Pure layout calculator for the permission bubble stack. Returns one bounds
-// object per height in oldest→newest order. Follow placement uses an ordered
-// preference with safe fallback; fixed placement anchors to one work-area
-// corner. Across every branch, the oldest request remains visually highest.
-function computeBubbleStackLayout({
-  followPet,
-  followPreference = "auto",
-  fixedCorner = "bottom-right",
-  bubbleHeights,
-  bubbleWidth: bw,
-  margin,
-  gap,
-  workArea: wa,
-  hitRect,
-  hudReservedOffset = 0,
-  avoidRects = [],
-  bubbleSizes = null,
-  expandedIndex = -1,
-}) {
-  if (Array.isArray(bubbleSizes)) {
-    const sizes = bubbleSizes.map((size) => ({
-      width: Math.max(1, Math.round(Number(size && size.width) || 0)),
-      height: Math.max(1, Math.round(Number(size && size.height) || 0)),
-    }));
-    if (sizes.length === 0) return [];
-    const maxWidth = Math.max(...sizes.map((size) => size.width));
-    const uniformBounds = computeBubbleStackLayout({
-      followPet,
-      followPreference,
-      fixedCorner,
-      bubbleHeights: sizes.map((size) => size.height),
-      bubbleWidth: maxWidth,
-      margin,
-      gap,
-      workArea: wa,
-      hitRect,
-      hudReservedOffset,
-      avoidRects,
-    });
-    return alignVariableBubbleBounds(uniformBounds, sizes, {
-      followPet,
-      fixedCorner,
-      hitRect,
-      expandedIndex,
-      workArea: wa,
-      margin,
-    });
-  }
-  const N = bubbleHeights.length;
-  if (N === 0) return [];
-
-  // totalH = sum of heights + (N-1) gaps. The previous in-place loop in
-  // repositionBubbles added a gap after every bubble (N gaps total), which
-  // over-counted by one gap and slightly skewed both the below/side cutoff
-  // and the side vertical centering. Fixed here.
-  let totalH = 0;
-  for (let i = 0; i < N; i++) {
-    totalH += bubbleHeights[i];
-    if (i < N - 1) totalH += gap;
-  }
-
-  const buildCorner = (corner, allowCollisionFallback = false) => {
-    const normalizedCorner = normalizeFixedCorner(corner);
-    const left = normalizedCorner.endsWith("left");
-    const top = normalizedCorner.startsWith("top");
-    const x = left
-      ? wa.x + margin
-      : wa.x + wa.width - bw - margin;
-    const minTop = wa.y + margin;
-    const bottomTop = wa.y + wa.height - margin - totalH;
-    const idealTop = top || bottomTop < minTop ? minTop : bottomTop;
-    const yTop = findNonOverlappingStackTop({
-      x,
-      width: bw,
-      totalHeight: totalH,
-      idealTop,
-      workArea: wa,
-      margin,
-      gap,
-      avoidRects,
-    });
-    if (yTop !== undefined && yTop !== null) {
-      return stackBoundsFromTop(bubbleHeights, x, yTop, bw, gap);
-    }
-    return allowCollisionFallback
-      ? stackBoundsFromTop(bubbleHeights, x, idealTop, bw, gap)
-      : null;
-  };
-
-  if (followPet && hitRect) {
-    const hitBottom = Math.round(hitRect.bottom);
-    const hitLeft = Math.round(hitRect.left);
-    const hitRight = Math.round(hitRect.right);
-    const hitCx = Math.round((hitRect.left + hitRect.right) / 2);
-    const hitCy = Math.round((hitRect.top + hitRect.bottom) / 2);
-    const reserve = Math.max(0, Number(hudReservedOffset) || 0);
-    const spaceRight = wa.x + wa.width - hitRight;
-    const spaceLeft = hitLeft - wa.x;
-    const sideOrder = spaceRight >= spaceLeft ? ["right", "left"] : ["left", "right"];
-    const preference = normalizeFollowPreference(followPreference);
-    const candidateOrder = preference === "left"
-      ? ["left", "below", "right"]
-      : (preference === "right"
-        ? ["right", "below", "left"]
-        : ["below", ...sideOrder]);
-
-    const tryBelow = () => {
-      const x = Math.max(wa.x, Math.min(hitCx - Math.round(bw / 2), wa.x + wa.width - bw));
-      const yTop = findDownwardStackTop({
-        x,
-        width: bw,
-        totalHeight: totalH,
-        idealTop: hitBottom + reserve,
-        workArea: wa,
-        gap,
-        avoidRects,
-      });
-      if (yTop === undefined || yTop === null) return null;
-      return stackBoundsFromTop(bubbleHeights, x, yTop, bw, gap);
-    };
-
-    const trySide = (side) => {
-      if (side === "right" && spaceRight < bw) return null;
-      if (side === "left" && spaceLeft < bw) return null;
-      const x = side === "right" ? hitRight : hitLeft - bw;
-      const idealTop = hitCy - Math.round(totalH / 2);
-      const yTop = findNonOverlappingStackTop({
-        x,
-        width: bw,
-        totalHeight: totalH,
-        idealTop,
-        workArea: wa,
-        margin,
-        gap,
-        avoidRects,
-      });
-      return yTop === undefined || yTop === null
-        ? null
-        : stackBoundsFromTop(bubbleHeights, x, yTop, bw, gap);
-    };
-
-    for (const candidate of candidateOrder) {
-      const result = candidate === "below" ? tryBelow() : trySide(candidate);
-      if (result) return result;
-    }
-    return buildCorner("bottom-right", true);
-  }
-
-  return buildCorner(fixedCorner, true);
-}
-
 function buildElicitationUpdatedInput(toolInput, answers) {
   const input = toolInput && typeof toolInput === "object" ? toolInput : {};
   const questions = Array.isArray(input.questions) ? input.questions : [];
@@ -943,6 +653,149 @@ const overflowPresentation = {
   reconciling: false,
   reconcileAgain: false,
 };
+
+const permissionPresentation = createPermissionPresentation({
+  ctx,
+  BrowserWindow,
+  isMac,
+  isWin,
+  isLinux,
+  LINUX_WINDOW_TYPE,
+  WIN_TOPMOST_LEVEL,
+  OVERFLOW_EXIT_SLACK_BASE,
+  pendingPermissions,
+  permissionBubbleWindows,
+  positionedPermissionWindows,
+  overflowPresentation,
+  createPresentationGeometry,
+  getLocalPresentationEntries,
+  cleanupOverflowSelections,
+  applyRequestPresentation,
+  destroyQueueWindow,
+  syncPermissionShortcuts,
+  computePresentationLayout,
+  ensureExpandedBudgets,
+  applyNormalPresentation,
+  isProtectedOverflowEntry,
+  permLog,
+  sendPermissionPresentation,
+  isLiveBrowserWindow,
+  collectSlackRemeasureCandidates,
+  requestSlackRemeasureForNewlyVisible,
+  hideQueueWindow,
+  prepareQueueCommit,
+  applyCommittedOverflowPresentation,
+  getTextScale,
+  clampBubbleHeight,
+  estimateBubbleHeight,
+  getBubbleWidth,
+  syncPermissionBubbleContent,
+  mobilePermissionLog,
+  markMobilePermissionPresented,
+  resolvePermissionEntry,
+  resolutionOptions,
+  repositionDependentBubbles,
+  handleBubbleRendererGone,
+  handlePermissionBubbleFailure,
+  maybeAutoApprovePermission,
+  queueCodexRemoteFallbackForEntry,
+  ensureBubblePresentationState,
+  ensurePermissionUiIdentity,
+  tryAutoExpandAskOnArrival,
+  isEntryCutOffByPet,
+  deferMacFloatingVisibility,
+  armPermissionAutoCloseTimer,
+  clearExpandedPermissionEntryIf: (entry) => {
+    if (expandedPermissionEntry === entry) expandedPermissionEntry = null;
+  },
+  markMacTextInputBubble: (bub, needsTextInput) => {
+    // macOS: text-input bubbles skip the native stationary treatment (SkyLight
+    // private space) that occludes the OS IME candidate window.
+    if (isMac && needsTextInput) bub.__clawdMacTextInputBubble = true;
+  },
+  buildPermissionBubbleCodexDisplayFields: (permEntry) => ({
+    // Provenance for the renderer: lets the bubble relabel Codex MCP tool calls
+    // (issue #445) and render remote Codex fallback notices.
+    isCodex: permEntry.isCodex || false,
+    displayToolName: permEntry.displayToolName || null,
+    displayToolInput: permEntry.displayToolInput || null,
+    displayHost: permEntry.host || null,
+  }),
+  canFocusNativeQuestion,
+  reviewIsWhyThisIsPending,
+  reminderIsWhyThisIsPending,
+});
+
+const remoteApprovalCoordinator = createRemoteApprovalCoordinator({
+  ctx,
+  pendingPermissions,
+  isRemoteApprovalActionable,
+  getRemoteApprovalClients,
+  buildRemoteElicitationPayload,
+  buildRemoteApprovalPayload,
+  announceSlackPermission,
+  permLog,
+  resolvePermissionEntry,
+  resolutionOptions,
+  compactRemoteApprovalText,
+  isRemoteApprovalDecision,
+  remoteDecisionSource,
+  normalizeRemoteApprovalDecision,
+  applyRemotePermissionSuggestion,
+  setRemoteResolutionOutcome,
+  remoteApprovalDecisionLabel,
+  buildPermissionFocusEntry,
+  dismissPermissionForTerminal,
+  validateAndRemapIndexedElicitationAnswers,
+  buildElicitationUpdatedInput,
+});
+
+const permissionDecisionResolver = createPermissionDecisionResolver({
+  ctx,
+  BrowserWindow,
+  PLAN_FEEDBACK_MAX_LENGTH,
+  pendingPermissions,
+  isZcodeElicitationUpdatedInput,
+  permLog,
+  dismissPassiveNotify,
+  remoteApprovalDecisionLabel,
+  cancelRemoteApproval,
+  detachPendingPermission,
+  observationDisposition,
+  notifyPermissionResolved,
+  hidePermissionBubbleSafely,
+  repositionBubbles,
+  repositionDependentBubbles,
+  syncPermissionShortcuts,
+  sendNoDecisionResponse,
+  sendOpencodeV2NoDecisionResponse,
+  sendOpencodeV2Response,
+  replyOpencodeFamilyPermission,
+  sendCodexNoDecisionResponse,
+  sendCodexPermissionResponse,
+  sendQwenCodeNoDecisionResponse,
+  sendQwenCodePermissionResponse,
+  sendZcodeNoDecisionResponse,
+  sendZcodePermissionResponse,
+  sendCopilotNoDecisionResponse,
+  sendCopilotPermissionResponse,
+  sendAntigravityNoDecisionResponse,
+  sendAntigravityPermissionResponse,
+  sendHermesNoDecisionResponse,
+  sendHermesPermissionResponse,
+  sendDshNoDecisionResponse,
+  sendDshPermissionResponse,
+  sendPermissionResponse,
+  buildPermissionFocusEntry,
+  validateAndRemapIndexedElicitationAnswers,
+  resolutionOptions,
+  buildElicitationUpdatedInput,
+  canFocusNativeQuestion,
+  endSessionTrustConfirmation,
+  syncPermissionBubbleContent,
+  dismissPermissionForTerminal,
+  applyPermissionSuggestion,
+});
 // Pure-metadata tools auto-allowed without showing a bubble (zero side effects)
 const PASSTHROUGH_TOOLS = new Set([
   "TaskCreate", "TaskUpdate", "TaskGet", "TaskList", "TaskStop", "TaskOutput",
@@ -2238,174 +2091,7 @@ function cleanupOverflowSelections() {
 }
 
 function reconcilePermissionPresentation(reason = "geometry") {
-  if (overflowPresentation.reconciling) {
-    overflowPresentation.reconcileAgain = true;
-    return;
-  }
-  overflowPresentation.reconciling = true;
-  try {
-    do {
-      overflowPresentation.reconcileAgain = false;
-      const geometry = createPresentationGeometry();
-      if (!geometry) break;
-      const entries = getLocalPresentationEntries();
-      cleanupOverflowSelections();
-
-      if (entries.length === 0) {
-        applyRequestPresentation([], null, geometry, { visibleEntryIds: new Set() });
-        overflowPresentation.visibleEntryIds = new Set();
-        overflowPresentation.mode = "normal";
-        destroyQueueWindow({ resetEpisode: true });
-        syncPermissionShortcuts();
-        continue;
-      }
-
-      const preliminaryNormalLayout = computePresentationLayout(entries, geometry);
-      const exitSlack = scaleHeight(OVERFLOW_EXIT_SLACK_BASE, geometry.scale);
-      const normalHasExitSlack = preliminaryNormalLayout.stackHeight + exitSlack
-        <= geometry.workArea.height - geometry.margin * 2;
-      let normalSafe = preliminaryNormalLayout.safe
-        && (overflowPresentation.mode !== "overflow" || normalHasExitSlack);
-      let normalLayout = preliminaryNormalLayout;
-      if (normalSafe) {
-        ensureExpandedBudgets(entries, geometry);
-        normalLayout = computePresentationLayout(entries, geometry);
-        normalSafe = normalLayout.safe
-          && (overflowPresentation.mode !== "overflow" || (
-            normalLayout.stackHeight + exitSlack
-              <= geometry.workArea.height - geometry.margin * 2
-          ));
-      }
-
-      if (normalSafe) {
-        applyNormalPresentation(entries, normalLayout, geometry);
-        syncPermissionShortcuts();
-        continue;
-      }
-
-      const previousPresentationMode = overflowPresentation.mode;
-      overflowPresentation.mode = "overflow";
-      const canFitWithLauncher = (candidateEntries) => (
-        computePresentationLayout(candidateEntries, geometry, {
-          includeQueue: true,
-          // Representative admission must respect the protected card's frozen
-          // size. The launcher cap belongs only to the final chosen set;
-          // otherwise each optional representative can make itself fit by
-          // squeezing the expanded owner toward 1px.
-          capExpandedForLauncher: false,
-        }).safe
-      );
-      const selected = selectOverflowRepresentatives(entries, {
-        selectedBySession: overflowPresentation.selectedEntryBySession,
-        selectedGlobalEntryId: overflowPresentation.selectedGlobalEntryId,
-        isProtected: isProtectedOverflowEntry,
-        canFit: canFitWithLauncher,
-      });
-      let visibleEntries = selected.visibleEntries;
-      let hiddenEntries = selected.hiddenEntries;
-      const expandedBudgetSnapshots = new Map();
-      for (const entry of visibleEntries) {
-        if (!entry || entry.expanded !== true) continue;
-        expandedBudgetSnapshots.set(entry, {
-          expandedHeightBudget: entry.expandedHeightBudget,
-          expandedBudgetKey: entry.expandedBudgetKey,
-          expandedHeightBudgetMeasured: entry.expandedHeightBudgetMeasured,
-          measurementEpoch: entry.measurementEpoch,
-        });
-      }
-      const updatedExpandedBudgets = ensureExpandedBudgets(visibleEntries, geometry, {
-        // Selection is still speculative until the final geometry guard. Do
-        // not expose an epoch/payload from a representative set we may reject.
-        sendPresentation: false,
-      });
-      let overflowLayout = computePresentationLayout(visibleEntries, geometry, { includeQueue: true });
-
-      // Recomputing an expanded budget may grow the selected card. Only move
-      // in the reducing direction: remove newest non-protected reps until the
-      // fixed launcher fits; never feed the new budget back into another
-      // expansion/selection loop.
-      while (!overflowLayout.safe) {
-        let removableIndex = -1;
-        for (let index = visibleEntries.length - 1; index >= 0; index -= 1) {
-          if (!isProtectedOverflowEntry(visibleEntries[index])) {
-            removableIndex = index;
-            break;
-          }
-        }
-        if (removableIndex === -1) break;
-        visibleEntries = visibleEntries.filter((_entry, index) => index !== removableIndex);
-        const visibleIds = new Set(visibleEntries.map((entry) => entry.uiEntryId));
-        hiddenEntries = entries.filter((entry) => !visibleIds.has(entry.uiEntryId));
-        overflowLayout = computePresentationLayout(visibleEntries, geometry, { includeQueue: true });
-      }
-
-      const hasExpandedRepresentative = visibleEntries.some((entry) => entry.expanded === true);
-      if (!overflowLayout.safe && hasExpandedRepresentative) {
-        for (const entry of updatedExpandedBudgets) {
-          const snapshot = expandedBudgetSnapshots.get(entry);
-          if (!snapshot) continue;
-          entry.expandedHeightBudget = snapshot.expandedHeightBudget;
-          entry.expandedBudgetKey = snapshot.expandedBudgetKey;
-          entry.expandedHeightBudgetMeasured = snapshot.expandedHeightBudgetMeasured;
-          entry.measurementEpoch = snapshot.measurementEpoch;
-        }
-        // A committed overflow already owns real windows, so leave it exactly
-        // as presented. First overflow from normal mode has no previous bounds
-        // for a newly created window: apply the already-computed crowded normal
-        // stack so every request remains positioned and visible, but publish no
-        // queue revision.
-        if (previousPresentationMode === "normal") {
-          applyNormalPresentation(entries, preliminaryNormalLayout, geometry);
-        } else {
-          overflowPresentation.mode = previousPresentationMode;
-        }
-        permLog(`permission overflow candidate unsafe after launcher cap (${reason})`);
-        syncPermissionShortcuts();
-        continue;
-      }
-
-      for (const entry of updatedExpandedBudgets) sendPermissionPresentation(entry);
-
-      if (
-        hiddenEntries.length === 0
-        || (
-          overflowPresentation.queueAttemptedInOverflowEpisode
-          && !isLiveBrowserWindow(overflowPresentation.queueWindow)
-        )
-      ) {
-        const allIds = new Set(entries.map((entry) => entry.uiEntryId));
-        const slackRemeasureCandidates = collectSlackRemeasureCandidates(entries);
-        ensureExpandedBudgets(entries, geometry);
-        const fallbackLayout = computePresentationLayout(entries, geometry);
-        overflowPresentation.visibleEntryIds = allIds;
-        applyRequestPresentation(entries, fallbackLayout, geometry, { visibleEntryIds: allIds });
-        requestSlackRemeasureForNewlyVisible(slackRemeasureCandidates);
-        hideQueueWindow();
-        syncPermissionShortcuts();
-        continue;
-      }
-
-      prepareQueueCommit(
-        entries,
-        visibleEntries,
-        hiddenEntries,
-        overflowPresentation.queueDrawerOpen
-          ? computePresentationLayout([], geometry, { includeQueue: true, drawerOpen: true }).queueBounds
-          : overflowLayout.queueBounds,
-        geometry
-      );
-      applyCommittedOverflowPresentation(entries, geometry);
-      syncPermissionShortcuts();
-    } while (overflowPresentation.reconcileAgain);
-  } catch (err) {
-    permLog(`permission presentation reconcile failed (${reason}): ${err && err.message ? err.message : err}`);
-    throw err;
-  } finally {
-    overflowPresentation.reconciling = false;
-  }
-  if (typeof ctx.reapplyMacVisibility === "function") {
-    try { ctx.reapplyMacVisibility(); } catch {}
-  }
+  return permissionPresentation.reconcilePermissionPresentation(reason);
 }
 
 function repositionBubbles() {
@@ -2870,254 +2556,7 @@ function handlePermissionBubbleFailure(permEntry, reason) {
 }
 
 function showPermissionBubble(permEntry) {
-  // Auto-pilot: if enabled, approve immediately and never render a bubble.
-  if (maybeAutoApprovePermission(permEntry)) return;
-  // Claimed only for automation (see wouldAutoAllowPermission). If settings
-  // changed since the route asked, give the request back to Codex.
-  if (permEntry.codexAutomationClaim === true) {
-    permLog(`codex automation claim no longer applies -> no decision, native prompt fallback (tool=${permEntry.toolName})`);
-    queueCodexRemoteFallbackForEntry(permEntry);
-    resolvePermissionEntry(
-      permEntry,
-      "no-decision",
-      "Automation no longer applies",
-      resolutionOptions("cancelled", false)
-    );
-    return;
-  }
-  ensureBubblePresentationState(permEntry);
-  ensurePermissionUiIdentity(permEntry);
-
-  const canOfferSessionTrust = typeof ctx.canOfferSessionTrust === "function"
-    && ctx.canOfferSessionTrust(permEntry) === true;
-  const sugCount = (permEntry.suggestions || []).length + (canOfferSessionTrust ? 1 : 0);
-  const initialGeometry = createPresentationGeometry();
-  const wa = initialGeometry && initialGeometry.workArea;
-  const scale = initialGeometry ? initialGeometry.scale : getTextScale();
-  const bh = clampBubbleHeight(scaleHeight(estimateBubbleHeight(sugCount), scale), wa && wa.height);
-  // Provisional bounds stay hidden until presentation applies a valid layout.
-  // Renderer measurements refine that first layout afterwards.
-  const pos = { x: 0, y: 0, width: getBubbleWidth(scale, wa), height: bh };
-
-  // Bubbles that host a text input (elicitation "Other", ExitPlanMode
-  // feedback) need keyboard focus. On macOS, the topmost level is dropped
-  // per-edit at runtime instead (see handleImeEditing) so the IME candidate
-  // window isn't occluded.
-  const interactionCapabilities = isValidInteraction(permEntry.interaction)
-    ? permEntry.interaction.capabilities
-    : {};
-  const needsTextInput = interactionCapabilities.answerQuestions === true
-    || interactionCapabilities.planFeedback === true;
-
-  const bub = new BrowserWindow({
-    width: pos.width,
-    height: pos.height,
-    x: pos.x,
-    y: pos.y,
-    show: false, // Fix lost focus
-    frame: false,
-    transparent: true,
-    alwaysOnTop: !isMac,
-    resizable: false,
-    skipTaskbar: true,
-    hasShadow: false,
-    ...(isLinux ? { type: LINUX_WINDOW_TYPE } : {}),
-    ...(isMac ? { type: "panel", acceptFirstMouse: true } : {}),
-    // Elicitation needs keyboard focus for the Other/textarea input path.
-    // Permission prompts need focusable: true on macOS to receive clicks,
-    // while acceptFirstMouse lets the first click hit the inactive panel.
-    // ExitPlanMode needs keyboard focus for the "Tell Claude what to change"
-    // textarea feedback path on other platforms.
-    focusable: isMac ? true : needsTextInput,
-    webPreferences: {
-      preload: path.join(__dirname, "preload-bubble.js"),
-      nodeIntegration: false,
-      contextIsolation: true,
-    },
-  });
-
-  // Partial-create rollback: a synchronous throw after the BrowserWindow
-  // exists (setAlwaysOnTop/showInactive/repositioning on exotic platforms,
-  // shortcut sync, autoclose arming) must not orphan a live window with
-  // registered close handlers while the route-level catch drops the pending
-  // entry — nothing would ever close that window. Strip listeners, destroy
-  // the window, and rethrow so the caller finishes the rollback.
-  let autoExpansionRollback = null;
-  try {
-    permEntry.bubble = bub;
-    permissionBubbleWindows.add(bub);
-    permEntry.bubbleReady = false;
-    // macOS: text-input bubbles skip the native stationary treatment (SkyLight
-    // private space) that occludes the OS IME candidate window. They stay
-    // cross-space visible via Electron and drop out of always-on-top while a text
-    // field is focused (handleImeEditing) so CJK input popups can surface.
-    if (isMac && needsTextInput) bub.__clawdMacTextInputBubble = true;
-
-    if (isWin) {
-      bub.setAlwaysOnTop(true, WIN_TOPMOST_LEVEL);
-    }
-
-    bub.webContents.once("did-finish-load", () => {
-      if (pendingPermissions.indexOf(permEntry) === -1 || permEntry.bubble !== bub) return;
-      permEntry.bubbleReady = true;
-      // Explicit even though same-origin propagation usually covers it — a
-      // stale partition-persisted factor must never win over prefs.
-      const geometry = createPresentationGeometry();
-      if (geometry) applyZoomToWindow(bub, geometry.scale);
-      let contentSent = false;
-      try {
-        contentSent = syncPermissionBubbleContent(permEntry) === true;
-      } catch {
-        // Observation must never turn a renderer-send failure into a permission
-        // decision or fallback. The existing request remains pending.
-        mobilePermissionLog("mobile permission presentation sync failed");
-      }
-      if (contentSent) markMobilePermissionPresented(permEntry, bub);
-      // Loading provides another natural placement attempt if the owner or a
-      // native bounds write was temporarily unavailable during creation.
-      reconcilePermissionPresentation("bubble-ready");
-      // Arrival never steals focus. Eligible Ask cards may already be visually
-      // expanded, but controls receive focus only after an explicit local or
-      // queue action.
-    });
-
-    bub.on("closed", () => {
-      permissionBubbleWindows.delete(bub);
-      const idx = pendingPermissions.indexOf(permEntry);
-      if (idx !== -1) {
-        // Codex + Qwen + Copilot + ZCode + DSH can hand no-decision back to
-        // their native flow. opencode-family entries do the same: OpenCode v2
-        // answers 204 on its blocking evaluate hook so the native ask UI takes
-        // over, while OpenCode v1 / MiMo silently drop the request so their
-        // built-in terminal or Desktop prompt wins. Hermes has no native
-        // permission UI, so its opt-in plugin gate treats this as a retryable
-        // block. In every case we avoid fabricating a user denial.
-        // Claude Code / CodeBuddy still get an explicit deny for this user-close
-        // action.
-        const behavior = (
-          permEntry.isCodex
-          || permEntry.isQwenCode
-          || permEntry.isCopilotCli
-          || permEntry.isHermes
-          || permEntry.isZcode
-          || permEntry.isDsh
-          || isOpencodeFamilyEntry(permEntry)
-        ) ? "no-decision" : "deny";
-        resolvePermissionEntry(
-          permEntry,
-          behavior,
-          "Bubble window closed by user",
-          behavior === "deny"
-            ? resolutionOptions("resolved", true)
-            : resolutionOptions("handed_to_terminal", false)
-        );
-      }
-      repositionDependentBubbles();
-    });
-
-    function failPermissionBubble(reason) {
-      if (
-        permEntry._bubbleFatalHandled
-        || pendingPermissions.indexOf(permEntry) === -1
-        || permEntry.bubble !== bub
-      ) {
-        return false;
-      }
-      handleBubbleRendererGone(bub);
-      return handlePermissionBubbleFailure(permEntry, reason);
-    }
-
-    // Loading or renderer failure must release the blocking hook. Returning
-    // no-decision lets agents with a native approval flow take over and avoids
-    // fabricating either an allow or a deny.
-    bub.webContents.once("did-fail-load", (_event, errorCode, errorDescription) => {
-      failPermissionBubble(
-        `Permission bubble failed to load (${errorCode || "unknown"}: ${errorDescription || "unknown error"})`
-      );
-    });
-    bub.webContents.on("render-process-gone", (_event, details) => {
-      const reason = details && details.reason ? details.reason : "unknown";
-      failPermissionBubble(`Permission bubble renderer exited (${reason})`);
-    });
-
-    let loadFailedSynchronously = false;
-    try {
-      const loadResult = bub.loadFile(path.join(__dirname, "bubble.html"));
-      if (loadResult && typeof loadResult.catch === "function") {
-        loadResult.catch((err) => {
-          failPermissionBubble(
-            `Permission bubble failed to load: ${err && err.message ? err.message : String(err)}`
-          );
-        });
-      }
-    } catch (err) {
-      loadFailedSynchronously = failPermissionBubble(
-        `Permission bubble failed to load: ${err && err.message ? err.message : String(err)}`
-      );
-    }
-    if (loadFailedSynchronously) return;
-
-    // macOS: set alwaysOnTop BEFORE showInactive to prevent bubble from sinking.
-    // (Text-input bubbles later drop out of always-on-top per-edit — and skip the
-    // native SkyLight path — so their IME candidate window can surface; that's
-    // handled by handleImeEditing + reapplyMacVisibility, not a lower level here.)
-    if (isMac) {
-      bub.setAlwaysOnTop(true, MAC_TOPMOST_LEVEL);
-    }
-
-    const preArrivalExpansion = {
-      expanded: permEntry.expanded,
-      expandedHeightBudget: permEntry.expandedHeightBudget,
-      expandedBudgetKey: permEntry.expandedBudgetKey,
-      expandedHeightBudgetMeasured: permEntry.expandedHeightBudgetMeasured,
-    };
-    if (tryAutoExpandAskOnArrival(permEntry)) {
-      autoExpansionRollback = preArrivalExpansion;
-      // Electron load is asynchronous, so this is normally a no-op. Keeping
-      // the send here makes the transition correct even for an already-ready
-      // renderer or a synchronous test harness.
-      sendPermissionPresentation(permEntry);
-    }
-    reconcilePermissionPresentation("bubble-created");
-    // Keep creation transactional. Later reconciles tolerate an individual
-    // request window refusing to show so they cannot interrupt another
-    // request's decision response; this first show must still throw into the
-    // partial-create rollback or the new request would have no UI at all.
-    const queueAlreadyRepresentsPending = overflowPresentation.mode === "overflow"
-      && overflowPresentation.queuePresentedRevision > 0
-      && isLiveBrowserWindow(overflowPresentation.queueWindow);
-    if (
-      !queueAlreadyRepresentsPending
-      && !isEntryCutOffByPet(permEntry)
-      && positionedPermissionWindows.has(bub)
-      && (typeof bub.isVisible !== "function" || !bub.isVisible())
-      && typeof bub.showInactive === "function"
-    ) {
-      bub.showInactive();
-    }
-    repositionDependentBubbles();
-    // macOS: defer full visibility restoration to avoid activating Clawd
-    if (isMac) deferMacFloatingVisibility(ctx, bub);
-    else ctx.reapplyMacVisibility();
-
-    ctx.guardAlwaysOnTop(bub);
-    syncPermissionShortcuts();
-
-    armPermissionAutoCloseTimer(permEntry);
-  } catch (createErr) {
-    try { bub.removeAllListeners("closed"); } catch {}
-    try { bub.destroy(); } catch {}
-    permissionBubbleWindows.delete(bub);
-    permEntry.bubble = null;
-    if (autoExpansionRollback) {
-      permEntry.expanded = autoExpansionRollback.expanded;
-      permEntry.expandedHeightBudget = autoExpansionRollback.expandedHeightBudget;
-      permEntry.expandedBudgetKey = autoExpansionRollback.expandedBudgetKey;
-      permEntry.expandedHeightBudgetMeasured = autoExpansionRollback.expandedHeightBudgetMeasured;
-      if (expandedPermissionEntry === permEntry) expandedPermissionEntry = null;
-    }
-    throw createErr;
-  }
+  return permissionPresentation.showPermissionBubble(permEntry);
 }
 // Autoclose: set up the dismiss-without-decision timer for a single pending
 // permission. Passive notification entries (codex/kimi) own their own
@@ -3236,118 +2675,7 @@ function refreshPermissionAutoCloseForPolicy() {
 }
 
 function buildPermissionBubblePayload(permEntry) {
-  ensureBubblePresentationState(permEntry);
-  const sess = ctx.sessions.get(permEntry.sessionId);
-  const sessionFolder = sess && sess.cwd ? path.basename(sess.cwd) : null;
-  const sessionProfileLabel = sess && sess.agentId === "claude-code" && !sess.host && !sess.wslDistro
-    && typeof ctx.getClaudeConfigDirs === "function"
-    ? claudeProfileLabelFor(sess.claudeConfigDir || null, ctx.getClaudeConfigDirs())
-    : "";
-  const sessionShortId = permEntry.sessionId
-    ? String(permEntry.sessionId).slice(-3)
-    : null;
-  const reviewIsReason = reviewIsWhyThisIsPending(permEntry);
-  return {
-    toolName: permEntry.toolName,
-    toolInput: permEntry.toolInput,
-    // Why this card exists, when it exists because the reminder held it. Null
-    // for every other card -- including one whose command the display hint
-    // badges anyway. The badge says "this looks destructive"; this says
-    // "automation would have allowed this and Clawd stopped for you".
-    reminderTag: reminderIsWhyThisIsPending(permEntry)
-      ? permEntry.permissionReminder.tag
-      : null,
-    // The external review command's reason for the same badge. `reviewNote`
-    // is the command's last stdout line, already bounded and control-stripped
-    // in the main process. `reviewWarning` is exit code 2's "worth a closer
-    // look" bit; the renderer shows it as an extra clause on the badge.
-    reviewTag: reviewIsReason ? "external-review" : null,
-    reviewNote: reviewIsReason
-      && permEntry.permissionReview
-      && typeof permEntry.permissionReview.note === "string"
-      ? permEntry.permissionReview.note
-      : null,
-    reviewWarning: reviewIsReason
-      && permEntry.permissionReview
-      && permEntry.permissionReview.warning === true,
-    detailText: typeof permEntry.detailText === "string"
-      ? permEntry.detailText
-      : null,
-    detailTruncated: permEntry.detailTruncated === true,
-    elicitationDetailInput: permEntry.elicitationDetailInput || null,
-    presentation: {
-      expanded: permEntry.expanded === true,
-      measurementEpoch: permEntry.measurementEpoch,
-    },
-    suggestions: permEntry.suggestions || [],
-    canOfferSessionTrust: typeof ctx.canOfferSessionTrust === "function"
-      && ctx.canOfferSessionTrust(permEntry) === true,
-    sessionTrustError: typeof permEntry.sessionTrustError === "string"
-      ? permEntry.sessionTrustError
-      : null,
-    lang: ctx.lang,
-    interaction: isValidInteraction(permEntry.interaction) ? permEntry.interaction : null,
-    isElicitation: permEntry.isElicitation || false,
-    isFamilyQuestion: permEntry.isFamilyQuestion === true,
-    questionAwaitingDelivery: permEntry.questionAwaitingDelivery === true,
-    questionDeliveryUnconfirmed: permEntry.questionDeliveryUnconfirmed === true,
-    // opencode-family provenance for the renderer, which has no registry
-    // access: presence of familyAgentId selects the family render branch;
-    // familyDisplayName templates the blanket-always tooltip (plan §3.5).
-    familyAgentId: isOpencodeFamilyEntry(permEntry) ? permEntry.agentId : null,
-    familyDisplayName: isOpencodeFamilyEntry(permEntry)
-      ? ((getFamilyConfig(permEntry.agentId) || {}).displayName || permEntry.agentId)
-      : null,
-    // v2 family entries keep their "always" rule inside the host's background
-    // service (plugin memory), not the CLI process, so the blanket-always
-    // tooltip must not tell the user a terminal restart revokes it.
-    familyV2: permEntry.isOpencodeV2 === true,
-    isAntigravity: permEntry.isAntigravity || false,
-    // Provenance for the renderer: lets the bubble relabel Codex MCP tool calls
-    // (issue #445) without touching approval semantics. Mirrors the flags above.
-    isCodex: permEntry.isCodex || false,
-    isCodexSubagent: permEntry.isCodex === true && permEntry.codexSessionRole === "subagent",
-    codexAgentNickname: permEntry.codexAgentNickname || null,
-    isCodexUserInputNotify: permEntry.isCodexUserInputNotify || false,
-    isKiroDesktopNotify: permEntry.isKiroDesktopNotify === true,
-    codexUserInputCallId: permEntry.codexUserInputCallId || null,
-    // #1326: Claude Desktop's end-of-turn question box, rendered with the same
-    // read-only native-question card as Codex request_user_input.
-    isClaudeTurnAskNotify: permEntry.isClaudeTurnAskNotify || false,
-    turnAskAgentId: permEntry.isClaudeTurnAskNotify ? (permEntry.agentId || "claude-code") : null,
-    turnAskKind: permEntry.turnAskKind || null,
-    turnAskAgentName: permEntry.turnAskAgentName || null,
-    turnAskInOrca: permEntry.turnAskInOrca === true,
-    isRemote: !!permEntry.host,
-    nativeQuestionFocusUnavailable: isNativeQuestionNotify(permEntry) && !canFocusNativeQuestion(permEntry),
-    // Hermes must NOT get the regular go-to-terminal fallback: its opt-in
-    // permission gate has no native approval prompt to hand back to. A 204 is
-    // converted into a retryable block by the plugin. Clarify elicitation is
-    // different and can hand control to Hermes' native clarification UI.
-    isHermes: permEntry.isHermes || false,
-    // ZCode question cards map "Go to terminal" to deny-and-focus too: the
-    // bubble action must hand the question back to ZCode's native prompt
-    // (no-decision), never wire an explicit deny for a question (#1264).
-    isZcode: permEntry.isZcode || false,
-    // DSH has a downstream native web answerer. Its first-release bubble must
-    // not render Go to Terminal because that action has no decision meaning.
-    isDsh: permEntry.isDsh || false,
-    // Display-only detail for the passive Kimi notify card: the real tool
-    // name plus the whitelisted tool_input subset let the renderer reuse the
-    // standard cue path (formatDetail) while the card stays dismiss-only.
-    kimiToolName: permEntry.kimiToolName || null,
-    kimiToolInput: permEntry.kimiToolInput || null,
-    // Display-only fields for the remote Codex fallback notice. toolName stays
-    // "CodexExec" so this card remains outside the Allow/Deny path.
-    displayToolName: permEntry.displayToolName || null,
-    displayToolInput: permEntry.displayToolInput || null,
-    displayHost: permEntry.host || null,
-    familyAlways: permEntry.familyAlwaysCandidates || [],
-    familyPatterns: permEntry.familyPatterns || [],
-    sessionFolder,
-    sessionProfileLabel: sessionProfileLabel || null,
-    sessionShortId,
-  };
+  return permissionPresentation.buildPermissionBubblePayload(permEntry);
 }
 
 function syncPermissionBubbleContent(permEntry) {
@@ -3978,137 +3306,7 @@ function dismissPermissionForTerminal(perm) {
 }
 
 function maybeStartRemoteApproval(permEntry) {
-  if (!isRemoteApprovalActionable(permEntry)) return false;
-  if (pendingPermissions.indexOf(permEntry) === -1) return false;
-  const clients = getRemoteApprovalClients();
-  if (!clients.length) return false;
-
-  const payload = isValidInteraction(permEntry.interaction)
-    && permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-    ? buildRemoteElicitationPayload(permEntry)
-    : buildRemoteApprovalPayload(permEntry);
-  if (!payload) return false;
-
-  const controllers = [];
-  const remoteRequests = [];
-  let started = false;
-  // Remote-only entries (bubble === null, from tryRemoteOnlyApproval when the
-  // desktop bubble is disabled) have no other UI waiting on the decision — if
-  // every remote client settles without ever producing one (send failure,
-  // invalid payload, client disconnect), the entry would otherwise sit in
-  // pendingPermissions holding the HTTP connection open until the hook's own
-  // timeout. Track settlements and fall back once none are left. The fallback
-  // is "no-decision" (drop the socket → the agent re-prompts in its own UI),
-  // NOT an explicit deny: nobody actually said no — answering deny here would
-  // decide on the user's behalf over a transient Telegram/Feishu failure.
-  let settledWithoutDecision = 0;
-
-  function onRemoteCardDelivered() {
-    // Starting requestApproval/requestElicitation only means the client began
-    // an async send. Slack may announce a remote-only request only after the
-    // client confirms that its actionable card obtained a message id. Re-check
-    // relevance here because the request may have resolved or DND may have
-    // been enabled while the send was in flight.
-    if (permEntry.remoteOnly !== true) return;
-    if (ctx.doNotDisturb) return;
-    if (!pendingPermissions.includes(permEntry)) return;
-    announceSlackPermission(permEntry);
-  }
-
-  function maybeFallBackRemoteOnlyEntry() {
-    if (!permEntry.remoteOnly) return;
-    if (settledWithoutDecision < remoteRequests.length) return;
-    if (pendingPermissions.indexOf(permEntry) === -1) return;
-    permLog(`remote-only approval: all remote requests settled without a decision, falling back (tool=${permEntry.toolName} session=${permEntry.sessionId})`);
-    resolvePermissionEntry(
-      permEntry,
-      "no-decision",
-      "Remote approval unavailable; no client returned a decision",
-      resolutionOptions("cancelled", false)
-    );
-  }
-
-  for (const { name, client } of clients) {
-    const controller = typeof AbortController === "function" ? new AbortController() : null;
-    if (controller) controllers.push(controller);
-    let request;
-    try {
-      if (
-        isValidInteraction(permEntry.interaction)
-        && permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-        && permEntry.interaction.capabilities.answerQuestions
-      ) {
-        if (typeof client.requestElicitation !== "function") continue;
-        request = client.requestElicitation(payload, {
-          ...(controller ? { signal: controller.signal } : {}),
-          onDelivered: onRemoteCardDelivered,
-        });
-      } else {
-        const clientPayload = {
-          ...payload,
-          canOfferSessionTrust: typeof ctx.canOfferRemoteSessionTrust === "function"
-            && ctx.canOfferRemoteSessionTrust(permEntry, { name, client }) === true,
-        };
-        request = client.requestApproval(clientPayload, {
-          ...(controller ? { signal: controller.signal } : {}),
-          onDelivered: onRemoteCardDelivered,
-        });
-      }
-      remoteRequests.push({
-        name,
-        client,
-        controller,
-        signal: controller ? controller.signal : null,
-      });
-      permEntry.remoteApprovalRequests = remoteRequests;
-      started = true;
-    } catch (err) {
-      permLog(`${name} remote approval failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`);
-      continue;
-    }
-    Promise.resolve(request)
-      .then((decision) => {
-        if (!isRemoteApprovalDecision(decision)) {
-          if (decision) permLog(`${name} remote approval ignored decision=${compactRemoteApprovalText(decision, 40)}`);
-          settledWithoutDecision += 1;
-          maybeFallBackRemoteOnlyEntry();
-          return;
-        }
-        // A decision can pass the shape check above yet still be unusable
-        // (e.g. "suggestion:9" for an entry with no such suggestion). That is
-        // just as settled-without-a-decision as an invalid payload.
-        if (handleRemoteApprovalDecision(
-          permEntry,
-          decision,
-          name,
-          client,
-          () => {
-            settledWithoutDecision += 1;
-            maybeFallBackRemoteOnlyEntry();
-          }
-        ) === false) {
-          settledWithoutDecision += 1;
-          maybeFallBackRemoteOnlyEntry();
-        }
-      })
-      .catch((err) => {
-        permLog(`${name} remote approval failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`);
-        settledWithoutDecision += 1;
-        maybeFallBackRemoteOnlyEntry();
-      })
-      .finally(() => {
-        if (!controller || !Array.isArray(permEntry.remoteApprovalAbortControllers)) return;
-        const idx = permEntry.remoteApprovalAbortControllers.indexOf(controller);
-        if (idx !== -1) permEntry.remoteApprovalAbortControllers.splice(idx, 1);
-      });
-  }
-  if (!started) return false;
-  permEntry.remoteApprovalRequests = remoteRequests;
-  if (controllers.length) {
-    permEntry.remoteApprovalAbortControllers = controllers;
-    permEntry.remoteApprovalAbortController = controllers[0];
-  }
-  return started;
+  return remoteApprovalCoordinator.maybeStartRemoteApproval(permEntry);
 }
 
 function isRemoteApprovalDecision(decision) {
@@ -4156,180 +3354,13 @@ function handleRemoteApprovalDecision(
   sourceClient,
   onSessionTrustSettledWithoutDecision
 ) {
-  const isSessionTrustDecision = !!(
-    decision
-    && typeof decision === "object"
-    && decision.action === "session-trust"
-  );
-  const discardUnusedSessionTrustHandle = (reason) => {
-    if (
-      !isSessionTrustDecision
-      || !sourceClient
-      || typeof sourceClient.discardSessionTrustCardHandle !== "function"
-    ) {
-      return false;
-    }
-    try {
-      return sourceClient.discardSessionTrustCardHandle(decision.cardHandle, { reason }) === true;
-    } catch {
-      return false;
-    }
-  };
-  if (pendingPermissions.indexOf(permEntry) === -1) {
-    discardUnusedSessionTrustHandle("permission-resolved");
-    return true;
-  }
-  const source = remoteDecisionSource(sourceName);
-  if (
-    isSessionTrustDecision
-    && typeof ctx.requestRemoteSessionTrust === "function"
-  ) {
-    let reportedUnresolved = false;
-    const reportUnresolved = () => {
-      if (reportedUnresolved || pendingPermissions.indexOf(permEntry) === -1) return;
-      reportedUnresolved = true;
-      if (typeof onSessionTrustSettledWithoutDecision === "function") {
-        onSessionTrustSettledWithoutDecision();
-      }
-    };
-    Promise.resolve(ctx.requestRemoteSessionTrust(permEntry, {
-      clientName: sourceName,
-      client: sourceClient,
-      cardHandle: decision.cardHandle,
-    })).then((result) => {
-      const status = result && result.status;
-      if (status !== "applied" && status !== "equivalent") {
-        discardUnusedSessionTrustHandle("session-trust-unavailable");
-        reportUnresolved();
-      }
-    }).catch((err) => {
-      permLog(`${sourceName || "remote"} session trust failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`);
-      discardUnusedSessionTrustHandle("session-trust-failed");
-      reportUnresolved();
-    });
-    return true;
-  }
-  if (isSessionTrustDecision) discardUnusedSessionTrustHandle("session-trust-unavailable");
-  const normalizedLegacy = normalizeRemoteApprovalDecision(decision);
-  if (normalizedLegacy) {
-    if (normalizedLegacy.action === "suggestion") {
-      decision = `suggestion:${normalizedLegacy.index}`;
-    } else {
-      decision = normalizedLegacy.action;
-    }
-  }
-  if (decision === "terminal") {
-    setRemoteResolutionOutcome(permEntry, {
-      decision: "terminal",
-      actionLabel: "前往终端",
-      source,
-    }, sourceName);
-    if (
-      isValidInteraction(permEntry.interaction)
-      && permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-    ) {
-      if (permEntry.isHermes || permEntry.isDsh) {
-        // Hermes treats an explicit deny as "clarification cancelled"; only a
-        // no-decision (204) falls back to its native terminal prompt, which is
-        // what "go to terminal" means here.
-        resolvePermissionEntry(
-          permEntry,
-          "no-decision",
-          "Go to terminal from remote approval",
-          resolutionOptions("handed_to_terminal", false)
-        );
-        ctx.focusTerminalForSession(permEntry.sessionId, { fallbackEntry: buildPermissionFocusEntry(permEntry) });
-        return true;
-      }
-      resolvePermissionEntry(
-        permEntry,
-        "deny",
-        "User answered in terminal",
-        resolutionOptions("handed_to_terminal", false)
-      );
-      return true;
-    }
-    if (permEntry.isCodex || permEntry.isQwenCode || permEntry.isAntigravity || permEntry.isZcode || permEntry.isDsh) {
-      resolvePermissionEntry(
-        permEntry,
-        "no-decision",
-        "Go to terminal from remote approval",
-        resolutionOptions("handed_to_terminal", false)
-      );
-      ctx.focusTerminalForSession(permEntry.sessionId, { fallbackEntry: buildPermissionFocusEntry(permEntry) });
-    } else {
-      dismissPermissionForTerminal(permEntry);
-    }
-    return true;
-  }
-
-  if (
-    isValidInteraction(permEntry.interaction)
-    && permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-    && permEntry.interaction.capabilities.answerQuestions
-    && decision
-    && typeof decision === "object"
-    && decision.type === "elicitation-submit"
-  ) {
-    const wireInput = permEntry.elicitationWireInput || permEntry.toolInput;
-    const validatedAnswers = validateAndRemapIndexedElicitationAnswers(
-      wireInput,
-      decision.answers
-    );
-    if (!validatedAnswers.ok) {
-      permLog(`${sourceName || "remote"} remote approval ignored incomplete elicitation: ${validatedAnswers.reason}`);
-      return false;
-    }
-    permEntry.resolvedUpdatedInput = buildElicitationUpdatedInput(
-      wireInput,
-      validatedAnswers.answers
-    );
-    setRemoteResolutionOutcome(permEntry, {
-      decision: "elicitation-submit",
-      actionLabel: "提交输入",
-      source,
-    }, sourceName);
-    resolvePermissionEntry(
-      permEntry,
-      "allow",
-      undefined,
-      resolutionOptions("resolved", true)
-    );
-    return true;
-  }
-
-  if (typeof decision === "string" && decision.startsWith("suggestion:")) {
-    const label = applyRemotePermissionSuggestion(permEntry, decision);
-    if (!label) {
-      permLog(`${sourceName || "remote"} remote approval ignored invalid suggestion decision=${compactRemoteApprovalText(decision, 40)}`);
-      return false;
-    }
-    setRemoteResolutionOutcome(permEntry, {
-      decision,
-      actionLabel: label,
-      source,
-    }, sourceName);
-    resolvePermissionEntry(
-      permEntry,
-      "allow",
-      undefined,
-      resolutionOptions("resolved", true)
-    );
-    return true;
-  }
-
-  setRemoteResolutionOutcome(permEntry, {
-    decision,
-    actionLabel: remoteApprovalDecisionLabel(decision),
-    source,
-  }, sourceName);
-  resolvePermissionEntry(
+  return remoteApprovalCoordinator.handleRemoteApprovalDecision(
     permEntry,
     decision,
-    undefined,
-    resolutionOptions("resolved", true)
+    sourceName,
+    sourceClient,
+    onSessionTrustSettledWithoutDecision
   );
-  return true;
 }
 
 function applyPermissionSuggestion(perm, index, options = {}) {
@@ -4358,283 +3389,8 @@ function applyPermissionSuggestion(perm, index, options = {}) {
   return resolved || !options.requireResolved;
 }
 
-  function resolvePermissionEntry(permEntry, behavior, message, options = {}) {
-    // Codex notify bubbles have no HTTP connection — route to dedicated cleanup
-    if (isPassiveNotifyEntry(permEntry)) {
-      dismissPassiveNotify(permEntry, `resolve:${behavior || "unknown"}`);
-      return;
-    }
-  const idx = pendingPermissions.indexOf(permEntry);
-  if (idx === -1) return;
-  let planReviewUpdatedInput = null;
-  let focusPlanReviewFallback = false;
-  if (
-    behavior === "allow"
-    && permEntry.isZcode
-    && permEntry.isElicitation === true
-    && !isZcodeElicitationUpdatedInput(permEntry.resolvedUpdatedInput)
-  ) {
-    // #1264: an elicitation answer that fails the wire shape check must not
-    // degrade to a bare allow — the question tool would run with no answers
-    // (e.g. a wire input over the 64 KiB answer budget passes the ingress
-    // budgets but not this one). Hand the question back to ZCode's native
-    // prompt instead, exactly like the Claude plan-review guard below.
-    permLog("zcode elicitation allow without a wire-shaped answer -> no-decision native fallback");
-    behavior = "no-decision";
-    message = "ZCode question answer did not fit the wire contract";
-  }
-  if (
-    behavior === "allow"
-    && permEntry.agentId === "claude-code"
-    && isValidInteraction(permEntry.interaction)
-    && permEntry.interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
-  ) {
-    const wireInput = permEntry.planReviewWireInput;
-    if (!wireInput || typeof wireInput !== "object" || Array.isArray(wireInput)) {
-      // Never approve a display/truncated copy. Dropping the hook response is
-      // Claude Code's documented non-blocking fallback to its native prompt.
-      permLog("plan-review allow missing exact tool_input -> no-decision native fallback");
-      behavior = "no-decision";
-      message = "Exact ExitPlanMode tool_input unavailable";
-      focusPlanReviewFallback = true;
-    } else {
-      planReviewUpdatedInput = wireInput;
-    }
-  }
-  const remoteOutcome = permEntry.remoteApprovalResolution || {
-    decision: behavior === "deny" ? "deny" : behavior === "no-decision" ? "no-decision" : "allow",
-    actionLabel: remoteApprovalDecisionLabel(behavior === "deny" || behavior === "no-decision" ? behavior : "allow"),
-    source: "desktop",
-  };
-  cancelRemoteApproval(permEntry, {
-    outcome: remoteOutcome,
-    skipClientName: permEntry.remoteApprovalSkipClientName,
-  });
-
-  // Minimum display time: if bubble just appeared and dismiss is automatic
-  // (client disconnect / terminal answer), delay so user can see it briefly
-  const MIN_BUBBLE_DISPLAY_MS = 2000;
-  const age = Date.now() - (permEntry.createdAt || 0);
-  const isAutoResolve = message === "Client disconnected";
-  if (isAutoResolve && permEntry.bubble && age < MIN_BUBBLE_DISPLAY_MS && !permEntry._delayedResolve) {
-    permEntry._delayedResolve = true;
-    permEntry._delayTimer = setTimeout(
-      () => resolvePermissionEntry(permEntry, behavior, message, options),
-      MIN_BUBBLE_DISPLAY_MS - age
-    );
-    return;
-  }
-
-  const disposition = options && options.disposition && typeof options.disposition === "object"
-    ? options.disposition
-    : { reason: "cancelled", decided: false };
-  if (!detachPendingPermission(
-    permEntry,
-    observationDisposition(disposition.reason, disposition.decided, "resolved")
-  )) return;
-  notifyPermissionResolved(permEntry, "resolved", behavior);
-
-  if (permEntry.autoCloseTimer) {
-    clearTimeout(permEntry.autoCloseTimer);
-    permEntry.autoCloseTimer = null;
-  }
-
-  const { res, abortHandler } = permEntry;
-  if (res && abortHandler) res.removeListener("close", abortHandler);
-
-  // Hide this bubble (fade out + destroy)
-  hidePermissionBubbleSafely(permEntry);
-
-  // Reposition remaining bubbles to fill the gap
-  repositionBubbles();
-  repositionDependentBubbles();
-  syncPermissionShortcuts();
-
-  // opencode-family: decisions go back via the plugin's reverse bridge
-  // (Bun.serve or node:http on a random localhost port). The plugin then calls
-  // the host's in-process Hono route. Plugin sent us a fire-and-forget POST — no HTTP
-  // response to complete on this connection.
-  if (permEntry.isFamilyQuestion) {
-    if (!res || res.writableEnded || res.destroyed) return;
-    sendNoDecisionResponse(res, "question native fallback", "question");
-    return;
-  }
-  if (permEntry.isOpencodeV2) {
-    // opencode v2 (issue #1039): the plugin's evaluate hook is BLOCKING on
-    // this very HTTP response — the decision is the response body. 204 keeps
-    // the effect untouched so the native ask UI takes over.
-    if (behavior === "no-decision") {
-      sendOpencodeV2NoDecisionResponse(res, message || "no-decision");
-      return;
-    }
-    const decision = behavior === "deny"
-      ? "deny"
-      : (permEntry.familyAlwaysPicked ? "always" : "allow");
-    sendOpencodeV2Response(res, decision, message);
-    return;
-  }
-  if (isOpencodeFamilyEntry(permEntry)) {
-    // Autoclose: silent drop — same DND semantics. The host falls back to its
-    // built-in terminal or Desktop prompt so the user can answer natively.
-    if (behavior === "no-decision") return;
-    let reply;
-    if (behavior === "deny") reply = "reject";
-    else if (permEntry.familyAlwaysPicked) reply = "always";
-    else reply = "once";
-    replyOpencodeFamilyPermission({
-      agentId: permEntry.agentId,
-      bridgeUrl: permEntry.familyBridgeUrl,
-      bridgeToken: permEntry.familyBridgeToken,
-      requestId: permEntry.familyRequestId,
-      reply,
-      toolName: permEntry.toolName,
-    });
-    return;
-  }
-
-  // Guard: client may have disconnected
-  if (!res || res.writableEnded || res.destroyed) return;
-
-  if (permEntry.isCodex) {
-    if (behavior === "no-decision") {
-      sendCodexNoDecisionResponse(res, message || "fallback");
-    } else {
-      sendCodexPermissionResponse(res, {
-        behavior: behavior === "deny" ? "deny" : "allow",
-        message,
-      });
-    }
-    return;
-  }
-
-  if (permEntry.isQwenCode) {
-    if (behavior === "no-decision") {
-      sendQwenCodeNoDecisionResponse(res, message || "fallback");
-    } else {
-      sendQwenCodePermissionResponse(res, {
-        behavior: behavior === "deny" ? "deny" : "allow",
-        message,
-      });
-    }
-    return;
-  }
-
-  if (permEntry.isZcode) {
-    if (behavior === "no-decision") {
-      sendZcodeNoDecisionResponse(res, message || "fallback");
-    } else {
-      // #1264: an AskUserQuestion answer travels as updatedInput
-      // ({questions, answers}); buildZcodePermissionResponseBody only puts
-      // shapes it can vouch for on the wire, so a stale or malformed field
-      // degrades to a plain allow.
-      sendZcodePermissionResponse(res, {
-        behavior: behavior === "deny" ? "deny" : "allow",
-        message,
-        ...(behavior === "allow" && permEntry.resolvedUpdatedInput
-          ? { updatedInput: permEntry.resolvedUpdatedInput }
-          : {}),
-      });
-    }
-    return;
-  }
-
-  if (permEntry.isCopilotCli) {
-    if (behavior === "no-decision") {
-      sendCopilotNoDecisionResponse(res, message || "fallback");
-    } else {
-      sendCopilotPermissionResponse(res, {
-        behavior: behavior === "deny" ? "deny" : "allow",
-        message,
-      });
-    }
-    return;
-  }
-
-  if (permEntry.isAntigravity) {
-    if (behavior === "no-decision") {
-      sendAntigravityNoDecisionResponse(res, message || "fallback");
-    } else {
-      sendAntigravityPermissionResponse(res, {
-        behavior: behavior === "deny" ? "deny" : "allow",
-        message,
-      });
-    }
-    return;
-  }
-
-  if (permEntry.isHermes) {
-    if (behavior === "no-decision") {
-      sendHermesNoDecisionResponse(res, message || "fallback");
-    } else if (permEntry.isElicitation && behavior === "allow" && permEntry.resolvedUpdatedInput) {
-      sendHermesPermissionResponse(res, {
-        decision: "allow",
-        answers: permEntry.resolvedUpdatedInput.answers || {},
-      });
-    } else {
-      sendHermesPermissionResponse(res, {
-        decision: behavior === "deny" ? "deny" : "allow",
-        message: message || undefined,
-      });
-    }
-    return;
-  }
-
-  // DeepSeek Harness bridge waits on this HTTP response inside its public
-  // approval/request waterfall. Only ordinary approval decisions travel here;
-  // ask_user_question remains owned by DSH's native provider.
-  if (permEntry.isDsh) {
-    if (behavior === "no-decision") {
-      sendDshNoDecisionResponse(res, message || "fallback");
-      return;
-    }
-    sendDshPermissionResponse(res, {
-      decision: behavior === "deny" ? "deny" : "allow",
-    });
-    return;
-  }
-
-  if (permEntry.isElicitation) {
-    if (behavior === "no-decision") {
-      // Autoclose: drop the socket so CC stops waiting, then refocus the
-      // terminal — same UX as the deny path but without sending a decision.
-      try { res.destroy(); } catch {}
-      ctx.focusTerminalForSession(permEntry.sessionId);
-      return;
-    }
-    if (behavior === "allow" && permEntry.resolvedUpdatedInput) {
-      sendPermissionResponse(res, {
-        behavior: "allow",
-        updatedInput: permEntry.resolvedUpdatedInput,
-      });
-    } else {
-      sendPermissionResponse(res, "deny", message, "Elicitation");
-      ctx.focusTerminalForSession(permEntry.sessionId);
-    }
-    return;
-  }
-
-  if (behavior === "no-decision") {
-    // Claude Code / CodeBuddy autoclose path: destroy the socket so the
-    // hook's curl sees a connection failure, which is a non-blocking error
-    // per the hooks doc — CC falls back to its built-in chat prompt rather
-    // than treating it as an explicit deny.
-    try { res.destroy(); } catch {}
-    if (focusPlanReviewFallback && typeof ctx.focusTerminalForSession === "function") {
-      ctx.focusTerminalForSession(permEntry.sessionId, {
-        fallbackEntry: buildPermissionFocusEntry(permEntry),
-      });
-    }
-    return;
-  }
-
-  const decision = { behavior: behavior === "deny" ? "deny" : "allow" };
-  if (behavior === "deny" && message) decision.message = message;
-  if (planReviewUpdatedInput) decision.updatedInput = planReviewUpdatedInput;
-  if (permEntry.resolvedSuggestion) {
-    decision.updatedPermissions = [permEntry.resolvedSuggestion];
-  }
-
-  sendPermissionResponse(res, decision);
+function resolvePermissionEntry(permEntry, behavior, message, options = {}) {
+  return permissionDecisionResolver.resolvePermissionEntry(permEntry, behavior, message, options);
 }
 
 function permLog(msg) {
@@ -5263,334 +4019,7 @@ function handleBubbleRendererGone(bubble) {
 }
 
 function handleDecide(event, behavior) {
-  // Identify which permission this bubble belongs to via sender webContents
-  const senderWin = BrowserWindow.fromWebContents(event.sender);
-  const perm = pendingPermissions.find(p => p.bubble === senderWin);
-  permLog(`IPC permission-decide: behavior=${behavior} matched=${!!perm}`);
-  if (!perm) return;
-  const resolvedDecisionOptions = resolutionOptions("resolved", true);
-  const unsupportedActionOptions = behavior === "deny-and-focus"
-    ? resolutionOptions("handed_to_terminal", false)
-    : resolutionOptions("cancelled", false);
-  if (perm.isKiroDesktopNotify) {
-    dismissPassiveNotify(perm, "ipc-decide");
-    if (behavior === "kiro-desktop-focus") {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
-    }
-    return;
-  }
-  if (isNativeQuestionNotify(perm)) {
-    dismissPassiveNotify(perm, "ipc-decide");
-    // "codex-user-input-focus" is the renderer's generic native-question focus
-    // action (name kept for compatibility); it covers the Claude card too.
-    if (behavior === "codex-user-input-focus" && canFocusNativeQuestion(perm)) {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
-    }
-    return;
-  }
-  if (perm.isFamilyQuestion) {
-    if (perm.questionAwaitingDelivery && behavior !== "deny-and-focus") return;
-    const answers = !perm.questionDeliveryUnconfirmed && behavior && behavior.type === "elicitation-submit"
-      ? validateQuestionAnswers(perm.familyQuestionWire, behavior.answers) : null;
-    if (answers && typeof perm.submitQuestionAnswers === "function") {
-      perm.submitQuestionAnswers(answers);
-      return;
-    }
-    resolvePermissionEntry(perm, "no-decision", "Question native fallback");
-    if (behavior === "deny-and-focus") ctx.focusTerminalForSession(perm.sessionId);
-    return;
-  }
-  if (perm.isCodexNotify || perm.isKimiNotify) {
-    dismissPassiveNotify(perm, "ipc-decide");
-    // Kimi Code's cue is a heads-up that its terminal is blocking on a native
-    // approve/reject prompt, so "Got it" doubles as "take me there": focus the
-    // originating terminal after dismissing. Codex's passive notify is
-    // informational-only, so it stays a plain acknowledge.
-    if (perm.isKimiNotify) {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
-    }
-    return;
-  }
-  if (behavior === "session-trust") {
-    if (typeof ctx.requestSessionTrust === "function") {
-      Promise.resolve(ctx.requestSessionTrust(perm)).catch((err) => {
-        permLog(`session trust request failed: ${err && err.message ? err.message : err}`);
-        perm.sessionTrustError = typeof ctx.translate === "function"
-          ? ctx.translate("sessionAutomationFailedRetry")
-          : "Session automation failed. Please try again.";
-        endSessionTrustConfirmation(perm, { rearm: true });
-        syncPermissionBubbleContent(perm);
-      });
-    }
-    return;
-  }
-  if (perm.isCodex) {
-    if (behavior === "allow" || behavior === "deny") {
-      resolvePermissionEntry(perm, behavior, undefined, resolvedDecisionOptions);
-      return;
-    }
-    // Codex is blocking on the hook socket. UI actions that mean "handle it
-    // elsewhere" must answer no-decision immediately instead of leaving the
-    // hook parked until its long timeout.
-    resolvePermissionEntry(
-      perm,
-      "no-decision",
-      `Unsupported Codex bubble action: ${String(behavior)}`,
-      unsupportedActionOptions
-    );
-    if (behavior === "deny-and-focus") {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
-    }
-    return;
-  }
-  if (perm.isQwenCode) {
-    if (behavior === "allow" || behavior === "deny") {
-      resolvePermissionEntry(perm, behavior, undefined, resolvedDecisionOptions);
-      return;
-    }
-    resolvePermissionEntry(
-      perm,
-      "no-decision",
-      `Unsupported Qwen bubble action: ${String(behavior)}`,
-      unsupportedActionOptions
-    );
-    if (behavior === "deny-and-focus") {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
-    }
-    return;
-  }
-  if (perm.isZcode) {
-    if (behavior === "allow" || behavior === "deny") {
-      resolvePermissionEntry(perm, behavior);
-      return;
-    }
-    // ZCode's AskUserQuestion answer contract (#1264): the bubble/remote
-    // submit indexed answers, and the wire allow carries them as updatedInput
-    // ({questions, answers}) — ZCode 3.16.3 applies that as a modify, exactly
-    // like the Claude Code elicitation path.
-    if (
-      isValidInteraction(perm.interaction)
-      && perm.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-      && perm.interaction.capabilities.answerQuestions
-      && behavior
-      && typeof behavior === "object"
-      && behavior.type === "elicitation-submit"
-    ) {
-      const wireInput = perm.elicitationWireInput || perm.toolInput;
-      const validatedAnswers = validateAndRemapIndexedElicitationAnswers(
-        wireInput,
-        behavior.answers
-      );
-      if (!validatedAnswers.ok) {
-        permLog(`desktop zcode elicitation rejected: ${validatedAnswers.reason}`);
-        resolvePermissionEntry(
-          perm,
-          "no-decision",
-          validatedAnswers.reason,
-          resolutionOptions("cancelled", false)
-        );
-        return;
-      }
-      perm.resolvedUpdatedInput = buildElicitationUpdatedInput(
-        wireInput,
-        validatedAnswers.answers
-      );
-      resolvePermissionEntry(perm, "allow", undefined, resolvedDecisionOptions);
-      return;
-    }
-    resolvePermissionEntry(perm, "no-decision", `Unsupported ZCode bubble action: ${String(behavior)}`);
-    if (behavior === "deny-and-focus") {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
-    }
-    return;
-  }
-  if (perm.isCopilotCli) {
-    if (behavior === "allow" || behavior === "deny") {
-      resolvePermissionEntry(perm, behavior, undefined, resolvedDecisionOptions);
-      return;
-    }
-    // Mirror Codex/Qwen: any non-allow/deny UI action (deny-and-focus,
-    // suggestion picker, family-always) is unsupported for Copilot's
-    // simple {behavior, message} wire format. Resolve as no-decision so
-    // the hook returns empty stdout and Copilot's native menu owns the
-    // call rather than the bubble parking until timeout.
-    resolvePermissionEntry(
-      perm,
-      "no-decision",
-      `Unsupported Copilot bubble action: ${String(behavior)}`,
-      unsupportedActionOptions
-    );
-    if (behavior === "deny-and-focus") {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
-    }
-    return;
-  }
-  if (perm.isAntigravity && behavior !== "allow" && behavior !== "deny") {
-    resolvePermissionEntry(
-      perm,
-      "no-decision",
-      `Unsupported Antigravity bubble action: ${String(behavior)}`,
-      unsupportedActionOptions
-    );
-    if (behavior === "deny-and-focus") {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
-    }
-    return;
-  }
-  if (perm.isDsh) {
-    if (behavior === "allow" || behavior === "deny") {
-      resolvePermissionEntry(perm, behavior, undefined, resolvedDecisionOptions);
-      return;
-    }
-    resolvePermissionEntry(
-      perm,
-      "no-decision",
-      `Unsupported DSH bubble action: ${String(behavior)}`,
-      unsupportedActionOptions
-    );
-    return;
-  }
-  if (perm.isHermes) {
-    if (behavior === "allow" || behavior === "deny") {
-      resolvePermissionEntry(perm, behavior, undefined, resolvedDecisionOptions);
-      return;
-    }
-    if (
-      isValidInteraction(perm.interaction)
-      && perm.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-      && perm.interaction.capabilities.answerQuestions
-      && behavior
-      && typeof behavior === "object"
-      && behavior.type === "elicitation-submit"
-    ) {
-      const wireInput = perm.elicitationWireInput || perm.toolInput;
-      const validatedAnswers = validateAndRemapIndexedElicitationAnswers(
-        wireInput,
-        behavior.answers
-      );
-      if (!validatedAnswers.ok) {
-        permLog(`desktop Hermes elicitation rejected: ${validatedAnswers.reason}`);
-        resolvePermissionEntry(
-          perm,
-          "no-decision",
-          validatedAnswers.reason,
-          resolutionOptions("cancelled", false)
-        );
-        return;
-      }
-      perm.resolvedUpdatedInput = buildElicitationUpdatedInput(
-        wireInput,
-        validatedAnswers.answers
-      );
-      resolvePermissionEntry(perm, "allow", undefined, resolvedDecisionOptions);
-      return;
-    }
-    // Hermes' opt-in permission gate has no native approval prompt. The plugin
-    // maps no-decision to a retryable block, while clarify elicitation maps it
-    // to Hermes' native clarification UI. This branch backstops unknown/legacy
-    // actions without fabricating allow or deny.
-    resolvePermissionEntry(
-      perm,
-      "no-decision",
-      `Unsupported Hermes bubble action: ${String(behavior)}`,
-      unsupportedActionOptions
-    );
-    if (behavior === "deny-and-focus") {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
-    }
-    return;
-  }
-  if (
-    isValidInteraction(perm.interaction)
-    && perm.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-    && perm.interaction.capabilities.answerQuestions
-    && behavior
-    && typeof behavior === "object"
-    && behavior.type === "elicitation-submit"
-  ) {
-    const wireInput = perm.elicitationWireInput || perm.toolInput;
-    const validatedAnswers = validateAndRemapIndexedElicitationAnswers(
-      wireInput,
-      behavior.answers
-    );
-    if (!validatedAnswers.ok) {
-      permLog(`desktop elicitation rejected: ${validatedAnswers.reason}`);
-      resolvePermissionEntry(
-        perm,
-        "no-decision",
-        validatedAnswers.reason,
-        resolutionOptions("cancelled", false)
-      );
-      return;
-    }
-    perm.resolvedUpdatedInput = buildElicitationUpdatedInput(
-      wireInput,
-      validatedAnswers.answers
-    );
-    resolvePermissionEntry(perm, "allow", undefined, resolvedDecisionOptions);
-    return;
-  }
-  // Plan feedback: "Tell Claude what to change" textarea submitted from the
-  // ExitPlanMode bubble. Sends deny + reason so CC feeds the feedback to
-  // Claude as a system message for plan revision.
-  if (
-    isValidInteraction(perm.interaction)
-    && perm.interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
-    && perm.interaction.capabilities.planFeedback
-    && behavior
-    && typeof behavior === "object"
-    && behavior.type === "plan-feedback"
-  ) {
-    const feedback = typeof behavior.feedback === "string"
-      ? behavior.feedback.trim()
-      : "";
-    if (!feedback) {
-      // Empty feedback → treat as "go to terminal"
-      dismissPermissionForTerminal(perm);
-      return;
-    }
-    if (feedback.length > PLAN_FEEDBACK_MAX_LENGTH) {
-      permLog(`desktop plan feedback rejected: exceeds ${PLAN_FEEDBACK_MAX_LENGTH} characters`);
-      resolvePermissionEntry(
-        perm,
-        "no-decision",
-        "Plan feedback is too long",
-        resolutionOptions("cancelled", false)
-      );
-      return;
-    }
-    resolvePermissionEntry(perm, "deny", feedback, resolvedDecisionOptions);
-    return;
-  }
-  // opencode-family "Always" button — map to reply="always" via resolvePermissionEntry
-  if (behavior === "family-always") {
-    perm.familyAlwaysPicked = true;
-    resolvePermissionEntry(perm, "allow", undefined, resolvedDecisionOptions);
-    return;
-  }
-  // "suggestion:N" — user picked a permission suggestion
-  if (typeof behavior === "string" && behavior.startsWith("suggestion:")) {
-    const idx = parseInt(behavior.split(":")[1], 10);
-    if (!applyPermissionSuggestion(perm, idx)) {
-      resolvePermissionEntry(
-        perm,
-        "deny",
-        "Invalid suggestion index",
-        resolutionOptions("resolved", true)
-      );
-      return;
-    }
-    resolvePermissionEntry(perm, "allow", undefined, resolvedDecisionOptions);
-  } else if (behavior === "deny-and-focus") {
-    dismissPermissionForTerminal(perm);
-  } else {
-    resolvePermissionEntry(
-      perm,
-      behavior === "allow" ? "allow" : "deny",
-      undefined,
-      resolvedDecisionOptions
-    );
-  }
+  return permissionDecisionResolver.handleDecide(event, behavior);
 }
 
 function showCodexNotifyBubble({ sessionId, command }) {
