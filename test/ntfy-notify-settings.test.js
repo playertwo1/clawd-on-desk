@@ -268,4 +268,186 @@ describe("ntfy token store", () => {
     assert.strictEqual(clearRes.configured, false);
     assert.strictEqual(fs.existsSync(recordPath), false);
   });
+
+  it("caches decrypted token across readToken and readMaskedToken and updates or clears cache on writeToken", () => {
+    const dir = makeTempDir();
+    const recordPath = path.join(dir, "ntfy-notify-token.json");
+    const seedStore = ntfySettings.createNtfyTokenStore({
+      safeStorage: makeFakeSafeStorage({ available: true, backend: "dpapi" }),
+      recordPath,
+    });
+    assert.strictEqual(seedStore.writeToken("tk_cached_secret_token_1234").status, "ok");
+
+    let readFileSyncCalls = 0;
+    let decryptCalls = 0;
+    const countingFs = {
+      ...fs,
+      readFileSync: (...args) => {
+        readFileSyncCalls += 1;
+        return fs.readFileSync(...args);
+      },
+    };
+    const baseSafeStorage = makeFakeSafeStorage({ available: true, backend: "dpapi" });
+    const countingSafeStorage = {
+      ...baseSafeStorage,
+      decryptString: (buf) => {
+        decryptCalls += 1;
+        return baseSafeStorage.decryptString(buf);
+      },
+    };
+
+    const store = ntfySettings.createNtfyTokenStore({
+      fs: countingFs,
+      safeStorage: countingSafeStorage,
+      recordPath,
+    });
+
+    // Repeated readMaskedToken and readToken calls perform at most one disk read and one decrypt
+    const masked1 = store.readMaskedToken();
+    const masked2 = store.readMaskedToken();
+    assert.strictEqual(masked1.configured, true);
+    assert.strictEqual(masked1.decryptable, true);
+    assert.strictEqual(masked1.masked, "tk_c......1234");
+    assert.deepStrictEqual(masked2, masked1);
+    assert.strictEqual(store.readToken(), "tk_cached_secret_token_1234");
+    assert.strictEqual(store.readToken(), "tk_cached_secret_token_1234");
+    assert.strictEqual(readFileSyncCalls, 1);
+    assert.strictEqual(decryptCalls, 1);
+
+    // writeToken updates the in-memory cache without requiring re-decryption on reads
+    const updateRes = store.writeToken("tk_updated_secret_token_5678");
+    assert.strictEqual(updateRes.status, "ok");
+    const readsAfterUpdate = readFileSyncCalls;
+    const decryptsAfterUpdate = decryptCalls;
+
+    assert.strictEqual(store.readToken(), "tk_updated_secret_token_5678");
+    const updatedMasked = store.readMaskedToken();
+    assert.strictEqual(updatedMasked.configured, true);
+    assert.strictEqual(updatedMasked.decryptable, true);
+    assert.strictEqual(updatedMasked.masked, "tk_u......5678");
+    assert.strictEqual(readFileSyncCalls, readsAfterUpdate);
+    assert.strictEqual(decryptCalls, decryptsAfterUpdate);
+
+    // writeToken("") clears disk and updates cache to empty without extra reads/decrypts
+    const clearRes = store.writeToken("");
+    assert.strictEqual(clearRes.status, "ok");
+    const readsAfterClear = readFileSyncCalls;
+    const decryptsAfterClear = decryptCalls;
+
+    assert.strictEqual(store.readToken(), "");
+    assert.deepStrictEqual(store.readMaskedToken(), {
+      configured: false,
+      masked: "",
+      decryptable: false,
+    });
+    assert.strictEqual(readFileSyncCalls, readsAfterClear);
+    assert.strictEqual(decryptCalls, decryptsAfterClear);
+  });
+
+  it("does not cache transient safeStorage decryption failures and recovers when keychain unlocks", () => {
+    const dir = makeTempDir();
+    const recordPath = path.join(dir, "ntfy-notify-token.json");
+    const baseSafeStorage = makeFakeSafeStorage({ available: true, backend: "dpapi" });
+    const seedStore = ntfySettings.createNtfyTokenStore({
+      safeStorage: baseSafeStorage,
+      recordPath,
+    });
+    assert.strictEqual(seedStore.writeToken("tk_keychain_unlock_token_9999").status, "ok");
+
+    let unlocked = false;
+    let decryptCalls = 0;
+    const toggleSafeStorage = {
+      isEncryptionAvailable: () => true,
+      getSelectedStorageBackend: () => "dpapi",
+      encryptString: (text) => baseSafeStorage.encryptString(text),
+      decryptString: (buf) => {
+        decryptCalls += 1;
+        if (!unlocked) throw new Error("keychain locked");
+        return baseSafeStorage.decryptString(buf);
+      },
+    };
+
+    const store = ntfySettings.createNtfyTokenStore({
+      safeStorage: toggleSafeStorage,
+      recordPath,
+    });
+
+    assert.strictEqual(store.readToken(), "");
+    const lockedMasked = store.readMaskedToken();
+    assert.strictEqual(lockedMasked.configured, true);
+    assert.strictEqual(lockedMasked.decryptable, false);
+    assert.strictEqual(lockedMasked.reason, "secure-storage-unavailable");
+    assert.strictEqual(decryptCalls, 2);
+
+    // Once unlocked, next read succeeds and populates the cache
+    unlocked = true;
+    const unlockedMasked = store.readMaskedToken();
+    assert.strictEqual(unlockedMasked.configured, true);
+    assert.strictEqual(unlockedMasked.decryptable, true);
+    assert.strictEqual(unlockedMasked.masked, "tk_k......9999");
+    assert.strictEqual(store.readToken(), "tk_keychain_unlock_token_9999");
+    assert.strictEqual(decryptCalls, 3);
+  });
+
+  it("invalidates cache when writeToken fails to save or unlink so reads match disk state", () => {
+    const dir = makeTempDir();
+    const recordPath = path.join(dir, "ntfy-notify-token.json");
+    const baseSafeStorage = makeFakeSafeStorage({ available: true, backend: "dpapi" });
+
+    let readFileSyncCalls = 0;
+    let failEncrypt = false;
+    let failUnlink = false;
+    const controllableFs = {
+      ...fs,
+      readFileSync: (...args) => {
+        readFileSyncCalls += 1;
+        return fs.readFileSync(...args);
+      },
+      unlinkSync: (...args) => {
+        if (failUnlink) {
+          const err = new Error("permission denied");
+          err.code = "EACCES";
+          throw err;
+        }
+        return fs.unlinkSync(...args);
+      },
+    };
+    const controllableSafeStorage = {
+      ...baseSafeStorage,
+      encryptString: (text) => {
+        if (failEncrypt) throw new Error("encrypt failed");
+        return baseSafeStorage.encryptString(text);
+      },
+    };
+
+    const store = ntfySettings.createNtfyTokenStore({
+      fs: controllableFs,
+      safeStorage: controllableSafeStorage,
+      recordPath,
+    });
+
+    assert.strictEqual(store.writeToken("tk_initial_secret_token_1111").status, "ok");
+    assert.strictEqual(store.readToken(), "tk_initial_secret_token_1111");
+    const readsBeforeSaveFailure = readFileSyncCalls;
+
+    // Save failure invalidates cache; next read re-syncs from disk
+    failEncrypt = true;
+    const saveErr = store.writeToken("tk_second_secret_token_2222");
+    assert.strictEqual(saveErr.status, "error");
+    failEncrypt = false;
+
+    assert.strictEqual(store.readToken(), "tk_initial_secret_token_1111");
+    assert.strictEqual(readFileSyncCalls, readsBeforeSaveFailure + 1);
+
+    // Unlink failure invalidates cache; next read re-syncs from disk
+    const readsBeforeUnlinkFailure = readFileSyncCalls;
+    failUnlink = true;
+    const unlinkErr = store.writeToken("");
+    assert.strictEqual(unlinkErr.status, "error");
+    assert.strictEqual(unlinkErr.code, "write-failed");
+    failUnlink = false;
+
+    assert.strictEqual(store.readToken(), "tk_initial_secret_token_1111");
+    assert.strictEqual(readFileSyncCalls, readsBeforeUnlinkFailure + 1);
+  });
 });

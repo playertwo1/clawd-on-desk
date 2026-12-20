@@ -208,13 +208,14 @@ function defaultTokenRecordPath(userDataDir) {
 function createNtfyTokenStore(options = {}) {
   const fsImpl = options.fs || require("node:fs");
   const recordPath = options.recordPath || defaultTokenRecordPath(options.userDataDir);
+  const STORAGE_UNAVAILABLE = "secure-storage-unavailable";
   const store = createQuotaCredentialStore(
     {
       CREDENTIAL_VERSION: 1,
       CREDENTIAL_KIND: "ntfy-bearer-token",
       DEFAULT_CREDENTIAL_PATH: recordPath,
       MAX_API_KEY_LENGTH: 1024,
-      STORAGE_UNAVAILABLE: "secure-storage-unavailable",
+      STORAGE_UNAVAILABLE,
       CREDENTIAL_INVALID: "invalid-token",
       keyName: "ntfy token",
       recordName: "ntfy token record",
@@ -230,14 +231,34 @@ function createNtfyTokenStore(options = {}) {
     }
   );
 
-  function readToken() {
-    if (!recordPath) return "";
+  // Lazy in-memory cache: null when uncached, { token: string } once loaded/written.
+  // Transient load/decryption failures are intentionally not cached so reads recover
+  // automatically once the OS keychain is unlocked.
+  let cache = null;
+
+  function loadIntoCache() {
+    if (cache !== null) {
+      return { ok: true, token: cache.token };
+    }
     try {
       const result = store.load();
-      return result && typeof result.apiKey === "string" ? result.apiKey : "";
-    } catch {
-      return "";
+      const token = result && typeof result.apiKey === "string" ? result.apiKey : "";
+      cache = { token };
+      return { ok: true, token };
+    } catch (err) {
+      return {
+        ok: false,
+        reason: err && err.code === STORAGE_UNAVAILABLE
+          ? STORAGE_UNAVAILABLE
+          : "credential-unreadable",
+      };
     }
+  }
+
+  function readToken() {
+    if (!recordPath) return "";
+    const loaded = loadIntoCache();
+    return loaded.ok ? loaded.token : "";
   }
 
   function writeToken(rawToken) {
@@ -255,9 +276,11 @@ function createNtfyTokenStore(options = {}) {
         }
       } catch (err) {
         if (!err || err.code !== "ENOENT") {
+          cache = null;
           return { status: "error", code: "write-failed", message: err && err.message ? err.message : "Failed to clear token" };
         }
       }
+      cache = { token: "" };
       return { status: "ok", configured: false, masked: "" };
     }
     if (hasControlChars(rawToken)) {
@@ -265,8 +288,10 @@ function createNtfyTokenStore(options = {}) {
     }
     try {
       store.save(trimmed);
+      cache = { token: trimmed };
       return { status: "ok", configured: true, masked: maskSecret(trimmed) };
     } catch (err) {
+      cache = null;
       return {
         status: "error",
         code: (err && err.code) || "write-failed",
@@ -277,13 +302,19 @@ function createNtfyTokenStore(options = {}) {
 
   function readMaskedToken() {
     if (!recordPath) return { configured: false, masked: "", decryptable: false };
-    const status = store.inspect();
-    if (!status.configured) return { configured: false, masked: "", decryptable: false };
-    if (!status.decryptable) {
-      return { configured: true, masked: "****", decryptable: false, reason: status.reason || "credential-unreadable" };
+    const loaded = loadIntoCache();
+    if (!loaded.ok) {
+      return {
+        configured: true,
+        masked: "****",
+        decryptable: false,
+        reason: loaded.reason,
+      };
     }
-    const token = readToken();
-    return { configured: !!token, masked: maskSecret(token), decryptable: true };
+    if (!loaded.token) {
+      return { configured: false, masked: "", decryptable: false };
+    }
+    return { configured: true, masked: maskSecret(loaded.token), decryptable: true };
   }
 
   return {
