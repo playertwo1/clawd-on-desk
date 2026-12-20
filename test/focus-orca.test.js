@@ -245,15 +245,34 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
   it("is copied before every focus-capable producer leaves through its remote branch", () => {
     const fs = require("fs");
     const hooksDir = path.join(__dirname, "..", "hooks");
-    const files = fs.readdirSync(hooksDir)
-      .filter((name) => name.endsWith("-hook.js"))
-      .map((name) => path.join(hooksDir, name))
-      .filter((file) => /(?:["']?pid_chain["']?\s*[:=]|\bapplyLocalProcessFields\s*\()/.test(fs.readFileSync(file, "utf8")));
+    const hasLocalProcessChain = (src) =>
+      /(?:["']?pid_chain["']?\s*[:=]|\bapplyLocalProcessFields\s*\()/.test(src);
+    const resolveFamilyHook = (src) => {
+      const match = src.match(/require\(["']\.\/([a-z0-9-]+-family-hook)(?:\.js)?["']\)/);
+      if (!match) return null;
+      return path.join(hooksDir, `${match[1]}.js`);
+    };
+    const hookEntries = fs.readdirSync(hooksDir)
+      .filter((name) => name.endsWith("-hook.js") && !name.endsWith("-family-hook.js"))
+      .map((name) => path.join(hooksDir, name));
+
     const missing = [];
     let checked = 0;
 
-    for (const file of files) {
-      const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+    for (const file of hookEntries) {
+      const src = fs.readFileSync(file, "utf8");
+      let targetFile = file;
+      let targetSrc = src;
+      if (!hasLocalProcessChain(src)) {
+        const familyFile = resolveFamilyHook(src);
+        if (!familyFile || !fs.existsSync(familyFile)) continue;
+        const familySrc = fs.readFileSync(familyFile, "utf8");
+        if (!hasLocalProcessChain(familySrc)) continue;
+        targetFile = familyFile;
+        targetSrc = familySrc;
+      }
+
+      const lines = targetSrc.split(/\r?\n/);
       for (let i = 0; i < lines.length; i++) {
         if (!/^\s*if \((?:process\.env\.CLAWD_REMOTE|options\.remote|remote)\) \{\s*$/.test(lines[i])) continue;
         const nearby = lines.slice(i, i + 8);
@@ -264,13 +283,15 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
         );
         const branch = nearby.slice(0, boundary >= 0 ? boundary + 1 : nearby.length).join("\n");
         if (!/applyOrcaPaneKey\s*\(\s*body\b/.test(branch)) {
-          missing.push(`${path.basename(file)}:${i + 1}`);
+          const label = targetFile === file
+            ? `${path.basename(file)}:${i + 1}`
+            : `${path.basename(file)}->${path.basename(targetFile)}:${i + 1}`;
+          missing.push(label);
         }
       }
     }
 
-    // Qoder, QoderWork, and QwenWork share one remote branch in qoder-family-hook.js.
-    assert.ok(checked >= 17, `expected all remote body branches, checked ${checked}`);
+    assert.ok(checked >= 18, `expected all remote body branches, checked ${checked}`);
     assert.deepStrictEqual(missing, [], "remote focus producers drop ORCA_PANE_KEY");
   });
 });
