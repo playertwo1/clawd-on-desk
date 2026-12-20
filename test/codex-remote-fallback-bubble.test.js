@@ -10,10 +10,12 @@ const RENDERER_SRC = fs.readFileSync(
   path.join(__dirname, "..", "src", "bubble-renderer.js"),
   "utf8"
 );
-const PERMISSION_SRC = fs.readFileSync(
+const PERMISSION_SRC = [
   path.join(__dirname, "..", "src", "permission.js"),
-  "utf8"
-);
+  path.join(__dirname, "..", "src", "permission-presentation.js"),
+]
+  .map((file) => fs.readFileSync(file, "utf8"))
+  .join("\n");
 
 function codexExecBranch() {
   const start = RENDERER_SRC.indexOf('if (data.toolName === "CodexExec")');
