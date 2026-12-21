@@ -1127,6 +1127,80 @@ describe("state-session-snapshot builder", () => {
     }
   });
 
+  it("caches unchanged session_index.jsonl across repeated snapshots and reads appends incrementally", () => {
+    const codexDir = fs.mkdtempSync(path.join(os.tmpdir(), "snapshot-index-cache-"));
+    const indexFile = path.join(codexDir, "session_index.jsonl");
+    const previousCodexHome = process.env.CODEX_HOME;
+    const originalOpenSync = fs.openSync;
+    const originalReadSync = fs.readSync;
+    let indexOpens = 0;
+    const trackedFds = new Set();
+    const readLengths = [];
+    const codexId = makeSessionKey({ profileId: "local", rawSessionId: "codex:one" });
+    const sessions = new Map([
+      [codexId, session("working", {
+        agentId: "codex",
+        rawSessionId: "codex:one",
+        sessionTitle: "Stored one",
+      })],
+      ["claude", session("working", { rawSessionId: "claude-1", sessionTitle: "Claude title" })],
+    ]);
+
+    try {
+      process.env.CODEX_HOME = codexDir;
+      const padding = Array.from({ length: 50 }, (_, idx) =>
+        JSON.stringify({ id: `pad-${idx}`, thread_name: `Padding thread ${idx}` })
+      ).join("\n") + "\n";
+      fs.writeFileSync(
+        indexFile,
+        padding + JSON.stringify({ id: "one", thread_name: "Initial Codex title" }) + "\n"
+      );
+      fs.openSync = function (file, ...args) {
+        const fd = originalOpenSync.call(this, file, ...args);
+        if (path.resolve(String(file)) === path.resolve(indexFile)) {
+          indexOpens++;
+          trackedFds.add(fd);
+        }
+        return fd;
+      };
+      fs.readSync = function (fd, buffer, offset, length, position) {
+        if (trackedFds.has(fd)) readLengths.push(length);
+        return originalReadSync.call(this, fd, buffer, offset, length, position);
+      };
+
+      const initialSize = fs.statSync(indexFile).size;
+      const first = buildSessionSnapshot(sessions);
+      assert.strictEqual(indexOpens, 1);
+      assert.strictEqual(first.sessions.find((entry) => entry.id === codexId).sessionTitle, "Initial Codex title");
+
+      // Repeated snapshots on an unchanged index must not reopen or re-read the file.
+      indexOpens = 0;
+      readLengths.length = 0;
+      const second = buildSessionSnapshot(sessions);
+      const third = buildSessionSnapshot(sessions);
+      assert.strictEqual(indexOpens, 0);
+      assert.deepStrictEqual(readLengths, []);
+      assert.strictEqual(second.sessions.find((entry) => entry.id === codexId).sessionTitle, "Initial Codex title");
+      assert.strictEqual(third.sessions.find((entry) => entry.id === codexId).sessionTitle, "Initial Codex title");
+
+      // Appending a /rename record reads incrementally and updates immediately.
+      const appended = JSON.stringify({ id: "one", thread_name: "Renamed Codex title" }) + "\n";
+      fs.appendFileSync(indexFile, appended);
+      const fourth = buildSessionSnapshot(sessions);
+      assert.strictEqual(indexOpens, 1);
+      assert.strictEqual(readLengths.length, 1);
+      assert.ok(readLengths[0] <= Buffer.byteLength(appended) + 64);
+      assert.ok(readLengths[0] < initialSize);
+      assert.strictEqual(fourth.sessions.find((entry) => entry.id === codexId).sessionTitle, "Renamed Codex title");
+    } finally {
+      fs.openSync = originalOpenSync;
+      fs.readSync = originalReadSync;
+      if (previousCodexHome === undefined) delete process.env.CODEX_HOME;
+      else process.env.CODEX_HOME = previousCodexHome;
+      fs.rmSync(codexDir, { recursive: true, force: true });
+    }
+  });
+
   it("applies aliases, Codex thread names, and Kiro cwd-scoped alias keys", () => {
     const claudeId = makeSessionKey({ profileId: "local", rawSessionId: "claude-local" });
     const codexId = makeSessionKey({ profileId: "local", rawSessionId: "codex:abc" });
