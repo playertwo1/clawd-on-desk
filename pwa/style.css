@@ -29,7 +29,9 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --radius: 14px;
   --radius-sm: 5px;
-  /* Mirrored dark-theme focus tokens from src/focus-tokens.css */
+  /* Mirrored dark-theme focus and non-text contrast tokens from src/focus-tokens.css */
+  --control-border: #7e7e88;
+  --control-track: #7e7e88;
   --focus-ring-color: #f08c69;
   --focus-ring-inner: #18181b;
   --focus-ring-width: 2px;
@@ -38,6 +40,8 @@
 
 @media (forced-colors: active) {
   :root {
+    --control-border: ButtonBorder;
+    --control-track: ButtonBorder;
     --focus-ring-color: Highlight;
     --focus-ring-inner: Canvas;
   }
@@ -333,7 +337,7 @@ a:focus-visible,
 .input-group { margin-bottom: 12px; }
 .input-group label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .input-group input {
-  width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--card-border);
+  width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--control-border);
   border-radius: 8px; color: var(--text); font-size: 15px;
 }
 .input-group input:focus { border-color: var(--accent); }
@@ -356,7 +360,7 @@ a:focus-visible,
 }
 .primary-btn:active, .secondary-btn:active { transform: scale(0.97); }
 .primary-btn { background: var(--accent); color: var(--bg); font-weight: 600; }
-.secondary-btn { background: var(--bg); color: var(--text); border: 1px solid var(--card-border); }
+.secondary-btn { background: var(--bg); color: var(--text); border: 1px solid var(--control-border); }
 
 /* === History === */
 .history-list { margin-top: 14px; }
@@ -369,7 +373,7 @@ a:focus-visible,
 /* === Log Section (inside Settings) === */
 .log-section { margin-top: 4px; }
 .log-toggle {
-  width: 100%; padding: 10px 14px; background: var(--card); border: 0.5px solid var(--card-border);
+  width: 100%; padding: 10px 14px; background: var(--card); border: 1px solid var(--control-border);
   border-radius: var(--radius); color: var(--muted); font-size: 13px; cursor: pointer;
   text-align: left; display: flex; align-items: center; gap: 6px;
 }
