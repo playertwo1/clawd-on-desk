@@ -277,13 +277,12 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
 describe("Orca pane key validator copies", () => {
   const fs = require("fs");
   const repo = path.join(__dirname, "..");
-  // Duplicated rather than shared because pi-extension-core.js and the
+  // Duplicated rather than shared because pi-family-extension-core.js and the
   // opencode-family plugin each ship standalone, and the tmux siblings set that
   // precedent. Nothing but this test keeps the copies in step.
   const jsCopies = [
     "hooks/shared-process.js",
-    "hooks/pi-extension-core.js",
-    "hooks/omp-extension-core.js",
+    "hooks/pi-family-extension-core.js",
     "hooks/opencode-family-plugin/core.mjs",
     "src/server-route-state.js",
     "src/server-route-permission.js",
@@ -315,7 +314,7 @@ describe("Orca pane key validator copies", () => {
   // to shared-process.js alone would leave the standalone copies trusting an
   // inherited key, with the wrong window reported as a successful focus.
   it("keeps the nested-terminal marker list in step across every copy", () => {
-    for (const rel of ["hooks/pi-extension-core.js", "hooks/omp-extension-core.js",
+    for (const rel of ["hooks/pi-family-extension-core.js",
       "hooks/opencode-family-plugin/core.mjs", "hooks/hermes-plugin/__init__.py"]) {
       const src = fs.readFileSync(path.join(repo, rel), "utf8");
       const match = /NESTED_TERMINAL_ENV\s*=\s*[[(]/.exec(src);

@@ -1,0 +1,769 @@
+"use strict";
+
+const { describe, it } = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT = path.join(__dirname, "..");
+const SRC = path.join(ROOT, "src");
+const PWA = path.join(ROOT, "pwa");
+
+const FOCUS_TOKENS_CSS = path.join(SRC, "focus-tokens.css");
+const SETTINGS_HTML = path.join(SRC, "settings.html");
+const BUBBLE_HTML = path.join(SRC, "bubble.html");
+const DASHBOARD_HTML = path.join(SRC, "dashboard.html");
+const UPDATE_BUBBLE_HTML = path.join(SRC, "update-bubble.html");
+const BUBBLE_CSS = path.join(SRC, "bubble.css");
+const SETTINGS_CSS = path.join(SRC, "settings.css");
+const PWA_STYLE_CSS = path.join(PWA, "style.css");
+const SETTINGS_I18N = path.join(SRC, "settings-i18n.js");
+const SETTINGS_SIZE_SLIDER = path.join(SRC, "settings-size-slider.js");
+const SETTINGS_UI_CORE = path.join(SRC, "settings-ui-core.js");
+const SETTINGS_DOCTOR_MODAL = path.join(SRC, "settings-doctor-modal.js");
+
+// ── Lightweight DOM harness with HTML parsing for real innerHTML updates ────
+
+const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+
+function decodeEntities(text) {
+  return String(text || "")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+function parseAttributes(raw) {
+  const attrs = new Map();
+  const re = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  let match;
+  while ((match = re.exec(raw)) !== null) {
+    const name = match[1].toLowerCase();
+    const val = match[2] ?? match[3] ?? match[4] ?? "";
+    attrs.set(name, decodeEntities(val));
+  }
+  return attrs;
+}
+
+class MiniClassList {
+  constructor(el) {
+    this.el = el;
+  }
+  _set() {
+    return new Set(String(this.el._className || "").split(/\s+/).filter(Boolean));
+  }
+  _write(set) {
+    this.el._className = Array.from(set).join(" ");
+  }
+  add(...names) {
+    const set = this._set();
+    for (const name of names) if (name) set.add(name);
+    this._write(set);
+  }
+  remove(...names) {
+    const set = this._set();
+    for (const name of names) set.delete(name);
+    this._write(set);
+  }
+  toggle(name, force) {
+    const set = this._set();
+    const shouldAdd = force !== undefined ? !!force : !set.has(name);
+    if (shouldAdd) set.add(name);
+    else set.delete(name);
+    this._write(set);
+    return shouldAdd;
+  }
+  contains(name) {
+    return this._set().has(name);
+  }
+}
+
+class MiniElement {
+  constructor(tagName, ownerDocument) {
+    this.tagName = String(tagName || "DIV").toUpperCase();
+    this.ownerDocument = ownerDocument;
+    this.children = [];
+    this.parentNode = null;
+    this.attributes = new Map();
+    this.listeners = new Map();
+    this.style = {};
+    this._className = "";
+    this.classList = new MiniClassList(this);
+    this._textContent = "";
+    this.disabled = false;
+    this.hidden = false;
+    this.inert = false;
+    this.id = "";
+    this.type = "";
+    this.checked = false;
+  }
+
+  get parentElement() {
+    return this.parentNode;
+  }
+
+  get isConnected() {
+    let node = this;
+    while (node) {
+      if (node === this.ownerDocument.body) return true;
+      node = node.parentNode;
+    }
+    return false;
+  }
+
+  get className() {
+    return this._className;
+  }
+
+  set className(value) {
+    this._className = String(value || "");
+    this.attributes.set("class", this._className);
+  }
+
+  get textContent() {
+    if (this.children.length === 0) return this._textContent;
+    return this._textContent + this.children.map((child) => child.textContent).join("");
+  }
+
+  set textContent(value) {
+    this.children = [];
+    this._textContent = String(value == null ? "" : value);
+  }
+
+  get innerHTML() {
+    return this._innerHTML || "";
+  }
+
+  set innerHTML(html) {
+    this._innerHTML = String(html || "");
+    this.children = [];
+    this._textContent = "";
+    if (!this._innerHTML) return;
+    parseHtmlInto(this._innerHTML, this, this.ownerDocument);
+  }
+
+  setAttribute(name, value) {
+    const key = String(name).toLowerCase();
+    const str = String(value == null ? "" : value);
+    this.attributes.set(key, str);
+    if (key === "id") this.id = str;
+    if (key === "class") this._className = str;
+    if (key === "disabled") this.disabled = true;
+    if (key === "hidden") this.hidden = true;
+    if (key === "inert") this.inert = true;
+    if (key === "type") this.type = str;
+  }
+
+  getAttribute(name) {
+    const key = String(name).toLowerCase();
+    if (key === "id" && this.id) return this.id;
+    if (key === "class") return this._className;
+    return this.attributes.has(key) ? this.attributes.get(key) : null;
+  }
+
+  hasAttribute(name) {
+    const key = String(name).toLowerCase();
+    if (key === "disabled" && this.disabled) return true;
+    if (key === "hidden" && this.hidden) return true;
+    if (key === "inert" && this.inert) return true;
+    return this.attributes.has(key);
+  }
+
+  removeAttribute(name) {
+    const key = String(name).toLowerCase();
+    this.attributes.delete(key);
+    if (key === "id") this.id = "";
+    if (key === "disabled") this.disabled = false;
+    if (key === "hidden") this.hidden = false;
+    if (key === "inert") this.inert = false;
+  }
+
+  appendChild(child) {
+    if (child.parentNode) {
+      const idx = child.parentNode.children.indexOf(child);
+      if (idx >= 0) child.parentNode.children.splice(idx, 1);
+    }
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+
+  contains(other) {
+    let node = other;
+    while (node) {
+      if (node === this) return true;
+      node = node.parentNode;
+    }
+    return false;
+  }
+
+  focus() {
+    if (!this.isConnected) return;
+    let node = this;
+    while (node) {
+      if (node.inert || node.hidden) return;
+      node = node.parentNode;
+    }
+    if (this.disabled) return;
+    this.ownerDocument.activeElement = this;
+  }
+
+  addEventListener(type, listener) {
+    if (!this.listeners.has(type)) this.listeners.set(type, []);
+    this.listeners.get(type).push(listener);
+  }
+
+  removeEventListener(type, listener) {
+    const list = this.listeners.get(type);
+    if (!list) return;
+    const idx = list.indexOf(listener);
+    if (idx >= 0) list.splice(idx, 1);
+  }
+
+  dispatchEvent(ev) {
+    const event = {
+      target: this,
+      currentTarget: this,
+      defaultPrevented: false,
+      propagationStopped: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this.propagationStopped = true; },
+      ...ev,
+    };
+    const list = this.listeners.get(event.type) || [];
+    for (const listener of [...list]) listener(event);
+    return !event.defaultPrevented;
+  }
+
+  click() {
+    if (this.disabled) return;
+    this.dispatchEvent({ type: "click", target: this });
+  }
+
+  matchesSingle(selector) {
+    const sel = selector.trim();
+    if (!sel) return false;
+    if (sel === '[tabindex]:not([tabindex="-1"])') {
+      const val = this.getAttribute("tabindex");
+      return val !== null && val !== "-1";
+    }
+    let rest = sel;
+    // Tag prefix
+    const tagMatch = rest.match(/^[a-zA-Z0-9]+/);
+    if (tagMatch) {
+      if (this.tagName !== tagMatch[0].toUpperCase()) return false;
+      rest = rest.slice(tagMatch[0].length);
+    }
+    // Attribute / class / id tokens
+    const tokenRe = /(\.[a-zA-Z0-9_-]+|#[a-zA-Z0-9_-]+|\[[^[\]]+\])/g;
+    let match;
+    while ((match = tokenRe.exec(rest)) !== null) {
+      const token = match[1];
+      if (token.startsWith(".")) {
+        if (!this.classList.contains(token.slice(1))) return false;
+      } else if (token.startsWith("#")) {
+        if (this.id !== token.slice(1)) return false;
+      } else if (token.startsWith("[")) {
+        const inner = token.slice(1, -1);
+        const eqIdx = inner.indexOf("=");
+        if (eqIdx === -1) {
+          if (!this.hasAttribute(inner)) return false;
+        } else {
+          const attrName = inner.slice(0, eqIdx).trim();
+          const expected = inner.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, "");
+          if (this.getAttribute(attrName) !== expected) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  matches(selectorList) {
+    return selectorList.split(",").some((part) => this.matchesSingle(part));
+  }
+
+  querySelectorAll(selector) {
+    const results = [];
+    const walk = (node) => {
+      for (const child of node.children) {
+        if (child.matches(selector)) results.push(child);
+        walk(child);
+      }
+    };
+    walk(this);
+    return results;
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+}
+
+function parseHtmlInto(html, parent, doc) {
+  const stack = [parent];
+  const tokenRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>|([^<]+)/g;
+  let match;
+  while ((match = tokenRe.exec(html)) !== null) {
+    const current = stack[stack.length - 1];
+    if (match[4] !== undefined) {
+      current._textContent += decodeEntities(match[4]);
+      continue;
+    }
+    const isClose = match[1] === "/";
+    const tag = match[2].toLowerCase();
+    const rawAttrs = match[3] || "";
+    const selfClosing = rawAttrs.trim().endsWith("/") || VOID_TAGS.has(tag);
+    if (isClose) {
+      for (let i = stack.length - 1; i >= 1; i -= 1) {
+        if (stack[i].tagName === tag.toUpperCase()) {
+          stack.length = i;
+          break;
+        }
+      }
+      continue;
+    }
+    const el = new MiniElement(tag, doc);
+    const attrs = parseAttributes(rawAttrs.replace(/\/\s*$/, ""));
+    for (const [key, val] of attrs.entries()) {
+      el.setAttribute(key, val);
+    }
+    current.appendChild(el);
+    if (!selfClosing) stack.push(el);
+  }
+}
+
+function createMiniDocument() {
+  const doc = {
+    body: null,
+    activeElement: null,
+    listeners: new Map(),
+    createElement(tag) {
+      return new MiniElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MiniElement(tag, doc);
+    },
+    getElementById(id) {
+      return doc.body.querySelector(`#${id}`);
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
+    addEventListener(type, listener) {
+      if (!doc.listeners.has(type)) doc.listeners.set(type, []);
+      doc.listeners.get(type).push(listener);
+    },
+    removeEventListener(type, listener) {
+      const list = doc.listeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(listener);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchKeyDown(key, extra = {}) {
+      const event = {
+        type: "keydown",
+        key,
+        shiftKey: false,
+        defaultPrevented: false,
+        propagationStopped: false,
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
+        ...extra,
+      };
+      const list = doc.listeners.get("keydown") || [];
+      for (const listener of [...list]) listener(event);
+      return event;
+    },
+  };
+  doc.body = new MiniElement("body", doc);
+  const app = doc.createElement("div");
+  app.className = "app";
+  const modalRoot = doc.createElement("div");
+  modalRoot.id = "modalRoot";
+  doc.body.appendChild(app);
+  doc.body.appendChild(modalRoot);
+  return { document: doc, app, modalRoot };
+}
+
+function loadSettingsCoreAndDoctor({ doctorApi = {}, commandImpl = null } = {}) {
+  const { document, app, modalRoot } = createMiniDocument();
+  const intervals = new Map();
+  let nextTimerId = 1;
+  const context = {
+    console,
+    document,
+    navigator: { platform: "Linux x86_64", clipboard: { writeText: async () => {} } },
+    setTimeout: () => nextTimerId++,
+    clearTimeout: () => {},
+    setInterval: (fn, ms) => {
+      const id = nextTimerId++;
+      intervals.set(id, { fn, ms });
+      return id;
+    },
+    clearInterval: (id) => {
+      intervals.delete(id);
+    },
+    matchMedia: () => ({ matches: false }),
+    doctor: doctorApi,
+    settingsAPI: {
+      command: commandImpl || (async () => ({ status: "ok", message: "Fixed" })),
+    },
+  };
+  context.window = context;
+  context.globalThis = context;
+  vm.createContext(context);
+  for (const file of [SETTINGS_I18N, SETTINGS_SIZE_SLIDER, SETTINGS_UI_CORE, SETTINGS_DOCTOR_MODAL]) {
+    vm.runInContext(fs.readFileSync(file, "utf8"), context);
+  }
+  const core = context.ClawdSettingsCore;
+  core.state.snapshot = { prefs: { lang: "en" }, runtime: {} };
+  return {
+    context,
+    document,
+    app,
+    modalRoot,
+    core,
+    doctorModal: context.ClawdSettingsDoctorModal,
+    tickIntervals() {
+      for (const entry of [...intervals.values()]) entry.fn();
+    },
+    activeIntervalCount() {
+      return intervals.size;
+    },
+  };
+}
+
+function createDeferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+// ── 1. Shared focus tokens & surface stylesheet contracts ───────────────────
+
+describe("shared focus tokens and :focus-visible contracts", () => {
+  it("defines light, dark, and forced-colors tokens in src/focus-tokens.css", () => {
+    const css = fs.readFileSync(FOCUS_TOKENS_CSS, "utf8");
+    assert.match(css, /--focus-ring-color:\s*#c2410c;/);
+    assert.match(css, /--focus-ring-inner:\s*#ffffff;/);
+    assert.match(css, /--focus-ring-width:\s*2px;/);
+    assert.match(css, /--focus-ring-offset:\s*2px;/);
+    assert.match(css, /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*--focus-ring-color:\s*#f08c69;[\s\S]*--focus-ring-inner:\s*#18181b;/);
+    assert.match(css, /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;[\s\S]*--focus-ring-inner:\s*Canvas;/);
+  });
+
+  it("links focus-tokens.css from settings.html, bubble.html, and dashboard.html", () => {
+    for (const file of [SETTINGS_HTML, BUBBLE_HTML, DASHBOARD_HTML]) {
+      const html = fs.readFileSync(file, "utf8");
+      assert.ok(
+        html.includes('<link rel="stylesheet" href="focus-tokens.css">'),
+        `${path.basename(file)} must link focus-tokens.css`
+      );
+    }
+  });
+
+  it("removes uncompensated outline: none and applies shared :focus-visible ring across all 5 surfaces", () => {
+    const bubbleCss = fs.readFileSync(BUBBLE_CSS, "utf8");
+    const pwaCss = fs.readFileSync(PWA_STYLE_CSS, "utf8");
+    const updateBubbleHtml = fs.readFileSync(UPDATE_BUBBLE_HTML, "utf8");
+    const dashboardHtml = fs.readFileSync(DASHBOARD_HTML, "utf8");
+    const settingsCss = fs.readFileSync(SETTINGS_CSS, "utf8");
+
+    // Zero outline: none in bubble.css, pwa/style.css, update-bubble.html, dashboard.html
+    assert.doesNotMatch(bubbleCss, /outline\s*:\s*none\b/);
+    assert.doesNotMatch(pwaCss, /outline\s*:\s*none\b/);
+    assert.doesNotMatch(updateBubbleHtml, /outline\s*:\s*none\b/);
+    assert.doesNotMatch(dashboardHtml, /outline\s*:\s*none\b/);
+
+    // Target selectors in bubble.css have :focus-visible using shared tokens
+    for (const sel of [
+      ".question-summary:focus-visible",
+      ".option-item-textarea:focus-visible",
+      ".btn:focus-visible",
+      ".btn-suggestion:focus-visible",
+      ".plan-feedback-textarea:focus-visible",
+    ]) {
+      assert.ok(bubbleCss.includes(sel), `src/bubble.css missing ${sel}`);
+    }
+    assert.match(bubbleCss, /outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/);
+    assert.match(bubbleCss, /box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/);
+
+    // pwa/style.css mirrors dark tokens + forced-colors and styles .input-group input:focus-visible
+    assert.match(pwaCss, /--focus-ring-color:\s*#f08c69;/);
+    assert.match(pwaCss, /--focus-ring-inner:\s*#18181b;/);
+    assert.match(pwaCss, /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;/);
+    assert.ok(pwaCss.includes(".input-group input:focus-visible"));
+
+    // update-bubble.html keeps inline CSP, aligns tokens, and styles .btn:focus-visible
+    assert.match(updateBubbleHtml, /style-src 'unsafe-inline'/);
+    assert.match(updateBubbleHtml, /--focus-ring-color:\s*#c2410c;/);
+    assert.match(updateBubbleHtml, /--focus-ring-color:\s*#f08c69;/);
+    assert.match(updateBubbleHtml, /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;/);
+    assert.ok(updateBubbleHtml.includes(".btn:focus-visible"));
+
+    // dashboard.html styles .session-title-input:focus-visible
+    assert.ok(dashboardHtml.includes(".session-title-input:focus-visible"));
+
+    // settings.css gives .theme-detail-back:focus-visible the shared ring (no outline: none)
+    assert.match(
+      settingsCss,
+      /\.theme-detail-back:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/
+    );
+    assert.doesNotMatch(settingsCss, /\.theme-detail-back:focus-visible\s*\{[^}]*outline:\s*none/);
+  });
+});
+
+// ── 2. attachSettingsModalShell unit tests ──────────────────────────────────
+
+describe("attachSettingsModalShell", () => {
+  it("sets dialog ARIA, toggles inert on .app, traps Tab/Shift+Tab dynamically, and restores focus on Escape", () => {
+    const { document, app, modalRoot, core } = loadSettingsCoreAndDoctor();
+    const trigger = document.createElement("button");
+    trigger.textContent = "Open modal";
+    app.appendChild(trigger);
+    trigger.focus();
+    assert.strictEqual(document.activeElement, trigger);
+
+    const backdrop = document.createElement("div");
+    const dialog = document.createElement("div");
+    const heading = document.createElement("h2");
+    heading.textContent = "System Check";
+    const btnA = document.createElement("button");
+    btnA.textContent = "A";
+    const disclosureBody = document.createElement("div");
+    disclosureBody.setAttribute("inert", "");
+    const hiddenChildBtn = document.createElement("button");
+    hiddenChildBtn.textContent = "Inside disclosure";
+    disclosureBody.appendChild(hiddenChildBtn);
+    const btnB = document.createElement("button");
+    btnB.textContent = "B";
+    dialog.appendChild(heading);
+    dialog.appendChild(btnA);
+    dialog.appendChild(disclosureBody);
+    dialog.appendChild(btnB);
+    backdrop.appendChild(dialog);
+    modalRoot.appendChild(backdrop);
+
+    let closeReason = null;
+    const shell = core.helpers.attachSettingsModalShell({
+      backdrop,
+      dialog,
+      titleEl: heading,
+      initialFocus: btnA,
+      onRequestClose(reason) {
+        closeReason = reason;
+        shell.dispose();
+      },
+    });
+
+    // ARIA + inert + initial focus
+    assert.strictEqual(dialog.getAttribute("role"), "dialog");
+    assert.strictEqual(dialog.getAttribute("aria-modal"), "true");
+    assert.ok(heading.id, "titleEl should receive an id");
+    assert.strictEqual(dialog.getAttribute("aria-labelledby"), heading.id);
+    assert.strictEqual(app.inert, true);
+    assert.strictEqual(app.hasAttribute("inert"), true);
+    assert.strictEqual(document.activeElement, btnA);
+
+    // Tab skips inert disclosure child and wraps around
+    document.dispatchKeyDown("Tab");
+    assert.strictEqual(document.activeElement, btnB);
+    document.dispatchKeyDown("Tab");
+    assert.strictEqual(document.activeElement, btnA);
+
+    // Shift+Tab wraps backward
+    document.dispatchKeyDown("Tab", { shiftKey: true });
+    assert.strictEqual(document.activeElement, btnB);
+
+    // Expanding disclosure (removing inert) dynamically includes hiddenChildBtn in Tab order
+    disclosureBody.removeAttribute("inert");
+    document.dispatchKeyDown("Tab", { shiftKey: true });
+    assert.strictEqual(document.activeElement, hiddenChildBtn);
+    document.dispatchKeyDown("Tab", { shiftKey: true });
+    assert.strictEqual(document.activeElement, btnA);
+
+    // Escape closes and restores focus to trigger + clears inert on .app
+    const escEvent = document.dispatchKeyDown("Escape");
+    assert.strictEqual(escEvent.defaultPrevented, true);
+    assert.strictEqual(closeReason, "escape");
+    assert.strictEqual(app.inert, false);
+    assert.strictEqual(app.hasAttribute("inert"), false);
+    assert.strictEqual(document.activeElement, trigger);
+  });
+});
+
+// ── 3. Settings System Check modal (settings-doctor-modal.js) ───────────────
+
+describe("settings-doctor-modal persistent shell and focus safety", () => {
+  function sampleDoctorResult() {
+    return {
+      generatedAt: "2026-12-19T00:00:00.000Z",
+      overall: { status: "warning", level: "warning", issueCount: 1 },
+      checks: [
+        {
+          id: "local-server",
+          status: "pass",
+          level: null,
+          detail: "Listening on 127.0.0.1:23333",
+        },
+        {
+          id: "agent-integrations",
+          status: "warning",
+          level: "warning",
+          details: [
+            {
+              agentId: "codex",
+              agentName: "Codex",
+              status: "not-connected",
+              level: "warning",
+              fixAction: {
+                type: "agent-integration",
+                agentId: "codex",
+                forceCodexHooksFeature: true,
+              },
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  it("sets dialog ARIA and .app inert on open, preserves modal root and activeElement across 1s connection ticks, and restores focus on Escape", async () => {
+    const connectionDeferred = createDeferred();
+    const result = sampleDoctorResult();
+    const harness = loadSettingsCoreAndDoctor({
+      doctorApi: {
+        runChecks: async () => result,
+        testConnection: () => connectionDeferred.promise,
+      },
+    });
+    const { document, app, modalRoot, core, doctorModal } = harness;
+
+    const trigger = document.createElement("button");
+    trigger.textContent = "System Check";
+    app.appendChild(trigger);
+    trigger.focus();
+
+    await doctorModal.open(core);
+
+    const dialog = modalRoot.querySelector(".doctor-modal");
+    const heading = dialog.querySelector("h2");
+    const closeBtn = dialog.querySelector(".doctor-close");
+    const copyBtn = dialog.querySelector('[data-action="copy"]');
+    const testBtn = dialog.querySelector('[data-action="test-connection"]');
+    const rerunBtn = dialog.querySelector('[data-action="rerun"]');
+
+    assert.ok(dialog, "dialog should be mounted");
+    assert.strictEqual(dialog.getAttribute("role"), "dialog");
+    assert.strictEqual(dialog.getAttribute("aria-modal"), "true");
+    assert.strictEqual(dialog.getAttribute("aria-labelledby"), heading.id);
+    assert.strictEqual(app.inert, true);
+    assert.strictEqual(document.activeElement, closeBtn);
+
+    // Focus the Test Connection button and click it; once disabled, focus moves safely inside the modal
+    testBtn.focus();
+    assert.strictEqual(document.activeElement, testBtn);
+    testBtn.click();
+
+    assert.strictEqual(testBtn.disabled, true);
+    assert.strictEqual(document.activeElement, rerunBtn, "disabling focused test-connection button moves focus safely to an enabled control");
+
+    // Move focus to Copy Report and simulate 3 one-second countdown ticks
+    copyBtn.focus();
+    assert.strictEqual(document.activeElement, copyBtn);
+
+    const panelBefore = dialog.querySelector(".doctor-connection-panel");
+    assert.ok(panelBefore.textContent.includes("10s"));
+
+    harness.tickIntervals();
+    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), dialog, "1s tick must NOT replace the dialog root");
+    assert.strictEqual(dialog.querySelector(".doctor-connection-panel"), panelBefore, "1s tick updates connection panel in place");
+    assert.strictEqual(document.activeElement, copyBtn, "1s tick must NOT move focus off active control");
+    assert.ok(panelBefore.textContent.includes("9s"));
+    assert.ok(panelBefore.innerHTML.includes("width: 10%"));
+
+    harness.tickIntervals();
+    assert.strictEqual(document.activeElement, copyBtn);
+    assert.ok(panelBefore.textContent.includes("8s"));
+    assert.ok(panelBefore.innerHTML.includes("width: 20%"));
+
+    harness.tickIntervals();
+    assert.strictEqual(document.activeElement, copyBtn);
+    assert.ok(panelBefore.textContent.includes("7s"));
+    assert.ok(panelBefore.innerHTML.includes("width: 30%"));
+
+    // Resolve connection test and confirm panel updates + button re-enables without losing focus
+    connectionDeferred.resolve({
+      id: "hook-event-waterline",
+      status: "http-verified",
+      level: null,
+      detail: "HTTP path verified (1 accepted event).",
+    });
+    await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), dialog);
+    assert.strictEqual(testBtn.disabled, false);
+    assert.strictEqual(document.activeElement, copyBtn);
+    assert.ok(panelBefore.textContent.includes("HTTP path verified"));
+
+    // Escape closes the modal, clears inert on .app, and restores focus to trigger
+    document.dispatchKeyDown("Escape");
+    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), null);
+    assert.strictEqual(app.inert, false);
+    assert.strictEqual(document.activeElement, trigger);
+  });
+
+  it("moves focus to the confirmation action when startFixAction requires confirmation and safely recovers focus on confirm", async () => {
+    const repairDeferred = createDeferred();
+    const result = sampleDoctorResult();
+    const harness = loadSettingsCoreAndDoctor({
+      doctorApi: {
+        runChecks: async () => result,
+      },
+      commandImpl: () => repairDeferred.promise,
+    });
+    const { document, app, modalRoot, core, doctorModal } = harness;
+
+    const trigger = document.createElement("button");
+    app.appendChild(trigger);
+    trigger.focus();
+
+    await doctorModal.open(core);
+
+    const dialog = modalRoot.querySelector(".doctor-modal");
+    const fixBtn = dialog.querySelector('[data-action="fix"]');
+    assert.ok(fixBtn, "Codex fix button should be rendered");
+
+    fixBtn.focus();
+    fixBtn.click();
+
+    const confirmBtn = dialog.querySelector('[data-action="confirm-fix"]');
+    assert.ok(confirmBtn, "confirmation action should render in place");
+    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), dialog, "showing confirm must not replace dialog root");
+    assert.strictEqual(document.activeElement, confirmBtn, "focus moves to confirmation action");
+
+    // Clicking confirm starts repair (confirm slot hides, fix buttons become disabled) -> focus stays safely inside modal
+    confirmBtn.click();
+    assert.strictEqual(dialog.querySelector('[data-action="confirm-fix"]'), null);
+    assert.ok(dialog.contains(document.activeElement), "focus remains safely inside the dialog while repairing");
+    assert.strictEqual(document.activeElement.disabled, false);
+
+    repairDeferred.resolve({ status: "ok", message: "Repaired" });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    assert.ok(dialog.contains(document.activeElement));
+
+    document.dispatchKeyDown("Escape");
+    assert.strictEqual(document.activeElement, trigger);
+  });
+});

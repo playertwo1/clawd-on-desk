@@ -2322,10 +2322,6 @@ function hasClaudeSettingsDir(homeDir, options = {}) {
 // because real third-party statusline commands are arbitrarily-quoted shell
 // one-liners - embedding one inside another quoted command is exactly the
 // escaping swamp buildPortableStatuslineCommand exists to avoid.
-function statuslineChainSidecarPath(homeDir) {
-  return path.join(resolveClaudeHooksDir({ homeDir }), "clawd-statusline-chain.json");
-}
-
 function readChainSidecarStatusLine(sidecarPath) {
   try {
     const raw = readJsonFile(sidecarPath);

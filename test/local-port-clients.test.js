@@ -41,7 +41,14 @@ before(async () => {
   core = await import(pathToFileURL(path.join(root, "hooks/opencode-family-plugin/core.mjs")).href);
   openclaw = await instrument("hooks/openclaw-plugin/index.js", "readRuntimePort");
   dsh = await instrument("hooks/dsh-clawd-bridge/lib/clawd-client.js", "runtimePort");
-  extensions = await Promise.all(["pi", "omp"].map(name => instrument(`hooks/${name}-extension.ts`, "readRuntimePort, postState", true)));
+  const piFamilyRuntimeModule = await import(pathToFileURL(path.join(root, "hooks/pi-family-extension-runtime.js")).href);
+  const piFamilyRuntime = piFamilyRuntimeModule.default || piFamilyRuntimeModule;
+  extensions = await Promise.all(["pi", "omp"].map(async (name) => {
+    const mod = await instrument(`hooks/${name}-extension.ts`, "runtime", true);
+    assert.equal(typeof mod.default, "function", `${name}-extension.ts default export`);
+    assert.equal(mod.runtime.postState, piFamilyRuntime.postState);
+    return mod.runtime;
+  }));
   assert.equal(dsh.__test.runtimePath, runtimePath);
 });
 after(async () => {

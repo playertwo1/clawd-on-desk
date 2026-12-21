@@ -128,6 +128,10 @@
       text = text.replace(new RegExp("\\{" + k + "\\}", "g"), String(repl[k]));
     }
     agentNotice = { kind, tone, text };
+    const announcer = window.ClawdLiveAnnouncer;
+    if (announcer && typeof announcer.announce === "function") {
+      announcer.announce(text, { priority: tone === "error" ? "assertive" : "polite" });
+    }
   }
 
   async function runAgentBatch(kind) {
@@ -751,6 +755,7 @@
     const track = el("div", {
       class: "step-track",
       role: "progressbar",
+      "aria-label": i18n("tutorialProgressLabel", "Tutorial progress"),
       "aria-valuemin": "1",
       "aria-valuemax": String(STEPS.length),
       "aria-valuenow": String(step + 1),
