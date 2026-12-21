@@ -30,6 +30,8 @@ const sessionFolderActionState = new Map();
 const sessionTerminalActionState = new Map();
 const sessionAutomationActionState = new Map();
 let sessionAutomationPickers = [];
+let elapsedTickTargets = [];
+let pendingHistoryRetryDeadlines = [];
 
 const titleEl = document.getElementById("title");
 const countEl = document.getElementById("count");
@@ -993,19 +995,19 @@ function buildQuotaSection(headerKey, rows, headerExtras = []) {
   return section;
 }
 
-// render() re-invokes renderQuotaSummary every second so the "resets in Xh
-// Ym" countdowns stay live even between real quota updates, but that only
-// needs to touch the DOM once a minute (formatResetIn's granularity) or when
-// the underlying quota/lang actually changes - not on every tick. Skipping
-// the rebuild otherwise avoids rebuilding the whole subtree (and re-running
-// every Intl.DateTimeFormat/formatResetIn call inside it) 59 times a minute
-// for nothing.
+// renderQuotaSummary caches a minute-granularity signature so rebuilding only
+// happens when the minute advances or the underlying quota/lang/connection
+// changes. The 1-second tick checks lastQuotaSummaryMinute first to avoid
+// running JSON.stringify(accountQuota) during the other 59 seconds.
 let lastQuotaSummarySignature = null;
+let lastQuotaSummaryMinute = null;
 
 function computeQuotaSummarySignature(accountQuota) {
+  const minute = accountQuota.length ? Math.floor(Date.now() / 60000) : null;
+  lastQuotaSummaryMinute = minute;
   return JSON.stringify({
     lang: (i18nPayload && i18nPayload.lang) || "en",
-    minute: accountQuota.length ? Math.floor(Date.now() / 60000) : null,
+    minute,
     accountQuota,
     // The Kimi section header hosts the manual refresh while connected, so a
     // connection flip must force a rebuild even when the data is unchanged.
@@ -1171,14 +1173,30 @@ const STATE_ELAPSED_LABEL_KEYS = {
   sleeping: "sessionSleeping",
 };
 
-function dashboardStateElapsedText(session, now) {
-  if (!snapshot || snapshot.showStateElapsed !== true) return "";
-  if (!session || !Number.isFinite(session.stateEnteredAt)) return "";
-  if (session.badge !== "running" && !session.pendingAttention) return "";
+function dashboardStateElapsedInfo(session) {
+  if (!snapshot || snapshot.showStateElapsed !== true) return null;
+  if (!session || !Number.isFinite(session.stateEnteredAt)) return null;
+  if (session.badge !== "running" && !session.pendingAttention) return null;
   const effective = session.pendingAttention ? "notification" : (session.effectiveState || session.state);
   const key = STATE_ELAPSED_LABEL_KEYS[effective];
-  if (!key) return "";
-  return `${t(key)} ${formatStateDuration(now - session.stateEnteredAt)}`;
+  if (!key) return null;
+  return { key, enteredAt: session.stateEnteredAt };
+}
+
+function dashboardStateElapsedText(session, now) {
+  const info = dashboardStateElapsedInfo(session);
+  if (!info) return "";
+  return `${t(info.key)} ${formatStateDuration(now - info.enteredAt)}`;
+}
+
+function registerElapsedTarget(el, at) {
+  if (!el || !Number.isFinite(at)) return;
+  elapsedTickTargets.push({ kind: "elapsed", el, at });
+}
+
+function registerStateElapsedTarget(el, labelKey, enteredAt) {
+  if (!el || !labelKey || !Number.isFinite(enteredAt)) return;
+  elapsedTickTargets.push({ kind: "state", el, labelKey, enteredAt });
 }
 
 function badgeLabel(badge) {
@@ -1352,12 +1370,21 @@ function appendMeta(main, session, now) {
   }
   meta.appendChild(document.createTextNode(" · "));
   meta.appendChild(badge);
-  const stateElapsedText = dashboardStateElapsedText(session, now);
-  if (stateElapsedText) {
+  const stateElapsed = dashboardStateElapsedInfo(session);
+  if (stateElapsed) {
     meta.appendChild(document.createTextNode(" · "));
-    meta.appendChild(createText("span", "state-elapsed", stateElapsedText));
+    const stateElapsedEl = createText(
+      "span",
+      "state-elapsed",
+      `${t(stateElapsed.key)} ${formatStateDuration(now - stateElapsed.enteredAt)}`
+    );
+    meta.appendChild(stateElapsedEl);
+    registerStateElapsedTarget(stateElapsedEl, stateElapsed.key, stateElapsed.enteredAt);
   }
-  meta.appendChild(document.createTextNode(` · ${formatElapsed(now - session.updatedAt)}`));
+  meta.appendChild(document.createTextNode(" · "));
+  const updatedElapsedEl = createText("span", "updated-elapsed", formatElapsed(now - session.updatedAt));
+  meta.appendChild(updatedElapsedEl);
+  registerElapsedTarget(updatedElapsedEl, session.updatedAt);
   if (session.headless) {
     meta.appendChild(document.createTextNode(` · ${t("dashboardHeadless")}`));
   }
@@ -1394,11 +1421,13 @@ function appendEvent(main, session, now) {
     : (session.lastEvent.rawEvent || "");
   if (!eventLabel) return;
   const eventAt = Number(session.lastEvent.at) || session.updatedAt;
-  main.appendChild(createText(
-    "div",
-    "event-row",
-    `${t("dashboardLastEventPrefix")}: ${eventLabel} · ${formatElapsed(now - eventAt)}`
-  ));
+  const row = document.createElement("div");
+  row.className = "event-row";
+  row.appendChild(document.createTextNode(`${t("dashboardLastEventPrefix")}: ${eventLabel} · `));
+  const elapsedEl = createText("span", "event-elapsed", formatElapsed(now - eventAt));
+  row.appendChild(elapsedEl);
+  registerElapsedTarget(elapsedEl, eventAt);
+  main.appendChild(row);
 }
 
 // Own row, not a chip in `.meta`: that row is a single clipped line, so at the
@@ -1840,7 +1869,7 @@ function deriveGroups(currentSnapshot) {
   return Array.isArray(currentSnapshot.groups) ? currentSnapshot.groups : [];
 }
 
-function renderEmpty() {
+function renderEmpty(now = Date.now()) {
   const empty = document.createElement("div");
   empty.className = "empty";
   empty.appendChild(createText("div", "empty-title", t("dashboardEmpty")));
@@ -1855,7 +1884,7 @@ function renderEmpty() {
   empty.classList.add("empty-with-history");
   const fragment = document.createDocumentFragment();
   fragment.appendChild(empty);
-  appendSessionHistory(fragment, Date.now());
+  appendSessionHistory(fragment, now);
   contentEl.replaceChildren(fragment);
 }
 
@@ -2095,7 +2124,12 @@ function createSessionHistoryCard(row, now) {
   const shortId = typeof row.sessionId === "string" ? row.sessionId.slice(0, 8) : "";
   const elapsed = formatElapsed(Math.max(0, now - row.lastEventAt));
   const parts = [folder, shortId].filter(Boolean);
-  meta.appendChild(document.createTextNode(parts.length ? `${parts.join(" · ")} · ${elapsed}` : elapsed));
+  if (parts.length) {
+    meta.appendChild(document.createTextNode(`${parts.join(" · ")} · `));
+  }
+  const elapsedEl = createText("span", "session-history-elapsed", elapsed);
+  meta.appendChild(elapsedEl);
+  registerElapsedTarget(elapsedEl, row.lastEventAt);
   main.appendChild(meta);
   card.appendChild(main);
 
@@ -2106,6 +2140,9 @@ function createSessionHistoryCard(row, now) {
   button.type = "button";
   button.className = "session-history-resume";
   const pending = isHistoryResumePending(state, now);
+  if (state && state.status === "submitted" && pending && Number.isFinite(state.retryAt)) {
+    pendingHistoryRetryDeadlines.push(state.retryAt);
+  }
   button.textContent = pending
     ? t("dashboardHistoryResuming")
     : t("dashboardHistoryResume");
@@ -2329,6 +2366,8 @@ function render(options = {}) {
   if ((activeEdit || hasOpenSessionAutomationPicker()) && !options.force) return;
   const automationFocusKey = sessionAutomationFocusKey();
   disposeSessionAutomationPickers();
+  elapsedTickTargets = [];
+  pendingHistoryRetryDeadlines = [];
   const sessions = Array.isArray(snapshot.sessions) ? snapshot.sessions : [];
   const count = sessions.length;
   const now = Date.now();
@@ -2360,7 +2399,7 @@ function render(options = {}) {
   // every session in them disappeared — the numbered slots still belong to
   // this round and must not collapse into the generic empty state.
   if (count === 0 && orphanCount === 0 && !(quick.active && quick.skeleton)) {
-    renderEmpty();
+    renderEmpty(now);
     return;
   }
 
@@ -2375,6 +2414,50 @@ function render(options = {}) {
 
   contentEl.replaceChildren(fragment);
   restoreSessionAutomationFocus(automationFocusKey);
+}
+
+function updateElapsedLabels(now = Date.now()) {
+  for (const target of elapsedTickTargets) {
+    const nextText = target.kind === "state"
+      ? `${t(target.labelKey)} ${formatStateDuration(now - target.enteredAt)}`
+      : formatElapsed(now - target.at);
+    if (target.el.textContent !== nextText) {
+      target.el.textContent = nextText;
+    }
+  }
+}
+
+function hasExpiredFolderFeedback(now) {
+  for (const state of sessionFolderActionState.values()) {
+    if (state && !state.pending && state.feedbackText && state.feedbackUntil <= now) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasExpiredHistoryRetry(now) {
+  for (const retryAt of pendingHistoryRetryDeadlines) {
+    if (now >= retryAt) return true;
+  }
+  return false;
+}
+
+function handleElapsedTick() {
+  // A round that ended settles here if no scroll or layout signal closed it
+  // first: the guard must never stay armed indefinitely.
+  if (scrollGuard.settling) handleScrollSignal();
+  const now = Date.now();
+  if ((hasExpiredFolderFeedback(now) || hasExpiredHistoryRetry(now))
+      && !activeEdit && !hasOpenSessionAutomationPicker()) {
+    render();
+    return;
+  }
+  updateElapsedLabels(now);
+  const accountQuota = Array.isArray(snapshot && snapshot.accountQuota) ? snapshot.accountQuota : [];
+  if (accountQuota.length && Math.floor(now / 60000) !== lastQuotaSummaryMinute) {
+    renderQuotaSummary(snapshot);
+  }
 }
 
 async function init() {
@@ -2414,7 +2497,7 @@ async function init() {
   render();
   void reloadSessionHistory();
 
-  setInterval(render, 1000);
+  setInterval(handleElapsedTick, 1000);
 
   initQuickMode();
 }
