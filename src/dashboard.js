@@ -316,14 +316,14 @@ module.exports = function initDashboard(ctx) {
         height: Math.max(savedBounds.height, metrics.minHeight),
       }, workArea);
     }
-    const width = Math.min(metrics.defaultWidth, Math.max(metrics.minWidth, workArea.width));
-    const height = Math.min(metrics.defaultHeight, Math.max(metrics.minHeight, workArea.height));
-    return {
-      x: Math.round(workArea.x + (workArea.width - width) / 2),
-      y: Math.round(workArea.y + (workArea.height - height) / 2),
+    const width = Math.min(metrics.defaultWidth, Math.max(1, workArea.width));
+    const height = Math.min(metrics.defaultHeight, Math.max(1, workArea.height));
+    return clampBoundsToWorkArea({
+      x: workArea.x + (workArea.width - width) / 2,
+      y: workArea.y + (workArea.height - height) / 2,
       width,
       height,
-    };
+    }, workArea);
   }
 
   function getSettingsWindow() {
@@ -346,8 +346,10 @@ module.exports = function initDashboard(ctx) {
     const cy = settingsBounds.y + settingsBounds.height / 2;
     const workArea = getWorkAreaNear(cx, cy);
     const metrics = getScaledMetrics(settingsBounds);
-    const width = Math.max(metrics.minWidth, Math.min(metrics.defaultWidth, settingsBounds.width, workArea.width));
-    const height = Math.max(metrics.minHeight, Math.min(settingsBounds.height, workArea.height));
+    const minWidth = Math.min(metrics.minWidth, Math.max(1, workArea.width));
+    const minHeight = Math.min(metrics.minHeight, Math.max(1, workArea.height));
+    const width = Math.max(minWidth, Math.min(metrics.defaultWidth, settingsBounds.width, workArea.width));
+    const height = Math.max(minHeight, Math.min(settingsBounds.height, workArea.height));
     return clampBoundsToWorkArea({
       x: settingsBounds.x + (settingsBounds.width - width) / 2,
       y: settingsBounds.y,
@@ -728,7 +730,13 @@ module.exports = function initDashboard(ctx) {
       persistWindowBoundsNow(dashboardWindow);
     }
     runProgrammaticBoundsMutation(() => {
-      const metrics = getScaledMetrics();
+      const bounds = getCurrentWindowBounds(dashboardWindow);
+      const metrics = getScaledMetrics(bounds);
+      const cx = bounds ? bounds.x + bounds.width / 2 : 0;
+      const cy = bounds ? bounds.y + bounds.height / 2 : 0;
+      const workArea = getWorkAreaNear(cx, cy);
+      const minWidth = Math.min(metrics.minWidth, Math.max(1, workArea.width));
+      const minHeight = Math.min(metrics.minHeight, Math.max(1, workArea.height));
       // Page zoom follows whichever host actually shows the page: a settings
       // change during a borrow must not re-zoom the borrowed page to the
       // parked ordinary window's display. The window metrics below stay tied
@@ -736,15 +744,14 @@ module.exports = function initDashboard(ctx) {
       // unaffected by the quick host.
       applyPageScale();
       if (typeof dashboardWindow.setMinimumSize === "function") {
-        dashboardWindow.setMinimumSize(metrics.minWidth, metrics.minHeight);
+        dashboardWindow.setMinimumSize(minWidth, minHeight);
       }
-      const bounds = getCurrentWindowBounds(dashboardWindow);
-      if (bounds && (bounds.width < metrics.minWidth || bounds.height < metrics.minHeight)) {
-        dashboardWindow.setBounds({
+      if (bounds && (bounds.width < minWidth || bounds.height < minHeight)) {
+        dashboardWindow.setBounds(clampBoundsToWorkArea({
           ...bounds,
-          width: Math.max(bounds.width, metrics.minWidth),
-          height: Math.max(bounds.height, metrics.minHeight),
-        });
+          width: Math.max(bounds.width, minWidth),
+          height: Math.max(bounds.height, minHeight),
+        }, workArea));
       }
       rebaseProgrammaticBounds(dashboardWindow, options.fallbackBounds || bounds);
     });

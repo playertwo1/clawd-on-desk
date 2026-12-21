@@ -970,6 +970,38 @@ test("applyTextScaleToWindow pokes the slider context even when zoom injection i
   assert.deepStrictEqual(sends, ["settings:text-scale-context-changed"]);
 });
 
+test("applyTextScaleToWindow clamps minimum size and bounds inside the active work area at 200%", () => {
+  let scale = 1;
+  const workArea = { x: 0, y: 0, width: 1280, height: 800 };
+  const { runtime } = createRuntime({
+    runtime: {
+      getTextScale: () => scale,
+      getNearestWorkArea: () => workArea,
+    },
+  });
+
+  runtime.open();
+  const win = FakeBrowserWindow.instances[0];
+  const minSizeCalls = [];
+  const setBoundsCalls = [];
+  win.setMinimumSize = (w, h) => minSizeCalls.push([w, h]);
+  win.setBounds = (next) => {
+    setBoundsCalls.push(next);
+    win.bounds = { ...next };
+  };
+  win.bounds = { x: 400, y: 200, width: 800, height: 660 };
+
+  scale = 2.0;
+  runtime.applyTextScaleToWindow();
+
+  assert.deepStrictEqual(minSizeCalls.at(-1), [1280, 800]);
+  const finalBounds = setBoundsCalls.at(-1);
+  assert.ok(finalBounds, "setBounds should be called when growing to the clamped minimum");
+  assert.ok(finalBounds.x >= workArea.x && finalBounds.x + finalBounds.width <= workArea.x + workArea.width);
+  assert.ok(finalBounds.y >= workArea.y && finalBounds.y + finalBounds.height <= workArea.y + workArea.height);
+  assert.deepStrictEqual(finalBounds, { x: 0, y: 0, width: 1280, height: 800 });
+});
+
 test("notifySizeContextChanged sends only to a live Settings webContents", () => {
   const { runtime } = createRuntime();
   assert.doesNotThrow(() => runtime.notifySizeContextChanged());

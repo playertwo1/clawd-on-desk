@@ -12,7 +12,7 @@
 // empirically on this Electron version), so all CSS px ↔ DIP conventions in
 // the geometry code hold unchanged. See docs/plans/plan-text-scale.md.
 const TEXT_SCALE_MIN = 0.8;
-const TEXT_SCALE_MAX = 1.6;
+const TEXT_SCALE_MAX = 2.0;
 const TEXT_SCALE_DEFAULT = 1;
 const TEXT_SCALE_STEP = 0.05;
 
@@ -141,7 +141,7 @@ function normalizeTextScaleByDisplay(value) {
   return out;
 }
 
-// Settings slider mapping (UI works in whole percent: 80–160, step 5).
+// Settings slider mapping (UI works in whole percent: 80–200, step 5).
 function textScaleToUiPercent(scale) {
   return Math.round(clampTextScale(scale) * 100);
 }

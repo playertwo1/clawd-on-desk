@@ -1198,8 +1198,8 @@ describe("dashboard window", () => {
     const { dashboard, getCreatedWindow, timers } = createWindowHarness({
       getSettingsWindow: () => settingsWindow,
       // Work area height (600) sits below the scaled minimum height (640 at
-      // 1.6), so the anchored placement is clamped short and the text-scale
-      // pass grows the window right after placement.
+      // 1.6), so both anchored placement and the text-scale pass stay clamped
+      // inside the 600px work area without persisting programmatic placement.
       getNearestWorkArea: () => ({ x: 0, y: 0, width: 1280, height: 600 }),
       getTextScale: () => 1.6,
       onSaveBounds: (bounds) => {
@@ -1211,7 +1211,8 @@ describe("dashboard window", () => {
     dashboard.showDashboard({ source: "settings" });
     const win = getCreatedWindow();
     win.emitReadyToShow();
-    assert.strictEqual(win.bounds.height, 640);
+    assert.strictEqual(win.bounds.height, 600);
+    assert.deepStrictEqual(win.setMinimumSizeCalls.at(-1), { width: 512, height: 600 });
     win.emit("resize");
     for (const timer of timers.filter((t) => !t.cleared && t.delay === 500)) {
       timer.callback();
@@ -1264,11 +1265,48 @@ describe("dashboard window", () => {
     assert.deepStrictEqual(saved, [userBounds]);
   });
 
+  it("clamps minimum size and grown bounds inside 1280x800 and 1366x768 work areas at 200%", () => {
+    for (const workArea of [
+      { x: 0, y: 0, width: 1280, height: 800 },
+      { x: 0, y: 0, width: 1366, height: 768 },
+    ]) {
+      let scale = 1;
+      const { dashboard, getCreatedWindow } = createWindowHarness({
+        getTextScale: () => scale,
+        getNearestWorkArea: () => workArea,
+      });
+
+      dashboard.showDashboard();
+      const win = getCreatedWindow();
+      win.bounds = { x: 600, y: 200, width: 480, height: 600 };
+
+      scale = 2.0;
+      dashboard.applyTextScaleToWindow();
+
+      assert.deepStrictEqual(
+        win.setMinimumSizeCalls.at(-1),
+        {
+          width: Math.min(640, workArea.width),
+          height: Math.min(800, workArea.height),
+        },
+      );
+      assert.ok(win.bounds.x >= workArea.x);
+      assert.ok(win.bounds.y >= workArea.y);
+      assert.ok(win.bounds.x + win.bounds.width <= workArea.x + workArea.width);
+      assert.ok(win.bounds.y + win.bounds.height <= workArea.y + workArea.height);
+    }
+  });
+
   it("flushes pending user geometry before text-scale growth rebases the window", () => {
     let scale = 1;
     const saved = [];
     const { dashboard, getCreatedWindow, timers } = createWindowHarness({
       emitSetBoundsEvents: true,
+      getNearestWorkArea: (cx) => (
+        cx >= 1280
+          ? { x: 1280, y: 0, width: 1920, height: 1080 }
+          : { x: 0, y: 0, width: 1280, height: 800 }
+      ),
       getTextScale: () => scale,
       onSaveBounds: (bounds) => {
         saved.push(bounds);

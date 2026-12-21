@@ -178,13 +178,18 @@
 
 
   // Mirrors TEXT_SCALE_MIN/MAX/STEP in src/text-scale.js (×100). The renderer
-  // can't require that module, so keep the two in sync by hand.
+  // can't require that module, so these serve as initial defaults until
+  // getTextScaleContext() syncs the live main-process limits.
   const TEXT_SCALE_UI_MIN = 80;
-  const TEXT_SCALE_UI_MAX = 160;
+  const TEXT_SCALE_UI_MAX = 200;
   const TEXT_SCALE_UI_STEP = 5;
   const TEXT_SCALE_UI_DEFAULT = 100;
 
   function buildTextScaleRow() {
+    let sliderMin = TEXT_SCALE_UI_MIN;
+    let sliderMax = TEXT_SCALE_UI_MAX;
+    let sliderStep = TEXT_SCALE_UI_STEP;
+
     const row = document.createElement("div");
     row.className = "row";
     row.innerHTML =
@@ -194,7 +199,7 @@
       `</div>` +
       `<div class="row-control volume-control text-scale-control">` +
         `<input type="range" class="volume-slider text-scale-slider"` +
-          ` min="${TEXT_SCALE_UI_MIN}" max="${TEXT_SCALE_UI_MAX}" step="${TEXT_SCALE_UI_STEP}" />` +
+          ` min="${sliderMin}" max="${sliderMax}" step="${sliderStep}" />` +
         `<button type="button" class="volume-readout text-scale-readout"></button>` +
       `</div>`;
     row.querySelector(".row-label").textContent = t("rowTextScale");
@@ -205,22 +210,48 @@
     const control = row.querySelector(".text-scale-control");
     readout.title = t("textScaleResetTitle");
 
+    function applySliderBounds(context) {
+      if (!context || typeof context !== "object") return;
+      const nextMin = Number(context.min);
+      const nextMax = Number(context.max);
+      const nextStep = Number(context.step);
+      if (Number.isFinite(nextMin) && Number.isFinite(nextMax) && nextMax > nextMin) {
+        sliderMin = Math.round(nextMin);
+        sliderMax = Math.round(nextMax);
+        slider.min = String(sliderMin);
+        slider.max = String(sliderMax);
+        if (typeof slider.setAttribute === "function") {
+          slider.setAttribute("min", String(sliderMin));
+          slider.setAttribute("max", String(sliderMax));
+        }
+      }
+      if (Number.isFinite(nextStep) && nextStep > 0) {
+        sliderStep = Math.round(nextStep);
+        slider.step = String(sliderStep);
+        if (typeof slider.setAttribute === "function") {
+          slider.setAttribute("step", String(sliderStep));
+        }
+      }
+    }
+
     // textScale is per-display; the committed value for the display this
     // window sits on lives main-side, so sync is an IPC round-trip rather
     // than a snapshot read.
     function syncFromContext() {
       if (!window.settingsAPI || typeof window.settingsAPI.getTextScaleContext !== "function") return;
       Promise.resolve(window.settingsAPI.getTextScaleContext()).then((context) => {
+        applySliderBounds(context);
         const pct = context && Number.isFinite(Number(context.percent))
           ? Number(context.percent)
           : 100;
-        paint(Math.min(TEXT_SCALE_UI_MAX, Math.max(TEXT_SCALE_UI_MIN, Math.round(pct))));
+        paint(Math.min(sliderMax, Math.max(sliderMin, Math.round(pct))));
       }).catch(() => {});
     }
 
     function paint(pct) {
       slider.value = String(pct);
-      const fill = ((pct - TEXT_SCALE_UI_MIN) / (TEXT_SCALE_UI_MAX - TEXT_SCALE_UI_MIN)) * 100;
+      const span = sliderMax - sliderMin;
+      const fill = span > 0 ? ((pct - sliderMin) / span) * 100 : 0;
       slider.style.setProperty("--volume-fill", `${fill}%`);
       readout.textContent = `${pct}%`;
     }
@@ -228,9 +259,9 @@
     function snapTextScalePct(raw) {
       const n = Number(raw);
       const base = Number.isFinite(n) ? n : TEXT_SCALE_UI_DEFAULT;
-      const stepped = TEXT_SCALE_UI_MIN
-        + Math.round((base - TEXT_SCALE_UI_MIN) / TEXT_SCALE_UI_STEP) * TEXT_SCALE_UI_STEP;
-      return Math.min(TEXT_SCALE_UI_MAX, Math.max(TEXT_SCALE_UI_MIN, stepped));
+      const stepped = sliderMin
+        + Math.round((base - sliderMin) / sliderStep) * sliderStep;
+      return Math.min(sliderMax, Math.max(sliderMin, stepped));
     }
 
     // True from the first drag tick until commit (change) or rollback (blur).
@@ -326,7 +357,7 @@
         ? screenX
         : (Number.isFinite(clientX) ? clientX : pointerDrag.left);
       const normalized = Math.max(0, Math.min(1, (x - pointerDrag.left) / pointerDrag.width));
-      return snapTextScalePct(TEXT_SCALE_UI_MIN + normalized * (TEXT_SCALE_UI_MAX - TEXT_SCALE_UI_MIN));
+      return snapTextScalePct(sliderMin + normalized * (sliderMax - sliderMin));
     }
 
     function previewPointerPct(pct) {

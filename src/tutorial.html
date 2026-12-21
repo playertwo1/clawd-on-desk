@@ -85,7 +85,7 @@ body { user-select: none; }
   font-variant-numeric: tabular-nums;
 }
 .step-track {
-  width: min(360px, 62vw);
+  width: min(360px, calc(62vw / var(--clawd-text-zoom, 1)));
   height: 6px;
   overflow: hidden;
   border-radius: 999px;

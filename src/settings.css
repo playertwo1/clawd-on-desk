@@ -62,6 +62,9 @@ html, body {
   user-select: none;
   overflow: hidden;
 }
+body {
+  container-type: inline-size;
+}
 
 .app {
   display: flex;
@@ -213,6 +216,56 @@ html, body {
   margin: 0 0 24px;
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+/* Reflow Settings navigation and form rows when the effective CSS viewport
+   narrows (for example at 200% text zoom inside a work-area-clamped 1280x800
+   or 1366x768 window, where the effective CSS width is 640px-683px). A
+   container query on body measures the zoomed CSS inline size (unlike @media
+   max-width, which measures the unzoomed window width). Keeping DOM order and
+   tablist semantics preserves keyboard navigation and landmarks. */
+@container (max-width: 720px) {
+  .app {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: 100%;
+    max-height: 38%;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 12px;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .settings-sidebar-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .sidebar-item {
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .sidebar-item-label {
+    flex: 0 1 auto;
+  }
+  .sidebar-item-group-start {
+    margin-top: 0;
+  }
+  .sidebar-item-group-start::before {
+    display: none;
+  }
+  .doctor-indicator {
+    width: 100%;
+    margin-bottom: 6px;
+  }
+  .content {
+    min-width: 0;
+    padding: 16px 18px;
+  }
 }
 
 /* ── Recap ── */
@@ -1520,6 +1573,21 @@ html, body {
   }
   .text-scale-control.dragging .volume-slider::-webkit-slider-thumb {
     transform: none;
+  }
+}
+@container (max-width: 720px) {
+  .row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .row-control {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .volume-control {
+    min-width: 0;
+    width: 100%;
+    max-width: 280px;
   }
 }
 

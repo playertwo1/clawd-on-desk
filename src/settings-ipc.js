@@ -16,6 +16,13 @@ const {
   listPetAccessoryOptions,
   listPetMouthAccessoryOptions,
 } = require("./pet-customization-catalog");
+const {
+  TEXT_SCALE_MIN,
+  TEXT_SCALE_MAX,
+  TEXT_SCALE_DEFAULT,
+  TEXT_SCALE_STEP,
+  textScaleToUiPercent,
+} = require("./text-scale");
 
 const SOUND_OVERRIDE_ASSET_EXTS = new Set([".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac"]);
 // #895: cleanup prompts must skip the default integrations, referencing the
@@ -340,7 +347,12 @@ function registerSettingsIpc(options = {}) {
   const endTextScalePreview = options.endTextScalePreview
     || (() => ({ status: "error", message: "text scale preview unavailable" }));
   const getTextScaleContext = options.getTextScaleContext
-    || (() => ({ percent: 100 }));
+    || (() => ({
+      percent: textScaleToUiPercent(TEXT_SCALE_DEFAULT),
+      min: textScaleToUiPercent(TEXT_SCALE_MIN),
+      max: textScaleToUiPercent(TEXT_SCALE_MAX),
+      step: Math.round(TEXT_SCALE_STEP * 100),
+    }));
   const getSizeContext = options.getSizeContext || (() => null);
   const getAllAgents = requiredDependency(options.getAllAgents, "getAllAgents");
   const detectAgentInstallations = options.detectAgentInstallations || defaultDetectAgentInstallations;

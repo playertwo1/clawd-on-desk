@@ -8,6 +8,7 @@
 
 const path = require("path");
 const { BrowserWindow, nativeTheme, ipcMain, screen } = require("electron");
+const { applyZoomToWindow } = require("./text-scale");
 
 const DEFAULT_WIDTH = 720;
 const DEFAULT_HEIGHT = 700;
@@ -108,10 +109,9 @@ module.exports = function initTutorial(ctx = {}) {
     if (typeof ctx.getTextScale !== "function") return;
     let scale = 1;
     try {
-      const v = Number(ctx.getTextScale());
-      if (Number.isFinite(v) && v > 0) scale = Math.max(0.5, Math.min(3, v));
+      scale = ctx.getTextScale();
     } catch {}
-    try { win.webContents.setZoomFactor(scale); } catch {}
+    applyZoomToWindow(win, scale);
   }
 
   function registerIpcOnce() {
@@ -245,6 +245,7 @@ module.exports = function initTutorial(ctx = {}) {
       if (win.isMinimized()) win.restore();
       win.show();
       win.focus();
+      applyZoom();
       applyTitleToWindow();
       sendState();
       return win;
@@ -269,6 +270,7 @@ module.exports = function initTutorial(ctx = {}) {
     close,
     sendState,
     applyTitleToWindow,
+    applyTextScaleToWindow: applyZoom,
     syncLocalization,
     getWindow: () => win,
   };

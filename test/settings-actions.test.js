@@ -3609,10 +3609,11 @@ describe("textScaleByDisplay validator", () => {
   });
 
   it("accepts a valid display map and rejects junk entries", () => {
-    assert.strictEqual(updateRegistry.textScaleByDisplay({ "1": 1.35, "2": 0.8 }).status, "ok");
+    assert.strictEqual(updateRegistry.textScaleByDisplay({ "1": 1.35, "2": 0.8, "3": 2.0 }).status, "ok");
     assert.strictEqual(updateRegistry.textScaleByDisplay({}).status, "ok");
     assert.strictEqual(updateRegistry.textScaleByDisplay(null).status, "error");
     assert.strictEqual(updateRegistry.textScaleByDisplay([1.2]).status, "error");
+    assert.strictEqual(updateRegistry.textScaleByDisplay({ "1": 2.05 }).status, "error");
     assert.strictEqual(updateRegistry.textScaleByDisplay({ "1": 99 }).status, "error");
     assert.strictEqual(updateRegistry.textScaleByDisplay({ "1": "1.2" }).status, "error");
     assert.strictEqual(updateRegistry.textScaleByDisplay({ " ": 1.2 }).status, "error");
@@ -3654,10 +3655,15 @@ describe("setTextScaleForDisplay command", () => {
     assert.strictEqual(Object.keys(r.commit.textScaleByDisplay).length, 16);
   });
 
-  it("rejects out-of-range and non-numeric values", () => {
+  it("accepts 2.0 and rejects out-of-range and non-numeric values", () => {
     const deps = { snapshot: {}, resolveTextScaleDisplayKey: () => "1" };
+    assert.strictEqual(commandRegistry.setTextScaleForDisplay({ value: 2.0 }, deps).status, "ok");
+    assert.deepStrictEqual(
+      commandRegistry.setTextScaleForDisplay({ value: 2.0 }, deps).commit,
+      { textScaleByDisplay: { "1": 2.0 } },
+    );
     assert.strictEqual(commandRegistry.setTextScaleForDisplay({ value: 0.5 }, deps).status, "error");
-    assert.strictEqual(commandRegistry.setTextScaleForDisplay({ value: 2 }, deps).status, "error");
+    assert.strictEqual(commandRegistry.setTextScaleForDisplay({ value: 2.05 }, deps).status, "error");
     assert.strictEqual(commandRegistry.setTextScaleForDisplay({ value: "abc" }, deps).status, "error");
     assert.strictEqual(commandRegistry.setTextScaleForDisplay(null, deps).status, "error");
   });

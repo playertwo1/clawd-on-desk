@@ -367,9 +367,26 @@ function createSettingsWindowRuntime(options = {}) {
     return true;
   }
 
+  function getWorkAreaForBounds(bounds) {
+    let cx = 0;
+    let cy = 0;
+    if (isUsableBounds(bounds)) {
+      cx = bounds.x + bounds.width / 2;
+      cy = bounds.y + bounds.height / 2;
+    }
+    if (typeof options.getNearestWorkArea === "function") {
+      try {
+        return normalizeWorkArea(options.getNearestWorkArea(cx, cy));
+      } catch {
+        return FALLBACK_WORK_AREA;
+      }
+    }
+    return FALLBACK_WORK_AREA;
+  }
+
   // textScale changed while settings is open: re-zoom, raise the minimum
-  // size, and only grow the window if it now sits below that minimum — never
-  // touch a user-chosen size otherwise.
+  // size (clamped to the active display work area), and only grow the window
+  // if it now sits below that minimum — never touch a user-chosen size otherwise.
   function applyTextScaleToWindow() {
     const win = getWindow();
     if (!isLiveWindow(win)) return;
@@ -377,15 +394,17 @@ function createSettingsWindowRuntime(options = {}) {
     const scale = getTextScale(bounds);
     applyZoomToWindow(win, scale);
     notifyTextScaleContextChanged(win);
-    const minW = scaleWidth(MIN_WIDTH, scale);
-    const minH = scaleHeight(MIN_HEIGHT, scale);
+    const workArea = getWorkAreaForBounds(bounds);
+    const minW = Math.min(scaleWidth(MIN_WIDTH, scale), Math.max(1, workArea.width));
+    const minH = Math.min(scaleHeight(MIN_HEIGHT, scale), Math.max(1, workArea.height));
     if (typeof win.setMinimumSize === "function") win.setMinimumSize(minW, minH);
-    if (bounds && (bounds.width < minW || bounds.height < minH)) {
-      win.setBounds({
+    if (isUsableBounds(bounds) && (bounds.width < minW || bounds.height < minH)) {
+      const nextBounds = clampBoundsToWorkArea({
         ...bounds,
         width: Math.max(bounds.width, minW),
         height: Math.max(bounds.height, minH),
-      });
+      }, workArea);
+      if (typeof win.setBounds === "function") win.setBounds(nextBounds);
     }
   }
 

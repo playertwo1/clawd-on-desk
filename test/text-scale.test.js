@@ -21,14 +21,16 @@ const {
 
 describe("text-scale clamp and validation", () => {
   it("accepts the full supported range", () => {
+    assert.strictEqual(TEXT_SCALE_MAX, 2.0);
     assert.strictEqual(isValidTextScale(0.8), true);
     assert.strictEqual(isValidTextScale(1), true);
     assert.strictEqual(isValidTextScale(1.6), true);
+    assert.strictEqual(isValidTextScale(2.0), true);
   });
 
   it("rejects out-of-range and non-numeric values", () => {
     assert.strictEqual(isValidTextScale(0.79), false);
-    assert.strictEqual(isValidTextScale(1.61), false);
+    assert.strictEqual(isValidTextScale(2.01), false);
     assert.strictEqual(isValidTextScale(NaN), false);
     assert.strictEqual(isValidTextScale("1.2"), false);
     assert.strictEqual(isValidTextScale(null), false);
@@ -36,6 +38,7 @@ describe("text-scale clamp and validation", () => {
 
   it("clamps to bounds and falls back to default on garbage", () => {
     assert.strictEqual(clampTextScale(0.5), TEXT_SCALE_MIN);
+    assert.strictEqual(clampTextScale(2.5), 2.0);
     assert.strictEqual(clampTextScale(3), TEXT_SCALE_MAX);
     assert.strictEqual(clampTextScale(1.25), 1.25);
     assert.strictEqual(clampTextScale(NaN), TEXT_SCALE_DEFAULT);
@@ -53,7 +56,7 @@ describe("text-scale DIP conversion", () => {
   it("keeps the 340 bubble base width integral at every 5% step", () => {
     // CSS viewport width must stay exactly 340 at every slider stop so cached
     // renderer-side measurements survive scale changes without re-measuring.
-    for (let pct = 80; pct <= 160; pct += 5) {
+    for (let pct = 80; pct <= 200; pct += 5) {
       const scale = pct / 100;
       const exact = (340 * pct) / 100;
       // 340 × pct is divisible by 100 at every 5% stop, so the rounded DIP
@@ -79,9 +82,10 @@ describe("text-scale DIP conversion", () => {
 
 describe("text-scale slider mapping", () => {
   it("round-trips every slider stop", () => {
-    for (let pct = 80; pct <= 160; pct += 5) {
+    for (let pct = 80; pct <= 200; pct += 5) {
       assert.strictEqual(textScaleToUiPercent(uiPercentToTextScale(pct)), pct);
     }
+    assert.strictEqual(textScaleToUiPercent(2.0), 200);
   });
 
   it("normalizes invalid percent input to the default", () => {
