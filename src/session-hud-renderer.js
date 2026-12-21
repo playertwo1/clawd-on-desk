@@ -166,12 +166,8 @@ function hasActiveSubagents(session) {
 }
 
 function showUnreadCompletion(session) {
-  return (
-    !hasActiveSubagents(session) &&
-    !session.pendingAttention &&
-    session.badge === "done" &&
-    unreadSessions.has(session.id)
-  );
+  // biome-ignore format: single-line assertion in test/session-hud-style.test.js
+  return !hasActiveSubagents(session) && !session.pendingAttention && session.badge === "done" && unreadSessions.has(session.id);
 }
 
 function stateChipInfo(session) {
