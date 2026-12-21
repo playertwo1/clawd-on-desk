@@ -131,13 +131,17 @@ function createNtfyNotifyClient({
     }
   }
 
+  function computeDestinationKey(endpointUrl, token) {
+    return endpointUrl
+      ? crypto.createHash("sha256").update(JSON.stringify([endpointUrl, token])).digest("hex")
+      : "";
+  }
+
   function readDeliveryContext() {
     const config = readConfigSafe();
     const token = readTokenSafe();
     const state = settings.readiness(config);
-    const destinationKey = state.endpointUrl
-      ? crypto.createHash("sha256").update(JSON.stringify([state.endpointUrl, token])).digest("hex")
-      : "";
+    const destinationKey = computeDestinationKey(state.endpointUrl, token);
     return { config, token, state, destinationKey };
   }
 
@@ -331,9 +335,9 @@ function createNtfyNotifyClient({
 
   function onSnapshot(snapshot) {
     const sessions = snapshot && Array.isArray(snapshot.sessions) ? snapshot.sessions : [];
-    const delivery = readDeliveryContext();
-    const config = delivery.config;
-    const ready = delivery.state.ready === true;
+    const config = readConfigSafe();
+    const state = settings.readiness(config);
+    const ready = state.ready === true;
     const priming = !primed;
     const seenIds = new Set();
     const toSend = [];
@@ -368,6 +372,8 @@ function createNtfyNotifyClient({
     primed = true;
     if (!toSend.length || !ready) return;
 
+    const token = readTokenSafe();
+    const destinationKey = computeDestinationKey(state.endpointUrl, token);
     const lang = readLangSafe();
     const includeOutput = config.outputMode === "full";
     for (const { entry, key, interrupted } of toSend) {
@@ -386,7 +392,7 @@ function createNtfyNotifyClient({
         key,
         interrupted,
         carriesOutput: message.carriesOutput === true,
-        destinationKey: delivery.destinationKey,
+        destinationKey,
         message,
       });
     }
