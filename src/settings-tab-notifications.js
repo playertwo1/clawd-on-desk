@@ -626,13 +626,6 @@
     return meta;
   }
 
-  function setGeneralSwitchDisabled(key, disabled) {
-    const meta = getMountedGeneralSwitch(key);
-    if (!meta) return false;
-    meta.control.setState({ disabled: !!disabled });
-    return true;
-  }
-
   function hasMountedBubblePolicyControls() {
     for (const key of BUBBLE_POLICY_KEYS) {
       const meta = state.mountedControls.bubblePolicyControls.get(key);

@@ -4159,7 +4159,11 @@ describe("renderer pet accessory wardrobe", () => {
     });
 
     const removeHat = {
-      "taking off the hat": (harness) => harness.electronHandlers.onPetAccessoryChange({ id: "none" }),
+      "taking off the hat": (harness) => harness.electronHandlers.onPetAccessorySlotsChange({
+        themeId: null,
+        accessoryGeneration: 1,
+        payloads: { head: { id: "none" } },
+      }),
       "a theme config push": (harness) => harness.electronHandlers.onThemeConfig(accessoryConfig()),
       "a follow tick discovering a hidden head slot": (harness) => {
         const slot = harness.api.accessorySlots.head;
@@ -4583,12 +4587,18 @@ describe("renderer pet accessory wardrobe", () => {
     initialImage.listeners.get("load")();
     assert.strictEqual(harness.api.clawdEl.tagName, "IMG");
 
-    harness.electronHandlers.onPetAccessoryChange({
-      id: "cowboy-hat",
-      assetFile: "cowboy-hat.svg",
-      aspect: 16 / 7,
-      widthScale: 1,
-      offsetY: 0,
+    harness.electronHandlers.onPetAccessorySlotsChange({
+      themeId: null,
+      accessoryGeneration: 1,
+      payloads: {
+        head: {
+          id: "cowboy-hat",
+          assetFile: "cowboy-hat.svg",
+          aspect: 16 / 7,
+          widthScale: 1,
+          offsetY: 0,
+        },
+      },
     });
 
     const followingObject = harness.api.pendingNext;
@@ -4612,12 +4622,18 @@ describe("renderer pet accessory wardrobe", () => {
     assert.strictEqual(harness.api.clawdEl.tagName, "OBJECT");
     assert.strictEqual(harness.accessory.style.display, "block");
 
-    harness.electronHandlers.onPetAccessoryChange({
-      id: "none",
-      assetFile: null,
-      aspect: 1,
-      widthScale: 1,
-      offsetY: 0,
+    harness.electronHandlers.onPetAccessorySlotsChange({
+      themeId: null,
+      accessoryGeneration: 2,
+      payloads: {
+        head: {
+          id: "none",
+          assetFile: null,
+          aspect: 1,
+          widthScale: 1,
+          offsetY: 0,
+        },
+      },
     });
 
     const restoredImage = harness.api.pendingNext;
@@ -4663,12 +4679,18 @@ describe("renderer pet accessory wardrobe", () => {
     });
     assert.strictEqual(harness.api.pendingNext.tagName, "IMG");
 
-    harness.electronHandlers.onPetAccessoryChange({
-      id: "cowboy-hat",
-      assetFile: "cowboy-hat.svg",
-      aspect: 16 / 7,
-      widthScale: 1,
-      offsetY: 0,
+    harness.electronHandlers.onPetAccessorySlotsChange({
+      themeId: null,
+      accessoryGeneration: 1,
+      payloads: {
+        head: {
+          id: "cowboy-hat",
+          assetFile: "cowboy-hat.svg",
+          aspect: 16 / 7,
+          widthScale: 1,
+          offsetY: 0,
+        },
+      },
     });
     const rebuilt = harness.api.pendingNext;
     assert.strictEqual(rebuilt.tagName, "OBJECT");
@@ -4737,14 +4759,22 @@ describe("renderer pet accessory wardrobe", () => {
       widthScale: 1,
       offsetY: 0,
     };
-    harness.electronHandlers.onPetAccessoryChange(payload);
+    harness.electronHandlers.onPetAccessorySlotsChange({
+      themeId: null,
+      accessoryGeneration: 1,
+      payloads: { head: payload },
+    });
     harness.electronHandlers.onStateChange("working", "working.svg");
 
     const workingObject = harness.api.pendingNext;
     assert.strictEqual(workingObject.tagName, "OBJECT");
     assert.strictEqual(harness.api.pendingSvgFile, "working.svg");
 
-    harness.electronHandlers.onPetAccessoryChange(payload);
+    harness.electronHandlers.onPetAccessorySlotsChange({
+      themeId: null,
+      accessoryGeneration: 2,
+      payloads: { head: payload },
+    });
 
     assert.strictEqual(
       harness.api.pendingNext,
@@ -4763,12 +4793,18 @@ describe("renderer pet accessory wardrobe", () => {
     pendingPet.listeners.get("load")();
     assert.ok(harness.api.pendingNext, "the initial pet swap should wait for accessory A");
 
-    harness.electronHandlers.onPetAccessoryChange({
-      id: "wizard-hat",
-      assetFile: "wizard-hat.svg",
-      aspect: 15 / 16,
-      widthScale: 0.95,
-      offsetY: 0.3,
+    harness.electronHandlers.onPetAccessorySlotsChange({
+      themeId: null,
+      accessoryGeneration: 1,
+      payloads: {
+        head: {
+          id: "wizard-hat",
+          assetFile: "wizard-hat.svg",
+          aspect: 15 / 16,
+          widthScale: 0.95,
+          offsetY: 0.3,
+        },
+      },
     });
 
     assert.strictEqual(harness.accessory.src, "../assets/accessories/wizard-hat.svg");
@@ -4910,12 +4946,18 @@ describe("renderer pet accessory wardrobe", () => {
     harness.documentListeners.get("visibilitychange")();
     harness.context.document.hidden = false;
     harness.documentListeners.get("visibilitychange")();
-    harness.electronHandlers.onPetAccessoryChange({
-      id: "wizard-hat",
-      assetFile: "wizard-hat.svg",
-      aspect: 15 / 16,
-      widthScale: 0.95,
-      offsetY: 0.3,
+    harness.electronHandlers.onPetAccessorySlotsChange({
+      themeId: null,
+      accessoryGeneration: 1,
+      payloads: {
+        head: {
+          id: "wizard-hat",
+          assetFile: "wizard-hat.svg",
+          aspect: 15 / 16,
+          widthScale: 0.95,
+          offsetY: 0.3,
+        },
+      },
     });
     harness.accessory.onload();
     assert.ok(
@@ -5669,9 +5711,6 @@ describe("renderer pet accessory wardrobe", () => {
     assert.ok(renderer.includes('mediaLayer.querySelectorAll("object.clawd-object, img.clawd-img")'));
     assert.ok(renderer.includes("const activeFlip = shouldApplyMiniAssetFlip(state);"));
     assert.ok(renderer.includes('assetDirectionStage.style.scale = activeFlip ? "-1 1" : "none";'));
-    assert.ok(preload.includes(
-      'onPetAccessoryChange: (cb) => ipcRenderer.on("pet-accessory-change", (_, payload) => cb(payload))'
-    ));
     assert.ok(preload.includes(
       'onPetAccessorySlotsChange: (cb) => ipcRenderer.on("pet-accessory-slots-change", (_, snapshot) => cb(snapshot))'
     ));

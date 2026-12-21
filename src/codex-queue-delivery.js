@@ -392,18 +392,6 @@ function execFileAsync(execFile, command, args, options) {
   });
 }
 
-function errorText(error) {
-  if (!error) return "";
-  // Bound each field before joining. A long Telegram prompt can be echoed in
-  // `message` by child_process and otherwise push the useful stderr diagnosis
-  // out of the classification window.
-  return [error.stderr, error.stdout, error.message]
-    .filter((value) => typeof value === "string" && value)
-    .map((value) => value.slice(0, 1000))
-    .join("\n")
-    .replace(/[\r\n\t]+/g, " ");
-}
-
 function queueDiagnosticText(error) {
   if (!error) return "";
   const output = [error.stderr, error.stdout]

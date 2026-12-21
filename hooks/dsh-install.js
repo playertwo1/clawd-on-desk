@@ -994,10 +994,6 @@ async function resolvePnpmRuntime(commandInfo, options = {}) {
   };
 }
 
-async function hasPnpm(options = {}) {
-  return (await resolvePnpmRuntime(null, options)).available;
-}
-
 async function isDshInstalled(options = {}) {
   if (typeof options.dshInstalled === "boolean") return options.dshInstalled;
   const home = options.dshHome || resolveDshHome(options.env);
@@ -6878,7 +6874,6 @@ module.exports = {
   desktopCommandInfo,
   probeDshCarrier,
   hasDshCommand,
-  hasPnpm,
   installDeepSeekHarnessBridge,
   inspectDeepSeekHarnessDiskSync,
   inspectDeepSeekHarnessIntegration,
