@@ -28,6 +28,10 @@
     repairRunId: 0,
     modalEntering: false,
     modalEnteringTimer: null,
+    modalEl: null,
+    backdropEl: null,
+    modalShell: null,
+    lastFixTriggerKey: null,
   };
 
   const AGENT_WARNING_STATUSES = new Set([
@@ -94,12 +98,12 @@
       error: !!(options && options.error),
     };
     clearActionNoticeTimer();
-    if (state.modalOpen) refreshModal(core);
+    if (state.modalOpen) refreshModal(core, { noticeOnly: true });
     if (typeof setTimeout === "function") {
       state.actionNoticeTimer = setTimeout(() => {
         state.actionNotice = null;
         state.actionNoticeTimer = null;
-        if (state.modalOpen) refreshModal(core);
+        if (state.modalOpen) refreshModal(core, { noticeOnly: true });
       }, 3200);
     }
   }
@@ -521,9 +525,8 @@
     )).join("");
   }
 
-  function renderConnectionTest(core) {
+  function renderConnectionTestInner(core) {
     const test = state.connectionTest;
-    const cls = `${connectionStatusClass(test)}${state.connectionTesting ? " testing" : ""}`;
     const detail = state.connectionTesting
       ? t(core, "doctorConnectionInstruction")
       : connectionDetailText(core, test);
@@ -531,16 +534,20 @@
       ? `<div class="doctor-connection-progress" aria-hidden="true"><span style="width: ${escape(core, String(connectionProgressPercent()))}%"></span></div>`
       : "";
     return (
-      `<div class="doctor-connection-panel ${cls}">` +
-        `<div class="doctor-connection-main">` +
-          `<span class="doctor-check-dot"></span>` +
-          `<span class="doctor-check-label">${escape(core, t(core, "doctorConnectionTitle"))}</span>` +
-          `<span class="doctor-check-status">${escape(core, connectionStatusLabel(core, test))}</span>` +
-        `</div>` +
-        `<div class="doctor-check-detail">${escape(core, detail)}</div>` +
-        progress +
-      `</div>`
+      `<div class="doctor-connection-main">` +
+        `<span class="doctor-check-dot"></span>` +
+        `<span class="doctor-check-label">${escape(core, t(core, "doctorConnectionTitle"))}</span>` +
+        `<span class="doctor-check-status">${escape(core, connectionStatusLabel(core, test))}</span>` +
+      `</div>` +
+      `<div class="doctor-check-detail">${escape(core, detail)}</div>` +
+      progress
     );
+  }
+
+  function renderConnectionTest(core) {
+    const test = state.connectionTest;
+    const cls = `${connectionStatusClass(test)}${state.connectionTesting ? " testing" : ""}`;
+    return `<div class="doctor-connection-panel ${cls}">${renderConnectionTestInner(core)}</div>`;
   }
 
   function connectionProgressPercent() {
@@ -550,29 +557,41 @@
     return Math.round(((total - remaining) / total) * 100);
   }
 
-  function renderActionNotice(core) {
+  function renderActionNoticeInner(core) {
     const notice = state.actionNotice;
-    if (!notice || !notice.message) return `<div class="doctor-action-notice-slot" aria-live="polite"></div>`;
+    if (!notice || !notice.message) return "";
     const cls = notice.error ? "error" : "ok";
     const iconPath = notice.error
       ? "M10 5v6M10 15h.01M10 2a8 8 0 100 16 8 8 0 000-16z"
       : "M5 10.5l3 3L15 7";
     return (
-      `<div class="doctor-action-notice-slot" aria-live="polite">` +
-        `<div class="doctor-action-notice ${cls}" role="status">` +
-          `<span class="doctor-action-notice-icon" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="${iconPath}"></path></svg></span>` +
-          `<span class="doctor-action-notice-text">${escape(core, notice.message)}</span>` +
-        `</div>` +
+      `<div class="doctor-action-notice ${cls}" role="status">` +
+        `<span class="doctor-action-notice-icon" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="${iconPath}"></path></svg></span>` +
+        `<span class="doctor-action-notice-text">${escape(core, notice.message)}</span>` +
       `</div>`
+    );
+  }
+
+  function renderActionNotice(core) {
+    return `<div class="doctor-action-notice-slot" aria-live="polite">${renderActionNoticeInner(core)}</div>`;
+  }
+
+  function renderOverallInner(core, result) {
+    const issueCount = result && result.overall ? result.overall.issueCount || 0 : 0;
+    return (
+      `<span class="doctor-overall-dot"></span>` +
+      `<span>${escape(core, overallText(core, result))}</span>` +
+      `<span class="doctor-issue-count">${escape(core, t(core, "doctorIssueCount").replace("{count}", String(issueCount)))}</span>` +
+      renderLastChecked(core, result)
     );
   }
 
   function renderModalBody(core, result, options = {}) {
     state.fixActionByKey = new Map();
-    const issueCount = result && result.overall ? result.overall.issueCount || 0 : 0;
     const testDisabled = state.connectionTesting ? " disabled" : "";
     const checkList = renderCheckList(core, result);
     const fixConfirm = renderFixConfirm(core);
+    const repairSummary = renderRepairSummary(core);
     const modalClass = options.entering ? "doctor-modal doctor-modal-entering" : "doctor-modal";
     return (
       `<div class="${modalClass}">` +
@@ -580,18 +599,15 @@
           `<div class="doctor-title-row">` +
             `<h2>${escape(core, t(core, "doctorTitle"))}</h2>` +
             `<div class="doctor-overall ${overallClass(result)}">` +
-              `<span class="doctor-overall-dot"></span>` +
-              `<span>${escape(core, overallText(core, result))}</span>` +
-              `<span class="doctor-issue-count">${escape(core, t(core, "doctorIssueCount").replace("{count}", String(issueCount)))}</span>` +
-              renderLastChecked(core, result) +
+              renderOverallInner(core, result) +
             `</div>` +
           `</div>` +
           `<button type="button" class="doctor-close" aria-label="${escape(core, t(core, "doctorClose"))}" title="${escape(core, t(core, "doctorClose"))}"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6 6l8 8M14 6l-8 8"></path></svg></button>` +
         `</div>` +
         `<div class="doctor-privacy">${escape(core, t(core, "doctorPrivacy"))}</div>` +
-        renderRepairSummary(core) +
+        `<div class="doctor-repair-summary-slot"${repairSummary ? "" : " hidden"}>${repairSummary}</div>` +
         `<div class="doctor-check-list">${checkList}</div>` +
-        fixConfirm +
+        `<div class="doctor-fix-confirm-slot"${fixConfirm ? "" : " hidden"}>${fixConfirm}</div>` +
         renderConnectionTest(core) +
         `<div class="doctor-action-bar">` +
           `<div class="doctor-action-side">` +
@@ -626,8 +642,14 @@
     state.repairFeedback = {};
     state.pendingConfirmAction = null;
     state.lastRepairFeedback = null;
+    state.lastFixTriggerKey = null;
+    state.modalEl = null;
+    state.backdropEl = null;
+    const shell = state.modalShell;
+    state.modalShell = null;
     const rootEl = document.getElementById("modalRoot");
     if (rootEl) rootEl.innerHTML = "";
+    if (shell && typeof shell.dispose === "function") shell.dispose();
   }
 
   function stopConnectionCountdown() {
@@ -637,8 +659,236 @@
     }
   }
 
-  function refreshModal(core) {
-    if (state.modalOpen) mountModal(core, state.lastResult);
+  function wireCheckListControls(core, container) {
+    if (!container) return;
+    const fixButtons = container.querySelectorAll('[data-action="fix"]');
+    const toggleCheckButtons = container.querySelectorAll('[data-action="toggle-check"]');
+    for (const button of fixButtons) {
+      button.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const key = button.getAttribute("data-fix-key") || "";
+        const action = state.fixActionByKey.get(key) || { type: "" };
+        startFixAction(core, action);
+      });
+    }
+    for (const button of toggleCheckButtons) {
+      const id = button.getAttribute("data-check-id") || "";
+      const row = button.parentElement || button.parentNode;
+      const body = row && row.querySelector ? row.querySelector(".doctor-agent-body") : null;
+      if (!row || !body) continue;
+      const controller = core.helpers.attachSettingsDisclosure({
+        root: row,
+        trigger: button,
+        body,
+        expanded: button.getAttribute("aria-expanded") === "true",
+        onExpandedChange(nextExpanded) {
+          if (id) state.checkExpansionOverrides.set(id, nextExpanded);
+        },
+      });
+      state.disclosureControllers.push(controller);
+    }
+  }
+
+  function wireFixConfirmControls(core, container) {
+    if (!container) return;
+    const confirmFix = container.querySelector('[data-action="confirm-fix"]');
+    const cancelFixConfirm = container.querySelector('[data-action="cancel-fix-confirm"]');
+    if (confirmFix) {
+      confirmFix.addEventListener("click", () => {
+        const action = state.pendingConfirmAction;
+        if (!action) return;
+        startFixAction(core, { ...action, confirmed: true });
+      });
+    }
+    if (cancelFixConfirm) {
+      cancelFixConfirm.addEventListener("click", () => {
+        const restoreKey = state.lastFixTriggerKey;
+        state.pendingConfirmAction = null;
+        refreshModal(core, { confirmOnly: true, restoreFixKey: restoreKey });
+      });
+    }
+  }
+
+  function setSlotHidden(slot, isHidden) {
+    if (!slot) return;
+    slot.hidden = isHidden;
+    if (isHidden) {
+      if (typeof slot.setAttribute === "function") slot.setAttribute("hidden", "");
+    } else if (typeof slot.removeAttribute === "function") {
+      slot.removeAttribute("hidden");
+    }
+  }
+
+  function ensureSafeModalFocus(modal, preferred = null) {
+    if (state.modalShell && typeof state.modalShell.ensureFocusWithin === "function") {
+      state.modalShell.ensureFocusWithin(preferred);
+      return;
+    }
+    if (preferred && !preferred.disabled && typeof preferred.focus === "function") {
+      preferred.focus();
+    }
+  }
+
+  function focusModalElement(modal, target) {
+    if (state.modalShell && typeof state.modalShell.focusTarget === "function") {
+      state.modalShell.focusTarget(target);
+      return;
+    }
+    if (target && !target.disabled && typeof target.focus === "function") {
+      target.focus();
+    }
+  }
+
+  function findFixButtonByKey(modal, key) {
+    if (!modal || !key || typeof modal.querySelectorAll !== "function") return null;
+    for (const button of modal.querySelectorAll('[data-action="fix"]')) {
+      if (button.getAttribute("data-fix-key") === key) return button;
+    }
+    return null;
+  }
+
+  function findToggleButtonById(modal, checkId) {
+    if (!modal || !checkId || typeof modal.querySelectorAll !== "function") return null;
+    for (const button of modal.querySelectorAll('[data-action="toggle-check"]')) {
+      if (button.getAttribute("data-check-id") === checkId) return button;
+    }
+    return null;
+  }
+
+  function updateConnectionRegion(core, modal) {
+    const panel = modal.querySelector(".doctor-connection-panel");
+    if (panel) {
+      const test = state.connectionTest;
+      const cls = `${connectionStatusClass(test)}${state.connectionTesting ? " testing" : ""}`;
+      panel.className = `doctor-connection-panel ${cls}`;
+      panel.innerHTML = renderConnectionTestInner(core);
+    }
+    const testConnection = modal.querySelector('[data-action="test-connection"]');
+    const wasFocused = testConnection && document.activeElement === testConnection;
+    if (testConnection) {
+      testConnection.disabled = state.connectionTesting;
+      if (state.connectionTesting) {
+        if (typeof testConnection.setAttribute === "function") testConnection.setAttribute("disabled", "");
+      } else if (typeof testConnection.removeAttribute === "function") {
+        testConnection.removeAttribute("disabled");
+      }
+    }
+    if (wasFocused && state.connectionTesting) {
+      const fallback = modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close");
+      ensureSafeModalFocus(modal, fallback);
+    }
+  }
+
+  function updateActionNoticeRegion(core, modal) {
+    const slot = modal.querySelector(".doctor-action-notice-slot");
+    if (slot) slot.innerHTML = renderActionNoticeInner(core);
+  }
+
+  function updateFixConfirmRegion(core, modal, options = {}) {
+    const slot = modal.querySelector(".doctor-fix-confirm-slot");
+    if (!slot) return;
+    const active = document.activeElement;
+    const focusWasInSlot = active && typeof slot.contains === "function" ? slot.contains(active) : false;
+    const html = renderFixConfirm(core);
+    slot.innerHTML = html;
+    setSlotHidden(slot, !html);
+    wireFixConfirmControls(core, slot);
+    if (options.focusConfirm && html) {
+      const confirmBtn = slot.querySelector('[data-action="confirm-fix"]');
+      if (confirmBtn) focusModalElement(modal, confirmBtn);
+    } else if (focusWasInSlot || options.restoreFixKey) {
+      const fixBtn = findFixButtonByKey(modal, options.restoreFixKey);
+      const fallback = fixBtn || modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close");
+      ensureSafeModalFocus(modal, fallback);
+    }
+  }
+
+  function patchModalRegions(core, result, options = {}) {
+    const modal = state.modalEl;
+    if (!modal || modal.isConnected === false) {
+      mountModal(core, result);
+      return;
+    }
+    if (options.connectionOnly) {
+      updateConnectionRegion(core, modal);
+      return;
+    }
+    if (options.noticeOnly) {
+      updateActionNoticeRegion(core, modal);
+      return;
+    }
+    if (options.confirmOnly) {
+      updateFixConfirmRegion(core, modal, options);
+      return;
+    }
+
+    const active = document.activeElement;
+    const checkListEl = modal.querySelector(".doctor-check-list");
+    const focusWasInCheckList = !!(
+      active
+      && checkListEl
+      && (typeof checkListEl.contains === "function" ? checkListEl.contains(active) : false)
+    );
+    const activeAction = focusWasInCheckList && typeof active.getAttribute === "function"
+      ? active.getAttribute("data-action")
+      : null;
+    const activeFixKey = activeAction === "fix" ? active.getAttribute("data-fix-key") : null;
+    const activeCheckId = activeAction === "toggle-check" ? active.getAttribute("data-check-id") : null;
+
+    const overallEl = modal.querySelector(".doctor-overall");
+    if (overallEl) {
+      overallEl.className = `doctor-overall ${overallClass(result)}`;
+      overallEl.innerHTML = renderOverallInner(core, result);
+    }
+
+    const repairSummarySlot = modal.querySelector(".doctor-repair-summary-slot");
+    if (repairSummarySlot) {
+      const summaryHtml = renderRepairSummary(core);
+      repairSummarySlot.innerHTML = summaryHtml;
+      setSlotHidden(repairSummarySlot, !summaryHtml);
+    }
+
+    if (checkListEl) {
+      state.fixActionByKey = new Map();
+      disposeDoctorDisclosures();
+      checkListEl.innerHTML = renderCheckList(core, result);
+      wireCheckListControls(core, checkListEl);
+    }
+
+    updateFixConfirmRegion(core, modal, options);
+    updateConnectionRegion(core, modal);
+    updateActionNoticeRegion(core, modal);
+
+    if (options.focusConfirm) {
+      const confirmBtn = modal.querySelector('[data-action="confirm-fix"]');
+      if (confirmBtn) {
+        focusModalElement(modal, confirmBtn);
+        return;
+      }
+    }
+
+    if (focusWasInCheckList) {
+      let restoreTarget = null;
+      if (activeFixKey) restoreTarget = findFixButtonByKey(modal, activeFixKey);
+      else if (activeCheckId) restoreTarget = findToggleButtonById(modal, activeCheckId);
+      const fallback = (restoreTarget && !restoreTarget.disabled)
+        ? restoreTarget
+        : (modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close"));
+      focusModalElement(modal, fallback);
+    } else {
+      const fallback = modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close");
+      ensureSafeModalFocus(modal, fallback);
+    }
+  }
+
+  function refreshModal(core, options = {}) {
+    if (!state.modalOpen) return;
+    if (state.modalEl && state.modalEl.isConnected !== false) {
+      patchModalRegions(core, state.lastResult, options);
+    } else {
+      mountModal(core, state.lastResult);
+    }
   }
 
   function disposeDoctorDisclosures() {
@@ -650,12 +900,20 @@
 
   function mountModal(core, result) {
     const opening = !state.modalOpen;
+    if (!opening && state.modalEl && state.modalEl.isConnected !== false) {
+      patchModalRegions(core, result);
+      return;
+    }
     if (opening) startModalEntering();
     const entering = state.modalEntering;
     state.modalOpen = true;
     const rootEl = document.getElementById("modalRoot");
     if (!rootEl) return;
     disposeDoctorDisclosures();
+    if (state.modalShell && typeof state.modalShell.dispose === "function") {
+      state.modalShell.dispose({ restoreFocus: false });
+      state.modalShell = null;
+    }
     rootEl.innerHTML = (
       `<div class="modal-backdrop doctor-modal-backdrop">` +
         renderModalBody(core, result, { entering }) +
@@ -663,20 +921,15 @@
     );
     const backdrop = rootEl.querySelector(".doctor-modal-backdrop");
     const modal = rootEl.querySelector(".doctor-modal");
+    state.backdropEl = backdrop;
+    state.modalEl = modal;
     const close = rootEl.querySelector(".doctor-close");
     const copy = rootEl.querySelector('[data-action="copy"]');
     const rerun = rootEl.querySelector('[data-action="rerun"]');
     const testConnection = rootEl.querySelector('[data-action="test-connection"]');
     const openLog = rootEl.querySelector('[data-action="open-log"]');
-    const fixButtons = rootEl.querySelectorAll('[data-action="fix"]');
-    const confirmFix = rootEl.querySelector('[data-action="confirm-fix"]');
-    const cancelFixConfirm = rootEl.querySelector('[data-action="cancel-fix-confirm"]');
-    const toggleCheckButtons = rootEl.querySelectorAll('[data-action="toggle-check"]');
-    if (backdrop) {
-      backdrop.addEventListener("click", (ev) => {
-        if (ev.target === backdrop) closeModal();
-      });
-    }
+    const checkListEl = rootEl.querySelector(".doctor-check-list");
+    const fixConfirmSlot = rootEl.querySelector(".doctor-fix-confirm-slot");
     if (modal) modal.addEventListener("click", (ev) => ev.stopPropagation());
     if (close) close.addEventListener("click", closeModal);
     if (copy) {
@@ -708,43 +961,22 @@
         }
       });
     }
-    for (const button of fixButtons) {
-      button.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const key = button.getAttribute("data-fix-key") || "";
-        const action = state.fixActionByKey.get(key) || { type: "" };
-        startFixAction(core, action);
+    wireCheckListControls(core, checkListEl);
+    wireFixConfirmControls(core, fixConfirmSlot);
+    if (modal && core && core.helpers && typeof core.helpers.attachSettingsModalShell === "function") {
+      state.modalShell = core.helpers.attachSettingsModalShell({
+        backdrop,
+        dialog: modal,
+        titleEl: modal.querySelector("h2"),
+        initialFocus: close || rerun,
+        dismissOnBackdrop: true,
+        dismissOnEscape: true,
+        onRequestClose: () => closeModal(),
       });
-    }
-    if (confirmFix) {
-      confirmFix.addEventListener("click", () => {
-        const action = state.pendingConfirmAction;
-        if (!action) return;
-        startFixAction(core, { ...action, confirmed: true });
+    } else if (backdrop) {
+      backdrop.addEventListener("click", (ev) => {
+        if (ev.target === backdrop) closeModal();
       });
-    }
-    if (cancelFixConfirm) {
-      cancelFixConfirm.addEventListener("click", () => {
-        state.pendingConfirmAction = null;
-        refreshModal(core);
-      });
-    }
-    for (const button of toggleCheckButtons) {
-      const id = button.getAttribute("data-check-id") || "";
-      const row = button.parentElement || button.parentNode;
-      const body = row && row.querySelector ? row.querySelector(".doctor-agent-body") : null;
-      if (!row || !body) continue;
-      const controller = core.helpers.attachSettingsDisclosure({
-        root: row,
-        trigger: button,
-        body,
-        expanded: button.getAttribute("aria-expanded") === "true",
-        onExpandedChange(nextExpanded) {
-          if (id) state.checkExpansionOverrides.set(id, nextExpanded);
-        },
-      });
-      state.disclosureControllers.push(controller);
     }
   }
 
@@ -755,8 +987,9 @@
       return;
     }
     if (requiresFixConfirmation(action) && action.confirmed !== true) {
+      state.lastFixTriggerKey = fixActionKey(action);
       state.pendingConfirmAction = action;
-      refreshModal(core);
+      refreshModal(core, { confirmOnly: true, focusConfirm: true });
       return;
     }
     const repairKey = fixActionKey(action);
@@ -816,9 +1049,9 @@
     stopConnectionCountdown();
     state.connectionTimer = setInterval(() => {
       state.connectionRemainingSeconds = Math.max(0, state.connectionRemainingSeconds - 1);
-      refreshModal(core);
+      refreshModal(core, { connectionOnly: true });
     }, 1000);
-    refreshModal(core);
+    refreshModal(core, { connectionOnly: true });
     let nextConnectionTest = null;
     try {
       nextConnectionTest = await root.doctor.testConnection(durationMs);
@@ -834,7 +1067,7 @@
       state.connectionTesting = false;
       state.connectionRemainingSeconds = 0;
       stopConnectionCountdown();
-      refreshModal(core);
+      refreshModal(core, { connectionOnly: true });
     }
   }
 
