@@ -185,6 +185,7 @@ scripts/manual/reasonix-hook-budget/*
 !scripts/verify-winget-arch-contract.js
 !scripts/verify-winget-generated-manifest.js
 !scripts/submit-winget-manifest.js
+!scripts/lint-changed.js
 
 # oh-my-cursor state
 .omc/
