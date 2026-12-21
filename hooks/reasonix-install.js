@@ -242,15 +242,6 @@ function buildReasonixHookCommand(nodeBin, hookScript, options = {}) {
   return formatNodeHookCommand(nodeBin, hookScript, options);
 }
 
-function isDesiredReasonixHookEntry(entry, desiredCommand) {
-  return !!(
-    entry
-    && typeof entry === "object"
-    && (entry.match === "*" || entry.match === "")
-    && entry.command === desiredCommand
-  );
-}
-
 function normalizeReasonixHookEntries(entries, desiredCommand) {
   if (!Array.isArray(entries)) return { matched: false, changed: false };
 

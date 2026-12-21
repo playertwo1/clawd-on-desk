@@ -3102,31 +3102,270 @@
   };
 
   let settingsDialogSequence = 0;
+  let settingsModalShellSequence = 0;
   let dismissActiveSettingsDialog = null;
   let activeSettingsDialogKind = "";
+  const MODAL_FOCUSABLE_SELECTOR = [
+    "button",
+    "[href]",
+    "input",
+    "select",
+    "textarea",
+    "summary",
+    '[tabindex]:not([tabindex="-1"])',
+  ].join(", ");
+  const activeInertCounts = new WeakMap();
 
-  function isElementFocusable(element) {
-    if (!element || element.disabled === true || element.hidden === true) return false;
-    const tag = String(element.tagName || "").toLowerCase();
-    const tabIndexAttr = typeof element.getAttribute === "function" ? element.getAttribute("tabindex") : null;
-    if (tabIndexAttr === "-1" || element.tabIndex === -1) return false;
-    if (tag === "button" || tag === "input" || tag === "select" || tag === "textarea") return true;
-    if (tag === "a" && typeof element.getAttribute === "function" && element.getAttribute("href") != null) return true;
-    if (tabIndexAttr != null && Number.parseInt(tabIndexAttr, 10) >= 0) return true;
-    if (typeof element.tabIndex === "number" && element.tabIndex >= 0) return true;
+  function isElementInsideContainer(container, element) {
+    if (!container || !element) return false;
+    if (container === element) return true;
+    if (typeof container.contains === "function") return container.contains(element);
+    let node = element.parentElement || element.parentNode;
+    while (node) {
+      if (node === container) return true;
+      node = node.parentElement || node.parentNode;
+    }
     return false;
   }
 
-  function collectFocusableElements(container, result = []) {
-    if (!container) return result;
-    const children = container.children || [];
-    for (let i = 0; i < children.length; i += 1) {
-      const child = children[i];
-      if (!child || child.hidden === true) continue;
-      if (isElementFocusable(child)) result.push(child);
-      collectFocusableElements(child, result);
+  function hasElementAttribute(element, name) {
+    if (!element) return false;
+    if (typeof element.hasAttribute === "function") return element.hasAttribute(name);
+    if (typeof element.getAttribute === "function") {
+      const value = element.getAttribute(name);
+      return value !== null && value !== undefined;
     }
-    return result;
+    return false;
+  }
+
+  function isElementFocusableInDialog(element, dialog) {
+    if (!element || typeof element.focus !== "function") return false;
+    if (element.isConnected === false) return false;
+    if (element.disabled === true || hasElementAttribute(element, "disabled")) return false;
+    if (typeof element.getAttribute === "function") {
+      const tabIndexAttr = element.getAttribute("tabindex");
+      if (tabIndexAttr === "-1") return false;
+    }
+    let node = element;
+    while (node && node !== dialog) {
+      if (node.hidden === true || node.inert === true) return false;
+      if (hasElementAttribute(node, "hidden") || hasElementAttribute(node, "inert")) return false;
+      if (typeof node.getAttribute === "function" && node.getAttribute("aria-hidden") === "true") {
+        return false;
+      }
+      if (node.style && (node.style.display === "none" || node.style.visibility === "hidden")) {
+        return false;
+      }
+      node = node.parentElement || node.parentNode;
+    }
+    if (typeof element.getClientRects === "function" && element.getClientRects().length === 0) {
+      return false;
+    }
+    return true;
+  }
+
+  function collectFallbackFocusable(root, out) {
+    const children = root && Array.isArray(root.children) ? root.children : [];
+    for (const child of children) {
+      const tag = String(child.tagName || "").toUpperCase();
+      const isNativeFocusable = (
+        tag === "BUTTON"
+        || tag === "INPUT"
+        || tag === "SELECT"
+        || tag === "TEXTAREA"
+        || tag === "SUMMARY"
+        || (tag === "A" && hasElementAttribute(child, "href"))
+      );
+      const tabIndexAttr = typeof child.getAttribute === "function" ? child.getAttribute("tabindex") : null;
+      const hasPositiveOrZeroTabIndex = tabIndexAttr !== null && tabIndexAttr !== undefined && tabIndexAttr !== "" && tabIndexAttr !== "-1";
+      if (isNativeFocusable || hasPositiveOrZeroTabIndex) out.push(child);
+      collectFallbackFocusable(child, out);
+    }
+  }
+
+  function queryDialogFocusableElements(dialog) {
+    if (!dialog) return [];
+    let candidates = [];
+    if (typeof dialog.querySelectorAll === "function") {
+      candidates = Array.from(dialog.querySelectorAll(MODAL_FOCUSABLE_SELECTOR));
+    } else {
+      collectFallbackFocusable(dialog, candidates);
+    }
+    return candidates.filter((element) => isElementFocusableInDialog(element, dialog));
+  }
+
+  function acquireAppInert(appRoot) {
+    if (!appRoot) return;
+    const prevCount = activeInertCounts.get(appRoot) || 0;
+    activeInertCounts.set(appRoot, prevCount + 1);
+    appRoot.inert = true;
+    if (typeof appRoot.setAttribute === "function") appRoot.setAttribute("inert", "");
+  }
+
+  function releaseAppInert(appRoot) {
+    if (!appRoot) return;
+    const currentCount = activeInertCounts.get(appRoot) || 0;
+    const nextCount = Math.max(0, currentCount - 1);
+    if (nextCount === 0) {
+      activeInertCounts.delete(appRoot);
+      appRoot.inert = false;
+      if (typeof appRoot.removeAttribute === "function") appRoot.removeAttribute("inert");
+    } else {
+      activeInertCounts.set(appRoot, nextCount);
+    }
+  }
+
+  function attachSettingsModalShell({
+    backdrop = null,
+    dialog,
+    titleEl = null,
+    labelledBy = "",
+    describedBy = "",
+    initialFocus = null,
+    dismissOnBackdrop = true,
+    dismissOnEscape = true,
+    onRequestClose = null,
+    appRoot = undefined,
+  } = {}) {
+    if (!dialog) {
+      return {
+        getFocusableElements: () => [],
+        focusTarget: () => false,
+        ensureFocusWithin: () => false,
+        dispose: () => {},
+      };
+    }
+
+    let disposed = false;
+    const previousFocus = document.activeElement;
+    const shellId = `settings-modal-${++settingsModalShellSequence}`;
+    const resolvedAppRoot = appRoot !== undefined
+      ? appRoot
+      : (typeof document.querySelector === "function" ? document.querySelector(".app") : null);
+
+    if (typeof dialog.setAttribute === "function") {
+      dialog.setAttribute("role", "dialog");
+      dialog.setAttribute("aria-modal", "true");
+      if (!hasElementAttribute(dialog, "tabindex")) {
+        dialog.setAttribute("tabindex", "-1");
+      }
+      if (titleEl) {
+        if (!titleEl.id) titleEl.id = `${shellId}-title`;
+        dialog.setAttribute("aria-labelledby", titleEl.id);
+      } else if (labelledBy) {
+        dialog.setAttribute("aria-labelledby", labelledBy);
+      }
+      if (describedBy) {
+        dialog.setAttribute("aria-describedby", describedBy);
+      }
+    }
+
+    acquireAppInert(resolvedAppRoot);
+
+    function requestClose(reason) {
+      if (disposed) return;
+      if (typeof onRequestClose === "function") {
+        onRequestClose(reason);
+      } else {
+        dispose();
+      }
+    }
+
+    function getFocusableElements() {
+      return queryDialogFocusableElements(dialog);
+    }
+
+    function focusTarget(preferred = null) {
+      if (disposed) return false;
+      const candidate = typeof preferred === "function" ? preferred() : preferred;
+      if (candidate && isElementInsideContainer(dialog, candidate) && isElementFocusableInDialog(candidate, dialog)) {
+        candidate.focus();
+        return true;
+      }
+      const focusable = getFocusableElements();
+      if (focusable.length > 0) {
+        focusable[0].focus();
+        return true;
+      }
+      if (typeof dialog.focus === "function") {
+        dialog.focus();
+        return true;
+      }
+      return false;
+    }
+
+    function ensureFocusWithin(preferred = null) {
+      if (disposed) return false;
+      const active = document.activeElement;
+      if (active && active !== dialog && isElementInsideContainer(dialog, active) && isElementFocusableInDialog(active, dialog)) {
+        return true;
+      }
+      return focusTarget(preferred);
+    }
+
+    function onKeyDown(ev) {
+      if (disposed || !ev) return;
+      if (ev.key === "Escape" && dismissOnEscape) {
+        if (typeof ev.preventDefault === "function") ev.preventDefault();
+        if (typeof ev.stopPropagation === "function") ev.stopPropagation();
+        requestClose("escape");
+        return;
+      }
+      if (ev.key !== "Tab") return;
+      const focusable = getFocusableElements();
+      if (focusable.length === 0) {
+        if (typeof ev.preventDefault === "function") ev.preventDefault();
+        if (typeof dialog.focus === "function") dialog.focus();
+        return;
+      }
+      const currentIndex = focusable.indexOf(document.activeElement);
+      const nextIndex = ev.shiftKey
+        ? (currentIndex <= 0 ? focusable.length - 1 : currentIndex - 1)
+        : (currentIndex < 0 || currentIndex === focusable.length - 1 ? 0 : currentIndex + 1);
+      if (typeof ev.preventDefault === "function") ev.preventDefault();
+      focusable[nextIndex].focus();
+    }
+
+    function onBackdropClick(ev) {
+      if (disposed || !dismissOnBackdrop) return;
+      if (ev && ev.target === backdrop) requestClose("backdrop");
+    }
+
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("keydown", onKeyDown, true);
+    }
+    if (backdrop && typeof backdrop.addEventListener === "function") {
+      backdrop.addEventListener("click", onBackdropClick);
+    }
+
+    focusTarget(initialFocus);
+
+    function dispose({ restoreFocus = true } = {}) {
+      if (disposed) return;
+      disposed = true;
+      if (typeof document.removeEventListener === "function") {
+        document.removeEventListener("keydown", onKeyDown, true);
+      }
+      if (backdrop && typeof backdrop.removeEventListener === "function") {
+        backdrop.removeEventListener("click", onBackdropClick);
+      }
+      releaseAppInert(resolvedAppRoot);
+      if (
+        restoreFocus
+        && previousFocus
+        && previousFocus.isConnected !== false
+        && typeof previousFocus.focus === "function"
+      ) {
+        previousFocus.focus();
+      }
+    }
+
+    return {
+      getFocusableElements,
+      focusTarget,
+      ensureFocusWithin,
+      dispose,
+    };
   }
 
   function showSettingsDialog({
@@ -3152,7 +3391,7 @@
     if (typeof dismissActiveSettingsDialog === "function") dismissActiveSettingsDialog();
     return new Promise((resolve) => {
       let settled = false;
-      const previousFocus = document.activeElement;
+      let shellController = null;
       const dialogId = `settings-dialog-${++settingsDialogSequence}`;
       const hasCustomContent = !!(bodyNodes || footerNode);
       const overlay = document.createElement("div");
@@ -3164,8 +3403,6 @@
         hasCustomContent ? "" : "settings-confirm-modal",
         className,
       ].filter(Boolean).join(" ");
-      modal.setAttribute("role", "dialog");
-      modal.setAttribute("aria-modal", "true");
 
       let icon = null;
       if (iconText) {
@@ -3193,7 +3430,6 @@
       const titleNode = document.createElement("h2");
       titleNode.id = `${dialogId}-title`;
       titleNode.textContent = title || "";
-      modal.setAttribute("aria-labelledby", titleNode.id);
 
       let detailNode = null;
       if (!hasCustomContent || detail) {
@@ -3201,7 +3437,6 @@
         detailNode.id = `${dialogId}-detail`;
         if (detailClassName) detailNode.className = detailClassName;
         detailNode.textContent = detail || "";
-        modal.setAttribute("aria-describedby", detailNode.id);
       }
 
       let checkboxInput = null;
@@ -3228,12 +3463,12 @@
           dismissActiveSettingsDialog = null;
           activeSettingsDialogKind = "";
         }
-        document.removeEventListener("keydown", onKeyDown, true);
         rootNode.innerHTML = "";
         if (typeof onClose === "function") onClose(actionId);
-        if (previousFocus
-            && previousFocus.isConnected !== false
-            && typeof previousFocus.focus === "function") previousFocus.focus();
+        if (shellController) {
+          shellController.dispose();
+          shellController = null;
+        }
         resolve(returnDetails
           ? {
             actionId,
@@ -3242,29 +3477,6 @@
           : actionId);
       }
 
-      function onKeyDown(ev) {
-        if (ev.key === "Escape" && dismissOnEscape) {
-          ev.preventDefault();
-          close(null);
-          return;
-        }
-        if (ev.key !== "Tab") return;
-        const focusable = hasCustomContent
-          ? collectFocusableElements(modal)
-          : [checkboxInput, ...buttons.map((entry) => entry.button)]
-              .filter((element) => element && element.disabled !== true);
-        if (focusable.length === 0) return;
-        const currentIndex = focusable.indexOf(document.activeElement);
-        const nextIndex = ev.shiftKey
-          ? (currentIndex <= 0 ? focusable.length - 1 : currentIndex - 1)
-          : (currentIndex < 0 || currentIndex === focusable.length - 1 ? 0 : currentIndex + 1);
-        ev.preventDefault();
-        if (typeof focusable[nextIndex].focus === "function") focusable[nextIndex].focus();
-      }
-
-      overlay.addEventListener("click", (ev) => {
-        if (dismissOnBackdrop && ev.target === overlay) close(null);
-      });
       const buttons = footerNode
         ? []
         : (Array.isArray(actions) ? actions : []).map((action) => {
@@ -3281,7 +3493,6 @@
         });
       dismissActiveSettingsDialog = close;
       activeSettingsDialogKind = dialogKind || "";
-      document.addEventListener("keydown", onKeyDown, true);
       if (icon) modal.appendChild(icon);
       modal.appendChild(titleNode);
       if (detailNode) modal.appendChild(detailNode);
@@ -3297,21 +3508,28 @@
       overlay.appendChild(modal);
       rootNode.innerHTML = "";
       rootNode.appendChild(overlay);
-
-      let focusTarget = null;
+      let resolvedInitialFocus = null;
       if (typeof initialFocus === "function") {
-        focusTarget = initialFocus(modal);
+        resolvedInitialFocus = () => initialFocus(modal);
       } else if (initialFocus && typeof initialFocus.focus === "function") {
-        focusTarget = initialFocus;
-      } else if (hasCustomContent) {
-        focusTarget = collectFocusableElements(modal)[0] || null;
-      } else {
-        const entry = buttons.find((action) => action.action && action.action.defaultFocus)
+        resolvedInitialFocus = initialFocus;
+      } else if (!hasCustomContent) {
+        const focusEntry =
+          buttons.find((action) => action.action && action.action.defaultFocus)
           || buttons[buttons.length - 1]
           || null;
-        focusTarget = entry ? entry.button : null;
+        resolvedInitialFocus = focusEntry ? focusEntry.button : null;
       }
-      if (focusTarget && typeof focusTarget.focus === "function") focusTarget.focus();
+      shellController = attachSettingsModalShell({
+        backdrop: overlay,
+        dialog: modal,
+        titleEl: titleNode,
+        describedBy: detailNode ? detailNode.id : "",
+        initialFocus: resolvedInitialFocus,
+        dismissOnBackdrop,
+        dismissOnEscape,
+        onRequestClose: () => close(null),
+      });
     });
   }
 
@@ -3330,6 +3548,7 @@
     buildTextInput,
     setTextInputState,
     setButtonState,
+    attachSettingsModalShell,
     showSettingsDialog,
     showSettingsConfirmModal,
     escapeHtml,

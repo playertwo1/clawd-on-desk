@@ -204,7 +204,20 @@ class MiniElement {
     return false;
   }
   matches(selector) {
-    const parts = selector.trim().split(/\s+/);
+    if (selector.includes(",")) {
+      return selector.split(",").some((part) => this.matches(part));
+    }
+    const trimmed = selector.trim();
+    if (!trimmed) return false;
+    if (trimmed === '[tabindex]:not([tabindex="-1"])') {
+      const val = this.getAttribute("tabindex");
+      return val !== null && val !== "-1";
+    }
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+      const attr = trimmed.slice(1, -1).trim();
+      return this.getAttribute(attr) !== null;
+    }
+    const parts = trimmed.split(/\s+/);
     const simple = parts[parts.length - 1];
     if (simple.startsWith(".")) {
       return simple.slice(1).split(".").every((cls) => this.classList.contains(cls));
@@ -221,6 +234,18 @@ class MiniElement {
     return null;
   }
   querySelectorAll(selector) {
+    if (selector.includes(",")) {
+      const selectors = selector.split(",").map((s) => s.trim()).filter(Boolean);
+      const results = [];
+      const walk = (node) => {
+        for (const child of node.children) {
+          if (selectors.some((sel) => child.matches(sel))) results.push(child);
+          walk(child);
+        }
+      };
+      walk(this);
+      return results;
+    }
     const parts = selector.trim().split(/\s+/);
     const results = [];
     const walk = (node) => {
@@ -353,7 +378,7 @@ test("settings.css contrast tokens meet WCAG 2.1 AA (>= 4.5:1) in light and dark
   assert.match(css, /\.soft-btn\.accent\s*\{[^}]*color:\s*var\(--accent-text\);/);
   assert.match(
     css,
-    /\.theme-detail-back:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);[^}]*outline-offset:\s*2px;/
+    /\.theme-detail-back:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*outline-offset:\s*var\(--focus-ring-offset\);/
   );
   assert.doesNotMatch(css, /\.theme-detail-back:focus-visible\s*\{[^}]*outline:\s*none;/);
   assert.match(css, /\.anim-override-thumb:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);/);

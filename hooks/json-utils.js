@@ -811,10 +811,6 @@ function getClaudeEnvNodeBinCandidates(settings, parsedCommand = null) {
   return candidates;
 }
 
-function getClaudeEnvNodeBinCandidate(settings, parsedCommand = null) {
-  return getClaudeEnvNodeBinCandidates(settings, parsedCommand)[0] || null;
-}
-
 function findManagedClaudeEnvNodeBinCandidates(settings) {
   if (!settings || !settings.hooks || typeof settings.hooks !== "object") return [];
   const candidates = [];
@@ -995,7 +991,6 @@ module.exports = {
   claudeHookHasMarker,
   classifyManagedClaudeStateHookCommand,
   findManagedClaudeEnvNodeBinCandidates,
-  getClaudeEnvNodeBinCandidate,
   getClaudeEnvNodeBinCandidates,
   isDirectAbsoluteNodePath,
   isSafeNodeExecutableCandidate,

@@ -134,10 +134,6 @@ const AGENT_INSTALL_SCRIPT = {
   // desktop app never reads.
 };
 
-function getAgentWslOptions(agentId) {
-  return AGENT_WSL_OPTIONS[agentId] || null;
-}
-
 function getInstallScript(agentId) {
   return getAgentInstallScriptName(agentId);
 }
@@ -185,6 +181,200 @@ function getDependency(options, name, fallback) {
 
 function isWindowsFor(options) {
   return getDependency(options, "isWindows", wslUtils.isWindows)();
+}
+
+const USTAR_BLOCK_SIZE = 512;
+const USTAR_NAME_MAX_BYTES = 100;
+const USTAR_PREFIX_MAX_BYTES = 155;
+const USTAR_PATH_MAX_BYTES = 255;
+const USTAR_MAX_FILE_SIZE = 0o77777777777; // 8 GiB - 1 (11 octal digits)
+const USTAR_DEFAULT_FILE_MODE = 0o644;
+const USTAR_ZERO_BLOCK = Buffer.alloc(USTAR_BLOCK_SIZE);
+
+function splitUstarPath(relativePath) {
+  const totalBytes = Buffer.byteLength(relativePath, "utf8");
+  if (totalBytes <= USTAR_NAME_MAX_BYTES) {
+    return { prefix: "", name: relativePath };
+  }
+  if (totalBytes > USTAR_PATH_MAX_BYTES) {
+    throw new Error(`deploy path exceeds USTAR 255-byte limit: ${relativePath}`);
+  }
+  let slash = relativePath.lastIndexOf("/");
+  while (slash > 0) {
+    const prefix = relativePath.slice(0, slash);
+    const name = relativePath.slice(slash + 1);
+    const nameBytes = Buffer.byteLength(name, "utf8");
+    if (nameBytes > USTAR_NAME_MAX_BYTES) break;
+    if (nameBytes > 0 && Buffer.byteLength(prefix, "utf8") <= USTAR_PREFIX_MAX_BYTES) {
+      return { prefix, name };
+    }
+    slash = relativePath.lastIndexOf("/", slash - 1);
+  }
+  throw new Error(`deploy path exceeds USTAR header limits (name <= 100, prefix <= 155): ${relativePath}`);
+}
+
+function writeOctalField(header, value, offset, length) {
+  const digits = length - 1;
+  const octal = value.toString(8);
+  if (octal.length > digits) {
+    throw new Error(`USTAR octal field overflow: ${value}`);
+  }
+  header.write(octal.padStart(digits, "0"), offset, digits, "ascii");
+  header[offset + digits] = 0;
+}
+
+function normalizeTarFileMode(value) {
+  if (value === undefined || value === null) return USTAR_DEFAULT_FILE_MODE;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 0o777) {
+    throw new Error(`invalid USTAR file mode: ${value}`);
+  }
+  return value & 0o777;
+}
+
+function createTarHeader(relativePath, size, options = {}) {
+  if (size < 0 || size > USTAR_MAX_FILE_SIZE) {
+    throw new Error(`file size exceeds USTAR limit for ${relativePath}: ${size}`);
+  }
+  const { prefix, name } = splitUstarPath(relativePath);
+  const mode = normalizeTarFileMode(options.fileMode);
+  const mtime = Number.isInteger(options.mtime) && options.mtime >= 0
+    ? options.mtime
+    : Math.floor(Date.now() / 1000);
+
+  const header = Buffer.alloc(USTAR_BLOCK_SIZE);
+  header.write(name, 0, USTAR_NAME_MAX_BYTES, "utf8");
+  writeOctalField(header, mode, 100, 8);
+  writeOctalField(header, 0, 108, 8); // uid
+  writeOctalField(header, 0, 116, 8); // gid
+  writeOctalField(header, size, 124, 12);
+  writeOctalField(header, mtime, 136, 12);
+  header.fill(0x20, 148, 156); // checksum placeholder spaces
+  header[156] = 0x30; // '0' regular file
+  header.write("ustar\0", 257, 6, "ascii");
+  header.write("00", 263, 2, "ascii");
+  writeOctalField(header, 0, 329, 8); // devmajor
+  writeOctalField(header, 0, 337, 8); // devminor
+  if (prefix) {
+    header.write(prefix, 345, USTAR_PREFIX_MAX_BYTES, "utf8");
+  }
+
+  let checksum = 0;
+  for (let i = 0; i < USTAR_BLOCK_SIZE; i++) checksum += header[i];
+  header.write(checksum.toString(8).padStart(6, "0"), 148, 6, "ascii");
+  header[154] = 0;
+  header[155] = 0x20;
+  return header;
+}
+
+// Build a POSIX USTAR archive Buffer from deploy entries (strings or Buffers).
+function createTarArchive(entries, options = {}) {
+  if (!Array.isArray(entries)) {
+    throw new Error("entries must be an array");
+  }
+  const seen = new Set();
+  const chunks = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") {
+      throw new Error("deploy entry must be an object");
+    }
+    if (entry.isSymbolicLink === true || (entry.type !== undefined && entry.type !== "file")) {
+      throw new Error(`WSL deploy archive only allows regular files: ${entry.relativePath || entry.name || "unknown"}`);
+    }
+    const relativePath = validateDeployRelativePath(entry.relativePath || entry.name);
+    if (seen.has(relativePath)) {
+      throw new Error(`duplicate deploy destination: ${relativePath}`);
+    }
+    seen.add(relativePath);
+
+    let payload;
+    if (Buffer.isBuffer(entry.content)) {
+      payload = entry.content;
+    } else if (typeof entry.content === "string") {
+      payload = Buffer.from(entry.content, "utf8");
+    } else {
+      throw new Error(`deploy entry content must be a Buffer or string: ${relativePath}`);
+    }
+
+    chunks.push(createTarHeader(relativePath, payload.length, options));
+    if (payload.length > 0) {
+      chunks.push(payload);
+      const remainder = payload.length % USTAR_BLOCK_SIZE;
+      if (remainder !== 0) {
+        chunks.push(USTAR_ZERO_BLOCK.subarray(0, USTAR_BLOCK_SIZE - remainder));
+      }
+    }
+  }
+  // End-of-archive marker: two 512-byte zero blocks.
+  chunks.push(USTAR_ZERO_BLOCK, USTAR_ZERO_BLOCK);
+  return Buffer.concat(chunks);
+}
+
+// Stream all validated entries as a single USTAR tar archive over one wsl.exe stdin pipe.
+function pipeEntriesArchiveToWsl(distro, wslDestDir, entries, options = {}) {
+  let archive;
+  try {
+    if (!isSafeAbsolutePosixPath(wslDestDir)) throw new Error("invalid WSL destination directory");
+    if (!Array.isArray(entries)) throw new Error("entries must be an array");
+    if (entries.length === 0) {
+      return Promise.resolve({ ok: true, copied: 0, code: 0, stderr: null });
+    }
+    archive = createTarArchive(entries, options);
+  } catch (err) {
+    return Promise.resolve({ ok: false, code: null, error: err && err.message ? err.message : String(err) });
+  }
+
+  return new Promise((resolve) => {
+    const root = wslDestDir.replace(/\/+$/, "") || "/";
+    // Avoid shell-local $VAR references: wsl.exe can pre-expand them in an outer Linux shell.
+    const cmd = `mkdir -p -- ${quotePosix(root)} && tar -xf - -C ${quotePosix(root)}`;
+    const spawn = getDependency(options, "spawn", childProcess.spawn);
+    let child;
+    try {
+      child = spawn("wsl.exe", ["-d", distro, "--", "bash", "-c", cmd], {
+        env: { ...process.env, LANG: "C.UTF-8", LC_ALL: "C.UTF-8" },
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+      });
+    } catch (err) {
+      resolve({ ok: false, code: null, error: err && err.message ? err.message : "spawn failed" });
+      return;
+    }
+
+    const stderrChunks = [];
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      try { child.kill(); } catch {}
+      resolve({ ok: false, code: null, error: "timeout" });
+    }, options.timeout || 60000);
+
+    child.on("error", (err) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve({ ok: false, code: null, error: err && err.message ? err.message : "spawn failed" });
+    });
+    if (child.stderr) child.stderr.on("data", (data) => { stderrChunks.push(data); });
+    child.on("close", (code) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      const stderr = Buffer.concat(stderrChunks).toString("utf8").trim();
+      resolve(code === 0
+        ? { ok: true, copied: entries.length, code: 0, stderr: stderr || null }
+        : { ok: false, code, error: stderr || `exit code ${code}`, stderr: stderr || null });
+    });
+
+    if (!child.stdin) {
+      done = true;
+      clearTimeout(timer);
+      resolve({ ok: false, code: null, error: "no stdin" });
+      return;
+    }
+    child.stdin.on("error", () => {});
+    child.stdin.end(archive);
+  });
 }
 
 // Pipe bytes into a validated path below one WSL directory.
@@ -320,11 +510,16 @@ function mergeCleanupResult(operation, cleanup) {
   return { ...appendWarning(operation || { ok: false }, warning, "cleanupWarning"), stagingRemoved: false };
 }
 
-async function copyEntriesToWsl(distro, targetDir, entries, options, emit) {
-  const upload = getDependency(options, "pipeFileToWsl", pipeFileToWsl);
+function isTarCommandUnavailable(result) {
+  if (!result || result.ok) return false;
+  if (result.code === 127) return true;
+  const text = `${result.error || ""} ${result.stderr || ""}`;
+  return /\btar:\s*(?:command )?not found\b/i.test(text) || /command not found.*\btar\b/i.test(text);
+}
+
+async function copyEntriesPerFileToWsl(distro, targetDir, entries, options, emit, upload) {
   let copied = 0;
   const errors = [];
-  emit("copy-files", "start");
   for (const entry of entries) {
     const relativePath = entry.relativePath || entry.name;
     let result;
@@ -350,6 +545,44 @@ async function copyEntriesToWsl(distro, targetDir, entries, options, emit) {
   return { ok: true, copied };
 }
 
+async function copyEntriesToWsl(distro, targetDir, entries, options, emit) {
+  const opts = options || {};
+  emit("copy-files", "start");
+
+  // Preserve backwards compatibility when callers or tests inject a custom per-file uploader.
+  if (typeof opts.pipeFileToWsl === "function") {
+    return copyEntriesPerFileToWsl(distro, targetDir, entries, opts, emit, opts.pipeFileToWsl);
+  }
+
+  const archiveUpload = getDependency(opts, "pipeEntriesArchiveToWsl", pipeEntriesArchiveToWsl);
+  let archiveResult;
+  try {
+    archiveResult = await archiveUpload(distro, targetDir, entries, opts);
+  } catch (err) {
+    archiveResult = { ok: false, code: null, error: err && err.message ? err.message : String(err) };
+  }
+
+  if (archiveResult && archiveResult.ok) {
+    if (archiveResult.stderr) {
+      emit("copy-files", "stderr", null, { fileName: null, stderr: archiveResult.stderr.slice(0, 200) });
+    }
+    const copied = typeof archiveResult.copied === "number" ? archiveResult.copied : entries.length;
+    emit("copy-files", "ok", null, { copied, total: entries.length });
+    return { ok: true, copied };
+  }
+
+  // Automatic fallback to per-file piping on minimal WSL distros lacking `tar`.
+  if (isTarCommandUnavailable(archiveResult)) {
+    return copyEntriesPerFileToWsl(distro, targetDir, entries, opts, emit, pipeFileToWsl);
+  }
+
+  const errorText = (archiveResult && archiveResult.error) || "archive upload failed";
+  const message = `Failed to copy ${entries.length} file(s): ${errorText}`;
+  const errors = [{ fileName: "*", error: errorText }];
+  emit("copy-files", "fail", message);
+  return { ok: false, copied: 0, errors, message };
+}
+
 function progressEmitter(distro, options) {
   return (step, status, message, hint) => {
     if (typeof options.onProgress === "function") {
@@ -372,7 +605,8 @@ async function deployHermesToWsl(distro, hooksDir, entries, options, emit) {
   const escapedDir = quotePosix(tempDir);
   let operation;
   try {
-    const copied = await copyEntriesToWsl(distro, tempDir, entries, options, emit);
+    const copyOptions = options && options.fileMode !== undefined ? options : { ...options, fileMode: 0o600 };
+    const copied = await copyEntriesToWsl(distro, tempDir, entries, copyOptions, emit);
     if (!copied.ok) {
       operation = { ok: false, step: "copy-files", message: copied.message, errors: copied.errors };
     } else {
@@ -545,7 +779,8 @@ async function removeHermesFromWsl(distro, options, emit) {
   const tempDir = prepared.tempDir;
   let operation;
   try {
-    const copied = await copyEntriesToWsl(distro, tempDir, entries, options, emit);
+    const copyOptions = options && options.fileMode !== undefined ? options : { ...options, fileMode: 0o600 };
+    const copied = await copyEntriesToWsl(distro, tempDir, entries, copyOptions, emit);
     if (!copied.ok) {
       operation = { ok: false, step: "copy-files", message: copied.message, errors: copied.errors };
     } else {
@@ -638,15 +873,16 @@ module.exports = {
   collectAgentWslFiles,
   collectHookFiles,
   createHermesTempDir,
+  createTarArchive,
   deployToWsl,
   getAgentInstallArgs,
   getAgentInstallScriptName,
   getAgentUninstallCommand,
-  getAgentWslOptions,
   mergeCleanupResult,
   parseConnectivityProbe,
   parseHermesInstallerResult,
   parseHermesTempDir,
+  pipeEntriesArchiveToWsl,
   pipeFileToWsl,
   removeFromWsl,
   resolveHooksDir,

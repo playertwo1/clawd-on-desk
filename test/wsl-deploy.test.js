@@ -18,12 +18,15 @@ const {
   HERMES_TEMP_SENTINEL,
   HERMES_WSL_FILES,
   collectAgentWslFiles,
+  collectHookFiles,
   createHermesTempDir,
+  createTarArchive,
   deployToWsl,
   getAgentInstallArgs,
   getAgentInstallScriptName,
   parseHermesInstallerResult,
   parseHermesTempDir,
+  pipeEntriesArchiveToWsl,
   pipeFileToWsl,
   removeFromWsl,
   resolveHooksDir,
@@ -426,6 +429,311 @@ describe("wsl-deploy", () => {
       assert.strictEqual(result.ok, true);
       assert.strictEqual(result.warning, "profile disable failed");
       assert.strictEqual(result.message, "removed with warnings");
+    });
+  });
+
+  describe("USTAR tar archive streaming", () => {
+    function extractWithRealTar(archive, destDir) {
+      const result = spawnSync("tar", ["-xf", "-", "-C", destDir], {
+        input: archive,
+        timeout: 20000,
+      });
+      assert.ifError(result.error);
+      assert.strictEqual(
+        result.status,
+        0,
+        `tar extraction failed (status=${result.status}): ${result.stderr ? result.stderr.toString("utf8") : ""}`
+      );
+    }
+
+    function createMockSpawn(onCall) {
+      return (command, args, spawnOptions) => {
+        const child = new EventEmitter();
+        child.stdin = new PassThrough();
+        child.stderr = new PassThrough();
+        const chunks = [];
+        child.stdin.on("data", (chunk) => chunks.push(chunk));
+        child.stdin.on("finish", () => {
+          const stdinBuffer = Buffer.concat(chunks);
+          const outcome = onCall({ command, args, spawnOptions, stdinBuffer }) || { code: 0, stderr: "" };
+          queueMicrotask(() => {
+            if (outcome.stderr) child.stderr.end(Buffer.from(outcome.stderr, "utf8"));
+            else child.stderr.end();
+            child.emit("close", outcome.code ?? 0);
+          });
+        });
+        child.kill = () => {};
+        return child;
+      };
+    }
+
+    it("extracts all persistent hook files byte-for-byte with real tar", (t) => {
+      const entries = collectHookFiles(HOOKS_DIR);
+      assert.ok(entries.length >= 100, `expected >= 100 hook files, got ${entries.length}`);
+
+      const archive = createTarArchive(entries);
+      assert.strictEqual(archive.length % 512, 0);
+
+      const destDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-wsl-tar-hooks-"));
+      t.after(() => fs.rmSync(destDir, { recursive: true, force: true }));
+      extractWithRealTar(archive, destDir);
+
+      for (const entry of entries) {
+        const extracted = fs.readFileSync(path.join(destDir, ...entry.relativePath.split("/")));
+        const expected = Buffer.from(entry.content, "utf8");
+        assert.deepStrictEqual(extracted, expected, `byte mismatch for ${entry.relativePath}`);
+      }
+    });
+
+    it("extracts all Hermes files and arbitrary binary bytes byte-for-byte with 0600 mode", (t) => {
+      const hermesEntries = collectAgentWslFiles(HOOKS_DIR, "hermes");
+      const binaryPayload = Buffer.from([0x00, 0xff, 0x41, 0x0a, 0x7f, 0x80, 0x00, 0xfe]);
+      const entries = [
+        ...hermesEntries,
+        { relativePath: "nested/dir/binary.bin", content: binaryPayload },
+        { relativePath: "nested/empty.dat", content: Buffer.alloc(0) },
+      ];
+
+      const archive = createTarArchive(entries, { fileMode: 0o600 });
+      // Verify USTAR header mode field (offset 100..107) encodes 0000600\0.
+      assert.strictEqual(archive.subarray(100, 108).toString("ascii"), "0000600\0");
+
+      const destDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-wsl-tar-hermes-"));
+      t.after(() => fs.rmSync(destDir, { recursive: true, force: true }));
+      extractWithRealTar(archive, destDir);
+
+      for (const entry of entries) {
+        const extractedPath = path.join(destDir, ...entry.relativePath.split("/"));
+        const extracted = fs.readFileSync(extractedPath);
+        const expected = Buffer.isBuffer(entry.content) ? entry.content : Buffer.from(entry.content, "utf8");
+        assert.deepStrictEqual(extracted, expected, `byte mismatch for ${entry.relativePath}`);
+        if (process.platform !== "win32") {
+          assert.strictEqual(fs.statSync(extractedPath).mode & 0o777, 0o600, `mode mismatch for ${entry.relativePath}`);
+        }
+      }
+    });
+
+    it("splits 101-255 byte paths across USTAR prefix and name and rejects overlong or non-regular entries", (t) => {
+      const longRelativePath = `${"dir-segment/".repeat(10)}sub-file-name.js`;
+      assert.ok(Buffer.byteLength(longRelativePath, "utf8") > 100);
+      assert.ok(Buffer.byteLength(longRelativePath, "utf8") <= 255);
+
+      const archive = createTarArchive([{ relativePath: longRelativePath, content: "hello ustar" }]);
+      const destDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-wsl-tar-long-"));
+      t.after(() => fs.rmSync(destDir, { recursive: true, force: true }));
+      extractWithRealTar(archive, destDir);
+      assert.strictEqual(
+        fs.readFileSync(path.join(destDir, ...longRelativePath.split("/")), "utf8"),
+        "hello ustar"
+      );
+
+      // Single filename > 100 bytes cannot be split into prefix + name.
+      assert.throws(() => createTarArchive([{ relativePath: `${"a".repeat(101)}.js`, content: "x" }]));
+      // Total path > 255 bytes exceeds USTAR limit.
+      assert.throws(() => createTarArchive([{ relativePath: `${"dir/".repeat(65)}a.js`, content: "x" }]));
+      // Symlinks and non-regular entries are rejected.
+      assert.throws(() => createTarArchive([{ relativePath: "a.js", content: "x", isSymbolicLink: true }]));
+      assert.throws(() => createTarArchive([{ relativePath: "a.js", content: "x", type: "symlink" }]));
+      // Non-string / non-Buffer content is rejected.
+      assert.throws(() => createTarArchive([{ relativePath: "a.js", content: null }]));
+    });
+
+    it("rejects unsafe relative paths and unsafe wslDestDir before spawning wsl.exe", async () => {
+      let spawnCount = 0;
+      const spawn = () => {
+        spawnCount++;
+        throw new Error("spawn must not be called for unsafe inputs");
+      };
+
+      for (const badRelative of ["../x", "/tmp/x", "a\0x", "a\\x", "a/../x"]) {
+        const res = await pipeEntriesArchiveToWsl(
+          "Ubuntu",
+          "/home/tester/.claude/hooks",
+          [{ relativePath: badRelative, content: "x" }],
+          { spawn }
+        );
+        assert.strictEqual(res.ok, false, `expected failure for ${JSON.stringify(badRelative)}`);
+      }
+
+      for (const badDest of ["relative/dir", "/tmp/a\nb", "/tmp/a\0b", "/tmp\\x", ""]) {
+        const res = await pipeEntriesArchiveToWsl(
+          "Ubuntu",
+          badDest,
+          [{ relativePath: "ok.js", content: "x" }],
+          { spawn }
+        );
+        assert.strictEqual(res.ok, false, `expected failure for dest ${JSON.stringify(badDest)}`);
+      }
+
+      assert.strictEqual(spawnCount, 0);
+    });
+
+    it("spawns wsl.exe once with safe bash command and no shell-local $VAR expansion", async () => {
+      const calls = [];
+      const spawn = createMockSpawn((call) => {
+        calls.push(call);
+        return { code: 0 };
+      });
+
+      const res = await pipeEntriesArchiveToWsl(
+        "Ubuntu",
+        "/home/tester/.claude/hooks",
+        [{ relativePath: "install.js", content: "console.log(1);\n" }],
+        { spawn }
+      );
+
+      assert.strictEqual(res.ok, true);
+      assert.strictEqual(res.copied, 1);
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(calls[0].command, "wsl.exe");
+      assert.deepStrictEqual(calls[0].args.slice(0, 5), ["-d", "Ubuntu", "--", "bash", "-c"]);
+      const cmd = calls[0].args[5];
+      assert.strictEqual(cmd, "mkdir -p -- '/home/tester/.claude/hooks' && tar -xf - -C '/home/tester/.claude/hooks'");
+      assert.doesNotMatch(cmd, /\$[A-Za-z_]/);
+      assert.deepStrictEqual(calls[0].spawnOptions.stdio, ["pipe", "pipe", "pipe"]);
+      assert.strictEqual(calls[0].spawnOptions.windowsHide, true);
+      assert.strictEqual(calls[0].spawnOptions.env.LANG, "C.UTF-8");
+      assert.strictEqual(calls[0].spawnOptions.env.LC_ALL, "C.UTF-8");
+    });
+
+    it("spawns wsl.exe exactly once for all persistent hook files during deployToWsl", async (t) => {
+      const expectedEntries = collectHookFiles(HOOKS_DIR);
+      const spawnCalls = [];
+      const progress = [];
+      const spawn = createMockSpawn((call) => {
+        spawnCalls.push(call);
+        return { code: 0 };
+      });
+
+      const result = await deployToWsl("Ubuntu", {
+        agentId: "claude-code",
+        hooksDir: HOOKS_DIR,
+        isWindows: () => true,
+        getWslHomeDir: async () => "/home/tester",
+        execInWsl: async (_distro, command) => {
+          if (command.startsWith("mkdir -p")) return { code: 0, stdout: "", stderr: "" };
+          if (command.includes("node install.js")) return { code: 0, stdout: "", stderr: "" };
+          if (command.includes("wsl-connectivity-probe.js")) return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
+          throw new Error(`unexpected execInWsl command: ${command}`);
+        },
+        spawn,
+        onProgress: (event) => progress.push(event),
+      });
+
+      assert.strictEqual(result.ok, true);
+      assert.strictEqual(result.filesCopied, expectedEntries.length);
+      // Regression guard: fails if copyEntriesToWsl reverts to per-file spawning.
+      assert.strictEqual(spawnCalls.length, 1, `expected 1 wsl.exe spawn, got ${spawnCalls.length}`);
+
+      const copyEvents = progress.filter((event) => event.step === "copy-files");
+      assert.strictEqual(copyEvents.length, 2);
+      assert.strictEqual(copyEvents[0].status, "start");
+      assert.strictEqual(copyEvents[1].status, "ok");
+      assert.deepStrictEqual(copyEvents[1].hint, { copied: expectedEntries.length, total: expectedEntries.length });
+
+      // Confirm the single archive sent over stdin extracts all persistent hook files cleanly.
+      const destDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-wsl-deploy-persistent-"));
+      t.after(() => fs.rmSync(destDir, { recursive: true, force: true }));
+      extractWithRealTar(spawnCalls[0].stdinBuffer, destDir);
+      assert.strictEqual(fs.readdirSync(destDir).length, expectedEntries.length);
+    });
+
+    it("spawns wsl.exe exactly once for Hermes deploy and remove with 0600 file modes", async (t) => {
+      const spawnCalls = [];
+      const spawn = createMockSpawn((call) => {
+        spawnCalls.push(call);
+        return { code: 0 };
+      });
+      const execInWsl = async (_distro, command) => {
+        if (command.includes("mktemp -d")) {
+          return { code: 0, stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`, stderr: "" };
+        }
+        if (command.includes("--uninstall --json")) {
+          return { code: 0, stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"uninstall","status":"ok","message":"removed"}\n`, stderr: "" };
+        }
+        if (command.includes("hermes-install.js --json")) {
+          return { code: 0, stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"install","status":"ok","message":"installed"}\n`, stderr: "" };
+        }
+        if (command.includes("wsl-connectivity-probe.js")) return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
+        if (command.startsWith("rm -rf --")) return { code: 0, stdout: "", stderr: "" };
+        throw new Error(`unexpected execInWsl command: ${command}`);
+      };
+
+      const paired = await deployToWsl("Ubuntu", {
+        agentId: "hermes",
+        hooksDir: HOOKS_DIR,
+        isWindows: () => true,
+        execInWsl,
+        spawn,
+      });
+      assert.strictEqual(paired.ok, true);
+      assert.strictEqual(paired.filesCopied, HERMES_WSL_FILES.length);
+      assert.strictEqual(spawnCalls.length, 1);
+      assert.strictEqual(spawnCalls[0].stdinBuffer.subarray(100, 108).toString("ascii"), "0000600\0");
+
+      const destDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-wsl-deploy-hermes-"));
+      t.after(() => fs.rmSync(destDir, { recursive: true, force: true }));
+      extractWithRealTar(spawnCalls[0].stdinBuffer, destDir);
+      for (const rel of HERMES_WSL_FILES) {
+        assert.ok(fs.existsSync(path.join(destDir, ...rel.split("/"))), `missing ${rel}`);
+      }
+
+      spawnCalls.length = 0;
+      const removed = await removeFromWsl("Ubuntu", {
+        agentId: "hermes",
+        hooksDir: HOOKS_DIR,
+        isWindows: () => true,
+        execInWsl,
+        spawn,
+      });
+      assert.strictEqual(removed.ok, true);
+      assert.strictEqual(spawnCalls.length, 1);
+    });
+
+    it("falls back automatically to pipeFileToWsl when tar exits with code 127", async () => {
+      const spawnCalls = [];
+      const progress = [];
+      const spawn = createMockSpawn((call) => {
+        spawnCalls.push(call);
+        if (spawnCalls.length === 1) {
+          return { code: 127, stderr: "bash: line 1: tar: command not found\n" };
+        }
+        return { code: 0 };
+      });
+
+      const result = await deployToWsl("Ubuntu", {
+        agentId: "hermes",
+        hooksDir: HOOKS_DIR,
+        isWindows: () => true,
+        execInWsl: async (_distro, command) => {
+          if (command.includes("mktemp -d")) {
+            return { code: 0, stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`, stderr: "" };
+          }
+          if (command.includes("hermes-install.js --json")) {
+            return { code: 0, stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"install","status":"ok","message":"installed"}\n`, stderr: "" };
+          }
+          if (command.includes("wsl-connectivity-probe.js")) return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
+          if (command.startsWith("rm -rf --")) return { code: 0, stdout: "", stderr: "" };
+          throw new Error(`unexpected execInWsl command: ${command}`);
+        },
+        spawn,
+        onProgress: (event) => progress.push(event),
+      });
+
+      assert.strictEqual(result.ok, true);
+      assert.strictEqual(result.filesCopied, HERMES_WSL_FILES.length);
+      // 1 failed tar spawn + 6 per-file fallback spawns.
+      assert.strictEqual(spawnCalls.length, 1 + HERMES_WSL_FILES.length);
+      assert.match(spawnCalls[0].args[5], /tar -xf - -C/);
+      for (const fallbackCall of spawnCalls.slice(1)) {
+        assert.match(fallbackCall.args[5], /cat >/);
+      }
+
+      const copyEvents = progress.filter((event) => event.step === "copy-files");
+      assert.strictEqual(copyEvents.length, 2);
+      assert.strictEqual(copyEvents[0].status, "start");
+      assert.strictEqual(copyEvents[1].status, "ok");
+      assert.deepStrictEqual(copyEvents[1].hint, { copied: HERMES_WSL_FILES.length, total: HERMES_WSL_FILES.length });
     });
   });
 });

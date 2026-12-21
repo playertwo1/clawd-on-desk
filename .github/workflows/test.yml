@@ -15,6 +15,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: npm ci
+      - name: Lint changed files (pull request)
+        if: github.event_name == 'pull_request'
+        run: npm run lint:changed -- --since=origin/${{ github.base_ref }}
+      - name: Lint opted-in clean targets (main)
+        if: github.event_name != 'pull_request'
+        run: npx biome check --no-errors-on-unmatched biome.json scripts/lint-changed.js
+
   test:
     timeout-minutes: 30
     strategy:

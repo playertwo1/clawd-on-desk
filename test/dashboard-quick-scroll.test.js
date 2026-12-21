@@ -110,6 +110,7 @@ async function renderer(options = {}) {
   const windowListeners = new Map();
   const quickListeners = new Map();
   const observers = [];
+  let intervalFn = null;
   const calls = { enter: [], ready: [], dismiss: [] };
   const content = new ScrollerElement();
   elements.set("content", content);
@@ -187,7 +188,7 @@ async function renderer(options = {}) {
     },
     setTimeout: () => 1,
     clearTimeout: () => {},
-    setInterval: () => 1,
+    setInterval: (fn) => { intervalFn = fn; return 1; },
     requestAnimationFrame: (fn) => { fn(); return 1; },
     Intl,
     Date,
@@ -210,6 +211,7 @@ async function renderer(options = {}) {
     content,
     calls,
     document,
+    tick: () => { if (intervalFn) intervalFn(); },
     // The user parks the page somewhere: a real gesture, then the offset moves.
     userScroll(top) {
       content.dispatch("wheel", {});
@@ -667,4 +669,21 @@ test("a page without ResizeObserver still restores on the scroll signal", async 
   r.transferDropsOffset({ scroll: true, resize: false });
 
   assert.equal(r.content.scrollTop, 500);
+});
+
+test("the 1-second tick settles scrollGuard.settling when no scroll or layout signal arrives", async () => {
+  const r = await renderer({ snapshot, entries, noResizeObserver: true });
+  r.userScroll(500);
+
+  await r.intent(1);
+  await r.key("keydown", "Escape");
+  // No scroll or resize signal fired after exiting the round; the 1-second tick
+  // must settle and close the guard so a later programmatic top=0 is not repaired.
+  r.tick();
+  r.content._scrollTop = 0;
+  r.content.writes.length = 0;
+  r.scrollEvent();
+
+  assert.equal(r.content.scrollTop, 0);
+  assert.deepEqual(r.content.writes, []);
 });
