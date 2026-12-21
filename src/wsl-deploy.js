@@ -134,10 +134,6 @@ const AGENT_INSTALL_SCRIPT = {
   // desktop app never reads.
 };
 
-function getAgentWslOptions(agentId) {
-  return AGENT_WSL_OPTIONS[agentId] || null;
-}
-
 function getInstallScript(agentId) {
   return getAgentInstallScriptName(agentId);
 }
@@ -882,7 +878,6 @@ module.exports = {
   getAgentInstallArgs,
   getAgentInstallScriptName,
   getAgentUninstallCommand,
-  getAgentWslOptions,
   mergeCleanupResult,
   parseConnectivityProbe,
   parseHermesInstallerResult,

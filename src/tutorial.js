@@ -178,13 +178,6 @@ module.exports = function initTutorial(ctx = {}) {
       syncLocalization();
     });
 
-    ipcMain.removeAllListeners("tutorial:open-shortcuts");
-    ipcMain.on("tutorial:open-shortcuts", () => {
-      try { if (typeof ctx.openSettingsTab === "function") ctx.openSettingsTab("shortcuts"); } catch (err) {
-        console.warn("Clawd: tutorial open shortcuts failed:", err && err.message);
-      }
-    });
-
     ipcMain.removeAllListeners("tutorial:finish");
     ipcMain.on("tutorial:finish", () => {
       markSeen();
