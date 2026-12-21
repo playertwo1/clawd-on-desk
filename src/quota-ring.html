@@ -201,11 +201,31 @@ body { padding: 6px 6px 8px; }
 .cluster.side-left .readout { align-items: flex-end; text-align: right; }
 .cluster.side-right .readout { align-items: flex-start; text-align: left; }
 .readout .pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   font-size: 11px;
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   text-shadow: var(--halo);
+}
+.readout .quota-severity-glyph {
+  order: -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+.readout .quota-severity-glyph.sev-warn { color: var(--sev-warn); }
+.readout .quota-severity-glyph.sev-hot { color: var(--sev-hot); }
+.readout .quota-severity-glyph svg {
+  width: 9px;
+  height: 9px;
+  display: block;
 }
 .readout .win {
   font-size: 8.5px;
@@ -288,6 +308,7 @@ body { padding: 6px 6px 8px; }
 .coin .fill.is-stale {
   stroke: var(--stale-ring);
   stroke-opacity: 0.62;
+  stroke-linecap: butt;
   opacity: 1;
 }
 .coin .plate { fill: rgba(246, 246, 248, 0.92); }
@@ -308,6 +329,7 @@ body { padding: 6px 6px 8px; }
 <body>
   <div id="cluster" class="cluster side-left" aria-hidden="true"></div>
   <script src="./quota-balance.js"></script>
+  <script src="./status-indicator.js"></script>
   <script src="./quota-ring-renderer.js"></script>
 </body>
 </html>

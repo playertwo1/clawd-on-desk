@@ -107,13 +107,20 @@ let composing = false;
 // the round's own IPC boundaries — no timers and no retry loops, which could
 // otherwise land on top of a scroll the user made in the meantime.
 const SCROLL_INTENT_KEYS = new Set([
-  "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " ", "Spacebar",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  "ArrowUp",
+  "ArrowDown",
+  " ",
+  "Spacebar",
 ]);
 // Native keyboard semantics only, not the feature's platform-availability gate.
 // On macOS bare Home scrolls the page even while a text input owns focus; on
 // Windows that same key moves the caret and must not open a page gesture.
-const MAC_INPUT_HOME_SCROLL = typeof navigator !== "undefined"
-  && /^Mac/.test(navigator.platform || "");
+const MAC_INPUT_HOME_SCROLL =
+  typeof navigator !== "undefined" && /^Mac/.test(navigator.platform || "");
 const scrollGuard = {
   armed: false,
   // The round ended: stay armed for the return transfer, then close on the
@@ -214,8 +221,8 @@ function handleScrollSignal(options = {}) {
   }
   // Only a scroll event can belong to a gesture; a layout signal or an IPC
   // reply never does, and must not end one either.
-  const userOwned = options.fromScrollEvent === true
-    && (scrollGuard.held || scrollContinuesGesture(metrics.top));
+  const userOwned =
+    options.fromScrollEvent === true && (scrollGuard.held || scrollContinuesGesture(metrics.top));
   if (!scrollGuard.armed) {
     // No transfer is possible right now, so wherever the page sits is simply
     // where the user is.
@@ -313,8 +320,8 @@ function renderQuickBanner() {
   // Hide their paint without changing card geometry or the focused input.
   if (contentEl) contentEl.classList.toggle("is-quick-capture", quick.active && quick.capture);
   if (!quickBannerEl) return;
-  const message = quick.feedbackKey || quick.hintKey
-    || (quick.active ? "dashboardQuickSelectHint" : "");
+  const message =
+    quick.feedbackKey || quick.hintKey || (quick.active ? "dashboardQuickSelectHint" : "");
   if (!message) {
     quickBannerEl.hidden = true;
     quickBannerEl.textContent = "";
@@ -384,8 +391,11 @@ async function beginQuickRound(revision) {
     try {
       const refused = await window.dashboardAPI.quickReady({ revision, busy: true });
       if (seq !== quick.roundSeq || revision !== quick.revision) return;
-      quick.canDismissBorrow = refused && refused.status === "busy" && refused.retainedBorrow === true;
-    } catch { /* main also ends the round on blur/close. */ }
+      quick.canDismissBorrow =
+        refused && refused.status === "busy" && refused.retainedBorrow === true;
+    } catch {
+      /* main also ends the round on blur/close. */
+    }
     return;
   }
 
@@ -404,7 +414,7 @@ async function beginQuickRound(revision) {
   if (seq !== quick.roundSeq) return;
   // Main refused or could not arm the round: drop the local mode so the page
   // never shows digits that cannot be activated.
-  if (!readyResult || (readyResult.status !== "ok")) {
+  if (!readyResult || readyResult.status !== "ok") {
     endQuickRound();
     return;
   }
@@ -482,14 +492,30 @@ function handleQuickKeydown(event) {
   // matter which element it is aimed at (the scroller itself is not focusable,
   // so such a key often targets body). It must never change what the mode does
   // with the key.
-  const buttonSpace = event && (event.key === " " || event.key === "Spacebar")
-    && event.target && event.target.tagName === "BUTTON";
-  const macInputHome = MAC_INPUT_HOME_SCROLL && event && event.key === "Home"
-    && event.target && event.target.tagName === "INPUT"
-    && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
-  if (event && SCROLL_INTENT_KEYS.has(event.key)
-    && !event.defaultPrevented && !event.isComposing && !composing && !buttonSpace
-    && (macInputHome || (!isEditingBusy() && !isEditableElement(event.target)))) {
+  const buttonSpace =
+    event &&
+    (event.key === " " || event.key === "Spacebar") &&
+    event.target &&
+    event.target.tagName === "BUTTON";
+  const macInputHome =
+    MAC_INPUT_HOME_SCROLL &&
+    event &&
+    event.key === "Home" &&
+    event.target &&
+    event.target.tagName === "INPUT" &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.shiftKey;
+  if (
+    event &&
+    SCROLL_INTENT_KEYS.has(event.key) &&
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    !composing &&
+    !buttonSpace &&
+    (macInputHome || (!isEditingBusy() && !isEditableElement(event.target)))
+  ) {
     noteScrollIntent();
   }
   // The open listbox owns its keys before the page's numeric/cancel mode.
@@ -500,8 +526,13 @@ function handleQuickKeydown(event) {
   if (!quick.active) {
     // A refused replacement leaves the borrowed editor intact. Once editing
     // is over Esc/Tab may close that shell, but digits never auto-arm again.
-    if (quick.canDismissBorrow && (event.key === "Escape" || event.key === "Tab")
-      && !event.isComposing && !isEditingBusy() && !isEditableElement(event.target)) {
+    if (
+      quick.canDismissBorrow &&
+      (event.key === "Escape" || event.key === "Tab") &&
+      !event.isComposing &&
+      !isEditingBusy() &&
+      !isEditableElement(event.target)
+    ) {
       event.preventDefault();
       event.stopPropagation();
       dismissQuickRound();
@@ -662,10 +693,10 @@ function quotaStaleAfterMs(providerKey) {
 
 function isKimiQuotaConnected() {
   return !!(
-    kimiQuotaStatus
-    && kimiQuotaStatus.status === "ok"
-    && kimiQuotaStatus.configured === true
-    && kimiQuotaStatus.collectionEnabled === true
+    kimiQuotaStatus &&
+    kimiQuotaStatus.status === "ok" &&
+    kimiQuotaStatus.configured === true &&
+    kimiQuotaStatus.collectionEnabled === true
   );
 }
 
@@ -680,9 +711,7 @@ function applyKimiQuotaRefreshFeedback() {
   const { text, isError } = kimiQuotaRefreshFeedbackState;
   el.textContent = text;
   el.title = text;
-  el.className = isError
-    ? "quota-refresh-feedback error"
-    : "quota-refresh-feedback";
+  el.className = isError ? "quota-refresh-feedback error" : "quota-refresh-feedback";
   el.hidden = !text;
 }
 
@@ -694,10 +723,11 @@ function setKimiQuotaRefreshFeedback(message, isError = false) {
 function syncKimiQuotaRefreshControl() {
   const button = kimiQuotaRefreshButtonEl;
   if (!button) return;
-  button.disabled = kimiQuotaRefreshBusy
-    || !kimiQuotaStatus
-    || kimiQuotaStatus.decryptable !== true
-    || kimiQuotaStatus.agentEnabled === false;
+  button.disabled =
+    kimiQuotaRefreshBusy ||
+    !kimiQuotaStatus ||
+    kimiQuotaStatus.decryptable !== true ||
+    kimiQuotaStatus.agentEnabled === false;
   button.className = kimiQuotaRefreshBusy
     ? "quota-refresh-button is-refreshing"
     : "quota-refresh-button";
@@ -740,8 +770,11 @@ async function reloadKimiQuotaStatus() {
   if (!window.dashboardAPI || typeof window.dashboardAPI.getKimiQuotaStatus !== "function") {
     kimiQuotaStatus = null;
   } else {
-    try { kimiQuotaStatus = await window.dashboardAPI.getKimiQuotaStatus(); }
-    catch { kimiQuotaStatus = null; }
+    try {
+      kimiQuotaStatus = await window.dashboardAPI.getKimiQuotaStatus();
+    } catch {
+      kimiQuotaStatus = null;
+    }
   }
   // The connected flag feeds the quota summary signature, so this rebuilds
   // (showing/hiding the section-header refresh) only when it flipped.
@@ -754,7 +787,10 @@ async function reloadKimiQuotaStatus() {
 // resumable row, so it gates the disk read.
 function liveSessionKey(value) {
   const sessions = value && Array.isArray(value.sessions) ? value.sessions : [];
-  return sessions.map((session) => (session && session.id) || "").sort().join("\u0000");
+  return sessions
+    .map((session) => (session && session.id) || "")
+    .sort()
+    .join("\u0000");
 }
 
 function snapshotHasKimiQuota(value) {
@@ -763,14 +799,21 @@ function snapshotHasKimiQuota(value) {
 }
 
 async function refreshKimiQuotaFromDashboard() {
-  if (kimiQuotaRefreshBusy || !window.dashboardAPI
-      || typeof window.dashboardAPI.refreshKimiQuota !== "function") return;
+  if (
+    kimiQuotaRefreshBusy ||
+    !window.dashboardAPI ||
+    typeof window.dashboardAPI.refreshKimiQuota !== "function"
+  )
+    return;
   kimiQuotaRefreshBusy = true;
   setKimiQuotaRefreshFeedback("");
   syncKimiQuotaRefreshControl();
   let result;
-  try { result = await window.dashboardAPI.refreshKimiQuota(); }
-  catch { result = { status: "error", reason: "runtime-unavailable" }; }
+  try {
+    result = await window.dashboardAPI.refreshKimiQuota();
+  } catch {
+    result = { status: "error", reason: "runtime-unavailable" };
+  }
   kimiQuotaRefreshBusy = false;
   await reloadKimiQuotaStatus();
   if (result && result.status === "ok") {
@@ -873,8 +916,8 @@ function buildQuotaSourceHeader(sourceEntry, providerEntry, baseLabel, providerK
   const multiSource = sourceEntry.multiSource === true;
   // Extra local Codex subscriptions are labeled even if they are the only
   // currently reporting source. A lone default source stays compact.
-  const namedLocalCodex = typeof sourceEntry.sourceKey === "string"
-    && sourceEntry.sourceKey.startsWith("codex-profile:");
+  const namedLocalCodex =
+    typeof sourceEntry.sourceKey === "string" && sourceEntry.sourceKey.startsWith("codex-profile:");
   if (multiSource || namedLocalCodex) {
     let localLabel = t("dashboardQuotaSourceLocal");
     if (sourceEntry.hasExtraCodexProfile) {
@@ -902,7 +945,14 @@ function formatBalanceAmount(amount, currency) {
   return symbol + (amount >= 100 ? Math.round(amount).toString() : amount.toFixed(2));
 }
 
-function buildQuotaHalfBar(labelText, bucket, resetStyle, providerKey, ringSlot, presentation = {}) {
+function buildQuotaHalfBar(
+  labelText,
+  bucket,
+  resetStyle,
+  providerKey,
+  ringSlot,
+  presentation = {}
+) {
   const half = document.createElement("div");
   half.className = "quota-half";
 
@@ -911,21 +961,52 @@ function buildQuotaHalfBar(labelText, bucket, resetStyle, providerKey, ringSlot,
   labelRow.appendChild(createText("span", "quota-label", labelText));
   const isBalance = presentation.kind === "balance";
   const percentText = isBalance
-    ? t("dashboardDeepseekBalanceBaseline").replace("{amount}", formatBalanceAmount(bucket.baseline, bucket.currency))
+    ? t("dashboardDeepseekBalanceBaseline").replace(
+        "{amount}",
+        formatBalanceAmount(bucket.baseline, bucket.currency)
+      )
     : `${bucket.usedPercent}%`;
   let resetText = "";
   if (Number.isFinite(bucket.resetAt)) {
-    resetText = resetStyle === "date"
-      ? t("dashboardQuotaResetOn").replace("{date}", formatResetDate(bucket.resetAt))
-      : t("dashboardQuotaResetIn").replace("{time}", formatResetIn(bucket.resetAt));
+    resetText =
+      resetStyle === "date"
+        ? t("dashboardQuotaResetOn").replace("{date}", formatResetDate(bucket.resetAt))
+        : t("dashboardQuotaResetIn").replace("{time}", formatResetIn(bucket.resetAt));
   }
   const bucketSeenAt = Number(bucket.lastSeenAt);
-  const asOf = Number.isFinite(bucketSeenAt)
-    && Date.now() - bucketSeenAt > quotaStaleAfterMs(providerKey)
-    ? formatAsOf(bucketSeenAt)
-    : "";
+  const asOf =
+    Number.isFinite(bucketSeenAt) && Date.now() - bucketSeenAt > quotaStaleAfterMs(providerKey)
+      ? formatAsOf(bucketSeenAt)
+      : "";
   const details = [percentText, resetText, asOf].filter(Boolean).join(" · ");
-  labelRow.appendChild(createText("span", "quota-percent", details));
+  const sevClass = quotaSeverityClass(bucket.usedPercent);
+  const statusApi = globalThis.ClawdStatusIndicator;
+  const sevIndicator =
+    (sevClass === "sev-warn" || sevClass === "sev-hot") &&
+    statusApi &&
+    typeof statusApi.quotaSeverityIndicator === "function"
+      ? statusApi.quotaSeverityIndicator(sevClass)
+      : null;
+  if (sevIndicator && sevIndicator.svg) {
+    const wrap = document.createElement("span");
+    wrap.className = "quota-percent-wrap";
+    const glyph = document.createElement("span");
+    glyph.className = `quota-severity-glyph ${sevIndicator.className}`;
+    const sevLabel = sevIndicator.labelKey ? t(sevIndicator.labelKey) : "";
+    if (sevLabel) glyph.title = sevLabel;
+    glyph.innerHTML = sevIndicator.svg;
+    if (sevLabel) {
+      const sr = document.createElement("span");
+      sr.className = "sr-only";
+      sr.textContent = sevLabel;
+      glyph.appendChild(sr);
+    }
+    wrap.appendChild(glyph);
+    wrap.appendChild(createText("span", "quota-percent", details));
+    labelRow.appendChild(wrap);
+  } else {
+    labelRow.appendChild(createText("span", "quota-percent", details));
+  }
   half.appendChild(labelRow);
 
   const track = document.createElement("div");
@@ -943,35 +1024,48 @@ function buildQuotaHalfBar(labelText, bucket, resetStyle, providerKey, ringSlot,
   return half;
 }
 
-function buildQuotaGroupRow(headerText, fiveHourBucket, weeklyBucket, providerKey, presentation = {}) {
+function buildQuotaGroupRow(
+  headerText,
+  fiveHourBucket,
+  weeklyBucket,
+  providerKey,
+  presentation = {}
+) {
   if (!fiveHourBucket && !weeklyBucket) return null;
-  if (presentation.kind === "balance"
-      && !globalThis.ClawdQuotaBalance.isDrawableBalanceBucket(fiveHourBucket)) return null;
+  if (
+    presentation.kind === "balance" &&
+    !globalThis.ClawdQuotaBalance.isDrawableBalanceBucket(fiveHourBucket)
+  )
+    return null;
   const row = document.createElement("div");
   row.className = "quota-group-row";
   if (headerText) row.appendChild(createText("div", "quota-group-header", headerText));
   const halves = document.createElement("div");
   halves.className = "quota-halves";
   if (fiveHourBucket) {
-    halves.appendChild(buildQuotaHalfBar(
-      presentation.kind === "balance"
-        ? formatBalanceAmount(fiveHourBucket.amount, fiveHourBucket.currency)
-        : formatQuotaWindowLabel(fiveHourBucket, t("dashboardQuotaFiveHour")),
-      fiveHourBucket,
-      quotaResetStyle(fiveHourBucket, "countdown"),
-      providerKey,
-      "outer",
-      presentation
-    ));
+    halves.appendChild(
+      buildQuotaHalfBar(
+        presentation.kind === "balance"
+          ? formatBalanceAmount(fiveHourBucket.amount, fiveHourBucket.currency)
+          : formatQuotaWindowLabel(fiveHourBucket, t("dashboardQuotaFiveHour")),
+        fiveHourBucket,
+        quotaResetStyle(fiveHourBucket, "countdown"),
+        providerKey,
+        "outer",
+        presentation
+      )
+    );
   }
   if (weeklyBucket) {
-    halves.appendChild(buildQuotaHalfBar(
-      formatQuotaWindowLabel(weeklyBucket, t("dashboardQuotaWeekly")),
-      weeklyBucket,
-      quotaResetStyle(weeklyBucket, "date"),
-      providerKey,
-      "inner"
-    ));
+    halves.appendChild(
+      buildQuotaHalfBar(
+        formatQuotaWindowLabel(weeklyBucket, t("dashboardQuotaWeekly")),
+        weeklyBucket,
+        quotaResetStyle(weeklyBucket, "date"),
+        providerKey,
+        "inner"
+      )
+    );
   }
   row.appendChild(halves);
   return row;
@@ -1015,9 +1109,11 @@ function computeQuotaSummarySignature(accountQuota) {
   });
 }
 
-function renderQuotaSummary(snapshot) {
+function renderQuotaSummary(currentSnapshot) {
   if (!quotaSummaryEl) return;
-  const accountQuota = Array.isArray(snapshot && snapshot.accountQuota) ? snapshot.accountQuota : [];
+  const accountQuota = Array.isArray(currentSnapshot && currentSnapshot.accountQuota)
+    ? currentSnapshot.accountQuota
+    : [];
 
   const signature = computeQuotaSummarySignature(accountQuota);
   if (signature === lastQuotaSummarySignature) return;
@@ -1027,8 +1123,10 @@ function renderQuotaSummary(snapshot) {
   kimiQuotaRefreshFeedbackEl = null;
 
   const multiSource = accountQuota.length > 1;
-  const hasExtraCodexProfile = accountQuota.some((source) => typeof source.sourceKey === "string"
-    && source.sourceKey.startsWith("codex-profile:"));
+  const hasExtraCodexProfile = accountQuota.some(
+    (source) =>
+      typeof source.sourceKey === "string" && source.sourceKey.startsWith("codex-profile:")
+  );
   const sources = accountQuota.map((entry) => ({ ...entry, multiSource, hasExtraCodexProfile }));
 
   const sections = [];
@@ -1040,13 +1138,23 @@ function renderQuotaSummary(snapshot) {
     if (!group) continue;
     antigravityRows.push(
       buildQuotaGroupRow(
-        buildQuotaSourceHeader(source, provider, t("dashboardQuotaGroupGemini"), "antigravityQuota"),
+        buildQuotaSourceHeader(
+          source,
+          provider,
+          t("dashboardQuotaGroupGemini"),
+          "antigravityQuota"
+        ),
         liveBucket(group, "geminiFiveHour"),
         liveBucket(group, "geminiWeekly"),
         "antigravityQuota"
       ),
       buildQuotaGroupRow(
-        buildQuotaSourceHeader(source, provider, t("dashboardQuotaGroupThirdParty"), "antigravityQuota"),
+        buildQuotaSourceHeader(
+          source,
+          provider,
+          t("dashboardQuotaGroupThirdParty"),
+          "antigravityQuota"
+        ),
         liveBucket(group, "thirdPartyFiveHour"),
         liveBucket(group, "thirdPartyWeekly"),
         "antigravityQuota"
@@ -1095,10 +1203,7 @@ function renderQuotaSummary(snapshot) {
       "codexSparkQuota"
     );
   });
-  const codexSparkSection = buildQuotaSection(
-    "dashboardQuotaSectionCodexSpark",
-    codexSparkRows
-  );
+  const codexSparkSection = buildQuotaSection("dashboardQuotaSectionCodexSpark", codexSparkRows);
   if (codexSparkSection) sections.push(codexSparkSection);
 
   const kimiRows = sources.map((source) => {
@@ -1131,7 +1236,10 @@ function renderQuotaSummary(snapshot) {
     if (!balance) return null;
     return buildQuotaGroupRow(
       buildQuotaSourceHeader(source, provider, null, "deepseekQuota"),
-      balance, null, "deepseekQuota", { kind: "balance" }
+      balance,
+      null,
+      "deepseekQuota",
+      { kind: "balance" }
     );
   });
   const deepseekSection = buildQuotaSection("dashboardQuotaSectionDeepseek", deepseekRows);
@@ -1177,13 +1285,15 @@ function dashboardStateElapsedInfo(session) {
   if (!snapshot || snapshot.showStateElapsed !== true) return null;
   if (!session || !Number.isFinite(session.stateEnteredAt)) return null;
   if (session.badge !== "running" && !session.pendingAttention) return null;
-  const effective = session.pendingAttention ? "notification" : (session.effectiveState || session.state);
+  const effective = session.pendingAttention
+    ? "notification"
+    : session.effectiveState || session.state;
   const key = STATE_ELAPSED_LABEL_KEYS[effective];
   if (!key) return null;
   return { key, enteredAt: session.stateEnteredAt };
 }
 
-function dashboardStateElapsedText(session, now) {
+function _dashboardStateElapsedText(session, now) {
   const info = dashboardStateElapsedInfo(session);
   if (!info) return "";
   return `${t(info.key)} ${formatStateDuration(now - info.enteredAt)}`;
@@ -1200,12 +1310,13 @@ function registerStateElapsedTarget(el, labelKey, enteredAt) {
 }
 
 function badgeLabel(badge) {
-  const key = {
-    running: "sessionBadgeRunning",
-    done: "sessionBadgeDone",
-    interrupted: "sessionBadgeInterrupted",
-    idle: "sessionBadgeIdle",
-  }[badge] || "sessionBadgeIdle";
+  const key =
+    {
+      running: "sessionBadgeRunning",
+      done: "sessionBadgeDone",
+      interrupted: "sessionBadgeInterrupted",
+      idle: "sessionBadgeIdle",
+    }[badge] || "sessionBadgeIdle";
   return t(key);
 }
 
@@ -1345,6 +1456,12 @@ function appendMeta(main, session, now) {
   badge.className = `badge badge-${session.badge || "idle"}`;
   const dot = document.createElement("span");
   dot.className = "dot";
+  if (typeof dot.setAttribute === "function") dot.setAttribute("aria-hidden", "true");
+  const statusApi = globalThis.ClawdStatusIndicator;
+  if (statusApi && typeof statusApi.sessionStatusIndicator === "function") {
+    const indicator = statusApi.sessionStatusIndicator(session.badge);
+    if (indicator && indicator.svg) dot.innerHTML = indicator.svg;
+  }
   badge.appendChild(dot);
   badge.appendChild(document.createTextNode(badgeLabel(session.badge)));
 
@@ -1382,7 +1499,11 @@ function appendMeta(main, session, now) {
     registerStateElapsedTarget(stateElapsedEl, stateElapsed.key, stateElapsed.enteredAt);
   }
   meta.appendChild(document.createTextNode(" · "));
-  const updatedElapsedEl = createText("span", "updated-elapsed", formatElapsed(now - session.updatedAt));
+  const updatedElapsedEl = createText(
+    "span",
+    "updated-elapsed",
+    formatElapsed(now - session.updatedAt)
+  );
   meta.appendChild(updatedElapsedEl);
   registerElapsedTarget(updatedElapsedEl, session.updatedAt);
   if (session.headless) {
@@ -1418,7 +1539,7 @@ function appendEvent(main, session, now) {
   if (!session.lastEvent) return;
   const eventLabel = session.lastEvent.labelKey
     ? t(session.lastEvent.labelKey)
-    : (session.lastEvent.rawEvent || "");
+    : session.lastEvent.rawEvent || "";
   if (!eventLabel) return;
   const eventAt = Number(session.lastEvent.at) || session.updatedAt;
   const row = document.createElement("div");
@@ -1461,10 +1582,18 @@ function createIcon(session) {
     img.className = "agent-icon";
     img.alt = "";
     img.src = session.iconUrl;
-    img.addEventListener("error", () => {
-      const fallback = createText("span", "agent-fallback", agentFallback(session.agentId, session.agentName));
-      img.replaceWith(fallback);
-    }, { once: true });
+    img.addEventListener(
+      "error",
+      () => {
+        const fallback = createText(
+          "span",
+          "agent-fallback",
+          agentFallback(session.agentId, session.agentName)
+        );
+        img.replaceWith(fallback);
+      },
+      { once: true }
+    );
     return img;
   }
   return createText("span", "agent-fallback", agentFallback(session.agentId, session.agentName));
@@ -1509,8 +1638,10 @@ function openFolderFailureText(result) {
 function pruneSessionFolderActionState(sessions, now) {
   const currentIds = new Set(sessions.map((session) => session && session.id).filter(Boolean));
   for (const [sessionId, state] of sessionFolderActionState) {
-    if (!currentIds.has(sessionId)
-        || (!state.pending && (!state.feedbackText || state.feedbackUntil <= now))) {
+    if (
+      !currentIds.has(sessionId) ||
+      (!state.pending && (!state.feedbackText || state.feedbackUntil <= now))
+    ) {
       sessionFolderActionState.delete(sessionId);
     }
   }
@@ -1576,21 +1707,23 @@ function createCard(session, now) {
 
   const actions = document.createElement("div");
   actions.className = "actions";
-  const hideRemoteFocusButton = session.canFocus !== true
-    && focusUnavailableReasonKey(session) === "sessionFocusUnavailableRemote";
+  const hideRemoteFocusButton =
+    session.canFocus !== true &&
+    focusUnavailableReasonKey(session) === "sessionFocusUnavailableRemote";
   if (!hideRemoteFocusButton) {
     const button = document.createElement("button");
     button.type = "button";
     const focusTargetType = session.focusTarget && session.focusTarget.type;
-    button.textContent = focusTargetType === "codebuddy-ide"
-      ? t("dashboardOpenCodeBuddy")
-      : focusTargetType === "codex-app"
-      ? t("dashboardOpenCodexApp")
-      : focusTargetType === "codex-thread"
-      ? t("dashboardOpenCodexSession")
-      : focusTargetType === "dsh-desktop"
-        ? t("dashboardOpenDshDesktop")
-        : t("dashboardJumpTerminal");
+    button.textContent =
+      focusTargetType === "codebuddy-ide"
+        ? t("dashboardOpenCodeBuddy")
+        : focusTargetType === "codex-app"
+          ? t("dashboardOpenCodexApp")
+          : focusTargetType === "codex-thread"
+            ? t("dashboardOpenCodexSession")
+            : focusTargetType === "dsh-desktop"
+              ? t("dashboardOpenDshDesktop")
+              : t("dashboardJumpTerminal");
     button.disabled = session.canFocus !== true;
     if (button.disabled) {
       button.title = focusUnavailableText(session);
@@ -1602,8 +1735,11 @@ function createCard(session, now) {
       // Mark-read button instead, but local Codex Stop sessions can land
       // here so we ack on focus too.
       if (window.dashboardAPI && typeof window.dashboardAPI.ackCompletion === "function") {
-        try { await window.dashboardAPI.ackCompletion(session.id); }
-        catch (err) { console.warn("ack completion threw:", err); }
+        try {
+          await window.dashboardAPI.ackCompletion(session.id);
+        } catch (err) {
+          console.warn("ack completion threw:", err);
+        }
       }
     });
     actions.appendChild(button);
@@ -1642,8 +1778,10 @@ function createCard(session, now) {
             finishSessionFolderAction(session.id);
           }
         } catch (err) {
-          const message = t("sessionOpenFolderFailed")
-            .replace("{reason}", err && err.message ? err.message : String(err));
+          const message = t("sessionOpenFolderFailed").replace(
+            "{reason}",
+            err && err.message ? err.message : String(err)
+          );
           finishSessionFolderAction(session.id, message);
           feedback.textContent = message;
           console.warn("open session folder threw:", err);
@@ -1655,7 +1793,10 @@ function createCard(session, now) {
     }
   }
 
-  if (session.canOpenInTerminal === true && typeof window.dashboardAPI.openSessionInTerminal === "function") {
+  if (
+    session.canOpenInTerminal === true &&
+    typeof window.dashboardAPI.openSessionInTerminal === "function"
+  ) {
     const terminalState = sessionTerminalActionState.get(session.id) || {};
     const openTerminal = document.createElement("button");
     openTerminal.type = "button";
@@ -1672,13 +1813,19 @@ function createCard(session, now) {
       try {
         const result = await window.dashboardAPI.openSessionInTerminal(session.id);
         if (!result || result.status !== "ok") {
-          const key = result?.reason === "directory" ? "dashboardOpenTerminalDirectory"
-            : result?.reason === "opencode" ? "dashboardOpenTerminalOpencode"
-            : result?.status === "unavailable" ? "dashboardOpenTerminalUnavailable"
-            : "dashboardOpenTerminalFailed";
+          const key =
+            result?.reason === "directory"
+              ? "dashboardOpenTerminalDirectory"
+              : result?.reason === "opencode"
+                ? "dashboardOpenTerminalOpencode"
+                : result?.status === "unavailable"
+                  ? "dashboardOpenTerminalUnavailable"
+                  : "dashboardOpenTerminalFailed";
           feedbackText = t(key);
         }
-      } catch { feedbackText = t("dashboardOpenTerminalFailed"); }
+      } catch {
+        feedbackText = t("dashboardOpenTerminalFailed");
+      }
       sessionTerminalActionState.set(session.id, { pending: false, feedback: feedbackText });
       render();
     });
@@ -1701,17 +1848,20 @@ function automationActionKey(session) {
 
 function automationActionState(key) {
   const state = key ? sessionAutomationActionState.get(key) : null;
-  return state && typeof state === "object"
-    ? state
-    : { pending: false, feedbackText: "" };
+  return state && typeof state === "object" ? state : { pending: false, feedbackText: "" };
 }
 
 function sessionAutomationUnavailableText(session) {
   // Display-only identity check, matching hooks/codex-originator.js. An
   // unsupported source/originator reason alone does not identify Desktop.
-  const originator = String(session && session.codexOriginator || "").trim().toLowerCase();
-  if (session && session.agentId === "codex"
-    && (originator === "codex desktop" || originator === "codex_work_desktop")) {
+  const originator = String((session && session.codexOriginator) || "")
+    .trim()
+    .toLowerCase();
+  if (
+    session &&
+    session.agentId === "codex" &&
+    (originator === "codex desktop" || originator === "codex_work_desktop")
+  ) {
     return t("sessionAutomationUnavailableCodexDesktop");
   }
   return t("sessionAutomationUnavailable");
@@ -1721,8 +1871,12 @@ function appendSessionAutomation(container, session) {
   if (!container || !session) return;
   // Explain Codex's unavailable per-session settings, but do not imply that
   // state-only/manual-only agents inherit Clawd permission automation.
-  if (session.canConfigureSessionAutomation !== true
-    && !session.sessionAutomationGrantId && session.agentId !== "codex") return;
+  if (
+    session.canConfigureSessionAutomation !== true &&
+    !session.sessionAutomationGrantId &&
+    session.agentId !== "codex"
+  )
+    return;
   const row = document.createElement("div");
   row.className = "session-automation-row";
   const label = createText("span", "session-automation-label", t("sessionAutomationLabel"));
@@ -1740,11 +1894,7 @@ function appendSessionAutomation(container, session) {
       "aria-label",
       `${t("sessionAutomationLabel")}: ${t("sessionAutomationUnavailableValue")}`
     );
-    const unavailable = createText(
-      "span",
-      "session-automation-unavailable",
-      unavailableText
-    );
+    const unavailable = createText("span", "session-automation-unavailable", unavailableText);
     unavailable.setAttribute("role", "note");
     row.appendChild(label);
     row.appendChild(readonlyValue);
@@ -1760,11 +1910,7 @@ function appendSessionAutomation(container, session) {
   ];
   const key = automationActionKey(session);
   const actionState = automationActionState(key);
-  const feedback = createText(
-    "span",
-    "session-automation-feedback",
-    actionState.feedbackText
-  );
+  const feedback = createText("span", "session-automation-feedback", actionState.feedbackText);
   const currentMode = session.sessionAutomationMode || "inherit";
   const pickerValues = canConfigure
     ? values
@@ -1789,8 +1935,8 @@ function appendSessionAutomation(container, session) {
         if (nextValue === "inherit") {
           result = session.sessionAutomationGrantId
             ? await window.dashboardAPI.clearSessionAutomationGrant({
-              grantId: session.sessionAutomationGrantId,
-            })
+                grantId: session.sessionAutomationGrantId,
+              })
             : { status: "equivalent" };
         } else {
           result = await window.dashboardAPI.setSessionAutomationOverride({
@@ -1824,11 +1970,7 @@ function appendSessionAutomation(container, session) {
   row.appendChild(label);
   row.appendChild(picker.element);
   if (!canConfigure) {
-    const unavailable = createText(
-      "span",
-      "session-automation-unavailable",
-      unavailableText
-    );
+    const unavailable = createText("span", "session-automation-unavailable", unavailableText);
     unavailable.setAttribute("role", "note");
     row.appendChild(unavailable);
   }
@@ -1845,7 +1987,13 @@ function createMarkReadButton(session) {
   button.setAttribute("aria-label", t("dashboardMarkReadTitle"));
   button.addEventListener("click", async (event) => {
     event.stopPropagation();
-    if (!session || !session.id || !window.dashboardAPI || typeof window.dashboardAPI.ackCompletion !== "function") return;
+    if (
+      !session ||
+      !session.id ||
+      !window.dashboardAPI ||
+      typeof window.dashboardAPI.ackCompletion !== "function"
+    )
+      return;
     button.disabled = true;
     try {
       const result = await window.dashboardAPI.ackCompletion(session.id);
@@ -1893,20 +2041,22 @@ function createSessionAutomationOrphan(record) {
   card.className = "automation-orphan-card";
   const main = document.createElement("div");
   main.className = "automation-orphan-main";
-  main.appendChild(createText(
-    "div",
-    "automation-orphan-title",
-    record.displayLabel || record.sessionId || record.agentId
-  ));
-  main.appendChild(createText(
-    "div",
-    "automation-orphan-meta",
-    `${AGENT_LABELS[record.agentId] || record.agentId} · ${
-      record.mode === "auto-tools"
-        ? t("sessionAutomationAutoTools")
-        : t("sessionAutomationAsk")
-    }`
-  ));
+  main.appendChild(
+    createText(
+      "div",
+      "automation-orphan-title",
+      record.displayLabel || record.sessionId || record.agentId
+    )
+  );
+  main.appendChild(
+    createText(
+      "div",
+      "automation-orphan-meta",
+      `${AGENT_LABELS[record.agentId] || record.agentId} · ${
+        record.mode === "auto-tools" ? t("sessionAutomationAutoTools") : t("sessionAutomationAsk")
+      }`
+    )
+  );
   card.appendChild(main);
   const button = document.createElement("button");
   button.type = "button";
@@ -1914,11 +2064,7 @@ function createSessionAutomationOrphan(record) {
   const key = `grant:${record.sessionAutomationGrantId}`;
   const actionState = automationActionState(key);
   button.disabled = actionState.pending === true;
-  main.appendChild(createText(
-    "div",
-    "session-automation-feedback",
-    actionState.feedbackText
-  ));
+  main.appendChild(createText("div", "session-automation-feedback", actionState.feedbackText));
   button.addEventListener("click", async () => {
     if (!record.sessionAutomationGrantId) return;
     sessionAutomationActionState.set(key, {
@@ -1957,11 +2103,9 @@ function appendSessionAutomationOrphans(fragment) {
   const section = document.createElement("section");
   section.className = "group automation-orphans";
   section.appendChild(createText("h2", "group-title", t("sessionAutomationOrphansTitle")));
-  section.appendChild(createText(
-    "p",
-    "automation-orphans-hint",
-    t("sessionAutomationOrphansHint")
-  ));
+  section.appendChild(
+    createText("p", "automation-orphans-hint", t("sessionAutomationOrphansHint"))
+  );
   const cards = document.createElement("div");
   cards.className = "cards";
   for (const record of orphans) cards.appendChild(createSessionAutomationOrphan(record));
@@ -1973,25 +2117,27 @@ function hasOpenSessionAutomationPicker(target = document.activeElement) {
   return sessionAutomationPickers.some((picker) => {
     const element = picker && picker.element;
     return !!(
-      element
-      && element.classList
-      && element.classList.contains("open")
-      && contentEl.contains(element)
-      && element.contains(target)
+      element &&
+      element.classList &&
+      element.classList.contains("open") &&
+      contentEl.contains(element) &&
+      element.contains(target)
     );
   });
 }
 
 function sessionAutomationFocusKey() {
   const focused = sessionAutomationPickers.find((picker) =>
-    picker.element.contains(document.activeElement));
+    picker.element.contains(document.activeElement)
+  );
   return focused ? focused.element.getAttribute("data-session-automation-key") : null;
 }
 
 function restoreSessionAutomationFocus(key) {
   if (!key) return;
-  const picker = sessionAutomationPickers.find((candidate) =>
-    candidate.element.getAttribute("data-session-automation-key") === key);
+  const picker = sessionAutomationPickers.find(
+    (candidate) => candidate.element.getAttribute("data-session-automation-key") === key
+  );
   const trigger = picker && picker.element.querySelector(".language-picker-trigger");
   if (trigger) trigger.focus({ preventScroll: true });
 }
@@ -2044,7 +2190,8 @@ async function reloadSessionHistory(options = {}) {
   for (const row of sessionHistory) {
     if (row.resumePending && !sessionHistoryActionState.has(historyKey(row))) {
       sessionHistoryActionState.set(historyKey(row), {
-        status: "submitted", retryAt: row.resumeRetryAt,
+        status: "submitted",
+        retryAt: row.resumeRetryAt,
       });
     }
   }
@@ -2052,8 +2199,9 @@ async function reloadSessionHistory(options = {}) {
 }
 
 function isHistoryResumePending(state, now = Date.now()) {
-  return !!state && (state.status === "pending"
-    || (state.status === "submitted" && now < state.retryAt));
+  return (
+    !!state && (state.status === "pending" || (state.status === "submitted" && now < state.retryAt))
+  );
 }
 
 async function resumeHistoryRow(row) {
@@ -2092,11 +2240,7 @@ function createSessionHistoryCard(row, now) {
 
   const main = document.createElement("div");
   main.className = "session-history-main";
-  main.appendChild(createText(
-    "div",
-    "session-history-title",
-    row.title || row.sessionId
-  ));
+  main.appendChild(createText("div", "session-history-title", row.title || row.sessionId));
 
   const meta = document.createElement("div");
   meta.className = "session-history-meta";
@@ -2105,18 +2249,14 @@ function createSessionHistoryCard(row, now) {
   }
   // null means the probe could not tell; only a confident false warns.
   if (row.transcriptPresent === false) {
-    meta.appendChild(createText(
-      "span",
-      "session-history-flag is-missing",
-      t("dashboardHistoryTranscriptMissing")
-    ));
+    meta.appendChild(
+      createText("span", "session-history-flag is-missing", t("dashboardHistoryTranscriptMissing"))
+    );
   }
   if (row.resumeDisabledReason === "profile-unverified") {
-    meta.appendChild(createText(
-      "span",
-      "session-history-flag is-missing",
-      t("dashboardHistoryProfileUnverified")
-    ));
+    meta.appendChild(
+      createText("span", "session-history-flag is-missing", t("dashboardHistoryProfileUnverified"))
+    );
   }
   const folder = sessionHistoryFolderLabel(row.cwd);
   // The short id sits next to the folder so two similar-looking rows stay
@@ -2143,18 +2283,22 @@ function createSessionHistoryCard(row, now) {
   if (state && state.status === "submitted" && pending && Number.isFinite(state.retryAt)) {
     pendingHistoryRetryDeadlines.push(state.retryAt);
   }
-  button.textContent = pending
-    ? t("dashboardHistoryResuming")
-    : t("dashboardHistoryResume");
+  button.textContent = pending ? t("dashboardHistoryResuming") : t("dashboardHistoryResume");
   button.disabled = pending || !!row.resumeDisabledReason;
-  button.addEventListener("click", () => { void resumeHistoryRow(row); });
+  button.addEventListener("click", () => {
+    void resumeHistoryRow(row);
+  });
   actions.appendChild(button);
   if (state && (state.status === "error" || (state.status === "submitted" && !pending))) {
-    actions.appendChild(createText(
-      "div",
-      "session-history-feedback",
-      t(state.status === "error" ? "dashboardHistoryResumeFailed" : "dashboardHistoryNotConfirmed")
-    ));
+    actions.appendChild(
+      createText(
+        "div",
+        "session-history-feedback",
+        t(
+          state.status === "error" ? "dashboardHistoryResumeFailed" : "dashboardHistoryNotConfirmed"
+        )
+      )
+    );
   }
   card.appendChild(actions);
   return card;
@@ -2169,10 +2313,17 @@ function sessionHistoryFolderLabel(cwd) {
 function appendSessionHistory(fragment, now) {
   // A queued disk read can finish after the hook has already put a session
   // on screen. Always apply the current live snapshot at render time too.
-  const activeIds = new Set((snapshot.sessions || [])
-    .filter((session) => session.agentId === "claude-code"
-      && (session.profileId || "local") === "local" && !session.host && !session.wslDistro)
-    .map((session) => session.rawSessionId));
+  const activeIds = new Set(
+    (snapshot.sessions || [])
+      .filter(
+        (session) =>
+          session.agentId === "claude-code" &&
+          (session.profileId || "local") === "local" &&
+          !session.host &&
+          !session.wslDistro
+      )
+      .map((session) => session.rawSessionId)
+  );
   const rows = sessionHistory.filter((row) => !activeIds.has(row.sessionId));
   for (const id of activeIds) sessionHistoryActionState.delete(`claude-code\u0000${id}`);
   if (!rows.length) return;
@@ -2294,10 +2445,11 @@ function buildQuickFrozenGroup(frozen, currentGroup, byId, now, placed) {
   if (!rendered) return null;
   const section = document.createElement("section");
   section.className = "group";
-  const host = (currentGroup && (currentGroup.displayHost || currentGroup.host))
-    || frozen.displayHost
-    || frozen.host
-    || "";
+  const host =
+    (currentGroup && (currentGroup.displayHost || currentGroup.host)) ||
+    frozen.displayHost ||
+    frozen.host ||
+    "";
   section.appendChild(createText("h2", "group-title", host || t("sessionLocal")));
   section.appendChild(cards);
   return section;
@@ -2418,9 +2570,10 @@ function render(options = {}) {
 
 function updateElapsedLabels(now = Date.now()) {
   for (const target of elapsedTickTargets) {
-    const nextText = target.kind === "state"
-      ? `${t(target.labelKey)} ${formatStateDuration(now - target.enteredAt)}`
-      : formatElapsed(now - target.at);
+    const nextText =
+      target.kind === "state"
+        ? `${t(target.labelKey)} ${formatStateDuration(now - target.enteredAt)}`
+        : formatElapsed(now - target.at);
     if (target.el.textContent !== nextText) {
       target.el.textContent = nextText;
     }
@@ -2448,13 +2601,18 @@ function handleElapsedTick() {
   // first: the guard must never stay armed indefinitely.
   if (scrollGuard.settling) handleScrollSignal();
   const now = Date.now();
-  if ((hasExpiredFolderFeedback(now) || hasExpiredHistoryRetry(now))
-      && !activeEdit && !hasOpenSessionAutomationPicker()) {
+  if (
+    (hasExpiredFolderFeedback(now) || hasExpiredHistoryRetry(now)) &&
+    !activeEdit &&
+    !hasOpenSessionAutomationPicker()
+  ) {
     render();
     return;
   }
   updateElapsedLabels(now);
-  const accountQuota = Array.isArray(snapshot && snapshot.accountQuota) ? snapshot.accountQuota : [];
+  const accountQuota = Array.isArray(snapshot && snapshot.accountQuota)
+    ? snapshot.accountQuota
+    : [];
   if (accountQuota.length && Math.floor(now / 60000) !== lastQuotaSummaryMinute) {
     renderQuotaSummary(snapshot);
   }
@@ -2466,10 +2624,10 @@ async function init() {
     render();
     syncKimiQuotaRefreshControl();
   });
-  window.dashboardAPI.onSessionSnapshot((nextSnapshot) => {
+  window.dashboardAPI.onSessionSnapshot((incomingSnapshot) => {
     const hadKimiQuota = snapshotHasKimiQuota(snapshot);
     const previousSessionKey = liveSessionKey(snapshot);
-    snapshot = nextSnapshot || snapshot;
+    snapshot = incomingSnapshot || snapshot;
     if (hadKimiQuota !== snapshotHasKimiQuota(snapshot)) {
       void reloadKimiQuotaStatus();
     }
@@ -2514,7 +2672,9 @@ function initQuickMode() {
     composing = true;
     cancelPendingActivation();
   });
-  document.addEventListener("compositionend", () => { composing = false; });
+  document.addEventListener("compositionend", () => {
+    composing = false;
+  });
   document.addEventListener("compositionupdate", cancelPendingActivation);
   document.addEventListener("focusin", (event) => {
     if (isEditableElement(event && event.target)) cancelPendingActivation();
@@ -2538,7 +2698,9 @@ function initQuickMode() {
     // make the compositor wait for JS on every scroll.
     contentEl.addEventListener(
       "scroll",
-      () => { handleScrollSignal({ fromScrollEvent: true }); },
+      () => {
+        handleScrollSignal({ fromScrollEvent: true });
+      },
       { passive: true }
     );
     // Chromium fires `scrollend` once a scroll and any animation it started
@@ -2546,7 +2708,13 @@ function initQuickMode() {
     // Chromium). Where it is missing, a reversal still ends the gesture.
     contentEl.addEventListener("scrollend", endScrollGesture, { passive: true });
     contentEl.addEventListener("wheel", () => noteScrollIntent(), { passive: true });
-    contentEl.addEventListener("pointerdown", () => { scrollGuard.held = true; }, { passive: true });
+    contentEl.addEventListener(
+      "pointerdown",
+      () => {
+        scrollGuard.held = true;
+      },
+      { passive: true }
+    );
     // A drag usually ends outside the scroller, so the release is watched on
     // the document.
     document.addEventListener("pointerup", endScrollHold, { passive: true });
@@ -2558,8 +2726,12 @@ function initQuickMode() {
         // Entering or leaving the mode re-lays the scroller out (the banner
         // alone changes its height), so this fires right after the layout that
         // could have dropped the offset.
-        new ResizeObserver(() => { handleScrollSignal(); }).observe(contentEl);
-      } catch { /* no observer: the scroll signal still covers the usual case */ }
+        new ResizeObserver(() => {
+          handleScrollSignal();
+        }).observe(contentEl);
+      } catch {
+        /* no observer: the scroll signal still covers the usual case */
+      }
     }
   }
 
@@ -2579,11 +2751,14 @@ function initQuickMode() {
 
   // A shortcut pressed while this page was still loading left a pending round.
   if (typeof api.quickPending === "function") {
-    api.quickPending().then((result) => {
-      if (result && result.status === "ok" && result.revision) {
-        void beginQuickRound(result.revision);
-      }
-    }).catch(() => {});
+    api
+      .quickPending()
+      .then((result) => {
+        if (result && result.status === "ok" && result.revision) {
+          void beginQuickRound(result.revision);
+        }
+      })
+      .catch(() => {});
   }
 }
 
