@@ -263,6 +263,7 @@ body { padding: 6px; }
   <div class="detail" id="detail"></div>
   <div class="actions" id="actions"></div>
 </div>
+<script src="document-lang.js"></script>
 <script src="live-announcer.js"></script>
 <script>
 const card = document.getElementById("card");
@@ -368,9 +369,22 @@ function announceStatus(text, priority) {
   }
 }
 
+function syncDocumentLang(lang) {
+  const helper = globalThis.ClawdDocumentLang;
+  if (helper && typeof helper.syncDocumentLang === "function") {
+    return helper.syncDocumentLang(lang, document);
+  }
+  const next = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
+  if (document.documentElement && document.documentElement.lang !== next) {
+    document.documentElement.lang = next;
+  }
+  return next;
+}
+
 function show(payload) {
   const mode = payload.mode || "checking";
-  const pillText = modeLabel(mode, payload.lang || "en");
+  const activeLang = syncDocumentLang(payload.lang || "en");
+  const pillText = modeLabel(mode, activeLang);
 
   titleEl.textContent = payload.title || "";
   messageEl.textContent = payload.message || "";

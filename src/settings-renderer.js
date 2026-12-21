@@ -30,6 +30,11 @@ function getTabIcon(tabId) {
 let sidebarTabs = null;
 
 function renderSidebar() {
+  if (typeof core.helpers.syncDocumentLang === "function") {
+    core.helpers.syncDocumentLang(core.readers.getLang());
+  } else if (typeof document !== "undefined" && document && document.documentElement) {
+    document.documentElement.lang = core.readers.getLang() || "en";
+  }
   document.title = core.helpers.t("settingsWindowTitle");
   const sidebar = document.getElementById("sidebar");
   if (!sidebar) return;
@@ -37,8 +42,8 @@ function renderSidebar() {
   if (sidebarTabs) sidebarTabs.dispose();
   sidebar.innerHTML = "";
   if (
-    globalThis.ClawdSettingsDoctorModal
-    && typeof globalThis.ClawdSettingsDoctorModal.renderSidebarIndicator === "function"
+    globalThis.ClawdSettingsDoctorModal &&
+    typeof globalThis.ClawdSettingsDoctorModal.renderSidebarIndicator === "function"
   ) {
     globalThis.ClawdSettingsDoctorModal.renderSidebarIndicator(sidebar, core);
   }
@@ -58,7 +63,9 @@ function renderSidebar() {
       item.innerHTML =
         `<span class="sidebar-item-icon" aria-hidden="true">${getTabIcon(tab.id)}</span>` +
         `<span class="sidebar-item-label">${core.helpers.escapeHtml(core.helpers.t(tab.labelKey))}</span>` +
-        (tab.available ? "" : `<span class="sidebar-item-soon">${core.helpers.escapeHtml(core.helpers.t("sidebarSoon"))}</span>`);
+        (tab.available
+          ? ""
+          : `<span class="sidebar-item-soon">${core.helpers.escapeHtml(core.helpers.t("sidebarSoon"))}</span>`);
     },
   });
   sidebar.appendChild(sidebarTabs.element);
@@ -111,8 +118,10 @@ globalThis.ClawdSettingsTabTheme.init(core);
 globalThis.ClawdSettingsTabAnimMap.init(core);
 globalThis.ClawdSettingsTabAnimOverrides.init(core);
 globalThis.ClawdSettingsTabShortcuts.init(core);
-if (globalThis.ClawdSettingsTabTelegramApproval) globalThis.ClawdSettingsTabTelegramApproval.init(core);
-if (globalThis.ClawdSettingsTabDiscordPresence) globalThis.ClawdSettingsTabDiscordPresence.init(core);
+if (globalThis.ClawdSettingsTabTelegramApproval)
+  globalThis.ClawdSettingsTabTelegramApproval.init(core);
+if (globalThis.ClawdSettingsTabDiscordPresence)
+  globalThis.ClawdSettingsTabDiscordPresence.init(core);
 if (globalThis.ClawdSettingsTabRecap) globalThis.ClawdSettingsTabRecap.init(core);
 globalThis.ClawdSettingsTabAbout.init(core);
 if (globalThis.ClawdSettingsTabRemoteSsh) globalThis.ClawdSettingsTabRemoteSsh.init(core);
@@ -144,14 +153,16 @@ if (window.settingsAPI && typeof window.settingsAPI.onChanged === "function") {
 if (window.settingsAPI && typeof window.settingsAPI.onQuotaRingProvidersChanged === "function") {
   window.settingsAPI.onQuotaRingProvidersChanged((providers) => {
     const tab = core.tabs.sessions;
-    if (tab && typeof tab.applyQuotaRingProviders === "function") tab.applyQuotaRingProviders(providers);
+    if (tab && typeof tab.applyQuotaRingProviders === "function")
+      tab.applyQuotaRingProviders(providers);
   });
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.onDeepseekBalanceStatusChanged === "function") {
   window.settingsAPI.onDeepseekBalanceStatusChanged((status) => {
     const tab = core.tabs.agents;
-    if (tab && typeof tab.applyDeepseekBalanceStatus === "function") tab.applyDeepseekBalanceStatus(status);
+    if (tab && typeof tab.applyDeepseekBalanceStatus === "function")
+      tab.applyDeepseekBalanceStatus(status);
   });
 }
 
@@ -170,7 +181,9 @@ if (window.settingsAPI && typeof window.settingsAPI.onRecapChanged === "function
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.onAnimationPreviewPosterReady === "function") {
-  window.settingsAPI.onAnimationPreviewPosterReady((payload) => core.ops.applyAnimationPreviewPoster(payload));
+  window.settingsAPI.onAnimationPreviewPosterReady((payload) =>
+    core.ops.applyAnimationPreviewPoster(payload)
+  );
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.onShortcutRecordKey === "function") {
@@ -178,7 +191,9 @@ if (window.settingsAPI && typeof window.settingsAPI.onShortcutRecordKey === "fun
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.onShortcutFailuresChanged === "function") {
-  window.settingsAPI.onShortcutFailuresChanged((failures) => core.ops.applyShortcutFailures(failures));
+  window.settingsAPI.onShortcutFailuresChanged((failures) =>
+    core.ops.applyShortcutFailures(failures)
+  );
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.onRemoteApprovalStatusChanged === "function") {
@@ -201,38 +216,43 @@ if (window.settingsAPI && typeof window.settingsAPI.onUpdateCheckStatus === "fun
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.onOfficialThemeProgress === "function") {
-  window.settingsAPI.onOfficialThemeProgress((progress) => core.ops.applyOfficialThemeProgress(progress));
+  window.settingsAPI.onOfficialThemeProgress((progress) =>
+    core.ops.applyOfficialThemeProgress(progress)
+  );
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.getShortcutFailures === "function") {
-  window.settingsAPI.getShortcutFailures().then((failures) => {
-    core.ops.applyShortcutFailures(failures);
-  }).catch((err) => {
-    console.warn("settings: getShortcutFailures failed", err);
-  });
+  window.settingsAPI
+    .getShortcutFailures()
+    .then((failures) => {
+      core.ops.applyShortcutFailures(failures);
+    })
+    .catch((err) => {
+      console.warn("settings: getShortcutFailures failed", err);
+    });
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") {
   const tintOptionsPromise =
     typeof window.settingsAPI.getPetTintOptions === "function"
       ? window.settingsAPI.getPetTintOptions().catch((err) => {
-        console.warn("settings: getPetTintOptions failed", err);
-        return [];
-      })
+          console.warn("settings: getPetTintOptions failed", err);
+          return [];
+        })
       : Promise.resolve([]);
   const accessoryOptionsPromise =
     typeof window.settingsAPI.getPetAccessoryOptions === "function"
       ? window.settingsAPI.getPetAccessoryOptions().catch((err) => {
-        console.warn("settings: getPetAccessoryOptions failed", err);
-        return [];
-      })
+          console.warn("settings: getPetAccessoryOptions failed", err);
+          return [];
+        })
       : Promise.resolve([]);
   const mouthAccessoryOptionsPromise =
     typeof window.settingsAPI.getPetMouthAccessoryOptions === "function"
       ? window.settingsAPI.getPetMouthAccessoryOptions().catch((err) => {
-        console.warn("settings: getPetMouthAccessoryOptions failed", err);
-        return [];
-      })
+          console.warn("settings: getPetMouthAccessoryOptions failed", err);
+          return [];
+        })
       : Promise.resolve([]);
   Promise.all([
     window.settingsAPI.getSnapshot(),
@@ -252,10 +272,13 @@ if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") 
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.listAgents === "function") {
-  window.settingsAPI.listAgents().then((list) => {
-    core.ops.applyAgentMetadata(list);
-  }).catch((err) => {
-    console.warn("settings: listAgents failed", err);
-    core.ops.applyAgentMetadata([]);
-  });
+  window.settingsAPI
+    .listAgents()
+    .then((list) => {
+      core.ops.applyAgentMetadata(list);
+    })
+    .catch((err) => {
+      console.warn("settings: listAgents failed", err);
+      core.ops.applyAgentMetadata([]);
+    });
 }
