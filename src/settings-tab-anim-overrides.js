@@ -2,16 +2,22 @@
 
 (function initSettingsTabAnimOverrides(root) {
   const animMergeApi = root.ClawdSettingsAnimOverridesMerge || {};
-  const getAssetPreviewUrl = animMergeApi.getAssetPreviewUrl || ((asset) => {
-    if (!asset) return null;
-    if (asset.previewImageUrl) return asset.previewImageUrl;
-    return asset.needsScriptedPreviewPoster ? null : asset.fileUrl || null;
-  });
-  const getCardPreviewUrl = animMergeApi.getCardPreviewUrl || ((card) => {
-    if (!card) return null;
-    if (card.currentFilePreviewUrl) return card.currentFilePreviewUrl;
-    return (card.previewPosterPending || card.needsScriptedPreviewPoster) ? null : card.currentFileUrl || null;
-  });
+  const getAssetPreviewUrl =
+    animMergeApi.getAssetPreviewUrl ||
+    ((asset) => {
+      if (!asset) return null;
+      if (asset.previewImageUrl) return asset.previewImageUrl;
+      return asset.needsScriptedPreviewPoster ? null : asset.fileUrl || null;
+    });
+  const getCardPreviewUrl =
+    animMergeApi.getCardPreviewUrl ||
+    ((card) => {
+      if (!card) return null;
+      if (card.currentFilePreviewUrl) return card.currentFilePreviewUrl;
+      return card.previewPosterPending || card.needsScriptedPreviewPoster
+        ? null
+        : card.currentFileUrl || null;
+    });
 
   let state = null;
   let runtime = null;
@@ -28,9 +34,11 @@
   }
 
   function getCurrentOverrideThemeId() {
-    return runtime.animationOverridesData
-      && runtime.animationOverridesData.theme
-      && runtime.animationOverridesData.theme.id;
+    return (
+      runtime.animationOverridesData &&
+      runtime.animationOverridesData.theme &&
+      runtime.animationOverridesData.theme.id
+    );
   }
 
   function getAnimOverrideCardById(cardId) {
@@ -39,7 +47,10 @@
   }
 
   function getPendingAnimationOverrideEdits() {
-    if (!runtime.pendingAnimationOverrideEdits || typeof runtime.pendingAnimationOverrideEdits.get !== "function") {
+    if (
+      !runtime.pendingAnimationOverrideEdits ||
+      typeof runtime.pendingAnimationOverrideEdits.get !== "function"
+    ) {
       runtime.pendingAnimationOverrideEdits = new Map();
     }
     return runtime.pendingAnimationOverrideEdits;
@@ -49,8 +60,10 @@
     if (!state.mountedControls || typeof state.mountedControls !== "object") {
       state.mountedControls = {};
     }
-    if (!state.mountedControls.animOverrideTimingSliders
-      || typeof state.mountedControls.animOverrideTimingSliders.get !== "function") {
+    if (
+      !state.mountedControls.animOverrideTimingSliders ||
+      typeof state.mountedControls.animOverrideTimingSliders.get !== "function"
+    ) {
       state.mountedControls.animOverrideTimingSliders = new Map();
     }
     return state.mountedControls.animOverrideTimingSliders;
@@ -60,22 +73,30 @@
     if (!state.mountedControls || typeof state.mountedControls !== "object") {
       state.mountedControls = {};
     }
-    if (!state.mountedControls.animOverrideStatusControls
-      || typeof state.mountedControls.animOverrideStatusControls.get !== "function") {
+    if (
+      !state.mountedControls.animOverrideStatusControls ||
+      typeof state.mountedControls.animOverrideStatusControls.get !== "function"
+    ) {
       state.mountedControls.animOverrideStatusControls = new Map();
     }
     return state.mountedControls.animOverrideStatusControls;
   }
 
   function getPendingWideHitboxOverrideEdits() {
-    if (!runtime.pendingWideHitboxOverrideEdits || typeof runtime.pendingWideHitboxOverrideEdits.get !== "function") {
+    if (
+      !runtime.pendingWideHitboxOverrideEdits ||
+      typeof runtime.pendingWideHitboxOverrideEdits.get !== "function"
+    ) {
       runtime.pendingWideHitboxOverrideEdits = new Map();
     }
     return runtime.pendingWideHitboxOverrideEdits;
   }
 
   function getPendingAnimationOverrideResets() {
-    if (!runtime.pendingAnimationOverrideResets || typeof runtime.pendingAnimationOverrideResets.has !== "function") {
+    if (
+      !runtime.pendingAnimationOverrideResets ||
+      typeof runtime.pendingAnimationOverrideResets.has !== "function"
+    ) {
       runtime.pendingAnimationOverrideResets = new Set();
     }
     return runtime.pendingAnimationOverrideResets;
@@ -85,26 +106,30 @@
     if (!state.mountedControls || typeof state.mountedControls !== "object") {
       state.mountedControls = {};
     }
-    if (!state.mountedControls.animOverrideWideHitboxToggles
-      || typeof state.mountedControls.animOverrideWideHitboxToggles.get !== "function") {
+    if (
+      !state.mountedControls.animOverrideWideHitboxToggles ||
+      typeof state.mountedControls.animOverrideWideHitboxToggles.get !== "function"
+    ) {
       state.mountedControls.animOverrideWideHitboxToggles = new Map();
     }
     return state.mountedControls.animOverrideWideHitboxToggles;
   }
 
   function isTimingControlBlocked(cardId) {
-    return !!(cardId && (
-      getPendingWideHitboxOverrideEdits().has(cardId)
-      || getPendingAnimationOverrideResets().has(cardId)
-    ));
+    return !!(
+      cardId &&
+      (getPendingWideHitboxOverrideEdits().has(cardId) ||
+        getPendingAnimationOverrideResets().has(cardId))
+    );
   }
 
   function isWideHitboxControlBlocked(cardId) {
-    return !!(cardId && (
-      getPendingWideHitboxOverrideEdits().has(cardId)
-      || getPendingAnimationOverrideResets().has(cardId)
-      || getPendingAnimationOverrideEdits().has(cardId)
-    ));
+    return !!(
+      cardId &&
+      (getPendingWideHitboxOverrideEdits().has(cardId) ||
+        getPendingAnimationOverrideResets().has(cardId) ||
+        getPendingAnimationOverrideEdits().has(cardId))
+    );
   }
 
   function timingControlKey(cardId, field) {
@@ -126,10 +151,12 @@
     if (!keys.length) return false;
     return keys.every((key) => {
       if (key === "transition") {
-        return patch.transition
-          && typeof patch.transition === "object"
-          && Number.isFinite(patch.transition.in)
-          && Number.isFinite(patch.transition.out);
+        return (
+          patch.transition &&
+          typeof patch.transition === "object" &&
+          Number.isFinite(patch.transition.in) &&
+          Number.isFinite(patch.transition.out)
+        );
       }
       return (key === "autoReturnMs" || key === "durationMs") && Number.isFinite(patch[key]);
     });
@@ -138,9 +165,9 @@
   function recordPendingAnimationOverrideEdit(card, patch) {
     if (!card || !card.id || !patch || typeof patch !== "object") return null;
     const touchesTiming = !!(
-      patch.transition
-      || Object.prototype.hasOwnProperty.call(patch, "autoReturnMs")
-      || Object.prototype.hasOwnProperty.call(patch, "durationMs")
+      patch.transition ||
+      Object.prototype.hasOwnProperty.call(patch, "autoReturnMs") ||
+      Object.prototype.hasOwnProperty.call(patch, "durationMs")
     );
     if (!touchesTiming) return null;
     const edits = getPendingAnimationOverrideEdits();
@@ -195,10 +222,12 @@
   }
 
   function pendingTransitionMatchesThemeDefault(pending) {
-    return !!(pending
-      && pending.transition
-      && pending.transitionThemeDefault
-      && transitionMatchesThemeDefault(pending.transition, pending.transitionThemeDefault));
+    return !!(
+      pending &&
+      pending.transition &&
+      pending.transitionThemeDefault &&
+      transitionMatchesThemeDefault(pending.transition, pending.transitionThemeDefault)
+    );
   }
 
   function hasTransitionOverride(entry) {
@@ -207,7 +236,9 @@
 
   function wideHitboxResetVisible(card) {
     if (!card) return false;
-    return !!card.wideHitboxOverridden || !!card.wideHitboxEnabled !== !!card.wideHitboxThemeDefault;
+    return (
+      !!card.wideHitboxOverridden || !!card.wideHitboxEnabled !== !!card.wideHitboxThemeDefault
+    );
   }
 
   function recordPendingWideHitboxOverrideEdit(card, targetEnabled) {
@@ -245,11 +276,20 @@
     return {
       ...card,
       transition: pending.transition ? { ...pending.transition } : card.transition,
-      ...(pending.transition ? {
-        hasTransitionOverride: !transitionMatchesThemeDefault(pending.transition, card.transitionThemeDefault),
-      } : {}),
-      ...(Object.prototype.hasOwnProperty.call(pending, "autoReturnMs") ? { autoReturnMs: pending.autoReturnMs } : {}),
-      ...(Object.prototype.hasOwnProperty.call(pending, "durationMs") ? { durationMs: pending.durationMs } : {}),
+      ...(pending.transition
+        ? {
+            hasTransitionOverride: !transitionMatchesThemeDefault(
+              pending.transition,
+              card.transitionThemeDefault
+            ),
+          }
+        : {}),
+      ...(Object.prototype.hasOwnProperty.call(pending, "autoReturnMs")
+        ? { autoReturnMs: pending.autoReturnMs }
+        : {}),
+      ...(Object.prototype.hasOwnProperty.call(pending, "durationMs")
+        ? { durationMs: pending.durationMs }
+        : {}),
     };
   }
 
@@ -276,10 +316,16 @@
       if (card.transition.in !== pending.transition.in) return false;
       if (card.transition.out !== pending.transition.out) return false;
     }
-    if (Object.prototype.hasOwnProperty.call(pending, "autoReturnMs") && card.autoReturnMs !== pending.autoReturnMs) {
+    if (
+      Object.prototype.hasOwnProperty.call(pending, "autoReturnMs") &&
+      card.autoReturnMs !== pending.autoReturnMs
+    ) {
       return false;
     }
-    if (Object.prototype.hasOwnProperty.call(pending, "durationMs") && card.durationMs !== pending.durationMs) {
+    if (
+      Object.prototype.hasOwnProperty.call(pending, "durationMs") &&
+      card.durationMs !== pending.durationMs
+    ) {
       return false;
     }
     return true;
@@ -297,9 +343,9 @@
   function cardReflectsPendingWideHitboxOverride(card, pending) {
     if (!card || !pending) return false;
     return (
-      !!card.wideHitboxEnabled === pending.effectiveEnabled
-      && !!card.wideHitboxThemeDefault === pending.themeDefault
-      && !!card.wideHitboxOverridden === (pending.commandEnabled !== null)
+      !!card.wideHitboxEnabled === pending.effectiveEnabled &&
+      !!card.wideHitboxThemeDefault === pending.themeDefault &&
+      !!card.wideHitboxOverridden === (pending.commandEnabled !== null)
     );
   }
 
@@ -359,7 +405,8 @@
       const resetPending = getPendingAnimationOverrideResets().has(cardId);
       const timingPending = getPendingAnimationOverrideEdits().has(cardId);
       control.card = card || control.card;
-      if (control.resetBtn) control.resetBtn.disabled = !overridden || hitboxPending || resetPending || timingPending;
+      if (control.resetBtn)
+        control.resetBtn.disabled = !overridden || hitboxPending || resetPending || timingPending;
       setSummaryOverrideBadge(control.summaryBadges, overridden);
     }
   }
@@ -371,7 +418,9 @@
         controls.delete(cardId);
         continue;
       }
-      const card = applyPendingWideHitboxOverrideEdit(getAnimOverrideCardById(cardId) || control.card);
+      const card = applyPendingWideHitboxOverrideEdit(
+        getAnimOverrideCardById(cardId) || control.card
+      );
       const blocked = isWideHitboxControlBlocked(cardId);
       control.card = card || control.card;
       control.input.checked = !!(card && card.wideHitboxEnabled);
@@ -405,7 +454,12 @@
   }
 
   function pruneEmptyObject(parent, key) {
-    if (parent && parent[key] && typeof parent[key] === "object" && !Object.keys(parent[key]).length) {
+    if (
+      parent &&
+      parent[key] &&
+      typeof parent[key] === "object" &&
+      !Object.keys(parent[key]).length
+    ) {
       delete parent[key];
     }
   }
@@ -442,13 +496,15 @@
       if (!pending.tierGroup || !pending.originalFile) return null;
       themeMap.tiers = themeMap.tiers || {};
       themeMap.tiers[pending.tierGroup] = themeMap.tiers[pending.tierGroup] || {};
-      themeMap.tiers[pending.tierGroup][pending.originalFile] = themeMap.tiers[pending.tierGroup][pending.originalFile] || {};
+      themeMap.tiers[pending.tierGroup][pending.originalFile] =
+        themeMap.tiers[pending.tierGroup][pending.originalFile] || {};
       return themeMap.tiers[pending.tierGroup][pending.originalFile];
     }
     if (pending.slotType === "idleAnimation") {
       if (!pending.originalFile) return null;
       themeMap.idleAnimations = themeMap.idleAnimations || {};
-      themeMap.idleAnimations[pending.originalFile] = themeMap.idleAnimations[pending.originalFile] || {};
+      themeMap.idleAnimations[pending.originalFile] =
+        themeMap.idleAnimations[pending.originalFile] || {};
       return themeMap.idleAnimations[pending.originalFile];
     }
     if (pending.slotType === "reaction") {
@@ -470,10 +526,14 @@
       return group && pending.originalFile ? group[pending.originalFile] || null : null;
     }
     if (pending.slotType === "idleAnimation") {
-      return pending.originalFile && themeMap.idleAnimations ? themeMap.idleAnimations[pending.originalFile] || null : null;
+      return pending.originalFile && themeMap.idleAnimations
+        ? themeMap.idleAnimations[pending.originalFile] || null
+        : null;
     }
     if (pending.slotType === "reaction") {
-      return pending.reactionKey && themeMap.reactions ? themeMap.reactions[pending.reactionKey] || null : null;
+      return pending.reactionKey && themeMap.reactions
+        ? themeMap.reactions[pending.reactionKey] || null
+        : null;
     }
     return null;
   }
@@ -481,8 +541,12 @@
   function prunePendingThemeOverrideEntry(themeMap, pending) {
     if (!themeMap || !pending || !pending.slotType) return;
     if (pending.slotType === "state") {
-      if (themeMap.states && pending.stateKey && themeMap.states[pending.stateKey]
-        && !Object.keys(themeMap.states[pending.stateKey]).length) {
+      if (
+        themeMap.states &&
+        pending.stateKey &&
+        themeMap.states[pending.stateKey] &&
+        !Object.keys(themeMap.states[pending.stateKey]).length
+      ) {
         delete themeMap.states[pending.stateKey];
       }
       pruneEmptyObject(themeMap, "states");
@@ -490,7 +554,12 @@
     }
     if (pending.slotType === "tier") {
       const group = pending.tierGroup && themeMap.tiers && themeMap.tiers[pending.tierGroup];
-      if (group && pending.originalFile && group[pending.originalFile] && !Object.keys(group[pending.originalFile]).length) {
+      if (
+        group &&
+        pending.originalFile &&
+        group[pending.originalFile] &&
+        !Object.keys(group[pending.originalFile]).length
+      ) {
         delete group[pending.originalFile];
       }
       if (themeMap.tiers) {
@@ -501,16 +570,24 @@
       return;
     }
     if (pending.slotType === "idleAnimation") {
-      if (themeMap.idleAnimations && pending.originalFile && themeMap.idleAnimations[pending.originalFile]
-        && !Object.keys(themeMap.idleAnimations[pending.originalFile]).length) {
+      if (
+        themeMap.idleAnimations &&
+        pending.originalFile &&
+        themeMap.idleAnimations[pending.originalFile] &&
+        !Object.keys(themeMap.idleAnimations[pending.originalFile]).length
+      ) {
         delete themeMap.idleAnimations[pending.originalFile];
       }
       pruneEmptyObject(themeMap, "idleAnimations");
       return;
     }
     if (pending.slotType === "reaction") {
-      if (themeMap.reactions && pending.reactionKey && themeMap.reactions[pending.reactionKey]
-        && !Object.keys(themeMap.reactions[pending.reactionKey]).length) {
+      if (
+        themeMap.reactions &&
+        pending.reactionKey &&
+        themeMap.reactions[pending.reactionKey] &&
+        !Object.keys(themeMap.reactions[pending.reactionKey]).length
+      ) {
         delete themeMap.reactions[pending.reactionKey];
       }
       pruneEmptyObject(themeMap, "reactions");
@@ -520,8 +597,10 @@
   function applyPendingEditToThemeOverrides(themeMap, pending) {
     let entry = null;
     const transitionClearsDefault = pendingTransitionMatchesThemeDefault(pending);
-    if ((pending.transition && !transitionClearsDefault)
-      || Object.prototype.hasOwnProperty.call(pending, "durationMs")) {
+    if (
+      (pending.transition && !transitionClearsDefault) ||
+      Object.prototype.hasOwnProperty.call(pending, "durationMs")
+    ) {
       entry = ensureThemeOverrideEntry(themeMap, pending);
       if (!entry) return false;
     }
@@ -583,12 +662,16 @@
 
   function getAnimationAssetsSignature(data = runtime.animationOverridesData) {
     const assets = data && Array.isArray(data.assets) ? data.assets : [];
-    return assets.map((asset) => [
-      asset.name,
-      asset.cycleMs == null ? "" : asset.cycleMs,
-      asset.cycleStatus || "",
-      asset.previewImageUrl || "",
-    ].join(":")).join("\n");
+    return assets
+      .map((asset) =>
+        [
+          asset.name,
+          asset.cycleMs == null ? "" : asset.cycleMs,
+          asset.cycleStatus || "",
+          asset.previewImageUrl || "",
+        ].join(":")
+      )
+      .join("\n");
   }
 
   let previewUrlCounter = 0;
@@ -634,7 +717,12 @@
   }
 
   function restoreAssetPickerScrollState(list) {
-    if (!list || !runtime.assetPicker.state || typeof runtime.assetPicker.state.listScrollTop !== "number") return;
+    if (
+      !list ||
+      !runtime.assetPicker.state ||
+      typeof runtime.assetPicker.state.listScrollTop !== "number"
+    )
+      return;
     const target = runtime.assetPicker.state.listScrollTop;
     list.scrollTop = target;
     requestAnimationFrame(() => {
@@ -707,40 +795,45 @@
       syncMountedWideHitboxToggles();
       syncMountedOverrideStatusControls();
     }
-    return window.settingsAPI.command("setAnimationOverride", payload).then((result) => {
-      if (!result || result.status !== "ok" || result.noop) {
+    return window.settingsAPI
+      .command("setAnimationOverride", payload)
+      .then((result) => {
+        if (!result || result.status !== "ok" || result.noop) {
+          clearPendingAnimationOverrideEdit(pendingToken);
+          if (timingOnly) {
+            syncMountedTimingSliders();
+            syncMountedWideHitboxToggles();
+            syncMountedOverrideStatusControls();
+          }
+          return result;
+        }
+        return ops.fetchAnimationOverridesData().then(() => {
+          reconcilePendingAnimationOverrideEdits();
+          reconcilePendingWideHitboxOverrideEdits();
+          ops.normalizeAssetPickerSelection();
+          if (timingOnly && state.activeTab === "animOverrides") {
+            syncMountedTimingSliders();
+            syncMountedWideHitboxToggles();
+            syncMountedOverrideStatusControls();
+          } else if (state.activeTab === "animOverrides") {
+            refreshMountedSubtabBody();
+          }
+          ops.requestRender({ modal: true });
+          return result;
+        });
+      })
+      .catch((err) => {
         clearPendingAnimationOverrideEdit(pendingToken);
         if (timingOnly) {
           syncMountedTimingSliders();
           syncMountedWideHitboxToggles();
           syncMountedOverrideStatusControls();
         }
-        return result;
-      }
-      return ops.fetchAnimationOverridesData().then(() => {
-        reconcilePendingAnimationOverrideEdits();
-        reconcilePendingWideHitboxOverrideEdits();
-        ops.normalizeAssetPickerSelection();
-        if (timingOnly && state.activeTab === "animOverrides") {
-          syncMountedTimingSliders();
-          syncMountedWideHitboxToggles();
-          syncMountedOverrideStatusControls();
-        } else if (state.activeTab === "animOverrides") {
-          refreshMountedSubtabBody();
-        }
-        ops.requestRender({ modal: true });
-        return result;
+        ops.showToast(t("toastSaveFailed") + ((err && err.message) || "unknown error"), {
+          error: true,
+        });
+        return { status: "error", message: err && err.message };
       });
-    }).catch((err) => {
-      clearPendingAnimationOverrideEdit(pendingToken);
-      if (timingOnly) {
-        syncMountedTimingSliders();
-        syncMountedWideHitboxToggles();
-        syncMountedOverrideStatusControls();
-      }
-      ops.showToast(t("toastSaveFailed") + ((err && err.message) || "unknown error"), { error: true });
-      return { status: "error", message: err && err.message };
-    });
   }
 
   function patchInPlace(changes, context = {}) {
@@ -766,12 +859,17 @@
     // #509: an idleVisual-only broadcast leaves the option list unchanged —
     // patch the cached selection and re-sync the mounted picker instead of a
     // full re-render (which would flicker the optimistic label away).
-    if (Object.keys(changes).length === 1 && Object.prototype.hasOwnProperty.call(changes, "idleVisual")) {
-      const info = runtime.animationOverridesData && runtime.animationOverridesData.idleDefaultVisual;
+    if (
+      Object.keys(changes).length === 1 &&
+      Object.prototype.hasOwnProperty.call(changes, "idleVisual")
+    ) {
+      const info =
+        runtime.animationOverridesData && runtime.animationOverridesData.idleDefaultVisual;
       if (info) {
         const stored = (changes.idleVisual || {})[info.themeId];
-        const valid = typeof stored === "string"
-          && info.options.some((option) => option.file === stored && !option.isThemeDefault);
+        const valid =
+          typeof stored === "string" &&
+          info.options.some((option) => option.file === stored && !option.isThemeDefault);
         info.selectedFile = valid ? stored : null;
         const picker = state.mountedControls && state.mountedControls.idleVisualPicker;
         if (picker && typeof picker.syncFromData === "function") picker.syncFromData();
@@ -780,15 +878,19 @@
     }
     if (!Object.prototype.hasOwnProperty.call(changes, "themeOverrides")) return false;
     if (Object.keys(changes).length !== 1) return false;
-    if (Object.prototype.hasOwnProperty.call(changes, "theme")
-      || Object.prototype.hasOwnProperty.call(changes, "themeVariant")) {
+    if (
+      Object.prototype.hasOwnProperty.call(changes, "theme") ||
+      Object.prototype.hasOwnProperty.call(changes, "themeVariant")
+    ) {
       return false;
     }
     if (runtime.assetPicker.state) return false;
     if (runtime.animOverridesSubtab !== "animations") return false;
     if (!runtime.animationOverridesData) return false;
-    if (!getPendingAnimationOverrideEdits().size && !getPendingWideHitboxOverrideEdits().size) return false;
-    if (!pendingEditsMatchThemeOverrideBroadcast(context.previousSnapshot, context.snapshot)) return false;
+    if (!getPendingAnimationOverrideEdits().size && !getPendingWideHitboxOverrideEdits().size)
+      return false;
+    if (!pendingEditsMatchThemeOverrideBroadcast(context.previousSnapshot, context.snapshot))
+      return false;
 
     ops.fetchAnimationOverridesData().then(() => {
       reconcilePendingAnimationOverrideEdits();
@@ -830,12 +932,14 @@
     }
     if (lang === "pt-BR") {
       if (maxSessions == null) return `${minSessions}+ sessões`;
-      if (minSessions === maxSessions) return `${minSessions} ${minSessions === 1 ? "sessão" : "sessões"}`;
+      if (minSessions === maxSessions)
+        return `${minSessions} ${minSessions === 1 ? "sessão" : "sessões"}`;
       return `${minSessions}-${maxSessions} sessões`;
     }
     if (lang === "es") {
       if (maxSessions == null) return `${minSessions}+ sesiones`;
-      if (minSessions === maxSessions) return `${minSessions} ${minSessions === 1 ? "sesión" : "sesiones"}`;
+      if (minSessions === maxSessions)
+        return `${minSessions} ${minSessions === 1 ? "sesión" : "sesiones"}`;
       return `${minSessions}-${maxSessions} sesiones`;
     }
     if (maxSessions == null) return `${minSessions}+ sessions`;
@@ -867,68 +971,112 @@
     }
     if (lang === "pt-BR") {
       if (maxSessions == null) return `${minSessions}+ subagentes`;
-      if (minSessions === maxSessions) return `${minSessions} ${minSessions === 1 ? "subagente" : "subagentes"}`;
+      if (minSessions === maxSessions)
+        return `${minSessions} ${minSessions === 1 ? "subagente" : "subagentes"}`;
       return `${minSessions}-${maxSessions} subagentes`;
     }
     if (lang === "es") {
       if (maxSessions == null) return `${minSessions}+ subagentes`;
-      if (minSessions === maxSessions) return `${minSessions} ${minSessions === 1 ? "subagente" : "subagentes"}`;
+      if (minSessions === maxSessions)
+        return `${minSessions} ${minSessions === 1 ? "subagente" : "subagentes"}`;
       return `${minSessions}-${maxSessions} subagentes`;
     }
     if (maxSessions == null) return `${minSessions}+ subagents`;
-    if (minSessions === maxSessions) return `${minSessions} subagent${minSessions === 1 ? "" : "s"}`;
+    if (minSessions === maxSessions)
+      return `${minSessions} subagent${minSessions === 1 ? "" : "s"}`;
     return `${minSessions}-${maxSessions} subagents`;
   }
 
   function getAnimOverrideTriggerLabel(card) {
     switch (card.triggerKind) {
-      case "idleTracked": return "Idle follow";
-      case "idleStatic": return "Idle";
-      case "idleAnimation": return `Idle random #${card.poolIndex || 1}`;
-      case "roam": return "Free roam walk";
-      case "thinking": return "UserPromptSubmit / PostCompact";
-      case "working": return `Agent activity / tool results (${formatSessionRange(card.minSessions, card.maxSessions)})`;
-      case "executing": return "Claude Code tool handling (PreToolUse)";
-      case "juggling": return `SubagentStart (${formatSubagentRange(card.minSessions, card.maxSessions)})`;
-      case "error": return "PostToolUseFailure";
-      case "attention": return "Stop";
-      case "notification": return "PermissionRequest";
-      case "sweeping": return "PreCompact";
-      case "carrying": return "WorktreeCreate";
-      case "yawning": return "Sleep: yawn";
-      case "dozing": return "Sleep: doze";
-      case "collapsing": return "Sleep: collapse";
-      case "sleeping": return "60s mouse idle";
-      case "waking": return "Wake";
-      case "mini-idle": return "Mini idle";
-      case "mini-enter": return "Mini enter";
-      case "mini-enter-sleep": return "Mini enter sleep";
-      case "mini-crabwalk": return "Mini crabwalk";
-      case "mini-peek": return "Mini peek";
-      case "mini-peek-hold": return "Mini peek hold";
-      case "mini-alert": return "Mini alert";
-      case "mini-happy": return "Mini happy";
-      case "mini-sleep": return "Mini sleep";
-      case "mini-sleep-peek": return "Mini sleep peek";
-      case "dragReaction": return t("animReactionDrag");
-      case "clickLeftReaction": return t("animReactionClickLeft");
-      case "clickRightReaction": return t("animReactionClickRight");
-      case "annoyedReaction": return t("animReactionAnnoyed");
-      case "doubleReaction": return t("animReactionDouble");
-      default: return card.triggerKind || card.stateKey || card.id;
+      case "idleTracked":
+        return "Idle follow";
+      case "idleStatic":
+        return "Idle";
+      case "idleAnimation":
+        return `Idle random #${card.poolIndex || 1}`;
+      case "roam":
+        return "Free roam walk";
+      case "thinking":
+        return "UserPromptSubmit / PostCompact";
+      case "working":
+        return `Agent activity / tool results (${formatSessionRange(card.minSessions, card.maxSessions)})`;
+      case "executing":
+        return "Claude Code tool handling (PreToolUse)";
+      case "juggling":
+        return `SubagentStart (${formatSubagentRange(card.minSessions, card.maxSessions)})`;
+      case "error":
+        return "PostToolUseFailure";
+      case "attention":
+        return "Stop";
+      case "notification":
+        return "PermissionRequest";
+      case "sweeping":
+        return "PreCompact";
+      case "carrying":
+        return "WorktreeCreate";
+      case "yawning":
+        return "Sleep: yawn";
+      case "dozing":
+        return "Sleep: doze";
+      case "collapsing":
+        return "Sleep: collapse";
+      case "sleeping":
+        return "60s mouse idle";
+      case "waking":
+        return "Wake";
+      case "mini-idle":
+        return "Mini idle";
+      case "mini-enter":
+        return "Mini enter";
+      case "mini-enter-sleep":
+        return "Mini enter sleep";
+      case "mini-crabwalk":
+        return "Mini crabwalk";
+      case "mini-peek":
+        return "Mini peek";
+      case "mini-peek-hold":
+        return "Mini peek hold";
+      case "mini-alert":
+        return "Mini alert";
+      case "mini-happy":
+        return "Mini happy";
+      case "mini-sleep":
+        return "Mini sleep";
+      case "mini-sleep-peek":
+        return "Mini sleep peek";
+      case "dragReaction":
+        return t("animReactionDrag");
+      case "clickLeftReaction":
+        return t("animReactionClickLeft");
+      case "clickRightReaction":
+        return t("animReactionClickRight");
+      case "annoyedReaction":
+        return t("animReactionAnnoyed");
+      case "doubleReaction":
+        return t("animReactionDouble");
+      default:
+        return card.triggerKind || card.stateKey || card.id;
     }
   }
 
   function getAnimOverrideSectionTitle(section) {
     if (!section || !section.id) return "";
     switch (section.id) {
-      case "idle": return t("animOverridesSectionIdle");
-      case "work": return t("animOverridesSectionWork");
-      case "interrupts": return t("animOverridesSectionInterrupts");
-      case "sleep": return t("animOverridesSectionSleep");
-      case "mini": return t("animOverridesSectionMini");
-      case "reactions": return t("animOverridesSectionReactions");
-      default: return section.id;
+      case "idle":
+        return t("animOverridesSectionIdle");
+      case "work":
+        return t("animOverridesSectionWork");
+      case "interrupts":
+        return t("animOverridesSectionInterrupts");
+      case "sleep":
+        return t("animOverridesSectionSleep");
+      case "mini":
+        return t("animOverridesSectionMini");
+      case "reactions":
+        return t("animOverridesSectionReactions");
+      default:
+        return section.id;
     }
   }
 
@@ -958,7 +1106,8 @@
     wrap.className = "anim-idle-visual-row";
     const row = document.createElement("div");
     row.className = "row";
-    const getLabel = (option) => (option.isThemeDefault ? t("animIdleVisualThemeDefault") : option.label || option.file);
+    const getLabel = (option) =>
+      option.isThemeDefault ? t("animIdleVisualThemeDefault") : option.label || option.file;
     const currentFile = info.selectedFile || defaultOption.file;
     const text = document.createElement("div");
     text.className = "row-text";
@@ -978,15 +1127,20 @@
       onChange(next) {
         // Success needs no explicit refresh: the idleVisual broadcast lands in
         // patchInPlace, which updates the cached selection and re-syncs this row.
-        return window.settingsAPI.command("setIdleVisual", { themeId: info.themeId, file: next }).then((result) => {
-          if (result && result.status === "ok") return true;
-          const msg = (result && result.message) || "unknown error";
-          ops.showToast(t("toastSaveFailed") + msg, { error: true });
-          return false;
-        }).catch((err) => {
-          ops.showToast(t("toastSaveFailed") + ((err && err.message) || "unknown error"), { error: true });
-          return false;
-        });
+        return window.settingsAPI
+          .command("setIdleVisual", { themeId: info.themeId, file: next })
+          .then((result) => {
+            if (result && result.status === "ok") return true;
+            const msg = (result && result.message) || "unknown error";
+            ops.showToast(t("toastSaveFailed") + msg, { error: true });
+            return false;
+          })
+          .catch((err) => {
+            ops.showToast(t("toastSaveFailed") + ((err && err.message) || "unknown error"), {
+              error: true,
+            });
+            return false;
+          });
       },
     });
     const rowControl = document.createElement("div");
@@ -998,7 +1152,8 @@
     state.mountedControls.idleVisualPicker = {
       syncFromData: () => {
         if (!document.body || !document.body.contains(row)) return;
-        const latest = runtime.animationOverridesData && runtime.animationOverridesData.idleDefaultVisual;
+        const latest =
+          runtime.animationOverridesData && runtime.animationOverridesData.idleDefaultVisual;
         control.setValue((latest && latest.selectedFile) || defaultOption.file);
       },
       dispose: () => control.dispose(),
@@ -1035,7 +1190,7 @@
 
     const list = document.createElement("div");
     list.className = "anim-override-list";
-    for (const card of (section.cards || [])) {
+    for (const card of section.cards || []) {
       list.appendChild(buildAnimOverrideRow(card));
     }
     wrapper.appendChild(list);
@@ -1074,17 +1229,24 @@
       ops.clearMountedControls();
       return;
     }
-    if (state.mountedControls.idleVisualPicker
-      && typeof state.mountedControls.idleVisualPicker.dispose === "function") {
+    if (
+      state.mountedControls.idleVisualPicker &&
+      typeof state.mountedControls.idleVisualPicker.dispose === "function"
+    ) {
       state.mountedControls.idleVisualPicker.dispose();
       state.mountedControls.idleVisualPicker = null;
     }
-    if (state.mountedControls.animMapSwitches && typeof state.mountedControls.animMapSwitches.clear === "function") {
+    if (
+      state.mountedControls.animMapSwitches &&
+      typeof state.mountedControls.animMapSwitches.clear === "function"
+    ) {
       state.mountedControls.animMapSwitches.clear();
     }
     state.mountedControls.animMapReset = null;
-    if (state.mountedControls.animOverrideTimingSliders
-      && typeof state.mountedControls.animOverrideTimingSliders.clear === "function") {
+    if (
+      state.mountedControls.animOverrideTimingSliders &&
+      typeof state.mountedControls.animOverrideTimingSliders.clear === "function"
+    ) {
       state.mountedControls.animOverrideTimingSliders.clear();
     }
   }
@@ -1173,8 +1335,12 @@
     const wrap = document.createElement("div");
     wrap.className = "anim-override-subtabs";
 
-    const current = runtime.animOverridesSubtab === "sounds" ? "sounds"
-      : runtime.animOverridesSubtab === "map" ? "map" : "animations";
+    const current =
+      runtime.animOverridesSubtab === "sounds"
+        ? "sounds"
+        : runtime.animOverridesSubtab === "map"
+          ? "map"
+          : "animations";
     const entries = [
       { key: "map", label: t("animOverridesSubtabMap") },
       { key: "animations", label: t("animOverridesSubtabAnimations") },
@@ -1185,7 +1351,9 @@
       ariaLabel: t("animOverridesTitle"),
       value: current,
       options: entries.map((entry) => ({ value: entry.key, label: entry.label })),
-      renderLabel(button, option) { button.dataset.animOverridesSubtab = option.value; },
+      renderLabel(button, option) {
+        button.dataset.animOverridesSubtab = option.value;
+      },
       onBeforeChange(_value, previousSubtab) {
         const scroller = document.getElementById("content");
         if (scroller) getSubtabScrollPositions()[previousSubtab] = scroller.scrollTop;
@@ -1230,16 +1398,18 @@
   function runSoundResetCommand(slot) {
     const themeId = getCurrentOverrideThemeId();
     if (!themeId) return Promise.resolve({ status: "error", message: "no theme" });
-    return window.settingsAPI.command("setSoundOverride", {
-      themeId,
-      soundName: slot.name,
-      file: null,
-    }).then((result) => {
-      if (!result || result.status !== "ok" || result.noop) return result;
-      const dict = i18n.STRINGS[readers.getLang()] || i18n.STRINGS.en;
-      ops.showToast(dict.toastSoundOverrideResetOk(slot.name));
-      return refreshSoundOverridesUi().then(() => result);
-    });
+    return window.settingsAPI
+      .command("setSoundOverride", {
+        themeId,
+        soundName: slot.name,
+        file: null,
+      })
+      .then((result) => {
+        if (!result || result.status !== "ok" || result.noop) return result;
+        const dict = i18n.STRINGS[readers.getLang()] || i18n.STRINGS.en;
+        ops.showToast(dict.toastSoundOverrideResetOk(slot.name));
+        return refreshSoundOverridesUi().then(() => result);
+      });
   }
 
   function runSoundPreview(slot) {
@@ -1477,48 +1647,64 @@
     const hasDurationFlag = Object.prototype.hasOwnProperty.call(card, "hasDurationOverride");
     const hasWideHitboxFlag = Object.prototype.hasOwnProperty.call(card, "wideHitboxOverridden");
     const cardFlagOverride = !!(
-      (hasTransitionFlag && card.hasTransitionOverride)
-      || (hasAutoReturnFlag && card.hasAutoReturnOverride)
-      || (hasDurationFlag && card.hasDurationOverride)
-      || (hasWideHitboxFlag && card.wideHitboxOverridden)
+      (hasTransitionFlag && card.hasTransitionOverride) ||
+      (hasAutoReturnFlag && card.hasAutoReturnOverride) ||
+      (hasDurationFlag && card.hasDurationOverride) ||
+      (hasWideHitboxFlag && card.wideHitboxOverridden)
     );
     const map = readers.readThemeOverrideMap(themeId);
     if (!map) return cardFlagOverride;
-    const hasMaterialEntryOverride = (entry) => {
-      if (!entry || typeof entry !== "object") return false;
-      return Object.keys(entry).some((key) => key !== "transition" && key !== "durationMs");
+    const hasMaterialEntryOverride = (overrideEntry) => {
+      if (!overrideEntry || typeof overrideEntry !== "object") return false;
+      return Object.keys(overrideEntry).some((key) => key !== "transition" && key !== "durationMs");
     };
     if (card.slotType === "tier") {
       const group = map.tiers && map.tiers[card.tierGroup];
       const entry = group && group[card.originalFile];
-      return !!(hasMaterialEntryOverride(entry)
-        || (hasTransitionFlag ? card.hasTransitionOverride : hasTransitionOverride(entry)));
+      return !!(
+        hasMaterialEntryOverride(entry) ||
+        (hasTransitionFlag ? card.hasTransitionOverride : hasTransitionOverride(entry))
+      );
     }
     if (card.slotType === "idleAnimation") {
       const group = map.idleAnimations;
       const entry = group && group[card.originalFile];
-      return !!(hasMaterialEntryOverride(entry)
-        || (hasTransitionFlag ? card.hasTransitionOverride : hasTransitionOverride(entry))
-        || (hasDurationFlag ? card.hasDurationOverride : (entry && Object.prototype.hasOwnProperty.call(entry, "durationMs"))));
+      return !!(
+        hasMaterialEntryOverride(entry) ||
+        (hasTransitionFlag ? card.hasTransitionOverride : hasTransitionOverride(entry)) ||
+        (hasDurationFlag
+          ? card.hasDurationOverride
+          : entry && Object.prototype.hasOwnProperty.call(entry, "durationMs"))
+      );
     }
     if (card.slotType === "reaction") {
       const entry = map.reactions && map.reactions[card.reactionKey];
-      return !!(hasMaterialEntryOverride(entry)
-        || (hasTransitionFlag ? card.hasTransitionOverride : hasTransitionOverride(entry))
-        || (hasDurationFlag ? card.hasDurationOverride : (entry && Object.prototype.hasOwnProperty.call(entry, "durationMs"))));
+      return !!(
+        hasMaterialEntryOverride(entry) ||
+        (hasTransitionFlag ? card.hasTransitionOverride : hasTransitionOverride(entry)) ||
+        (hasDurationFlag
+          ? card.hasDurationOverride
+          : entry && Object.prototype.hasOwnProperty.call(entry, "durationMs"))
+      );
     }
     const entry = map.states && map.states[card.stateKey];
     if (entry && hasMaterialEntryOverride(entry)) return true;
     if (hasTransitionFlag ? card.hasTransitionOverride : hasTransitionOverride(entry)) return true;
     const autoReturn = map.timings && map.timings.autoReturn;
-    if (hasAutoReturnFlag ? card.hasAutoReturnOverride : (autoReturn && Object.prototype.hasOwnProperty.call(autoReturn, card.stateKey))) {
+    if (
+      hasAutoReturnFlag
+        ? card.hasAutoReturnOverride
+        : autoReturn && Object.prototype.hasOwnProperty.call(autoReturn, card.stateKey)
+    ) {
       return true;
     }
     const wideHitbox = map.hitbox && map.hitbox.wide;
     if (hasWideHitboxFlag) return !!card.wideHitboxOverridden;
-    return !!(card.currentFile
-      && wideHitbox
-      && Object.prototype.hasOwnProperty.call(wideHitbox, card.currentFile));
+    return !!(
+      card.currentFile &&
+      wideHitbox &&
+      Object.prototype.hasOwnProperty.call(wideHitbox, card.currentFile)
+    );
   }
 
   function buildAnimOverrideRow(card) {
@@ -1538,16 +1724,19 @@
     row.appendChild(summary);
     row.appendChild(body);
 
-    helpers.registerMountedDisposable(helpers.attachSettingsDisclosure({
-      root: row,
-      trigger: summary,
-      body,
-      expanded: runtime.expandedOverrideRowIds.has(card.id),
-      onExpandedChange(nextExpanded) {
-        if (nextExpanded) runtime.expandedOverrideRowIds.add(card.id);
-        else runtime.expandedOverrideRowIds.delete(card.id);
-      },
-    }), { scope: "animation-overrides" });
+    helpers.registerMountedDisposable(
+      helpers.attachSettingsDisclosure({
+        root: row,
+        trigger: summary,
+        body,
+        expanded: runtime.expandedOverrideRowIds.has(card.id),
+        onExpandedChange(nextExpanded) {
+          if (nextExpanded) runtime.expandedOverrideRowIds.add(card.id);
+          else runtime.expandedOverrideRowIds.delete(card.id);
+        },
+      }),
+      { scope: "animation-overrides" }
+    );
     if (card && card.id) {
       const controls = getMountedOverrideStatusControls();
       const current = controls.get(card.id) || { cardId: card.id };
@@ -1568,7 +1757,10 @@
     thumb.className = "anim-override-thumb";
     thumb.title = t("animOverridesPreview");
     thumb.setAttribute("aria-label", t("animOverridesPreview"));
-    if (!appendAnimationPreviewMedia(thumb, getCardPreviewUrl(card)) && (card.previewPosterPending || card.needsScriptedPreviewPoster)) {
+    if (
+      !appendAnimationPreviewMedia(thumb, getCardPreviewUrl(card)) &&
+      (card.previewPosterPending || card.needsScriptedPreviewPoster)
+    ) {
       appendAnimationPreviewPending(thumb);
     }
     thumb.addEventListener("click", (ev) => {
@@ -1633,7 +1825,9 @@
     const changeBtn = document.createElement("button");
     changeBtn.type = "button";
     changeBtn.className = "soft-btn accent anim-override-summary-change";
-    changeBtn.textContent = card.fallbackTargetState ? t("animOverridesUseOwnFile") : t("animOverridesChangeFile");
+    changeBtn.textContent = card.fallbackTargetState
+      ? t("animOverridesUseOwnFile")
+      : t("animOverridesChangeFile");
     changeBtn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -1646,63 +1840,74 @@
 
   function runWideHitboxCommand(card, enabled, options = {}) {
     const themeId = getCurrentOverrideThemeId();
-    if (!themeId || !card || !card.id || !card.currentFile) return Promise.resolve({ status: "noop" });
+    if (!themeId || !card || !card.id || !card.currentFile)
+      return Promise.resolve({ status: "noop" });
     if (getPendingAnimationOverrideResets().has(card.id) && !options.allowDuringReset) {
       return Promise.resolve({ status: "ok", noop: true });
     }
     if (getPendingAnimationOverrideEdits().has(card.id) && !options.allowDuringReset) {
       return Promise.resolve({ status: "ok", noop: true });
     }
-    if (getPendingWideHitboxOverrideEdits().has(card.id)) return Promise.resolve({ status: "noop" });
+    if (getPendingWideHitboxOverrideEdits().has(card.id))
+      return Promise.resolve({ status: "noop" });
     const pendingToken = recordPendingWideHitboxOverrideEdit(card, enabled);
     const pending = pendingToken && getPendingWideHitboxOverrideEdits().get(card.id);
     if (!pending) return Promise.resolve({ status: "noop" });
     syncMountedTimingSliders();
     syncMountedWideHitboxToggles();
     syncMountedOverrideStatusControls();
-    return window.settingsAPI.command("setWideHitboxOverride", {
-      themeId,
-      file: card.currentFile,
-      enabled: pending.commandEnabled,
-    }).then((result) => {
-      if (!result || result.status !== "ok" || result.noop) {
+    return window.settingsAPI
+      .command("setWideHitboxOverride", {
+        themeId,
+        file: card.currentFile,
+        enabled: pending.commandEnabled,
+      })
+      .then((result) => {
+        if (!result || result.status !== "ok" || result.noop) {
+          clearPendingWideHitboxOverrideEdit(pendingToken);
+          syncMountedTimingSliders();
+          syncMountedWideHitboxToggles();
+          syncMountedOverrideStatusControls();
+          if (result && result.status === "error") {
+            ops.showToast(t("toastSaveFailed") + (result.message || "unknown error"), {
+              error: true,
+            });
+          }
+          return result;
+        }
+        return ops.fetchAnimationOverridesData().then(() => {
+          if (options.clearPendingOnSuccess) clearPendingWideHitboxOverrideEdit(pendingToken);
+          reconcilePendingWideHitboxOverrideEdits();
+          ops.normalizeAssetPickerSelection();
+          if (state.activeTab === "animOverrides") {
+            syncMountedTimingSliders();
+            syncMountedWideHitboxToggles();
+            syncMountedOverrideStatusControls();
+          }
+          ops.requestRender({ modal: true });
+          return result;
+        });
+      })
+      .catch((err) => {
         clearPendingWideHitboxOverrideEdit(pendingToken);
         syncMountedTimingSliders();
         syncMountedWideHitboxToggles();
         syncMountedOverrideStatusControls();
-        if (result && result.status === "error") {
-          ops.showToast(t("toastSaveFailed") + (result.message || "unknown error"), { error: true });
-        }
-        return result;
-      }
-      return ops.fetchAnimationOverridesData().then(() => {
-        if (options.clearPendingOnSuccess) clearPendingWideHitboxOverrideEdit(pendingToken);
-        reconcilePendingWideHitboxOverrideEdits();
-        ops.normalizeAssetPickerSelection();
-        if (state.activeTab === "animOverrides") {
-          syncMountedTimingSliders();
-          syncMountedWideHitboxToggles();
-          syncMountedOverrideStatusControls();
-        }
-        ops.requestRender({ modal: true });
-        return result;
+        ops.showToast(t("toastSaveFailed") + ((err && err.message) || "unknown error"), {
+          error: true,
+        });
+        return { status: "error", message: err && err.message };
       });
-    }).catch((err) => {
-      clearPendingWideHitboxOverrideEdit(pendingToken);
-      syncMountedTimingSliders();
-      syncMountedWideHitboxToggles();
-      syncMountedOverrideStatusControls();
-      ops.showToast(t("toastSaveFailed") + ((err && err.message) || "unknown error"), { error: true });
-      return { status: "error", message: err && err.message };
-    });
   }
 
   function resetAnimationOverrideCard(card) {
     if (!card || !card.id) return Promise.resolve({ status: "noop" });
     const pendingResets = getPendingAnimationOverrideResets();
-    if (pendingResets.has(card.id)
-      || getPendingWideHitboxOverrideEdits().has(card.id)
-      || getPendingAnimationOverrideEdits().has(card.id)) {
+    if (
+      pendingResets.has(card.id) ||
+      getPendingWideHitboxOverrideEdits().has(card.id) ||
+      getPendingAnimationOverrideEdits().has(card.id)
+    ) {
       return Promise.resolve({ status: "ok", noop: true });
     }
     pendingResets.add(card.id);
@@ -1714,29 +1919,34 @@
       ...(card.supportsAutoReturn ? { autoReturnMs: null } : {}),
       ...(card.supportsDuration ? { durationMs: null } : {}),
     };
-    const resetHitboxFile = card.slotType !== "reaction" && card.currentFile && card.wideHitboxOverridden
-      ? card.currentFile
-      : null;
+    const resetHitboxFile =
+      card.slotType !== "reaction" && card.currentFile && card.wideHitboxOverridden
+        ? card.currentFile
+        : null;
     const resetHitboxThemeDefault = !!card.wideHitboxThemeDefault;
-    return runAnimationOverrideCommand(card, patch).then((result) => {
-      if (result && result.status === "error") return result;
-      const currentCard = applyPendingWideHitboxOverrideEdit(getAnimOverrideCardById(card.id) || card);
-      if (currentCard.slotType === "reaction" || !resetHitboxFile) return result;
-      return runWideHitboxCommand(
-        {
-          ...currentCard,
-          currentFile: resetHitboxFile,
-          wideHitboxOverridden: true,
-          wideHitboxThemeDefault: resetHitboxThemeDefault,
-        },
-        resetHitboxThemeDefault,
-        { allowDuringReset: true, clearPendingOnSuccess: true }
-      );
-    }).finally(() => {
-      pendingResets.delete(card.id);
-      syncMountedWideHitboxToggles();
-      syncMountedOverrideStatusControls();
-    });
+    return runAnimationOverrideCommand(card, patch)
+      .then((result) => {
+        if (result && result.status === "error") return result;
+        const currentCard = applyPendingWideHitboxOverrideEdit(
+          getAnimOverrideCardById(card.id) || card
+        );
+        if (currentCard.slotType === "reaction" || !resetHitboxFile) return result;
+        return runWideHitboxCommand(
+          {
+            ...currentCard,
+            currentFile: resetHitboxFile,
+            wideHitboxOverridden: true,
+            wideHitboxThemeDefault: resetHitboxThemeDefault,
+          },
+          resetHitboxThemeDefault,
+          { allowDuringReset: true, clearPendingOnSuccess: true }
+        );
+      })
+      .finally(() => {
+        pendingResets.delete(card.id);
+        syncMountedWideHitboxToggles();
+        syncMountedOverrideStatusControls();
+      });
   }
 
   function buildAnimWideHitboxToggle(card) {
@@ -1768,13 +1978,17 @@
     badge.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const currentCard = applyPendingWideHitboxOverrideEdit(getAnimOverrideCardById(card.id) || card);
+      const currentCard = applyPendingWideHitboxOverrideEdit(
+        getAnimOverrideCardById(card.id) || card
+      );
       runWideHitboxCommand(currentCard, !!currentCard.wideHitboxThemeDefault);
     });
     label.appendChild(badge);
 
     input.addEventListener("change", () => {
-      const currentCard = applyPendingWideHitboxOverrideEdit(getAnimOverrideCardById(card.id) || card);
+      const currentCard = applyPendingWideHitboxOverrideEdit(
+        getAnimOverrideCardById(card.id) || card
+      );
       runWideHitboxCommand(currentCard, input.checked);
     });
     row.appendChild(input);
@@ -1825,7 +2039,10 @@
     bigPreview.className = "anim-override-drawer-preview";
     bigPreview.title = t("animOverridesPreview");
     bigPreview.setAttribute("aria-label", t("animOverridesPreview"));
-    if (!appendAnimationPreviewMedia(bigPreview, getCardPreviewUrl(card)) && (card.previewPosterPending || card.needsScriptedPreviewPoster)) {
+    if (
+      !appendAnimationPreviewMedia(bigPreview, getCardPreviewUrl(card)) &&
+      (card.previewPosterPending || card.needsScriptedPreviewPoster)
+    ) {
       appendAnimationPreviewPending(bigPreview);
     }
     bigPreview.addEventListener("click", () => triggerPreviewOnce(card));
@@ -1837,17 +2054,23 @@
     binding.className = "anim-override-binding";
     binding.textContent = card.bindingLabel;
     info.appendChild(binding);
-    info.appendChild(buildAnimTimingHint(
-      t("animOverridesAssetCycle"),
-      card.assetCycleMs,
-      card.assetCycleStatus
-    ));
-    if ((card.supportsAutoReturn || card.supportsDuration) && card.assetCycleMs == null && card.suggestedDurationMs != null) {
-      info.appendChild(buildAnimTimingHint(
-        card.supportsDuration ? t("animOverridesDurationIdle") : t("animOverridesSuggestedTiming"),
-        card.suggestedDurationMs,
-        card.suggestedDurationStatus
-      ));
+    info.appendChild(
+      buildAnimTimingHint(t("animOverridesAssetCycle"), card.assetCycleMs, card.assetCycleStatus)
+    );
+    if (
+      (card.supportsAutoReturn || card.supportsDuration) &&
+      card.assetCycleMs == null &&
+      card.suggestedDurationMs != null
+    ) {
+      info.appendChild(
+        buildAnimTimingHint(
+          card.supportsDuration
+            ? t("animOverridesDurationIdle")
+            : t("animOverridesSuggestedTiming"),
+          card.suggestedDurationMs,
+          card.suggestedDurationStatus
+        )
+      );
     }
     if (!card.supportsAutoReturn && !card.supportsDuration) {
       const hint = document.createElement("div");
@@ -1860,65 +2083,85 @@
 
     const sliders = document.createElement("div");
     sliders.className = "anim-override-sliders";
-    sliders.appendChild(buildAnimOverrideSliderRow({
-      cardId: card.id,
-      field: "transition.in",
-      label: t("animOverridesFadeIn"),
-      min: 0, max: 1000, step: 10,
-      value: card.transition.in,
-      onCommit: (v) => {
-        const current = getCurrentAnimationOverrideCard(card);
-        const transition = (current && current.transition) || card.transition || {};
-        return runAnimationOverrideCommand(card, {
-          transition: { in: v, out: transition.out },
-        });
-      },
-    }));
-    sliders.appendChild(buildAnimOverrideSliderRow({
-      cardId: card.id,
-      field: "transition.out",
-      label: t("animOverridesFadeOut"),
-      min: 0, max: 1000, step: 10,
-      value: card.transition.out,
-      onCommit: (v) => {
-        const current = getCurrentAnimationOverrideCard(card);
-        const transition = (current && current.transition) || card.transition || {};
-        return runAnimationOverrideCommand(card, {
-          transition: { in: transition.in, out: v },
-        });
-      },
-    }));
-    if (card.supportsAutoReturn) {
-      const current = Number.isFinite(card.autoReturnMs) ? card.autoReturnMs : (card.suggestedDurationMs || 3000);
-      sliders.appendChild(buildAnimOverrideSliderRow({
+    sliders.appendChild(
+      buildAnimOverrideSliderRow({
         cardId: card.id,
-        field: "autoReturnMs",
-        label: t("animOverridesDuration"),
-        min: 500, max: 10000, step: 100,
-        value: current,
-        numberMin: 500,
-        numberMax: 60000,
+        field: "transition.in",
+        label: t("animOverridesFadeIn"),
+        min: 0,
+        max: 1000,
+        step: 10,
+        value: card.transition.in,
         onCommit: (v) => {
-          if (!Number.isFinite(v) || v < 500 || v > 60000) return;
-          return runAnimationOverrideCommand(card, { autoReturnMs: v });
+          const current = getCurrentAnimationOverrideCard(card);
+          const transition = (current && current.transition) || card.transition || {};
+          return runAnimationOverrideCommand(card, {
+            transition: { in: v, out: transition.out },
+          });
         },
-      }));
+      })
+    );
+    sliders.appendChild(
+      buildAnimOverrideSliderRow({
+        cardId: card.id,
+        field: "transition.out",
+        label: t("animOverridesFadeOut"),
+        min: 0,
+        max: 1000,
+        step: 10,
+        value: card.transition.out,
+        onCommit: (v) => {
+          const current = getCurrentAnimationOverrideCard(card);
+          const transition = (current && current.transition) || card.transition || {};
+          return runAnimationOverrideCommand(card, {
+            transition: { in: transition.in, out: v },
+          });
+        },
+      })
+    );
+    if (card.supportsAutoReturn) {
+      const current = Number.isFinite(card.autoReturnMs)
+        ? card.autoReturnMs
+        : card.suggestedDurationMs || 3000;
+      sliders.appendChild(
+        buildAnimOverrideSliderRow({
+          cardId: card.id,
+          field: "autoReturnMs",
+          label: t("animOverridesDuration"),
+          min: 500,
+          max: 10000,
+          step: 100,
+          value: current,
+          numberMin: 500,
+          numberMax: 60000,
+          onCommit: (v) => {
+            if (!Number.isFinite(v) || v < 500 || v > 60000) return;
+            return runAnimationOverrideCommand(card, { autoReturnMs: v });
+          },
+        })
+      );
     }
     if (card.supportsDuration) {
-      const current = Number.isFinite(card.durationMs) ? card.durationMs : (card.suggestedDurationMs || 3000);
-      sliders.appendChild(buildAnimOverrideSliderRow({
-        cardId: card.id,
-        field: "durationMs",
-        label: t("animOverridesDurationIdle"),
-        min: 500, max: 20000, step: 100,
-        value: current,
-        numberMin: 500,
-        numberMax: 60000,
-        onCommit: (v) => {
-          if (!Number.isFinite(v) || v < 500 || v > 60000) return;
-          return runAnimationOverrideCommand(card, { durationMs: v });
-        },
-      }));
+      const current = Number.isFinite(card.durationMs)
+        ? card.durationMs
+        : card.suggestedDurationMs || 3000;
+      sliders.appendChild(
+        buildAnimOverrideSliderRow({
+          cardId: card.id,
+          field: "durationMs",
+          label: t("animOverridesDurationIdle"),
+          min: 500,
+          max: 20000,
+          step: 100,
+          value: current,
+          numberMin: 500,
+          numberMax: 60000,
+          onCommit: (v) => {
+            if (!Number.isFinite(v) || v < 500 || v > 60000) return;
+            return runAnimationOverrideCommand(card, { durationMs: v });
+          },
+        })
+      );
     }
     drawer.appendChild(sliders);
 
@@ -1932,10 +2175,11 @@
     resetBtn.type = "button";
     resetBtn.className = "soft-btn";
     resetBtn.textContent = t("animOverridesReset");
-    resetBtn.disabled = !isCardOverridden(card)
-      || getPendingWideHitboxOverrideEdits().has(card.id)
-      || getPendingAnimationOverrideResets().has(card.id)
-      || getPendingAnimationOverrideEdits().has(card.id);
+    resetBtn.disabled =
+      !isCardOverridden(card) ||
+      getPendingWideHitboxOverrideEdits().has(card.id) ||
+      getPendingAnimationOverrideResets().has(card.id) ||
+      getPendingAnimationOverrideEdits().has(card.id);
     helpers.attachActivation(resetBtn, () => resetAnimationOverrideCard(card));
     footer.appendChild(resetBtn);
     drawer.appendChild(footer);
@@ -1948,7 +2192,18 @@
     return drawer;
   }
 
-  function buildAnimOverrideSliderRow({ cardId, field, label, min, max, step, value, numberMin, numberMax, onCommit }) {
+  function buildAnimOverrideSliderRow({
+    cardId,
+    field,
+    label,
+    min,
+    max,
+    step,
+    value,
+    numberMin,
+    numberMax,
+    onCommit,
+  }) {
     const row = document.createElement("div");
     row.className = "anim-override-slider-row";
 
@@ -1983,9 +2238,10 @@
 
     const syncRangeFill = () => {
       const current = Number(range.value);
-      const normalized = Number.isFinite(current) && max > min
-        ? Math.max(0, Math.min(1, (current - min) / (max - min)))
-        : 0;
+      const normalized =
+        Number.isFinite(current) && max > min
+          ? Math.max(0, Math.min(1, (current - min) / (max - min)))
+          : 0;
       range.style.setProperty("--anim-override-fill", `${Math.round(normalized * 10000) / 100}%`);
     };
     const setValue = (nextValue) => {
@@ -2003,13 +2259,15 @@
       if (pendingValue === v || committedValue === v) return;
       pendingValue = v;
       const result = onCommit(v);
-      Promise.resolve(result).then((commandResult) => {
-        if (commandResult && commandResult.status === "ok" && !commandResult.noop) {
-          committedValue = v;
-        }
-      }).finally(() => {
-        if (pendingValue === v) pendingValue = null;
-      });
+      Promise.resolve(result)
+        .then((commandResult) => {
+          if (commandResult && commandResult.status === "ok" && !commandResult.noop) {
+            committedValue = v;
+          }
+        })
+        .finally(() => {
+          if (pendingValue === v) pendingValue = null;
+        });
     };
 
     if (cardId && field) {
@@ -2062,9 +2320,7 @@
 
   function formatAnimTimingValue(ms, status) {
     if (status === "static") return "—";
-    let text = Number.isFinite(ms) && ms > 0
-      ? `${ms} ms`
-      : t("animOverridesTimingUnavailable");
+    let text = Number.isFinite(ms) && ms > 0 ? `${ms} ms` : t("animOverridesTimingUnavailable");
     if (status === "estimated") text += ` (${t("animOverridesTimingEstimated")})`;
     else if (status === "fallback") text += ` (${t("animOverridesTimingFallback")})`;
     return text;
@@ -2084,8 +2340,14 @@
 
   function getAnimationPreviewDuration(asset, card) {
     if (asset && Number.isFinite(asset.cycleMs) && asset.cycleMs > 0) return asset.cycleMs;
-    if (card && Number.isFinite(card.previewDurationMs) && card.previewDurationMs > 0) return card.previewDurationMs;
-    if (card && card.supportsAutoReturn && Number.isFinite(card.autoReturnMs) && card.autoReturnMs > 0) {
+    if (card && Number.isFinite(card.previewDurationMs) && card.previewDurationMs > 0)
+      return card.previewDurationMs;
+    if (
+      card &&
+      card.supportsAutoReturn &&
+      Number.isFinite(card.autoReturnMs) &&
+      card.autoReturnMs > 0
+    ) {
       return card.autoReturnMs;
     }
     return null;
@@ -2093,25 +2355,31 @@
 
   function getSelectedAnimationAsset() {
     if (!runtime.assetPicker.state || !runtime.animationOverridesData) return null;
-    const assets = Array.isArray(runtime.animationOverridesData.assets) ? runtime.animationOverridesData.assets : [];
+    const assets = Array.isArray(runtime.animationOverridesData.assets)
+      ? runtime.animationOverridesData.assets
+      : [];
     return assets.find((asset) => asset.name === runtime.assetPicker.state.selectedFile) || null;
   }
 
   function populateAssetPickerDetail(detail, selected) {
     detail.innerHTML = "";
     const previewUrl = getAssetPreviewUrl(selected);
-    detail.appendChild(buildAnimPreviewNode(previewUrl, {
-      pending: !!(selected && !previewUrl && selected.needsScriptedPreviewPoster),
-    }));
+    detail.appendChild(
+      buildAnimPreviewNode(previewUrl, {
+        pending: !!(selected && !previewUrl && selected.needsScriptedPreviewPoster),
+      })
+    );
     const selectedLabel = document.createElement("div");
     selectedLabel.className = "anim-override-file";
     selectedLabel.textContent = `${t("animOverridesModalSelected")}: ${selected ? selected.name : "-"}`;
     detail.appendChild(selectedLabel);
-    detail.appendChild(buildAnimTimingHint(
-      t("animOverridesAssetCycle"),
-      selected && selected.cycleMs,
-      selected && selected.cycleStatus
-    ));
+    detail.appendChild(
+      buildAnimTimingHint(
+        t("animOverridesAssetCycle"),
+        selected && selected.cycleMs,
+        selected && selected.cycleStatus
+      )
+    );
   }
 
   function syncAssetPickerSelectionUi() {
@@ -2133,10 +2401,10 @@
     const previousScrollTop = Number.isFinite(list.scrollTop) ? list.scrollTop : 0;
     const activeEl = document.activeElement;
     const wasFocusInList = !!(
-      activeEl
-      && activeEl.classList
-      && activeEl.classList.contains("asset-picker-item")
-      && (typeof list.contains !== "function" || list.contains(activeEl))
+      activeEl &&
+      activeEl.classList &&
+      activeEl.classList.contains("asset-picker-item") &&
+      (typeof list.contains !== "function" || list.contains(activeEl))
     );
     const focusedAssetName = wasFocusInList && activeEl.dataset ? activeEl.dataset.assetName : null;
 
@@ -2169,10 +2437,11 @@
     list.scrollTop = previousScrollTop;
     if (wasFocusInList) {
       const modal = typeof list.closest === "function" ? list.closest(".asset-picker-modal") : null;
-      const target = restoredFocusItem
-        || selectedItem
-        || (modal && modal.querySelector(".asset-picker-toolbar button"))
-        || (modal && modal.querySelector("button"));
+      const target =
+        restoredFocusItem ||
+        selectedItem ||
+        (modal && modal.querySelector(".asset-picker-toolbar button")) ||
+        (modal && modal.querySelector("button"));
       if (target && typeof target.focus === "function") target.focus();
     }
   }
@@ -2202,10 +2471,16 @@
       return;
     }
     ops.normalizeAssetPickerSelection();
-    const assets = Array.isArray(runtime.animationOverridesData.assets) ? runtime.animationOverridesData.assets : [];
+    const assets = Array.isArray(runtime.animationOverridesData.assets)
+      ? runtime.animationOverridesData.assets
+      : [];
     const selected = getSelectedAnimationAsset();
 
-    if (existingModal && existingModal.dataset && existingModal.dataset.cardId === String(card.id)) {
+    if (
+      existingModal &&
+      existingModal.dataset &&
+      existingModal.dataset.cardId === String(card.id)
+    ) {
       patchOpenAssetPickerModal(existingModal, assets, selected);
       return;
     }
@@ -2218,11 +2493,13 @@
     refreshBtn.type = "button";
     refreshBtn.className = "soft-btn";
     refreshBtn.textContent = t("animOverridesRefresh");
-    helpers.attachActivation(refreshBtn, () => ops.fetchAnimationOverridesData().then(() => {
-      ops.normalizeAssetPickerSelection();
-      renderAssetPickerModal();
-      return { status: "ok" };
-    }));
+    helpers.attachActivation(refreshBtn, () =>
+      ops.fetchAnimationOverridesData().then(() => {
+        ops.normalizeAssetPickerSelection();
+        renderAssetPickerModal();
+        return { status: "ok" };
+      })
+    );
     refreshRow.appendChild(refreshBtn);
 
     const openAssetsBtn = document.createElement("button");
@@ -2285,27 +2562,35 @@
           ops.closeAssetPicker();
           const changed = !result.noop;
           if (changed) {
-            const previewPromise = card.slotType === "reaction"
-              ? (window.settingsAPI && typeof window.settingsAPI.previewReaction === "function"
+            const previewPromise =
+              card.slotType === "reaction"
+                ? window.settingsAPI && typeof window.settingsAPI.previewReaction === "function"
                   ? window.settingsAPI.previewReaction({
                       file: currentSelected.name,
                       durationMs: getAnimationPreviewDuration(currentSelected, card),
                     })
-                  : null)
-              : (window.settingsAPI && typeof window.settingsAPI.previewAnimationOverride === "function"
+                  : null
+                : window.settingsAPI &&
+                    typeof window.settingsAPI.previewAnimationOverride === "function"
                   ? window.settingsAPI.previewAnimationOverride({
                       stateKey: previewStateForCard(card),
                       file: currentSelected.name,
                       durationMs: getAnimationPreviewDuration(currentSelected, card),
                     })
-                  : null);
+                  : null;
             if (previewPromise) {
-              previewPromise.then((previewResult) => {
-                if (!previewResult || previewResult.status === "ok") return;
-                ops.showToast(t("toastSaveFailed") + (previewResult.message || "unknown error"), { error: true });
-              }).catch((err) => {
-                ops.showToast(t("toastSaveFailed") + ((err && err.message) || "unknown error"), { error: true });
-              });
+              previewPromise
+                .then((previewResult) => {
+                  if (!previewResult || previewResult.status === "ok") return;
+                  ops.showToast(t("toastSaveFailed") + (previewResult.message || "unknown error"), {
+                    error: true,
+                  });
+                })
+                .catch((err) => {
+                  ops.showToast(t("toastSaveFailed") + ((err && err.message) || "unknown error"), {
+                    error: true,
+                  });
+                });
             }
           }
         }
@@ -2324,11 +2609,10 @@
       footerNode: footer,
       dismissOnBackdrop: true,
       dismissOnEscape: true,
-      initialFocus: (modalEl) => (
-        modalEl.querySelector(".asset-picker-item.active")
-        || modalEl.querySelector(".asset-picker-item")
-        || refreshBtn
-      ),
+      initialFocus: (modalEl) =>
+        modalEl.querySelector(".asset-picker-item.active") ||
+        modalEl.querySelector(".asset-picker-item") ||
+        refreshBtn,
       onClose: () => {
         runtime.assetPicker.state = null;
         ops.stopAssetPickerPolling();

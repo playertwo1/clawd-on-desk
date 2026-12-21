@@ -46,8 +46,7 @@ function contrastRatio(rgb1, rgb2) {
 function parseRootTokens(cssBlock) {
   const tokens = {};
   const re = /(--[a-z0-9-]+)\s*:\s*([^;]+);/gi;
-  let m;
-  while ((m = re.exec(cssBlock)) !== null) {
+  for (const m of cssBlock.matchAll(re)) {
     tokens[m[1]] = m[2].trim();
   }
   return tokens;
@@ -60,7 +59,9 @@ class MiniClassList {
     this.owner = owner;
   }
   _tokens() {
-    return String(this.owner.className || "").split(/\s+/).filter(Boolean);
+    return String(this.owner.className || "")
+      .split(/\s+/)
+      .filter(Boolean);
   }
   add(...names) {
     const set = new Set(this._tokens());
@@ -69,7 +70,9 @@ class MiniClassList {
   }
   remove(...names) {
     const removeSet = new Set(names);
-    this.owner.className = this._tokens().filter((t) => !removeSet.has(t)).join(" ");
+    this.owner.className = this._tokens()
+      .filter((t) => !removeSet.has(t))
+      .join(" ");
   }
   contains(name) {
     return this._tokens().includes(name);
@@ -96,8 +99,12 @@ class MiniElement {
     this.parentNode = null;
     this.listeners = new Map();
     this.style = {
-      setProperty(k, v) { this[k] = v; },
-      removeProperty(k) { delete this[k]; },
+      setProperty(k, v) {
+        this[k] = v;
+      },
+      removeProperty(k) {
+        delete this[k];
+      },
     };
     this.type = "";
     this.disabled = false;
@@ -172,8 +179,12 @@ class MiniElement {
       currentTarget: this,
       defaultPrevented: false,
       propagationStopped: false,
-      preventDefault() { this.defaultPrevented = true; },
-      stopPropagation() { this.propagationStopped = true; },
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      stopPropagation() {
+        this.propagationStopped = true;
+      },
       ...ev,
     };
     let cur = this;
@@ -220,7 +231,10 @@ class MiniElement {
     const parts = trimmed.split(/\s+/);
     const simple = parts[parts.length - 1];
     if (simple.startsWith(".")) {
-      return simple.slice(1).split(".").every((cls) => this.classList.contains(cls));
+      return simple
+        .slice(1)
+        .split(".")
+        .every((cls) => this.classList.contains(cls));
     }
     if (simple.startsWith("#")) return this.id === simple.slice(1);
     return this.tagName.toLowerCase() === simple.toLowerCase();
@@ -235,7 +249,10 @@ class MiniElement {
   }
   querySelectorAll(selector) {
     if (selector.includes(",")) {
-      const selectors = selector.split(",").map((s) => s.trim()).filter(Boolean);
+      const selectors = selector
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       const results = [];
       const walk = (node) => {
         for (const child of node.children) {
@@ -256,7 +273,10 @@ class MiniElement {
           let anc = child.parentNode;
           let matched = false;
           while (anc && anc !== this.parentNode) {
-            if (anc.matches(parts[0])) { matched = true; break; }
+            if (anc.matches(parts[0])) {
+              matched = true;
+              break;
+            }
             anc = anc.parentNode;
           }
           if (matched) results.push(child);
@@ -306,7 +326,9 @@ function createMiniDocument() {
         key,
         shiftKey: !!opts.shiftKey,
         defaultPrevented: false,
-        preventDefault() { this.defaultPrevented = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
       };
       const set = docListeners.get("keydown");
       if (set) {
@@ -336,14 +358,19 @@ function createMiniDocument() {
 test("settings.css contrast tokens meet WCAG 2.1 AA (>= 4.5:1) in light and dark modes and keep focus outlines", () => {
   const css = fs.readFileSync(path.join(SRC_DIR, "settings.css"), "utf8");
   const lightMatch = /:root\s*\{([\s\S]*?)\n\}/.exec(css);
-  const darkMatch = /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\n\s*\}\s*\}/.exec(css);
+  const darkMatch =
+    /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\n\s*\}\s*\}/.exec(css);
   assert.ok(lightMatch, "light :root block should exist");
   assert.ok(darkMatch, "dark :root block should exist");
 
   const light = parseRootTokens(lightMatch[1]);
   const dark = { ...light, ...parseRootTokens(darkMatch[1]) };
 
-  assert.equal(light["--accent"], "#d97757", "decorative --accent brand token should remain #d97757");
+  assert.equal(
+    light["--accent"],
+    "#d97757",
+    "decorative --accent brand token should remain #d97757"
+  );
   assert.equal(light["--text-tertiary"], "#66666c");
   assert.equal(dark["--text-tertiary"], "#91919b");
   assert.equal(light["--accent-text"], "#b04a28");
@@ -353,9 +380,15 @@ test("settings.css contrast tokens meet WCAG 2.1 AA (>= 4.5:1) in light and dark
   // Tertiary text >= 4.5:1 on all primary surfaces in light & dark modes
   for (const bgKey of ["--sidebar-bg", "--bg", "--panel-bg"]) {
     const lightRatio = contrastRatio(hexToRgb(light["--text-tertiary"]), hexToRgb(light[bgKey]));
-    assert.ok(lightRatio >= 4.5, `light --text-tertiary on ${bgKey} = ${lightRatio.toFixed(2)}:1 (< 4.5)`);
+    assert.ok(
+      lightRatio >= 4.5,
+      `light --text-tertiary on ${bgKey} = ${lightRatio.toFixed(2)}:1 (< 4.5)`
+    );
     const darkRatio = contrastRatio(hexToRgb(dark["--text-tertiary"]), hexToRgb(dark[bgKey]));
-    assert.ok(darkRatio >= 4.5, `dark --text-tertiary on ${bgKey} = ${darkRatio.toFixed(2)}:1 (< 4.5)`);
+    assert.ok(
+      darkRatio >= 4.5,
+      `dark --text-tertiary on ${bgKey} = ${darkRatio.toFixed(2)}:1 (< 4.5)`
+    );
   }
 
   // Solid accent button contrast with #ffffff
@@ -374,16 +407,28 @@ test("settings.css contrast tokens meet WCAG 2.1 AA (>= 4.5:1) in light and dark
 
   // Wiring checks
   assert.match(css, /\.about-check-update-btn\s*\{[^}]*background:\s*var\(--accent-solid\);/);
-  assert.match(css, /\.about-check-update-btn:hover\s*\{\s*background:\s*var\(--accent-solid-hover\);/);
+  assert.match(
+    css,
+    /\.about-check-update-btn:hover\s*\{\s*background:\s*var\(--accent-solid-hover\);/
+  );
   assert.match(css, /\.soft-btn\.accent\s*\{[^}]*color:\s*var\(--accent-text\);/);
   assert.match(
     css,
     /\.theme-detail-back:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*outline-offset:\s*var\(--focus-ring-offset\);/
   );
   assert.doesNotMatch(css, /\.theme-detail-back:focus-visible\s*\{[^}]*outline:\s*none;/);
-  assert.match(css, /\.anim-override-thumb:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);/);
-  assert.match(css, /\.anim-override-drawer-preview:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);/);
-  assert.match(css, /\.remote-ssh-card-select:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);/);
+  assert.match(
+    css,
+    /\.anim-override-thumb:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);/
+  );
+  assert.match(
+    css,
+    /\.anim-override-drawer-preview:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);/
+  );
+  assert.match(
+    css,
+    /\.remote-ssh-card-select:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);/
+  );
 });
 
 test("asset picker modal reuses showSettingsDialog ARIA, traps Tab, closes on Escape, restores focus, and patches in place on polling", async () => {
@@ -392,8 +437,20 @@ test("asset picker modal reuses showSettingsDialog ARIA, traps Tab, closes on Es
   let pollCleared = 0;
 
   const assets = [
-    { name: "clawd-idle.svg", fileUrl: "file:///a.svg", previewImageUrl: "file:///a.svg", cycleMs: 1000, cycleStatus: "measured" },
-    { name: "clawd-work.svg", fileUrl: "file:///b.svg", previewImageUrl: "file:///b.svg", cycleMs: 1200, cycleStatus: "measured" },
+    {
+      name: "clawd-idle.svg",
+      fileUrl: "file:///a.svg",
+      previewImageUrl: "file:///a.svg",
+      cycleMs: 1000,
+      cycleStatus: "measured",
+    },
+    {
+      name: "clawd-work.svg",
+      fileUrl: "file:///b.svg",
+      previewImageUrl: "file:///b.svg",
+      cycleMs: 1200,
+      cycleStatus: "measured",
+    },
   ];
   const card = {
     id: "state:idle",
@@ -422,9 +479,18 @@ test("asset picker modal reuses showSettingsDialog ARIA, traps Tab, closes on Es
     document: doc,
     navigator: { platform: "Linux" },
     URL,
-    requestAnimationFrame: (cb) => { cb(); return 1; },
-    setInterval: (cb) => { pollCallback = cb; return 42; },
-    clearInterval: () => { pollCleared += 1; pollCallback = null; },
+    requestAnimationFrame: (cb) => {
+      cb();
+      return 1;
+    },
+    setInterval: (cb) => {
+      pollCallback = cb;
+      return 42;
+    },
+    clearInterval: () => {
+      pollCleared += 1;
+      pollCallback = null;
+    },
     setTimeout,
     clearTimeout,
     window: {
@@ -495,7 +561,10 @@ test("asset picker modal reuses showSettingsDialog ARIA, traps Tab, closes on Es
   doc.dispatchKeyDown("Tab");
   assert.ok(doc.activeElement === allButtons[0], "Tab from last control wraps to first");
   doc.dispatchKeyDown("Tab", { shiftKey: true });
-  assert.ok(doc.activeElement === allButtons[allButtons.length - 1], "Shift+Tab from first wraps to last");
+  assert.ok(
+    doc.activeElement === allButtons[allButtons.length - 1],
+    "Shift+Tab from first wraps to last"
+  );
 
   // Focus a specific asset list item, scroll the list, and simulate a 1500 ms polling update
   const list = modal.querySelector(".asset-picker-list");
@@ -508,17 +577,30 @@ test("asset picker modal reuses showSettingsDialog ARIA, traps Tab, closes on Es
     ...overridesData,
     assets: [
       ...assets,
-      { name: "clawd-new.svg", fileUrl: "file:///c.svg", previewImageUrl: "file:///c.svg", cycleMs: 800, cycleStatus: "measured" },
+      {
+        name: "clawd-new.svg",
+        fileUrl: "file:///c.svg",
+        previewImageUrl: "file:///c.svg",
+        cycleMs: 800,
+        cycleStatus: "measured",
+      },
     ],
   };
   assert.equal(typeof pollCallback, "function", "polling should be active");
   pollCallback();
   await new Promise((r) => setImmediate(r));
 
-  assert.ok(modalRoot.querySelector(".asset-picker-modal") === modal, "polling should patch modal in place without rebuilding");
+  assert.ok(
+    modalRoot.querySelector(".asset-picker-modal") === modal,
+    "polling should patch modal in place without rebuilding"
+  );
   assert.equal(modal.querySelectorAll(".asset-picker-item").length, 3);
   assert.equal(list.scrollTop, 72, "polling patch should preserve list scrollTop");
-  assert.equal(doc.activeElement.dataset.assetName, "clawd-work.svg", "polling patch should preserve focused asset item");
+  assert.equal(
+    doc.activeElement.dataset.assetName,
+    "clawd-work.svg",
+    "polling patch should preserve focused asset item"
+  );
 
   // Simulate removing the focused asset on next poll: focus should fall back to selected item inside modal
   overridesData = {
@@ -528,7 +610,11 @@ test("asset picker modal reuses showSettingsDialog ARIA, traps Tab, closes on Es
   pollCallback();
   await new Promise((r) => setImmediate(r));
   assert.ok(modalRoot.querySelector(".asset-picker-modal") === modal);
-  assert.equal(doc.activeElement.dataset.assetName, "clawd-idle.svg", "removing focused asset moves focus to surviving selected item");
+  assert.equal(
+    doc.activeElement.dataset.assetName,
+    "clawd-idle.svg",
+    "removing focused asset moves focus to surviving selected item"
+  );
 
   // Escape closes the modal, stops polling, and restores focus to openerBtn
   const escEv = doc.dispatchKeyDown("Escape");
@@ -554,7 +640,10 @@ test("Remote SSH profile card uses a non-nested native button trigger with aria-
   };
   context.globalThis = context;
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-remote-ssh.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-remote-ssh.js"), "utf8"),
+    context
+  );
 
   const profile = {
     id: "ssh-1",
@@ -601,10 +690,17 @@ test("Remote SSH profile card uses a non-nested native button trigger with aria-
   assert.equal(selectBtn.tagName, "BUTTON");
   assert.equal(selectBtn.type, "button");
   assert.equal(selectBtn.getAttribute("aria-expanded"), "false");
-  assert.ok(selectBtn.querySelector(".remote-ssh-card-meta"), "select button should wrap .remote-ssh-card-meta");
+  assert.ok(
+    selectBtn.querySelector(".remote-ssh-card-meta"),
+    "select button should wrap .remote-ssh-card-meta"
+  );
 
   // Ensure no nested buttons exist inside selectBtn and Connect button is a sibling in .remote-ssh-card-actions
-  assert.equal(selectBtn.querySelectorAll("button").length, 0, "must not nest buttons inside select button");
+  assert.equal(
+    selectBtn.querySelectorAll("button").length,
+    0,
+    "must not nest buttons inside select button"
+  );
   const actions = card.querySelector(".remote-ssh-card-actions");
   assert.ok(actions);
   assert.equal(actions.parentNode, card);
@@ -616,7 +712,10 @@ test("Remote SSH profile card uses a non-nested native button trigger with aria-
   assert.equal(renderCount, 1);
   const updatedSelectBtn = parent.querySelector(".remote-ssh-card-select");
   assert.equal(updatedSelectBtn.getAttribute("aria-expanded"), "true");
-  assert.ok(parent.querySelector(".remote-ssh-detail"), "selecting card should show profile detail");
+  assert.ok(
+    parent.querySelector(".remote-ssh-detail"),
+    "selecting card should show profile detail"
+  );
 });
 
 test("settings bootstrap shows initial status indicator, localized i18n keys, and error fallback with working Retry", async () => {
@@ -674,7 +773,12 @@ test("settings bootstrap shows initial status indicator, localized i18n keys, an
       helpers: {
         t: (key) => strings.en[key] || key,
         escapeHtml: (s) => String(s),
-        buildTabs: () => ({ element: doc.createElement("div"), panels: new Map(), setValue() {}, dispose() {} }),
+        buildTabs: () => ({
+          element: doc.createElement("div"),
+          panels: new Map(),
+          setValue() {},
+          dispose() {},
+        }),
       },
       ops: {
         installRenderHooks() {},
@@ -706,7 +810,10 @@ test("settings bootstrap shows initial status indicator, localized i18n keys, an
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-renderer.js"), "utf8"), context);
 
   // Immediately after sync startup, loading status should be shown
-  assert.ok(content.querySelector(".settings-bootstrap-loading"), "loading indicator should render during startup");
+  assert.ok(
+    content.querySelector(".settings-bootstrap-loading"),
+    "loading indicator should render during startup"
+  );
   assert.equal(content.querySelector(".settings-bootstrap-loading").getAttribute("role"), "status");
 
   // Wait for initial rejected getSnapshot() to settle
@@ -723,11 +830,17 @@ test("settings bootstrap shows initial status indicator, localized i18n keys, an
 
   // Click Retry -> succeeds and renders Settings UI
   retryBtn.click();
-  assert.ok(content.querySelector(".settings-bootstrap-loading"), "clicking Retry should show loading state again");
+  assert.ok(
+    content.querySelector(".settings-bootstrap-loading"),
+    "clicking Retry should show loading state again"
+  );
   await new Promise((r) => setImmediate(r));
   await new Promise((r) => setImmediate(r));
 
   assert.equal(attempt, 2);
   assert.deepEqual(bootstrapApplied, { lang: "en", theme: "clawd" });
-  assert.ok(content.querySelector(".settings-ready"), "Settings UI should render after successful retry");
+  assert.ok(
+    content.querySelector(".settings-ready"),
+    "Settings UI should render after successful retry"
+  );
 });
