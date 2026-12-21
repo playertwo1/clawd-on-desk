@@ -9,25 +9,46 @@ const { readCodexThreadName, readCodexThreadNames } = require("../hooks/codex-se
 
 describe("Codex session index titles", () => {
   let dir;
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "codex-titles-")); });
-  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "codex-titles-"));
+  });
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 
   it("reads each requested session's latest nonempty name, ignoring malformed and unrelated records", () => {
     const records = [
-      { id: "one", thread_name: "Old" }, { id: "two", thread_name: "Second" },
-      { id: "one", thread_name: "  Renamed  " }, { id: "one", thread_name: " " },
+      { id: "one", thread_name: "Old" },
+      { id: "two", thread_name: "Second" },
+      { id: "one", thread_name: "  Renamed  " },
+      { id: "one", thread_name: " " },
       { id: "foreign", thread_name: "Excluded" },
     ];
-    fs.writeFileSync(path.join(dir, "session_index.jsonl"), "broken partial record\n" + records.map(JSON.stringify).join("\n") + '\n{"id":"one",');
-    assert.deepStrictEqual(readCodexThreadNames(["codex:one", "two", "missing", null], { codexDir: dir }), new Map([["one", "Renamed"], ["two", "Second"]]));
+    fs.writeFileSync(
+      path.join(dir, "session_index.jsonl"),
+      "broken partial record\n" + records.map(JSON.stringify).join("\n") + '\n{"id":"one",'
+    );
+    assert.deepStrictEqual(
+      readCodexThreadNames(["codex:one", "two", "missing", null], { codexDir: dir }),
+      new Map([
+        ["one", "Renamed"],
+        ["two", "Second"],
+      ])
+    );
     assert.strictEqual(readCodexThreadName("codex:one", { codexDir: dir }), "Renamed");
     assert.strictEqual(readCodexThreadName("missing", { codexDir: dir }), null);
   });
 
   it("respects the bounded tail read", () => {
     const last = JSON.stringify({ id: "recent", thread_name: "Newest" }) + "\n";
-    fs.writeFileSync(path.join(dir, "session_index.jsonl"), JSON.stringify({ id: "old", thread_name: "Outside tail" }) + "\n" + last);
-    assert.deepStrictEqual(readCodexThreadNames(["old", "recent"], { codexDir: dir, maxBytes: Buffer.byteLength(last) }), new Map([["recent", "Newest"]]));
+    fs.writeFileSync(
+      path.join(dir, "session_index.jsonl"),
+      JSON.stringify({ id: "old", thread_name: "Outside tail" }) + "\n" + last
+    );
+    assert.deepStrictEqual(
+      readCodexThreadNames(["old", "recent"], { codexDir: dir, maxBytes: Buffer.byteLength(last) }),
+      new Map([["recent", "Newest"]])
+    );
   });
 
   it("returns no title when the index is missing or corrupt", () => {
@@ -41,16 +62,26 @@ describe("Codex session index titles", () => {
     const recent = JSON.stringify({ id: "recent", thread_name: "Inside default tail" }) + "\n";
     fs.writeFileSync(path.join(dir, "session_index.jsonl"), old + "\n".repeat(600 * 1024) + recent);
     const options = { codexDir: dir };
-    assert.deepStrictEqual(readCodexThreadNames(["old", "recent"], options), new Map([["recent", "Inside default tail"]]));
+    assert.deepStrictEqual(
+      readCodexThreadNames(["old", "recent"], options),
+      new Map([["recent", "Inside default tail"]])
+    );
     assert.strictEqual(readCodexThreadName("old", options), null);
     assert.strictEqual(readCodexThreadName("recent", options), "Inside default tail");
   });
 
   it("issue #1103: strips a single prefix when the index id itself starts with codex", () => {
-    fs.writeFileSync(path.join(dir, "session_index.jsonl"), JSON.stringify({
-      id: "codex:edge", thread_name: "Prefixed index id",
-    }) + "\n");
-    assert.strictEqual(readCodexThreadName("codex:codex:edge", { codexDir: dir }), "Prefixed index id");
+    fs.writeFileSync(
+      path.join(dir, "session_index.jsonl"),
+      JSON.stringify({
+        id: "codex:edge",
+        thread_name: "Prefixed index id",
+      }) + "\n"
+    );
+    assert.strictEqual(
+      readCodexThreadName("codex:codex:edge", { codexDir: dir }),
+      "Prefixed index id"
+    );
   });
 
   it("reuses cached titles with zero openSync or readSync calls when the index is unchanged", () => {
@@ -62,6 +93,8 @@ describe("Codex session index titles", () => {
         JSON.stringify({ id: "two", thread_name: "Second" }),
       ].join("\n") + "\n"
     );
+    const settled = new Date(Date.now() - 1000);
+    fs.utimesSync(indexFile, settled, settled);
 
     const originalOpenSync = fs.openSync;
     const originalReadSync = fs.readSync;
@@ -94,7 +127,10 @@ describe("Codex session index titles", () => {
       readCount = 0;
       assert.deepStrictEqual(
         readCodexThreadNames(["codex:one", "two"], { codexDir: dir }),
-        new Map([["one", "First"], ["two", "Second"]])
+        new Map([
+          ["one", "First"],
+          ["two", "Second"],
+        ])
       );
       assert.strictEqual(readCodexThreadName("two", { codexDir: dir }), "Second");
       assert.strictEqual(openCount, 0);
@@ -107,9 +143,10 @@ describe("Codex session index titles", () => {
 
   it("reads only newly appended bytes on /rename and completes split UTF-8 trailing fragments", () => {
     const indexFile = path.join(dir, "session_index.jsonl");
-    const padding = Array.from({ length: 50 }, (_, idx) =>
-      JSON.stringify({ id: `pad-${idx}`, thread_name: `Padding thread ${idx}` })
-    ).join("\n") + "\n";
+    const padding =
+      Array.from({ length: 50 }, (_, idx) =>
+        JSON.stringify({ id: `pad-${idx}`, thread_name: `Padding thread ${idx}` })
+      ).join("\n") + "\n";
     const initialLine = JSON.stringify({ id: "one", thread_name: "Initial" }) + "\n";
     const renameLineBuf = Buffer.from(
       JSON.stringify({ id: "one", thread_name: "重命名 🎉" }) + "\n",
@@ -120,10 +157,7 @@ describe("Codex session index titles", () => {
     const part1 = renameLineBuf.subarray(0, splitAt);
     const part2 = renameLineBuf.subarray(splitAt);
 
-    fs.writeFileSync(
-      indexFile,
-      Buffer.concat([Buffer.from(padding + initialLine, "utf8"), part1])
-    );
+    fs.writeFileSync(indexFile, Buffer.concat([Buffer.from(padding + initialLine, "utf8"), part1]));
     assert.strictEqual(readCodexThreadName("codex:one", { codexDir: dir }), "Initial");
 
     const originalOpenSync = fs.openSync;
@@ -165,17 +199,24 @@ describe("Codex session index titles", () => {
     fs.writeFileSync(indexFile, first + second);
     assert.deepStrictEqual(
       readCodexThreadNames(["old", "mid"], { codexDir: dir, maxBytes }),
-      new Map([["old", "Old title"], ["mid", "Mid title"]])
+      new Map([
+        ["old", "Old title"],
+        ["mid", "Mid title"],
+      ])
     );
 
     fs.appendFileSync(indexFile, third);
     assert.deepStrictEqual(
       readCodexThreadNames(["old", "mid", "new"], { codexDir: dir, maxBytes }),
-      new Map([["mid", "Mid title"], ["new", "New title"]])
+      new Map([
+        ["mid", "Mid title"],
+        ["new", "New title"],
+      ])
     );
 
     // Appending more than maxBytes triggers a bounded reload rather than reading from old offset.
-    const huge = "\n".repeat(maxBytes + 16) + JSON.stringify({ id: "latest", thread_name: "Latest" }) + "\n";
+    const huge =
+      "\n".repeat(maxBytes + 16) + JSON.stringify({ id: "latest", thread_name: "Latest" }) + "\n";
     fs.appendFileSync(indexFile, huge);
     assert.deepStrictEqual(
       readCodexThreadNames(["old", "mid", "new", "latest"], { codexDir: dir, maxBytes }),
@@ -190,10 +231,16 @@ describe("Codex session index titles", () => {
     assert.strictEqual(Buffer.byteLength(lineA), Buffer.byteLength(lineB));
 
     // Initial load
-    fs.writeFileSync(indexFile, lineA + JSON.stringify({ id: "two", thread_name: "Second" }) + "\n");
+    fs.writeFileSync(
+      indexFile,
+      lineA + JSON.stringify({ id: "two", thread_name: "Second" }) + "\n"
+    );
     assert.deepStrictEqual(
       readCodexThreadNames(["one", "two"], { codexDir: dir }),
-      new Map([["one", "Title AAAA"], ["two", "Second"]])
+      new Map([
+        ["one", "Title AAAA"],
+        ["two", "Second"],
+      ])
     );
 
     // Truncation (smaller size)
@@ -231,16 +278,52 @@ describe("Codex session index titles", () => {
     assert.deepStrictEqual(readCodexThreadNames(["one"], { codexDir: dir }), new Map());
   });
 
+  it("reloads same-size in-place overwrites within the same timestamp tick", () => {
+    const indexFile = path.join(dir, "session_index.jsonl");
+    const lineA = JSON.stringify({ id: "one", thread_name: "A" }) + "\n";
+    const lineB = JSON.stringify({ id: "one", thread_name: "B" }) + "\n";
+    assert.strictEqual(Buffer.byteLength(lineA), Buffer.byteLength(lineB));
+
+    fs.writeFileSync(indexFile, lineA);
+    const frozenStat = fs.statSync(indexFile);
+    const originalStatSync = fs.statSync;
+    fs.statSync = function (file, ...args) {
+      const stat = originalStatSync.call(this, file, ...args);
+      if (path.resolve(String(file)) === path.resolve(indexFile)) {
+        return new Proxy(stat, {
+          get(target, prop) {
+            if (prop === "mtimeMs") return frozenStat.mtimeMs;
+            if (prop === "ctimeMs") return frozenStat.ctimeMs;
+            const value = Reflect.get(target, prop, target);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+      }
+      return stat;
+    };
+
+    try {
+      assert.strictEqual(readCodexThreadName("one", { codexDir: dir }), "A");
+      fs.writeFileSync(indexFile, lineB);
+      assert.strictEqual(readCodexThreadName("one", { codexDir: dir }), "B");
+    } finally {
+      fs.statSync = originalStatSync;
+    }
+  });
+
   it("bounds cached paths to avoid unbounded memory growth across CODEX_HOME switches", () => {
     const dirs = [];
+    const settled = new Date(Date.now() - 1000);
     try {
       for (let i = 0; i < 9; i++) {
         const d = fs.mkdtempSync(path.join(os.tmpdir(), `codex-lru-${i}-`));
         dirs.push(d);
+        const indexFile = path.join(d, "session_index.jsonl");
         fs.writeFileSync(
-          path.join(d, "session_index.jsonl"),
+          indexFile,
           JSON.stringify({ id: `s${i}`, thread_name: `Title ${i}` }) + "\n"
         );
+        fs.utimesSync(indexFile, settled, settled);
       }
 
       for (let i = 0; i < 9; i++) {

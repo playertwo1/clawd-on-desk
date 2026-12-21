@@ -5,6 +5,7 @@ const path = require("path");
 const SESSION_INDEX_READ_MAX_BYTES = 512 * 1024;
 const MAX_CACHE_ENTRIES = 8;
 const TAIL_SIGNATURE_BYTES = 64;
+const RACY_STAT_WINDOW_MS = 100;
 
 const indexCache = new Map();
 
@@ -35,6 +36,10 @@ function sameFileIdentity(cached, stat) {
     cached.ino === stat.ino &&
     Object.is(cached.birthtimeMs, stat.birthtimeMs)
   );
+}
+
+function isRacilyClean(stat, nowMs) {
+  return !(nowMs - stat.mtimeMs >= RACY_STAT_WINDOW_MS);
 }
 
 function setCacheEntry(key, entry) {
@@ -136,11 +141,13 @@ function loadCachedIndex(filePath, maxBytes) {
     return null;
   }
 
+  const nowMs = Date.now();
   const windowStart = Math.max(0, stat.size - maxBytes);
   const cached = indexCache.get(key);
 
   if (
     cached &&
+    !cached.racilyClean &&
     sameFileIdentity(cached, stat) &&
     cached.size === stat.size &&
     cached.mtimeMs === stat.mtimeMs &&
@@ -165,7 +172,9 @@ function loadCachedIndex(filePath, maxBytes) {
       const signatureMatches =
         sigLen === 0 ||
         (chunk.length >= sigLen &&
-          chunk.subarray(0, sigLen).equals(cached.tailSignature.subarray(cached.tailSignature.length - sigLen)));
+          chunk
+            .subarray(0, sigLen)
+            .equals(cached.tailSignature.subarray(cached.tailSignature.length - sigLen)));
 
       if (signatureMatches) {
         const appended = sigLen > 0 ? chunk.subarray(sigLen) : chunk;
@@ -196,6 +205,7 @@ function loadCachedIndex(filePath, maxBytes) {
         cached.size = stat.size;
         cached.mtimeMs = stat.mtimeMs;
         cached.ctimeMs = stat.ctimeMs;
+        cached.racilyClean = isRacilyClean(stat, nowMs);
         cached.readOffset = cached.readOffset + appended.length;
         cached.trailingFragment = trailingFragment;
         cached.trailingOffset = trailingOffset;
@@ -224,6 +234,7 @@ function loadCachedIndex(filePath, maxBytes) {
       size: stat.size,
       mtimeMs: stat.mtimeMs,
       ctimeMs: stat.ctimeMs,
+      racilyClean: isRacilyClean(stat, nowMs),
       readOffset: stat.size,
       trailingFragment: Buffer.alloc(0),
       trailingOffset: stat.size,
@@ -244,6 +255,7 @@ function loadCachedIndex(filePath, maxBytes) {
         size: stat.size,
         mtimeMs: stat.mtimeMs,
         ctimeMs: stat.ctimeMs,
+        racilyClean: isRacilyClean(stat, nowMs),
         readOffset: windowStart + buf.length,
         trailingFragment,
         trailingOffset,
@@ -263,8 +275,7 @@ function readCodexThreadNames(sessionIds, options = {}) {
   const wanted = new Set(Array.from(sessionIds, bareCodexSessionId).filter(Boolean));
   const names = new Map();
   if (!wanted.size) return names;
-  const maxBytes =
-    options.maxBytes === undefined ? SESSION_INDEX_READ_MAX_BYTES : options.maxBytes;
+  const maxBytes = options.maxBytes === undefined ? SESSION_INDEX_READ_MAX_BYTES : options.maxBytes;
   if (typeof maxBytes !== "number" || !(maxBytes > 0)) return names;
   const codexDir =
     typeof options.codexDir === "string" && options.codexDir ? options.codexDir : getCodexDir();
