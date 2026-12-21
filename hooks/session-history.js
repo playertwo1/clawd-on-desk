@@ -24,6 +24,7 @@ const os = require("os");
 const path = require("path");
 const { writeJsonAtomic } = require("./json-utils");
 const { normalizeClaudeSessionId } = require("./claude-session-id");
+const { normalizeTitle: normalizeSessionTitle } = require("./session-title");
 const {
   SUPPORTED_AGENT_IDS,
   classifyStateBodyForRecovery,
@@ -95,13 +96,6 @@ function normalizeCwd(value) {
   const cwd = value.trim();
   if (!cwd || cwd.length > 1024 || /[\u0000-\u001f\u007f-\u009f]/.test(cwd)) return "";
   return cwd;
-}
-
-function normalizeTitle(value) {
-  if (typeof value !== "string") return null;
-  const title = value.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
-  if (!title) return null;
-  return title.length > 120 ? title.slice(0, 120) : title;
 }
 
 function normalizeClaudeProfile(profile) {
@@ -227,7 +221,7 @@ function validateRecord(record, options = {}) {
   if (record.lastState !== null && !SUSTAINED_STATES.has(record.lastState)) return null;
   const cwd = normalizeCwd(record.cwd);
   if (cwd !== record.cwd) return null;
-  const title = record.title === null ? null : normalizeTitle(record.title);
+  const title = record.title === null ? null : normalizeSessionTitle(record.title, { maxLength: 120, ellipsis: false });
   if (title !== record.title) return null;
   const profile = version === HISTORY_VERSION ? normalizeClaudeProfile(record.profile) : null;
   if (version === HISTORY_VERSION && !profile) return null;
@@ -523,7 +517,7 @@ function recordSessionHistoryFromStateBody(body, options = {}) {
     const cwd = normalizeCwd(body.cwd) || (existing && existing.cwd) || "";
     const title = body.session_title_from_prompt === true
       ? (existing && existing.title) || null
-      : normalizeTitle(body.session_title) || (existing && existing.title) || null;
+      : normalizeSessionTitle(body.session_title, { maxLength: 120, ellipsis: false }) || (existing && existing.title) || null;
     const lastState = active && SUSTAINED_STATES.has(classified.state)
       ? classified.state
       : (existing && existing.lastState) || null;

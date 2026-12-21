@@ -28,6 +28,7 @@ const {
   isRemoteHookRuntime,
 } = require("./server-config");
 const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
+const { normalizeTitle } = require("./session-title");
 
 // PERMISSION_HTTP_TIMEOUT_MS is the internal Clawd /permission HTTP timeout.
 // It MUST stay strictly below `permissionRequest` hook `timeoutSec * 1000` so
@@ -44,21 +45,7 @@ const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } 
 // deadlock path (Phase 0 §4.2).
 const PERMISSION_HTTP_TIMEOUT_MS = 540000;
 
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
-const SESSION_TITLE_MAX = 80;
 const WORKSPACE_YAML_MAX_BYTES = 16384; // 16 KB — workspace.yaml is tiny
-
-function normalizeTitle(value) {
-  if (typeof value !== "string") return null;
-  const collapsed = value
-    .replace(SESSION_TITLE_CONTROL_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!collapsed) return null;
-  return collapsed.length > SESSION_TITLE_MAX
-    ? `${collapsed.slice(0, SESSION_TITLE_MAX - 1)}\u2026`
-    : collapsed;
-}
 
 // Strip a single layer of matching surrounding quotes from a YAML scalar.
 function stripYamlQuotes(value) {

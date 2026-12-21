@@ -2,6 +2,7 @@
 
 const fs = require("fs/promises");
 const { toNumberStats, fileIdentity } = require("../hooks/file-identity");
+const { normalizeTitle: normalizeSessionTitle } = require("../hooks/session-title");
 
 const TITLE_EVENTS = new Set([
   "SessionStart",
@@ -13,8 +14,6 @@ const DEFAULT_CHUNK_BYTES = 64 * 1024;
 const DEFAULT_MAX_LINE_BYTES = 2 * 1024 * 1024;
 const DEFAULT_MAX_SESSIONS = 256;
 const FILE_ANCHOR_BYTES = 64;
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
-const SESSION_TITLE_MAX = 80;
 const CUSTOM_TITLE_MARKER = Buffer.from('"custom-title"');
 const AI_TITLE_MARKER = Buffer.from('"ai-title"');
 
@@ -23,19 +22,6 @@ function normalizeSessionId(value) {
   const trimmed = value.trim();
   if (!trimmed) return null;
   return trimmed;
-}
-
-function normalizeSessionTitle(value) {
-  if (typeof value !== "string") return null;
-  const collapsed = value
-    .replace(SESSION_TITLE_CONTROL_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!collapsed) return null;
-  const characters = Array.from(collapsed);
-  return characters.length > SESSION_TITLE_MAX
-    ? `${characters.slice(0, SESSION_TITLE_MAX - 1).join("")}\u2026`
-    : collapsed;
 }
 
 function createEntry(sessionId) {

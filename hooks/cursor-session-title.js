@@ -3,28 +3,14 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+const {
+  SESSION_TITLE_MAX,
+  PROMPT_TITLE_MAX,
+  normalizeTitle,
+  extractPromptTitle,
+} = require("./session-title");
 
-const SESSION_TITLE_MAX = 80;
-const PROMPT_TITLE_MAX = 40;
 const MAX_DB_VALUE_LENGTH = 1024 * 1024;
-// Same prompt-title policy as clawd-hook.js / traecode-hook.js. Inspect the
-// full first line before truncating, so a secret after the cut is not hidden.
-const PROMPT_TITLE_SECRET_RE =
-  /\b(api[_-]?key|authorization|bearer|password|passwd|private[_-]?key|secret|token)\b|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|[A-Za-z0-9+/=_-]{32,}/i;
-
-function normalizeTitle(value, maxLen = SESSION_TITLE_MAX) {
-  if (typeof value !== "string") return null;
-  const title = value.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim();
-  if (!title) return null;
-  return title.length > maxLen ? `${title.slice(0, maxLen - 1)}…` : title;
-}
-
-function extractPromptTitle(prompt) {
-  if (typeof prompt !== "string") return null;
-  const firstLine = prompt.split(/\r?\n/).find((line) => line.trim());
-  if (!firstLine || PROMPT_TITLE_SECRET_RE.test(firstLine)) return null;
-  return normalizeTitle(firstLine, PROMPT_TITLE_MAX);
-}
 
 function composerHeadersDbPath(options = {}) {
   const platform = options.platform || process.platform;

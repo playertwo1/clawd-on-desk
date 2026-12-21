@@ -12,7 +12,8 @@ const RUNTIME_CONFIG_PATH = join(CLAWD_DIR, "runtime.json");
 const DEFAULT_OPENCLAW_STATE_DIR = join(homedir(), ".openclaw");
 const SERVER_PORTS = [23333, 23334, 23335, 23336, 23337];
 const POST_TIMEOUT_MS = 1000;
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional C0/C1 control-character stripping
+const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
 const SESSION_TITLE_MAX = 80;
 
 const HOOK_NAMES = [
@@ -80,18 +81,38 @@ function firstNumber(...values) {
   return null;
 }
 
-function normalizeTitle(value) {
+function replaceUnpairedSurrogates(value) {
+  let result = "";
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        result += value[index] + value[index + 1];
+        index += 1;
+      } else {
+        result += "\uFFFD";
+      }
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      result += "\uFFFD";
+    } else {
+      result += value[index];
+    }
+  }
+  return result;
+}
+
+export function normalizeTitle(value) {
   if (typeof value !== "string") return "";
-  const collapsed = value
+  const collapsed = replaceUnpairedSurrogates(value)
     .replace(SESSION_TITLE_CONTROL_RE, " ")
     .replace(/\s+/g, " ")
     .trim();
   if (!collapsed) return "";
-  if (collapsed.length <= SESSION_TITLE_MAX) return collapsed;
-  let end = SESSION_TITLE_MAX - 1;
-  const lastCodeUnit = collapsed.charCodeAt(end - 1);
-  if (lastCodeUnit >= 0xD800 && lastCodeUnit <= 0xDBFF) end -= 1;
-  return `${collapsed.slice(0, end)}\u2026`;
+  const characters = Array.from(collapsed);
+  return characters.length > SESSION_TITLE_MAX
+    ? `${characters.slice(0, SESSION_TITLE_MAX - 1).join("")}\u2026`
+    : collapsed;
 }
 
 function resolveOpenClawConfigPath() {

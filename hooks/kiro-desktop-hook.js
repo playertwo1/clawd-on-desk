@@ -2,6 +2,7 @@
 // Kiro IDE forwards hook stdout to the model. Every exit must stay silent.
 const { postStateToRunningServer, readWindowsProcessChainHookContext } = require("./server-config");
 const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey, processAlive } = require("./shared-process");
+const { extractPromptTitle } = require("./session-title");
 
 // Keep this standalone hook's map local. Hook deployment dependencies are
 // limited to Node built-ins and deployable helpers under hooks/.
@@ -26,47 +27,6 @@ const resolve = createPidResolver({
   platformConfig: config,
   readRuntimeIdentity: () => runtimeContext.identity,
 });
-
-// Follow hooks/traecode-hook.js prompt-title limits and secret filtering.
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
-const SESSION_TITLE_MAX = 80;
-const PROMPT_TITLE_MAX = 40;
-const PROMPT_TITLE_SECRET_RE =
-  /\b(api[_-]?key|authorization|bearer|password|passwd|private[_-]?key|secret|token)\b|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|[A-Za-z0-9+/=_-]{32,}/i;
-
-function normalizeTitle(value) {
-  if (typeof value !== "string") return null;
-  const collapsed = value
-    .replace(SESSION_TITLE_CONTROL_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!collapsed) return null;
-  return collapsed.length > SESSION_TITLE_MAX
-    ? `${collapsed.slice(0, SESSION_TITLE_MAX - 1)}…`
-    : collapsed;
-}
-
-function normalizeTitleWithMax(value, maxLen) {
-  const title = normalizeTitle(value);
-  if (!title || title.length <= maxLen) return title;
-  return `${title.slice(0, maxLen - 1)}…`;
-}
-
-function looksSecretishPromptTitle(value) {
-  return typeof value === "string" && PROMPT_TITLE_SECRET_RE.test(value);
-}
-
-function extractPromptTitle(prompt) {
-  if (typeof prompt !== "string") return null;
-  for (const line of prompt.split(/\r?\n/)) {
-    const candidate = line.trim();
-    if (!candidate) continue;
-    if (looksSecretishPromptTitle(candidate)) return null;
-    return normalizeTitleWithMax(candidate, PROMPT_TITLE_MAX);
-  }
-  return null;
-}
-
 
 function pickSourcePid({ agentPid, stablePid }) {
   return agentPid || stablePid;

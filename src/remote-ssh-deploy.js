@@ -97,6 +97,7 @@ const HOOK_FILES = [
   "claude-config-dirs.js",
   "session-recovery-lease.js",
   "session-history.js",
+  "session-title.js",
   "claude-session-id.js",
   "cursor-session-title.js",
   "clawd-hook.js",

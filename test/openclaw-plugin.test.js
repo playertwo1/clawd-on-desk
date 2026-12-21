@@ -329,8 +329,11 @@ describe("openclaw plugin runtime", () => {
         });
 
         assert.strictEqual(posts.length, 1);
-        assert.strictEqual(posts[0].session_title, `${"a".repeat(78)}\u2026`);
-        assert.strictEqual(/[\uD800-\uDFFF]/.test(posts[0].session_title), false);
+        assert.strictEqual(posts[0].session_title, `${"a".repeat(78)}\u{1F600}\u2026`);
+        assert.strictEqual(
+          /(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(posts[0].session_title),
+          false
+        );
       });
     } finally {
       fs.rmSync(root, { recursive: true, force: true });

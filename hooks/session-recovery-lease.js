@@ -9,6 +9,7 @@ const { writeJsonAtomic } = require("./json-utils");
 const { getClaudeStopDisposition } = require("./claude-stop-disposition");
 const { readPidCacheV2 } = require("./pid-cache");
 const { normalizeClaudeConfigDir } = require("./claude-config-dirs");
+const { normalizeTitle: normalizeSessionTitle } = require("./session-title");
 
 const LEASE_VERSION = 1;
 const LEASE_DIR_NAME = "session-recovery-v1";
@@ -84,13 +85,6 @@ function normalizeCwd(value) {
   const cwd = value.trim();
   if (!cwd || cwd.length > 1024 || /[\u0000-\u001f\u007f-\u009f]/.test(cwd)) return "";
   return cwd;
-}
-
-function normalizeTitle(value) {
-  if (typeof value !== "string") return null;
-  const title = value.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
-  if (!title) return null;
-  return title.length > 80 ? title.slice(0, 80) : title;
 }
 
 function getRecoveryDir(options = {}) {
@@ -176,7 +170,7 @@ function validateRecord(record, options = {}) {
   }
   const cwd = normalizeCwd(record.cwd);
   if (cwd !== record.cwd) return null;
-  const title = record.title === null ? null : normalizeTitle(record.title);
+  const title = record.title === null ? null : normalizeSessionTitle(record.title, { maxLength: 80, ellipsis: false });
   if (title !== record.title) return null;
   let claudeConfigDir = null;
   if (Object.prototype.hasOwnProperty.call(record, "claudeConfigDir")) {
@@ -635,7 +629,7 @@ function updateRecoveryLeaseFromStateBody(body, options = {}) {
       cwd: normalizeCwd(body.cwd) || (existing && existing.cwd) || "",
       title: body.session_title_from_prompt === true
         ? (existing && existing.title) || null
-        : normalizeTitle(body.session_title) || (existing && existing.title) || null,
+        : normalizeSessionTitle(body.session_title, { maxLength: 80, ellipsis: false }) || (existing && existing.title) || null,
     };
     const claudeConfigDir = normalizeClaudeConfigDir(body.claude_config_dir)
       || (existing && existing.claudeConfigDir) || null;
