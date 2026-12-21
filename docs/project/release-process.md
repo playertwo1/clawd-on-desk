@@ -82,6 +82,15 @@ Download and smoke-test the draft release assets before publishing the draft.
 If the draft is wrong, fix the issue before publishing; do not publish a known
 bad draft release.
 
+### v1.8.0 Draft Smoke Checklist
+
+Record platform, architecture, package hash and result for each check. Use NOT_RUN when the real host, account or published update is unavailable.
+
+- [ ] On each target, verify the packaged app shows `1.8.0` metadata and About shows `v1.8.0`. Check updater metadata for the platform and architecture and verify installer SHA-256 against the release assets.
+- [ ] Upgrade from fork v1.7.2 on an existing profile and check that preferences, the pet and the HUD survive.
+- [ ] Confirm ntfy end-of-turn notifications default to off in Settings, enable and configure ntfy, and verify a notification is sent when an agent finishes a turn (PR #10).
+- [ ] Trigger agents waiting for input or permission and confirm the tray displays the waiting agent counter and clears it once resolved (PR #9).
+
 ### v1.7.2 Draft Smoke Checklist
 
 Record platform, architecture, package hash and result for each check. Use NOT_RUN when the real host, account or published update is unavailable.
