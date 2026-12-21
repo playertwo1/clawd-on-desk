@@ -123,13 +123,6 @@ function compactMessageText(value, maxLen = MAX_MESSAGE_TEXT) {
   return text;
 }
 
-function buildApprovalText(payload) {
-  const title = compactMessageText(payload && payload.title, 240);
-  if (!title) return null;
-  const detail = compactMessageText(payload && payload.detail, MAX_MESSAGE_TEXT - title.length - 32);
-  return detail ? `${title}\n\n${detail}` : title;
-}
-
 function normalizeApprovalSuggestions(value) {
   if (!Array.isArray(value)) return [];
   const seen = new Set();
@@ -2514,5 +2507,4 @@ function createTelegramNativeRunner({
 
 module.exports = {
   createTelegramNativeRunner,
-  buildApprovalText,
 };

@@ -751,6 +751,7 @@
     const track = el("div", {
       class: "step-track",
       role: "progressbar",
+      "aria-label": i18n("tutorialProgressLabel", "Tutorial progress"),
       "aria-valuemin": "1",
       "aria-valuemax": String(STEPS.length),
       "aria-valuenow": String(step + 1),

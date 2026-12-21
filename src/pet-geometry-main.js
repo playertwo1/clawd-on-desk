@@ -41,12 +41,6 @@ function createPetGeometryMain(options = {}) {
     };
   }
 
-  function getCurrentFile(theme) {
-    return getVisualTuple(theme).file
-      || (theme && theme.states && theme.states.idle && theme.states.idle[0])
-      || null;
-  }
-
   function getFullAssetRect(bounds) {
     return { x: bounds.x, y: bounds.y, w: bounds.width, h: bounds.height };
   }

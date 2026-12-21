@@ -54,10 +54,6 @@ function normalizeCompletionOutputMode(value, fallback = DEFAULT_TG_APPROVAL.com
   return COMPLETION_OUTPUT_MODES.includes(fallback) ? fallback : DEFAULT_TG_APPROVAL.completionOutputMode;
 }
 
-function isValidTelegramSessionKey(value) {
-  return TELEGRAM_SESSION_KEY_RE.test(String(value || "").trim());
-}
-
 function normalizeTelegramApproval(value, defaultsValue = DEFAULT_TG_APPROVAL) {
   const defaults = isPlainObject(defaultsValue) ? defaultsValue : DEFAULT_TG_APPROVAL;
   const out = {
@@ -293,7 +289,6 @@ module.exports = {
   validateTelegramBotToken,
   normalizeTelegramSessionKey,
   isValidTelegramUserId,
-  isValidTelegramSessionKey,
   defaultTokenEnvFilePath,
   buildTokenEnvFile,
   writeTokenEnvFile,
