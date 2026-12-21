@@ -324,6 +324,10 @@
   }
 
   function showToast(message, { error = false, ttl = 3500 } = {}) {
+    const announcer = root.ClawdLiveAnnouncer;
+    if (announcer && typeof announcer.announce === "function") {
+      announcer.announce(message, { priority: error ? "assertive" : "polite" });
+    }
     if (!toastStack) return;
     const node = document.createElement("div");
     node.className = "toast" + (error ? " error" : "");
