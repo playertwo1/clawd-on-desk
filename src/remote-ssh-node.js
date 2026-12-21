@@ -9,11 +9,10 @@
 // and formats all subsequent remote Node invocations with that path.
 
 const childProcess = require("child_process");
-const { prepareSshCommandArguments } = require("./remote-ssh-command");
 const { quoteForPosixShellArg } = require("./remote-ssh-quote");
-const { decodeShellBytes } = require("./remote-ssh-decode");
 const { isWindowsAbsolutePath } = require("./remote-ssh-layout");
-const { REMOTE_NODE_LAUNCH_COMMAND, buildNodeDiscoveryFrame, writeNodeFrameSafely } = require("./remote-ssh-node-launch");
+const { REMOTE_NODE_LAUNCH_COMMAND, buildNodeDiscoveryFrame } = require("./remote-ssh-node-launch");
+const { spawnAndWait: spawnRemoteSsh } = require("./remote-ssh-spawn");
 
 const NODE_PROBE_TIMEOUT_MS = 60000;
 const NODE_PROBE_SENTINEL = "__CLAWD_REMOTE_NODE_PROBE__";
@@ -94,130 +93,13 @@ exit 127
 `;
 
 function spawnAndWait(spawn, command, args, opts = {}) {
-  const { stdin, env, timeoutMs = NODE_PROBE_TIMEOUT_MS, runtime, role = "node-resolve", profile, platform = process.platform } = opts;
-  return new Promise((resolve, reject) => {
-    let child;
-    const childOptions = {
-      env: { ...process.env, LANG: "C", LC_ALL: "C", ...(env || {}) },
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
-    };
-    try {
-      args = prepareSshCommandArguments(command, args, { profile, platform });
-      child = runtime && typeof runtime.spawnManagedTransportChild === "function"
-        ? runtime.spawnManagedTransportChild({ role, tool: command, args, options: childOptions })
-        : spawn(command, args, childOptions);
-    } catch (err) {
-      reject(err);
-      return;
-    }
-
-    const managed = runtime && typeof runtime.spawnManagedTransportChild === "function";
-    if (!managed && runtime && typeof runtime.registerChild === "function") {
-      runtime.registerChild(child);
-    }
-
-    const stdoutChunks = [];
-    const stderrChunks = [];
-    let done = false;
-    let exitCode = null;
-    let exitSignal = null;
-    let processError = null;
-    let stdinError = null;
-    let timedOut = false;
-    let drainTimer = null;
-    const timer = setTimeout(() => {
-      if (done) return;
-      timedOut = true;
-      if (!managed) {
-        try { child.kill(); } catch {}
-      }
-      drainTimer = setTimeout(() => {
-        if (done) return;
-        done = true;
-        const err = Object.assign(new Error("Remote Node probe did not close after timeout"), {
-          code: "transport_drain_timeout",
-          timedOut: true,
-          drainVerified: false,
-          role,
-        });
-        if (managed && runtime && typeof runtime.invalidateManagedOperation === "function") {
-          try { runtime.invalidateManagedOperation(err); } catch {}
-          reject(err);
-          return;
-        }
-        resolve({ code: exitCode, signal: exitSignal, stdout: "", stderr: err.message, timedOut: true, drainVerified: false });
-      }, 5000);
-    }, timeoutMs);
-
-    function finish(payload) {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (drainTimer) clearTimeout(drainTimer);
-      if (!managed && runtime && typeof runtime.unregisterChild === "function") {
-        runtime.unregisterChild(child);
-      }
-      resolve(payload);
-    }
-
-    if (child.stdout) child.stdout.on("data", (d) => { stdoutChunks.push(d); });
-    if (child.stderr) child.stderr.on("data", (d) => { stderrChunks.push(d); });
-
-    child.on("error", (err) => { processError = err; });
-    child.on("exit", (code, signal) => {
-      exitCode = code;
-      exitSignal = signal;
-    });
-    child.on("close", (code, signal) => {
-      const stdout = decodeShellBytes(stdoutChunks);
-      const stderr = decodeShellBytes(stderrChunks);
-      if (managed && timedOut) {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        if (drainTimer) clearTimeout(drainTimer);
-        const err = Object.assign(new Error("Remote Node probe exceeded its operation deadline"), {
-          code: "transport_operation_timeout",
-          timedOut: true,
-          drainVerified: true,
-          role,
-        });
-        if (runtime && typeof runtime.settleManagedTimeoutAfterClose === "function") {
-          try { runtime.settleManagedTimeoutAfterClose(err); } catch {}
-        }
-        reject(err);
-        return;
-      }
-      if (managed && runtime && typeof runtime.assertTransportActive === "function") {
-        try {
-          runtime.assertTransportActive();
-        } catch (err) {
-          done = true;
-          clearTimeout(timer);
-          if (drainTimer) clearTimeout(drainTimer);
-          reject(err);
-          return;
-        }
-      }
-      finish({
-        code: stdinError ? -1 : (exitCode === null ? code : exitCode),
-        signal: exitSignal === null ? signal : exitSignal,
-        stdout,
-        stderr: stderr || (stdinError && `${stdinError.code || "stdin_write_failed"}: ${stdinError.message}`) || (processError && processError.message) || "",
-        ...(stdinError ? { stdinError: true } : {}),
-        ...(processError ? { spawnError: true } : {}),
-      });
-    });
-    if (child.stdin) writeNodeFrameSafely(child, stdin, {
-      onError: (err) => {
-        if (done) return;
-        stdinError = err;
-        if (!managed) {
-          try { child.kill(); } catch {}
-        }
-      },
-    });
+  return spawnRemoteSsh(spawn, command, args, {
+    ...opts,
+    timeoutMs: opts.timeoutMs === undefined ? NODE_PROBE_TIMEOUT_MS : opts.timeoutMs,
+    role: opts.role === undefined ? "node-resolve" : opts.role,
+    resolveOnSpawnError: false,
+    prepareCommand: true,
+    errorLabel: "Remote Node probe",
   });
 }
 
@@ -258,10 +140,13 @@ function isSupportedRemoteNodeVersion(value) {
 
 function isValidRemoteNodeBin(value, platform = "posix") {
   if (platform === "win32") return isWindowsAbsolutePath(value);
-  return typeof value === "string"
-    && platform === "posix"
-    && value.startsWith("/")
-    && !/[\x00-\x1f\x7f]/.test(value);
+  return (
+    typeof value === "string" &&
+    platform === "posix" &&
+    value.startsWith("/") &&
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: reject ASCII control characters in remote paths
+    !/[\x00-\x1f\x7f]/.test(value)
+  );
 }
 
 function remoteNodeCacheKey(profile) {
@@ -279,14 +164,16 @@ const REMOTE_NODE_CACHE_INVALID = { invalid: true };
 
 function getProfileRemoteNodeBin(profile) {
   if (!profile || typeof profile !== "object") return null;
-  if (!isValidRemoteNodeBin(profile.detectedRemoteNodeBin, profile.remotePlatform || "posix")) return null;
+  if (!isValidRemoteNodeBin(profile.detectedRemoteNodeBin, profile.remotePlatform || "posix"))
+    return null;
   if (!isSupportedRemoteNodeVersion(profile.detectedRemoteNodeVersion)) return null;
   const out = {
     nodeBin: profile.detectedRemoteNodeBin,
     version: profile.detectedRemoteNodeVersion,
-    source: typeof profile.detectedRemoteNodeSource === "string" && profile.detectedRemoteNodeSource
-      ? profile.detectedRemoteNodeSource
-      : "profile",
+    source:
+      typeof profile.detectedRemoteNodeSource === "string" && profile.detectedRemoteNodeSource
+        ? profile.detectedRemoteNodeSource
+        : "profile",
   };
   if (Number.isFinite(profile.detectedRemoteNodeAt) && profile.detectedRemoteNodeAt > 0) {
     out.detectedAt = profile.detectedRemoteNodeAt;
@@ -312,7 +199,8 @@ function getCachedRemoteNodeBin(profile) {
 
 function setCachedRemoteNodeBin(profile, result) {
   const key = remoteNodeCacheKey(profile);
-  if (!key || !result || !isValidRemoteNodeBin(result.nodeBin, profile.remotePlatform || "posix")) return;
+  if (!key || !result || !isValidRemoteNodeBin(result.nodeBin, profile.remotePlatform || "posix"))
+    return;
   if (!isSupportedRemoteNodeVersion(result.version)) return;
   remoteNodeCache.set(key, {
     nodeBin: result.nodeBin,
@@ -327,7 +215,16 @@ function clearCachedRemoteNodeBin(profile) {
   remoteNodeCache.set(key, REMOTE_NODE_CACHE_INVALID);
 }
 
-async function probeRemoteNodeBin({ profile, spawn, buildSshArgs, runtime, timeoutMs, platform, nodeBin = null, source = "cache" }) {
+async function probeRemoteNodeBin({
+  profile,
+  spawn,
+  buildSshArgs,
+  runtime,
+  timeoutMs,
+  platform,
+  nodeBin = null,
+  source = "cache",
+}) {
   const command = buildRemoteNodeProbeCommand(nodeBin, source);
   const args = buildSshArgs(profile).concat([command]);
   const r = await spawnAndWait(spawn, "ssh", args, {
@@ -382,11 +279,21 @@ async function resolveRemoteNodeBin(options = {}) {
 
   if (profile.remotePlatform === "win32") {
     const cached = useCache ? getCachedRemoteNodeBin(profile) : null;
-    if (cached && !verifyCache && typeof profile.detectedRemoteNodeBin === "string"
-      && cached.nodeBin.toLowerCase() === profile.detectedRemoteNodeBin.toLowerCase()) {
+    if (
+      cached &&
+      !verifyCache &&
+      typeof profile.detectedRemoteNodeBin === "string" &&
+      cached.nodeBin.toLowerCase() === profile.detectedRemoteNodeBin.toLowerCase()
+    ) {
       return { ok: true, ...cached, source: cached.source || "cache" };
     }
-    const result = await discoverWindowsRemoteNode({ profile, spawn, buildSshArgs, runtime, timeoutMs });
+    const result = await discoverWindowsRemoteNode({
+      profile,
+      spawn,
+      buildSshArgs,
+      runtime,
+      timeoutMs,
+    });
     if (result.ok) setCachedRemoteNodeBin(profile, result);
     else clearCachedRemoteNodeBin(profile);
     return result.ok ? result : { ...result, step: "check-node" };
@@ -414,7 +321,14 @@ async function resolveRemoteNodeBin(options = {}) {
     clearCachedRemoteNodeBin(profile);
   }
 
-  const probed = await probeRemoteNodeBin({ profile, spawn, buildSshArgs, runtime, timeoutMs, platform });
+  const probed = await probeRemoteNodeBin({
+    profile,
+    spawn,
+    buildSshArgs,
+    runtime,
+    timeoutMs,
+    platform,
+  });
   if (probed.ok) setCachedRemoteNodeBin(profile, probed);
   return probed;
 }
@@ -423,18 +337,52 @@ async function discoverWindowsRemoteNode(options) {
   const runFrame = options.runFrame || runRemoteNodeFrame;
   const result = await runFrame({ ...options, frame: buildNodeDiscoveryFrame(), mutation: false });
   let node;
-  try { node = JSON.parse(String(result.stdout || "").trim().split(/\r?\n/).at(-1)); } catch {}
+  try {
+    node = JSON.parse(
+      String(result.stdout || "")
+        .trim()
+        .split(/\r?\n/)
+        .at(-1)
+    );
+  } catch {}
   if (result.code !== 0 || !node || node.platform !== "win32") {
-    return { ok: false, step: "check-node", reason: "platform_changed", message: "Remote host is no longer a native Windows host." };
+    return {
+      ok: false,
+      step: "check-node",
+      reason: "platform_changed",
+      message: "Remote host is no longer a native Windows host.",
+    };
   }
-  if (!isSupportedRemoteNodeVersion(node.version) || !isValidRemoteNodeBin(node.execPath, "win32")) {
-    return { ok: false, step: "check-node", reason: "node_unavailable", hint: "remoteSshErrWindowsNodeMissing", message: "Windows remote hosts require Node.js 14 or newer and an absolute execPath." };
+  if (
+    !isSupportedRemoteNodeVersion(node.version) ||
+    !isValidRemoteNodeBin(node.execPath, "win32")
+  ) {
+    return {
+      ok: false,
+      step: "check-node",
+      reason: "node_unavailable",
+      hint: "remoteSshErrWindowsNodeMissing",
+      message: "Windows remote hosts require Node.js 14 or newer and an absolute execPath.",
+    };
   }
   const expected = options.profile.detectedRemoteNodeBin;
   if (typeof expected !== "string" || node.execPath.toLowerCase() !== expected.toLowerCase()) {
-    return { ok: false, step: "check-node", reason: "windows_node_changed", hint: "remoteSshErrWindowsNodeChanged", message: "Remote Node execPath changed; probe the platform before deploying again." };
+    return {
+      ok: false,
+      step: "check-node",
+      reason: "windows_node_changed",
+      hint: "remoteSshErrWindowsNodeChanged",
+      message: "Remote Node execPath changed; probe the platform before deploying again.",
+    };
   }
-  return { ok: true, nodeBin: node.execPath, version: node.version, source: "discovery", homedir: node.homedir, platform: node.platform };
+  return {
+    ok: true,
+    nodeBin: node.execPath,
+    version: node.version,
+    source: "discovery",
+    homedir: node.homedir,
+    platform: node.platform,
+  };
 }
 
 function remoteHookPath(scriptName, hooksDir = null) {
@@ -442,9 +390,12 @@ function remoteHookPath(scriptName, hooksDir = null) {
     throw new Error("remoteHookPath: unsafe script name");
   }
   if (hooksDir != null) {
-    if (typeof hooksDir !== "string"
-      || !hooksDir.startsWith("/")
-      || /[\x00-\x1f\x7f]/.test(hooksDir)) {
+    if (
+      typeof hooksDir !== "string" ||
+      !hooksDir.startsWith("/") ||
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: reject ASCII control characters in remote paths
+      /[\x00-\x1f\x7f]/.test(hooksDir)
+    ) {
       throw new Error("remoteHookPath: hooksDir must be an absolute POSIX path");
     }
     return quoteForPosixShellArg(`${hooksDir}/${scriptName}`);
@@ -482,9 +433,22 @@ function formatExit(r) {
   return `code ${r.code == null ? "?" : r.code}`;
 }
 
-function runRemoteNodeFrame({ profile, spawn = childProcess.spawn, buildSshArgs, runtime, frame, timeoutMs, platform }) {
+function runRemoteNodeFrame({
+  profile,
+  spawn = childProcess.spawn,
+  buildSshArgs,
+  runtime,
+  frame,
+  timeoutMs,
+  platform,
+}) {
   return spawnAndWait(spawn, "ssh", buildSshArgs(profile).concat([REMOTE_NODE_LAUNCH_COMMAND]), {
-    profile, platform, runtime, stdin: frame, timeoutMs, role: "node-program",
+    profile,
+    platform,
+    runtime,
+    stdin: frame,
+    timeoutMs,
+    role: "node-program",
   });
 }
 
