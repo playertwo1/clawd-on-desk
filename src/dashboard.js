@@ -3,12 +3,7 @@
 const electron = require("electron");
 const { nativeTheme } = electron;
 const path = require("path");
-const {
-  clampTextScale,
-  scaleWidth,
-  scaleHeight,
-  applyZoomToWebContents,
-} = require("./text-scale");
+const { clampTextScale, scaleWidth, scaleHeight, applyZoomToWebContents } = require("./text-scale");
 const { createDashboardHost } = require("./dashboard-host");
 const { createDashboardQuickMode } = require("./dashboard-quick-mode");
 
@@ -27,13 +22,15 @@ function getDashboardBackgroundColor() {
 const FALLBACK_WORK_AREA = { x: 0, y: 0, width: 1280, height: 800 };
 
 function isUsableBounds(bounds) {
-  return !!bounds
-    && Number.isFinite(bounds.x)
-    && Number.isFinite(bounds.y)
-    && Number.isFinite(bounds.width)
-    && Number.isFinite(bounds.height)
-    && bounds.width > 0
-    && bounds.height > 0;
+  return (
+    !!bounds &&
+    Number.isFinite(bounds.x) &&
+    Number.isFinite(bounds.y) &&
+    Number.isFinite(bounds.width) &&
+    Number.isFinite(bounds.height) &&
+    bounds.width > 0 &&
+    bounds.height > 0
+  );
 }
 
 // Displays can transiently report zero-size work areas during unplug or
@@ -69,12 +66,7 @@ function roundedBounds(bounds) {
 }
 
 function sameBounds(a, b) {
-  return !!a
-    && !!b
-    && a.x === b.x
-    && a.y === b.y
-    && a.width === b.width
-    && a.height === b.height;
+  return !!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
 module.exports = function initDashboard(ctx) {
@@ -106,7 +98,11 @@ module.exports = function initDashboard(ctx) {
 
   function getSavedDashboardBounds() {
     if (typeof ctx.getSavedBounds !== "function") return null;
-    try { return roundedBounds(ctx.getSavedBounds()); } catch { return null; }
+    try {
+      return roundedBounds(ctx.getSavedBounds());
+    } catch {
+      return null;
+    }
   }
 
   function getWorkAreaNear(cx, cy) {
@@ -146,8 +142,8 @@ module.exports = function initDashboard(ctx) {
     if (!win || (typeof win.isDestroyed === "function" && win.isDestroyed())) return true;
     try {
       if (
-        (typeof win.isMaximized === "function" && win.isMaximized())
-        || (typeof win.isFullScreen === "function" && win.isFullScreen())
+        (typeof win.isMaximized === "function" && win.isMaximized()) ||
+        (typeof win.isFullScreen === "function" && win.isFullScreen())
       ) {
         return true;
       }
@@ -210,8 +206,8 @@ module.exports = function initDashboard(ctx) {
   function clearPersistedUserBounds(attempt) {
     if (!attempt || attempt.revision === null) return;
     if (
-      pendingUserBoundsRevision === attempt.revision
-      && sameBounds(pendingUserBounds, attempt.bounds)
+      pendingUserBoundsRevision === attempt.revision &&
+      sameBounds(pendingUserBounds, attempt.bounds)
     ) {
       pendingUserBounds = null;
     }
@@ -247,7 +243,7 @@ module.exports = function initDashboard(ctx) {
           (err) => {
             if (sameBounds(lastSavedBounds, attemptedBounds)) lastSavedBounds = null;
             console.warn("Clawd: failed to persist Dashboard window bounds:", err && err.message);
-          },
+          }
         );
       } else if (result && result.status === "error") {
         console.warn("Clawd: failed to persist Dashboard window bounds:", result.message);
@@ -302,7 +298,11 @@ module.exports = function initDashboard(ctx) {
     const savedBounds = getSavedDashboardBounds();
     let petBounds = null;
     if (!savedBounds && typeof ctx.getPetWindowBounds === "function") {
-      try { petBounds = ctx.getPetWindowBounds(); } catch { petBounds = null; }
+      try {
+        petBounds = ctx.getPetWindowBounds();
+      } catch {
+        petBounds = null;
+      }
     }
     const anchor = savedBounds || petBounds;
     const cx = anchor ? anchor.x + anchor.width / 2 : 0;
@@ -310,32 +310,37 @@ module.exports = function initDashboard(ctx) {
     const workArea = getWorkAreaNear(cx, cy);
     const metrics = getScaledMetrics(savedBounds || workArea);
     if (savedBounds) {
-      return clampBoundsToWorkArea({
-        ...savedBounds,
-        width: Math.max(savedBounds.width, metrics.minWidth),
-        height: Math.max(savedBounds.height, metrics.minHeight),
-      }, workArea);
+      return clampBoundsToWorkArea(
+        {
+          ...savedBounds,
+          width: Math.max(savedBounds.width, metrics.minWidth),
+          height: Math.max(savedBounds.height, metrics.minHeight),
+        },
+        workArea
+      );
     }
     const width = Math.min(metrics.defaultWidth, Math.max(1, workArea.width));
     const height = Math.min(metrics.defaultHeight, Math.max(1, workArea.height));
-    return clampBoundsToWorkArea({
-      x: workArea.x + (workArea.width - width) / 2,
-      y: workArea.y + (workArea.height - height) / 2,
-      width,
-      height,
-    }, workArea);
+    return clampBoundsToWorkArea(
+      {
+        x: workArea.x + (workArea.width - width) / 2,
+        y: workArea.y + (workArea.height - height) / 2,
+        width,
+        height,
+      },
+      workArea
+    );
   }
 
   function getSettingsWindow() {
-    return typeof ctx.getSettingsWindow === "function"
-      ? ctx.getSettingsWindow()
-      : null;
+    return typeof ctx.getSettingsWindow === "function" ? ctx.getSettingsWindow() : null;
   }
 
   function getSettingsBounds(settingsWindow) {
     if (!settingsWindow || typeof settingsWindow.isDestroyed !== "function") return null;
     if (settingsWindow.isDestroyed()) return null;
-    if (typeof settingsWindow.isMinimized === "function" && settingsWindow.isMinimized()) return null;
+    if (typeof settingsWindow.isMinimized === "function" && settingsWindow.isMinimized())
+      return null;
     if (typeof settingsWindow.getBounds !== "function") return null;
     const bounds = settingsWindow.getBounds();
     return isUsableBounds(bounds) ? bounds : null;
@@ -348,14 +353,20 @@ module.exports = function initDashboard(ctx) {
     const metrics = getScaledMetrics(settingsBounds);
     const minWidth = Math.min(metrics.minWidth, Math.max(1, workArea.width));
     const minHeight = Math.min(metrics.minHeight, Math.max(1, workArea.height));
-    const width = Math.max(minWidth, Math.min(metrics.defaultWidth, settingsBounds.width, workArea.width));
+    const width = Math.max(
+      minWidth,
+      Math.min(metrics.defaultWidth, settingsBounds.width, workArea.width)
+    );
     const height = Math.max(minHeight, Math.min(settingsBounds.height, workArea.height));
-    return clampBoundsToWorkArea({
-      x: settingsBounds.x + (settingsBounds.width - width) / 2,
-      y: settingsBounds.y,
-      width,
-      height,
-    }, workArea);
+    return clampBoundsToWorkArea(
+      {
+        x: settingsBounds.x + (settingsBounds.width - width) / 2,
+        y: settingsBounds.y,
+        width,
+        height,
+      },
+      workArea
+    );
   }
 
   function getDashboardPlacement(options = {}) {
@@ -420,7 +431,9 @@ module.exports = function initDashboard(ctx) {
   function sendToPage(channel, payload) {
     const contents = getWebContents();
     if (!contents) return;
-    try { contents.send(channel, payload); } catch {}
+    try {
+      contents.send(channel, payload);
+    } catch {}
   }
 
   function sendSnapshot(snapshot = getCurrentSnapshot()) {
@@ -480,13 +493,14 @@ module.exports = function initDashboard(ctx) {
     // persistence baseline: closing an untouched window must not rewrite
     // prefs, and native frame drift must not accumulate across reopens.
     try {
-      const createdBounds = typeof dashboardWindow.getBounds === "function"
-        ? roundedBounds(dashboardWindow.getBounds())
-        : null;
+      const createdBounds =
+        typeof dashboardWindow.getBounds === "function"
+          ? roundedBounds(dashboardWindow.getBounds())
+          : null;
       if (
-        createdBounds
-        && !sameBounds(createdBounds, placement.bounds)
-        && typeof dashboardWindow.setBounds === "function"
+        createdBounds &&
+        !sameBounds(createdBounds, placement.bounds) &&
+        typeof dashboardWindow.setBounds === "function"
       ) {
         dashboardWindow.setBounds(placement.bounds);
       }
@@ -546,7 +560,11 @@ module.exports = function initDashboard(ctx) {
       // handler, and BrowserWindow already does this implicitly, so this just
       // restores the same behaviour for the BaseWindow + view host.
       focusingOwnedPage = true;
-      try { focusOwnedWebContents(); } finally { focusingOwnedPage = false; }
+      try {
+        focusOwnedWebContents();
+      } finally {
+        focusingOwnedPage = false;
+      }
     });
     // An in-place round lives on this window, so its blur ends the round.
     dashboardWindow.on("blur", () => {
@@ -648,7 +666,9 @@ module.exports = function initDashboard(ctx) {
   function focusOwnedWebContents() {
     const contents = getWebContents();
     if (contents && typeof contents.focus === "function") {
-      try { contents.focus(); } catch {}
+      try {
+        contents.focus();
+      } catch {}
     }
   }
 
@@ -656,7 +676,9 @@ module.exports = function initDashboard(ctx) {
   function focusPage() {
     const host = quickMode.getActiveHost() || dashboardWindow;
     if (host && (typeof host.isDestroyed !== "function" || !host.isDestroyed())) {
-      try { host.focus(); } catch {}
+      try {
+        host.focus();
+      } catch {}
     }
     focusOwnedWebContents();
   }
@@ -670,7 +692,9 @@ module.exports = function initDashboard(ctx) {
     // behind it on the next borrow.
     const quickWindow = quickMode.getQuickWindow();
     if (quickWindow && typeof quickWindow.setBackgroundColor === "function") {
-      try { quickWindow.setBackgroundColor(color); } catch {}
+      try {
+        quickWindow.setBackgroundColor(color);
+      } catch {}
     }
   }
 
@@ -747,11 +771,16 @@ module.exports = function initDashboard(ctx) {
         dashboardWindow.setMinimumSize(minWidth, minHeight);
       }
       if (bounds && (bounds.width < minWidth || bounds.height < minHeight)) {
-        dashboardWindow.setBounds(clampBoundsToWorkArea({
-          ...bounds,
-          width: Math.max(bounds.width, minWidth),
-          height: Math.max(bounds.height, minHeight),
-        }, workArea));
+        dashboardWindow.setBounds(
+          clampBoundsToWorkArea(
+            {
+              ...bounds,
+              width: Math.max(bounds.width, minWidth),
+              height: Math.max(bounds.height, minHeight),
+            },
+            workArea
+          )
+        );
       }
       rebaseProgrammaticBounds(dashboardWindow, options.fallbackBounds || bounds);
     });
@@ -764,39 +793,54 @@ module.exports = function initDashboard(ctx) {
   function getQuickHostBounds() {
     // getNormalWindowBounds() prefers getNormalBounds(), which stays the
     // restorable rectangle while the window is maximized/fullscreen/zoomed.
-    const base = getNormalWindowBounds(dashboardWindow)
-      || getSavedDashboardBounds()
-      || computeInitialBounds();
+    const base =
+      getNormalWindowBounds(dashboardWindow) || getSavedDashboardBounds() || computeInitialBounds();
     const cx = base.x + base.width / 2;
     const cy = base.y + base.height / 2;
     const workArea = getWorkAreaNear(cx, cy);
     const metrics = getScaledMetrics(base);
-    return clampBoundsToWorkArea({
-      ...base,
-      width: Math.max(Math.min(base.width, workArea.width), Math.min(metrics.minWidth, workArea.width)),
-      height: Math.max(Math.min(base.height, workArea.height), Math.min(metrics.minHeight, workArea.height)),
-    }, workArea);
+    return clampBoundsToWorkArea(
+      {
+        ...base,
+        width: Math.max(
+          Math.min(base.width, workArea.width),
+          Math.min(metrics.minWidth, workArea.width)
+        ),
+        height: Math.max(
+          Math.min(base.height, workArea.height),
+          Math.min(metrics.minHeight, workArea.height)
+        ),
+      },
+      workArea
+    );
   }
 
   // Move the single view between hosts. Detach from every known host first so
   // the page can never be attached twice.
   function attachViewTo(targetWindow) {
     if (!dashboardHost || !dashboardHost.usesView || !dashboardHost.view) return false;
-    if (!targetWindow || (typeof targetWindow.isDestroyed === "function" && targetWindow.isDestroyed())) {
+    if (
+      !targetWindow ||
+      (typeof targetWindow.isDestroyed === "function" && targetWindow.isDestroyed())
+    ) {
       return false;
     }
     const view = dashboardHost.view;
     for (const host of [dashboardWindow, quickMode.getQuickWindow()]) {
       if (!host || host === targetWindow) continue;
       if (typeof host.isDestroyed === "function" && host.isDestroyed()) continue;
-      try { host.contentView.removeChildView(view); } catch {}
+      try {
+        host.contentView.removeChildView(view);
+      } catch {}
     }
     try {
       targetWindow.contentView.addChildView(view);
     } catch {
       // The page is now parented to nothing. Put it back where it belongs so
       // the caller's rollback has something to restore.
-      try { dashboardWindow.contentView.addChildView(view); } catch {}
+      try {
+        dashboardWindow.contentView.addChildView(view);
+      } catch {}
       dashboardHost.setHostedWindow(dashboardWindow);
       return false;
     }
@@ -810,7 +854,11 @@ module.exports = function initDashboard(ctx) {
     const host = targetWindow || quickMode.getActiveHost() || dashboardWindow;
     if (!host || (typeof host.isDestroyed === "function" && host.isDestroyed())) return;
     let size = null;
-    try { size = host.getContentSize(); } catch { size = null; }
+    try {
+      size = host.getContentSize();
+    } catch {
+      size = null;
+    }
     if (!Array.isArray(size) || size.length < 2) return;
     try {
       dashboardHost.view.setBounds({ x: 0, y: 0, width: size[0], height: size[1] });
@@ -848,7 +896,8 @@ module.exports = function initDashboard(ctx) {
     focusReturnedPage: (win) => {
       // The mode has just confirmed this exact native foreground. Recheck the
       // owner's actual view attachment before focusing only its WebContents.
-      if (win !== dashboardWindow || !dashboardHost || dashboardHost.getHostedWindow() !== win) return;
+      if (win !== dashboardWindow || !dashboardHost || dashboardHost.getHostedWindow() !== win)
+        return;
       const contents = getWebContents();
       if (!contents || (typeof contents.isCrashed === "function" && contents.isCrashed())) return;
       focusOwnedWebContents();

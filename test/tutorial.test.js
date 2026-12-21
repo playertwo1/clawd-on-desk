@@ -76,17 +76,35 @@ function createHarness(ctxOverrides = {}) {
       };
       createdWindow = this;
     }
-    isDestroyed() { return this.destroyed; }
-    isMinimized() { return this.minimized; }
-    restore() { this.minimized = false; }
-    show() { this.shown = true; }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    isMinimized() {
+      return this.minimized;
+    }
+    restore() {
+      this.minimized = false;
+    }
+    show() {
+      this.shown = true;
+    }
     focus() {}
     setMenuBarVisibility() {}
-    loadFile(file) { this.loadedFile = file; }
-    setBackgroundColor(color) { this.backgroundColors.push(color); }
-    setTitle(title) { this.title = title; }
-    once(event, cb) { this.onceCallbacks.set(event, cb); }
-    on(event, cb) { this.onCallbacks.set(event, cb); }
+    loadFile(file) {
+      this.loadedFile = file;
+    }
+    setBackgroundColor(color) {
+      this.backgroundColors.push(color);
+    }
+    setTitle(title) {
+      this.title = title;
+    }
+    once(event, cb) {
+      this.onceCallbacks.set(event, cb);
+    }
+    on(event, cb) {
+      this.onCallbacks.set(event, cb);
+    }
     close() {
       const onClose = this.onCallbacks.get("close");
       if (onClose) onClose();
@@ -125,16 +143,42 @@ function createHarness(ctxOverrides = {}) {
     getLang: () => "en",
     getLangs: () => ["en", "zh", "ja"],
     getHeroSrc: () => "data:image/png;base64,hero",
-    getDoneHeroSvg: () => "<svg id=\"done-hero\"></svg>",
-    setLang: (lang) => { calls.setLang.push(lang); },
-    getShortcutsSummary: () => [{ id: "permissionAllow", label: "Allow", accelerator: "CommandOrControl+Shift+Y" }],
-    getAgentOnboardingState: () => ({ install: [{ agentId: "gemini-cli", label: "Gemini CLI", iconUrl: "file:///icons/gemini-cli.png" }], cleanup: [], active: [] }),
-    installAgent: (agentId) => { calls.installAgent.push(agentId); return Promise.resolve({ status: "ok" }); },
-    uninstallAgent: (agentId) => { calls.uninstallAgent.push(agentId); return Promise.resolve({ status: "ok" }); },
-    registerShortcut: (payload) => { calls.registerShortcut.push(payload); return Promise.resolve({ status: "ok" }); },
-    resetShortcut: (payload) => { calls.resetShortcut.push(payload); return Promise.resolve({ status: "ok" }); },
-    openSettingsTab: (tab) => { calls.openSettingsTab.push(tab); },
-    markTutorialSeen: () => { calls.markSeen += 1; },
+    getDoneHeroSvg: () => '<svg id="done-hero"></svg>',
+    setLang: (lang) => {
+      calls.setLang.push(lang);
+    },
+    getShortcutsSummary: () => [
+      { id: "permissionAllow", label: "Allow", accelerator: "CommandOrControl+Shift+Y" },
+    ],
+    getAgentOnboardingState: () => ({
+      install: [
+        { agentId: "gemini-cli", label: "Gemini CLI", iconUrl: "file:///icons/gemini-cli.png" },
+      ],
+      cleanup: [],
+      active: [],
+    }),
+    installAgent: (agentId) => {
+      calls.installAgent.push(agentId);
+      return Promise.resolve({ status: "ok" });
+    },
+    uninstallAgent: (agentId) => {
+      calls.uninstallAgent.push(agentId);
+      return Promise.resolve({ status: "ok" });
+    },
+    registerShortcut: (payload) => {
+      calls.registerShortcut.push(payload);
+      return Promise.resolve({ status: "ok" });
+    },
+    resetShortcut: (payload) => {
+      calls.resetShortcut.push(payload);
+      return Promise.resolve({ status: "ok" });
+    },
+    openSettingsTab: (tab) => {
+      calls.openSettingsTab.push(tab);
+    },
+    markTutorialSeen: () => {
+      calls.markSeen += 1;
+    },
     iconPath: "/icon.png",
     ...ctxOverrides,
   };
@@ -173,11 +217,20 @@ describe("tutorial window shell", () => {
     assert.ok(!renderer.includes("lang-select"));
     assert.ok(html.includes(`href="language-picker.css"`));
     assert.ok(html.includes(`src="language-picker.js"`));
-    assert.match(html, /\.body\.step-welcome \{[^}]*padding:\s*18px 26px 234px;[^}]*scrollbar-width:\s*none;/s);
-    assert.match(html, /\.body\.step-welcome::-webkit-scrollbar \{[^}]*width:\s*0;[^}]*height:\s*0;/);
+    assert.match(
+      html,
+      /\.body\.step-welcome \{[^}]*padding:\s*18px 26px 234px;[^}]*scrollbar-width:\s*none;/s
+    );
+    assert.match(
+      html,
+      /\.body\.step-welcome::-webkit-scrollbar \{[^}]*width:\s*0;[^}]*height:\s*0;/
+    );
     assert.doesNotMatch(html, /\.step-welcome \.welcome \{[^}]*transform:/);
     assert.match(html, /id="body" data-language-picker-boundary/);
-    assert.match(html, /\.body\.step-welcome \{[^}]*overflow-y: auto;[^}]*align-items: safe center;/s);
+    assert.match(
+      html,
+      /\.body\.step-welcome \{[^}]*overflow-y: auto;[^}]*align-items: safe center;/s
+    );
     assert.match(html, /\.step-welcome \.language-picker \{[^}]*width:\s*160px;/s);
     assert.match(html, /\.step-welcome \.language-picker-option \{[^}]*white-space:\s*nowrap;/s);
     assert.match(html, /style-src 'self' 'unsafe-inline'/);
@@ -219,12 +272,14 @@ describe("tutorial window shell", () => {
     assert.strictEqual(stateSend.payload.lang, "en");
     assert.deepStrictEqual(stateSend.payload.langs, ["en", "zh", "ja"]);
     assert.strictEqual(stateSend.payload.heroSrc, "data:image/png;base64,hero");
-    assert.strictEqual(stateSend.payload.doneHeroSvg, "<svg id=\"done-hero\"></svg>");
-    assert.deepStrictEqual(stateSend.payload.agents.install, [{
-      agentId: "gemini-cli",
-      label: "Gemini CLI",
-      iconUrl: "file:///icons/gemini-cli.png",
-    }]);
+    assert.strictEqual(stateSend.payload.doneHeroSvg, '<svg id="done-hero"></svg>');
+    assert.deepStrictEqual(stateSend.payload.agents.install, [
+      {
+        agentId: "gemini-cli",
+        label: "Gemini CLI",
+        iconUrl: "file:///icons/gemini-cli.png",
+      },
+    ]);
     assert.strictEqual(stateSend.payload.shortcuts[0].accelerator, "CommandOrControl+Shift+Y");
   });
 
@@ -237,10 +292,9 @@ describe("tutorial window shell", () => {
     await new Promise((resolve) => setImmediate(resolve));
 
     assert.deepStrictEqual(win.webContents.zoomFactorCalls, [1]);
-    assert.deepStrictEqual(
-      win.webContents.cssCalls,
-      [":root { zoom: 2 !important; --clawd-text-zoom: 2; }"],
-    );
+    assert.deepStrictEqual(win.webContents.cssCalls, [
+      ":root { zoom: 2 !important; --clawd-text-zoom: 2; }",
+    ]);
 
     scale = 1.5;
     h.tutorial.applyTextScaleToWindow();
@@ -248,7 +302,7 @@ describe("tutorial window shell", () => {
     assert.deepStrictEqual(win.webContents.zoomFactorCalls, [1, 1]);
     assert.strictEqual(
       win.webContents.cssCalls.at(-1),
-      ":root { zoom: 1.5 !important; --clawd-text-zoom: 1.5; }",
+      ":root { zoom: 1.5 !important; --clawd-text-zoom: 1.5; }"
     );
   });
 
@@ -267,8 +321,11 @@ describe("tutorial window shell", () => {
     let lang = "en";
     const titles = { en: "Welcome to Clawd on Desk", zh: "欢迎使用 Clawd on Desk" };
     const h = createHarness({
-      t: (key) => key === "tutorialWindowTitle" ? titles[lang] : key,
-      setLang: (value) => { lang = value; h.calls.setLang.push(value); },
+      t: (key) => (key === "tutorialWindowTitle" ? titles[lang] : key),
+      setLang: (value) => {
+        lang = value;
+        h.calls.setLang.push(value);
+      },
     });
 
     h.tutorial.open();
@@ -301,7 +358,10 @@ describe("tutorial window shell", () => {
     h.tutorial.open();
     h.getCreatedWindow().emitWebContents("did-finish-load");
     const before = h.sends.filter((s) => s.channel === "tutorial:state").length;
-    const registerPayload = { actionId: "permissionAllow", accelerator: "CommandOrControl+Shift+U" };
+    const registerPayload = {
+      actionId: "permissionAllow",
+      accelerator: "CommandOrControl+Shift+U",
+    };
     const registerResult = await h.handlers.get("tutorial:register-shortcut")({}, registerPayload);
     assert.deepStrictEqual(h.calls.registerShortcut, [registerPayload]);
     assert.strictEqual(registerResult.status, "ok");
@@ -390,9 +450,13 @@ describe("tutorial window shell", () => {
     assert.strictEqual(
       last.payload.i18n.tutorialWelcomeTitle,
       "欢迎使用 Clawd on Desk",
-      "state carries the new dictionary",
+      "state carries the new dictionary"
     );
-    assert.strictEqual(h.getCreatedWindow().title, titles.zh, "native title updated to new language");
+    assert.strictEqual(
+      h.getCreatedWindow().title,
+      titles.zh,
+      "native title updated to new language"
+    );
   });
 
   it("tutorial:set-lang does not double-push state when the language effect fires synchronously", () => {
@@ -434,8 +498,15 @@ describe("tutorial window shell", () => {
       /class:\s*"step-track"[\s\S]*?role:\s*"progressbar"[\s\S]*?"aria-label":\s*i18n\("tutorialProgressLabel",\s*"Tutorial progress"\)[\s\S]*?"aria-valuemin":\s*"1"[\s\S]*?"aria-valuemax":\s*String\(STEPS\.length\)[\s\S]*?"aria-valuenow":\s*String\(step \+ 1\)/
     );
     for (const lang of SUPPORTED_LANGS) {
-      assert.strictEqual(typeof i18n[lang].tutorialProgressLabel, "string", `${lang} missing tutorialProgressLabel`);
-      assert.ok(i18n[lang].tutorialProgressLabel.trim().length > 0, `${lang} empty tutorialProgressLabel`);
+      assert.strictEqual(
+        typeof i18n[lang].tutorialProgressLabel,
+        "string",
+        `${lang} missing tutorialProgressLabel`
+      );
+      assert.ok(
+        i18n[lang].tutorialProgressLabel.trim().length > 0,
+        `${lang} empty tutorialProgressLabel`
+      );
     }
   });
 });

@@ -123,43 +123,49 @@ module.exports = function initTutorial(ctx = {}) {
 
     ipcMain.removeHandler("tutorial:install-agent");
     ipcMain.handle("tutorial:install-agent", async (_e, agentId) => {
-      const result = typeof ctx.installAgent === "function"
-        ? await ctx.installAgent(agentId)
-        : { status: "error", message: "install not wired" };
+      const result =
+        typeof ctx.installAgent === "function"
+          ? await ctx.installAgent(agentId)
+          : { status: "error", message: "install not wired" };
       sendState();
       return result;
     });
 
     ipcMain.removeHandler("tutorial:uninstall-agent");
     ipcMain.handle("tutorial:uninstall-agent", async (_e, agentId) => {
-      const result = typeof ctx.uninstallAgent === "function"
-        ? await ctx.uninstallAgent(agentId)
-        : { status: "error", message: "uninstall not wired" };
+      const result =
+        typeof ctx.uninstallAgent === "function"
+          ? await ctx.uninstallAgent(agentId)
+          : { status: "error", message: "uninstall not wired" };
       sendState();
       return result;
     });
 
     ipcMain.removeHandler("tutorial:register-shortcut");
     ipcMain.handle("tutorial:register-shortcut", async (_e, payload) => {
-      const result = typeof ctx.registerShortcut === "function"
-        ? await ctx.registerShortcut(payload)
-        : { status: "error", message: "register shortcut not wired" };
+      const result =
+        typeof ctx.registerShortcut === "function"
+          ? await ctx.registerShortcut(payload)
+          : { status: "error", message: "register shortcut not wired" };
       sendState();
       return result;
     });
 
     ipcMain.removeHandler("tutorial:reset-shortcut");
     ipcMain.handle("tutorial:reset-shortcut", async (_e, payload) => {
-      const result = typeof ctx.resetShortcut === "function"
-        ? await ctx.resetShortcut(payload)
-        : { status: "error", message: "reset shortcut not wired" };
+      const result =
+        typeof ctx.resetShortcut === "function"
+          ? await ctx.resetShortcut(payload)
+          : { status: "error", message: "reset shortcut not wired" };
       sendState();
       return result;
     });
 
     ipcMain.removeAllListeners("tutorial:open-settings-tab");
     ipcMain.on("tutorial:open-settings-tab", (_e, tab) => {
-      try { if (typeof ctx.openSettingsTab === "function") ctx.openSettingsTab(tab); } catch (err) {
+      try {
+        if (typeof ctx.openSettingsTab === "function") ctx.openSettingsTab(tab);
+      } catch (err) {
         console.warn("Clawd: tutorial openSettingsTab failed:", err && err.message);
       }
     });
@@ -170,7 +176,9 @@ module.exports = function initTutorial(ctx = {}) {
       // synchronously by the settings-controller effect inside ctx.setLang)
       // from pushing state here — the handler sends once itself below.
       _langChangeFromPicker = true;
-      try { if (typeof ctx.setLang === "function") ctx.setLang(value); } catch (err) {
+      try {
+        if (typeof ctx.setLang === "function") ctx.setLang(value);
+      } catch (err) {
         console.warn("Clawd: tutorial setLang failed:", err && err.message);
       }
       _langChangeFromPicker = false;
@@ -189,7 +197,9 @@ module.exports = function initTutorial(ctx = {}) {
   }
 
   function markSeen() {
-    try { if (typeof ctx.markTutorialSeen === "function") ctx.markTutorialSeen(); } catch (err) {
+    try {
+      if (typeof ctx.markTutorialSeen === "function") ctx.markTutorialSeen();
+    } catch (err) {
       console.warn("Clawd: tutorial markTutorialSeen failed:", err && err.message);
     }
   }
@@ -233,7 +243,9 @@ module.exports = function initTutorial(ctx = {}) {
     });
     // Any dismissal — Finish, Skip, or the OS window close button — counts as
     // "seen", so the tutorial never auto-reopens once the user has closed it.
-    win.on("close", () => { markSeen(); });
+    win.on("close", () => {
+      markSeen();
+    });
     win.on("closed", () => {
       win = null;
     });

@@ -15,7 +15,11 @@ function loadDashboardWithElectron(fakeElectron, originFocus) {
   const originalLoad = Module._load;
   Module._load = function patchedLoad(request, parent, isMain) {
     if (request === "electron") return fakeElectron;
-    if (originFocus && request === "./dashboard-quick-mode" && parent.filename === DASHBOARD_MODULE_PATH) {
+    if (
+      originFocus &&
+      request === "./dashboard-quick-mode" &&
+      parent.filename === DASHBOARD_MODULE_PATH
+    ) {
       const actual = originalLoad.apply(this, arguments);
       return {
         ...actual,
@@ -55,14 +59,30 @@ describe("dashboard window", () => {
         this.insertedCss = [];
         this.focusCount = 0;
       }
-      isDestroyed() { return this.destroyed; }
-      send(channel, payload) { this.sent.push({ channel, payload }); }
-      focus() { this.focusCount += 1; }
-      insertCSS(css) { this.insertedCss.push(css); return Promise.resolve("key"); }
+      isDestroyed() {
+        return this.destroyed;
+      }
+      send(channel, payload) {
+        this.sent.push({ channel, payload });
+      }
+      focus() {
+        this.focusCount += 1;
+      }
+      insertCSS(css) {
+        this.insertedCss.push(css);
+        return Promise.resolve("key");
+      }
       setZoomFactor() {}
-      loadFile(filePath) { this.loadedFiles.push(filePath); return Promise.resolve(); }
-      close() { this.closeCount += 1; }
-      once(eventName, callback) { this.onceCallbacks.set(eventName, callback); }
+      loadFile(filePath) {
+        this.loadedFiles.push(filePath);
+        return Promise.resolve();
+      }
+      close() {
+        this.closeCount += 1;
+      }
+      once(eventName, callback) {
+        this.onceCallbacks.set(eventName, callback);
+      }
       on(eventName, callback) {
         const list = this.onCallbacks.get(eventName) || [];
         list.push(callback);
@@ -84,7 +104,9 @@ describe("dashboard window", () => {
         this.boundsCalls = [];
         createdView = this;
       }
-      setBounds(bounds) { this.boundsCalls.push({ ...bounds }); }
+      setBounds(bounds) {
+        this.boundsCalls.push({ ...bounds });
+      }
     }
 
     // Shared native-window behaviour. BaseWindow deliberately exposes NO
@@ -130,28 +152,64 @@ describe("dashboard window", () => {
             // foreground, which emits focus from inside our own transfer.
             if (options.emitFocusOnAttach) self.emit("focus");
           },
-          removeChildView(view) { self.removedViews.push(view); },
+          removeChildView(view) {
+            self.removedViews.push(view);
+          },
         };
         createdWindow = this;
       }
-      isDestroyed() { return this.destroyed; }
-      isMinimized() { return false; }
-      isMaximized() { return this.maximized; }
-      isFullScreen() { return this.fullScreen; }
-      isVisible() { return this.visible; }
-      isFocused() { return this.focused; }
+      isDestroyed() {
+        return this.destroyed;
+      }
+      isMinimized() {
+        return false;
+      }
+      isMaximized() {
+        return this.maximized;
+      }
+      isFullScreen() {
+        return this.fullScreen;
+      }
+      isVisible() {
+        return this.visible;
+      }
+      isFocused() {
+        return this.focused;
+      }
       restore() {}
-      show() { this.visible = true; this.shownCount += 1; }
-      hide() { this.visible = false; this.hiddenCount += 1; }
-      focus() { this.focused = true; this.focusCount += 1; }
-      destroy() { this.destroyed = true; }
-      getOpacity() { return this.opacity; }
-      setOpacity(value) { this.opacity = value; this.opacityCalls.push(value); }
-      setIgnoreMouseEvents(value) { this.ignoreMouseCalls.push(value); }
-      getContentSize() { return [this.bounds.width, this.bounds.height]; }
+      show() {
+        this.visible = true;
+        this.shownCount += 1;
+      }
+      hide() {
+        this.visible = false;
+        this.hiddenCount += 1;
+      }
+      focus() {
+        this.focused = true;
+        this.focusCount += 1;
+      }
+      destroy() {
+        this.destroyed = true;
+      }
+      getOpacity() {
+        return this.opacity;
+      }
+      setOpacity(value) {
+        this.opacity = value;
+        this.opacityCalls.push(value);
+      }
+      setIgnoreMouseEvents(value) {
+        this.ignoreMouseCalls.push(value);
+      }
+      getContentSize() {
+        return [this.bounds.width, this.bounds.height];
+      }
       setMenuBarVisibility() {}
       setTitle() {}
-      once(eventName, callback) { this.onceCallbacks.set(eventName, callback); }
+      once(eventName, callback) {
+        this.onceCallbacks.set(eventName, callback);
+      }
       on(eventName, callback) {
         const list = this.onCallbacks.get(eventName) || [];
         list.push(callback);
@@ -160,10 +218,18 @@ describe("dashboard window", () => {
       emit(eventName, ...args) {
         for (const callback of this.onCallbacks.get(eventName) || []) callback(...args);
       }
-      getBounds() { return { ...this.bounds }; }
-      getNormalBounds() { return { ...(this.normalBounds || this.bounds) }; }
-      setBackgroundColor(color) { this.backgroundColors.push(color); }
-      setMinimumSize(width, height) { this.setMinimumSizeCalls.push({ width, height }); }
+      getBounds() {
+        return { ...this.bounds };
+      }
+      getNormalBounds() {
+        return { ...(this.normalBounds || this.bounds) };
+      }
+      setBackgroundColor(color) {
+        this.backgroundColors.push(color);
+      }
+      setMinimumSize(width, height) {
+        this.setMinimumSizeCalls.push({ width, height });
+      }
       setBounds(bounds) {
         const previous = { ...this.bounds };
         const offset = options.setBoundsOffset || {};
@@ -176,7 +242,8 @@ describe("dashboard window", () => {
         this.setBoundsCalls.push({ ...bounds });
         if (options.emitSetBoundsEvents) {
           if (previous.x !== this.bounds.x || previous.y !== this.bounds.y) this.emit("move");
-          if (previous.width !== this.bounds.width || previous.height !== this.bounds.height) this.emit("resize");
+          if (previous.width !== this.bounds.width || previous.height !== this.bounds.height)
+            this.emit("resize");
         }
       }
       setParentWindow(parentWindow) {
@@ -198,7 +265,9 @@ describe("dashboard window", () => {
         super(opts);
         this.webContents = new FakeWebContents();
       }
-      loadFile(filePath) { this.webContents.loadFile(filePath); }
+      loadFile(filePath) {
+        this.webContents.loadFile(filePath);
+      }
       emitReadyToShow() {
         const callback = this.onceCallbacks.get("ready-to-show");
         if (callback) callback();
@@ -215,22 +284,27 @@ describe("dashboard window", () => {
     const dashboard = initDashboard({
       platform,
       electron: fakeElectron,
-      getPetWindowBounds: options.getPetWindowBounds
-        || (() => ({ x: 100, y: 100, width: 120, height: 120 })),
-      getNearestWorkArea: options.getNearestWorkArea || (() => ({ x: 0, y: 0, width: 1280, height: 800 })),
+      getPetWindowBounds:
+        options.getPetWindowBounds || (() => ({ x: 100, y: 100, width: 120, height: 120 })),
+      getNearestWorkArea:
+        options.getNearestWorkArea || (() => ({ x: 0, y: 0, width: 1280, height: 800 })),
       getSettingsWindow: options.getSettingsWindow,
       getSavedBounds: options.getSavedBounds,
       onSaveBounds: options.onSaveBounds,
       getTextScale: options.getTextScale,
       isAppQuitting: options.isAppQuitting,
-      setTimeout: options.setTimeout || ((callback, delay) => {
-        timers.push({ callback, delay, cleared: false });
-        return timers.length;
-      }),
-      clearTimeout: options.clearTimeout || ((id) => {
-        const timer = timers[id - 1];
-        if (timer) timer.cleared = true;
-      }),
+      setTimeout:
+        options.setTimeout ||
+        ((callback, delay) => {
+          timers.push({ callback, delay, cleared: false });
+          return timers.length;
+        }),
+      clearTimeout:
+        options.clearTimeout ||
+        ((id) => {
+          const timer = timers[id - 1];
+          if (timer) timer.cleared = true;
+        }),
       getSessionSnapshot: () => ({ sessions: [], groups: [] }),
       getI18n: () => ({ lang: "en", translations: {} }),
     });
@@ -271,8 +345,11 @@ describe("dashboard window", () => {
     });
     assert.strictEqual(getCreatedWindow().opts.parent, undefined);
     assert.strictEqual(getCreatedWindow().opts.modal, undefined);
-    assert.strictEqual(getCreatedWindow().opts.acceptFirstMouse, true,
-      "macOS: the pet app lives in the background, the first click must reach the page");
+    assert.strictEqual(
+      getCreatedWindow().opts.acceptFirstMouse,
+      true,
+      "macOS: the pet app lives in the background, the first click must reach the page"
+    );
   });
 
   it("anchors dashboard windows opened from settings to the settings window bounds", () => {
@@ -352,12 +429,14 @@ describe("dashboard window", () => {
     dashboard.showDashboard();
     dashboard.showDashboard({ source: "settings" });
 
-    assert.deepStrictEqual(getCreatedWindow().setBoundsCalls, [{
-      x: 260,
-      y: 50,
-      width: 480,
-      height: 560,
-    }]);
+    assert.deepStrictEqual(getCreatedWindow().setBoundsCalls, [
+      {
+        x: 260,
+        y: 50,
+        width: 480,
+        height: 560,
+      },
+    ]);
     assert.deepStrictEqual(getCreatedWindow().parentWindows, []);
   });
 
@@ -383,7 +462,10 @@ describe("dashboard window", () => {
       { x: 260, y: 50, width: 480, height: 520 },
       { x: 260, y: 50, width: 480, height: 520 },
     ]);
-    assert.deepStrictEqual(timers.map((timer) => timer.delay), [0, 80]);
+    assert.deepStrictEqual(
+      timers.map((timer) => timer.delay),
+      [0, 80]
+    );
   });
 
   it("restores saved dashboard bounds instead of pet centering", () => {
@@ -483,7 +565,9 @@ describe("dashboard window", () => {
 
   it("tolerates a throwing pet-bounds lookup", () => {
     const { dashboard, getCreatedWindow } = createWindowHarness({
-      getPetWindowBounds: () => { throw new Error("display teardown"); },
+      getPetWindowBounds: () => {
+        throw new Error("display teardown");
+      },
     });
 
     dashboard.showDashboard();
@@ -638,13 +722,14 @@ describe("dashboard window", () => {
     assert.deepStrictEqual(saved, []);
 
     saveTimers[1].callback();
-    assert.deepStrictEqual(saved, [
-      { x: 300, y: 200, width: 640, height: 700 },
-    ]);
+    assert.deepStrictEqual(saved, [{ x: 300, y: 200, width: 640, height: 700 }]);
 
     // A duplicate native event after the same geometry must not rewrite prefs.
     win.emit("resize");
-    timers.filter((timer) => timer.delay === 500).at(-1).callback();
+    timers
+      .filter((timer) => timer.delay === 500)
+      .at(-1)
+      .callback();
     assert.strictEqual(saved.length, 1);
   });
 
@@ -665,8 +750,11 @@ describe("dashboard window", () => {
     assert.strictEqual(getCreatedView(), null);
     assert.ok(win.webContents, "Linux keeps the BrowserWindow page");
     assert.strictEqual(dashboard.getWebContents(), win.webContents);
-    assert.strictEqual(win.opts.acceptFirstMouse, undefined,
-      "non-macOS windows never set acceptFirstMouse");
+    assert.strictEqual(
+      win.opts.acceptFirstMouse,
+      undefined,
+      "non-macOS windows never set acceptFirstMouse"
+    );
     win.emitReadyToShow();
     assert.strictEqual(win.visible, true);
 
@@ -870,7 +958,12 @@ describe("dashboard window", () => {
       },
       ...extra,
     });
-    return { ...h, setForeground: (win) => { foreground = win; } };
+    return {
+      ...h,
+      setForeground: (win) => {
+        foreground = win;
+      },
+    };
   }
 
   it("gives the returned page keyboard when Windows chose its host without Electron focus", () => {
@@ -914,7 +1007,10 @@ describe("dashboard window", () => {
     const before = h.getPageContents().focusCount;
     h.setForeground(h.normal);
     const hide = h.quickWindow.hide.bind(h.quickWindow);
-    h.quickWindow.hide = () => { hide(); h.setForeground({ name: "external" }); };
+    h.quickWindow.hide = () => {
+      hide();
+      h.setForeground({ name: "external" });
+    };
     h.quickWindow.emit("blur");
     assert.strictEqual(h.getPageContents().focusCount, before);
   });
@@ -948,17 +1044,29 @@ describe("dashboard window", () => {
     const h = nativeReturnHarness();
     const before = h.getPageContents().focusCount;
     h.setForeground(h.normal);
-    h.normal.contentView.addChildView = () => { throw new Error("native reattach failed"); };
+    h.normal.contentView.addChildView = () => {
+      throw new Error("native reattach failed");
+    };
     h.quickWindow.emit("blur");
     assert.strictEqual(h.getPageContents().focusCount, before);
     assert.strictEqual(h.dashboard.quick.isActive(), false);
   });
 
   it("fails closed if the native foreground probe is unavailable or throws", () => {
-    for (const holdsForeground of [undefined, () => false, () => { throw new Error("native probe failed"); }]) {
-      const h = nativeReturnHarness({ originFocus: {
-        capture: () => null, restore: () => false, holdsForeground,
-      } });
+    for (const holdsForeground of [
+      undefined,
+      () => false,
+      () => {
+        throw new Error("native probe failed");
+      },
+    ]) {
+      const h = nativeReturnHarness({
+        originFocus: {
+          capture: () => null,
+          restore: () => false,
+          holdsForeground,
+        },
+      });
       const before = h.getPageContents().focusCount;
       h.quickWindow.emit("blur");
       assert.strictEqual(h.getPageContents().focusCount, before);
@@ -1007,7 +1115,6 @@ describe("dashboard window", () => {
       "and its page still gets the keyboard"
     );
   });
-
 
   it("resolves the borrowed page scale against the quick host it moved to", () => {
     const scales = [];
@@ -1089,9 +1196,7 @@ describe("dashboard window", () => {
     win.bounds = { x: 5, y: 6, width: 700, height: 500 };
     win.emit("move");
     win.emit("close");
-    assert.deepStrictEqual(saved, [
-      { x: 5, y: 6, width: 700, height: 500 },
-    ]);
+    assert.deepStrictEqual(saved, [{ x: 5, y: 6, width: 700, height: 500 }]);
   });
 
   it("saves normal bounds, not the maximized rectangle", () => {
@@ -1109,9 +1214,7 @@ describe("dashboard window", () => {
     win.bounds = { x: 0, y: 0, width: 1280, height: 800 };
     win.emit("close");
 
-    assert.deepStrictEqual(saved, [
-      { x: 15, y: 25, width: 600, height: 500 },
-    ]);
+    assert.deepStrictEqual(saved, [{ x: 15, y: 25, width: 600, height: 500 }]);
   });
 
   it("does not persist the programmatic settings re-anchor", () => {
@@ -1142,10 +1245,11 @@ describe("dashboard window", () => {
     // A real user drag afterwards still persists.
     win.bounds = { x: 900, y: 300, width: 520, height: 560 };
     win.emit("move");
-    timers.filter((t) => !t.cleared && t.delay === 500).at(-1).callback();
-    assert.deepStrictEqual(saved, [
-      { x: 900, y: 300, width: 520, height: 560 },
-    ]);
+    timers
+      .filter((t) => !t.cleared && t.delay === 500)
+      .at(-1)
+      .callback();
+    assert.deepStrictEqual(saved, [{ x: 900, y: 300, width: 520, height: 560 }]);
   });
 
   it("saves a still-debounced user move before the settings re-anchor drops it", () => {
@@ -1222,10 +1326,11 @@ describe("dashboard window", () => {
     // A real user drag afterwards still persists.
     win.bounds = { x: 200, y: 20, width: 900, height: 640 };
     win.emit("move");
-    timers.filter((t) => !t.cleared && t.delay === 500).at(-1).callback();
-    assert.deepStrictEqual(saved, [
-      { x: 200, y: 20, width: 900, height: 640 },
-    ]);
+    timers
+      .filter((t) => !t.cleared && t.delay === 500)
+      .at(-1)
+      .callback();
+    assert.deepStrictEqual(saved, [{ x: 200, y: 20, width: 900, height: 640 }]);
   });
 
   it("does not persist programmatic text-scale growth as user geometry", () => {
@@ -1261,7 +1366,10 @@ describe("dashboard window", () => {
     const userBounds = { x: 240, y: 180, width: 760, height: 680 };
     win.bounds = { ...userBounds };
     win.emit("resize");
-    timers.filter((t) => !t.cleared && t.delay === 500).at(-1).callback();
+    timers
+      .filter((t) => !t.cleared && t.delay === 500)
+      .at(-1)
+      .callback();
     assert.deepStrictEqual(saved, [userBounds]);
   });
 
@@ -1283,13 +1391,10 @@ describe("dashboard window", () => {
       scale = 2.0;
       dashboard.applyTextScaleToWindow();
 
-      assert.deepStrictEqual(
-        win.setMinimumSizeCalls.at(-1),
-        {
-          width: Math.min(640, workArea.width),
-          height: Math.min(800, workArea.height),
-        },
-      );
+      assert.deepStrictEqual(win.setMinimumSizeCalls.at(-1), {
+        width: Math.min(640, workArea.width),
+        height: Math.min(800, workArea.height),
+      });
       assert.ok(win.bounds.x >= workArea.x);
       assert.ok(win.bounds.y >= workArea.y);
       assert.ok(win.bounds.x + win.bounds.width <= workArea.x + workArea.width);
@@ -1302,11 +1407,10 @@ describe("dashboard window", () => {
     const saved = [];
     const { dashboard, getCreatedWindow, timers } = createWindowHarness({
       emitSetBoundsEvents: true,
-      getNearestWorkArea: (cx) => (
+      getNearestWorkArea: (cx) =>
         cx >= 1280
           ? { x: 1280, y: 0, width: 1920, height: 1080 }
-          : { x: 0, y: 0, width: 1280, height: 800 }
-      ),
+          : { x: 0, y: 0, width: 1280, height: 800 },
       getTextScale: () => scale,
       onSaveBounds: (bounds) => {
         saved.push(bounds);
@@ -1320,7 +1424,10 @@ describe("dashboard window", () => {
     win.bounds = { ...moved };
     win.emit("move");
     scale = 1.6;
-    timers.filter((t) => !t.cleared && t.delay === 350).at(-1).callback();
+    timers
+      .filter((t) => !t.cleared && t.delay === 350)
+      .at(-1)
+      .callback();
 
     assert.deepStrictEqual(saved, [moved]);
     assert.deepStrictEqual(win.bounds, { ...moved, width: 512, height: 640 });
@@ -1338,9 +1445,10 @@ describe("dashboard window", () => {
       getTextScale: () => scale,
       onSaveBounds: (bounds) => {
         attempts.push(bounds);
-        const response = attempts.length === 1
-          ? { status: "error", message: asyncFailure ? "disk full" : "read only" }
-          : { status: "ok" };
+        const response =
+          attempts.length === 1
+            ? { status: "error", message: asyncFailure ? "disk full" : "read only" }
+            : { status: "ok" };
         if (attempts.length > 1) persisted = bounds;
         if (asyncFailure) return Promise.resolve(response);
         return response;
@@ -1352,7 +1460,10 @@ describe("dashboard window", () => {
     win.bounds = { ...moved };
     win.emit("move");
     scale = 1.6;
-    timers.filter((t) => !t.cleared && t.delay === 350).at(-1).callback();
+    timers
+      .filter((t) => !t.cleared && t.delay === 350)
+      .at(-1)
+      .callback();
     if (asyncFailure) {
       await Promise.resolve();
       await Promise.resolve();
@@ -1422,7 +1533,10 @@ describe("dashboard window", () => {
     const newerBounds = { x: 760, y: 180, width: 620, height: 680 };
     win.bounds = { ...olderBounds };
     win.emit("move");
-    timers.filter((timer) => !timer.cleared && timer.delay === 500).at(-1).callback();
+    timers
+      .filter((timer) => !timer.cleared && timer.delay === 500)
+      .at(-1)
+      .callback();
 
     win.bounds = { ...newerBounds };
     win.emit("move");
@@ -1453,9 +1567,7 @@ describe("dashboard window", () => {
       getSavedBounds: () => persisted,
       onSaveBounds: (bounds) => {
         attempts.push(bounds);
-        return attempts.length < 3
-          ? { status: "error", message: "read only" }
-          : { status: "ok" };
+        return attempts.length < 3 ? { status: "error", message: "read only" } : { status: "ok" };
       },
     });
 
@@ -1463,7 +1575,10 @@ describe("dashboard window", () => {
     const first = getCreatedWindow();
     first.bounds = { ...moved };
     first.emit("move");
-    timers.filter((timer) => !timer.cleared && timer.delay === 500).at(-1).callback();
+    timers
+      .filter((timer) => !timer.cleared && timer.delay === 500)
+      .at(-1)
+      .callback();
     first.emit("close");
     first.emit("closed");
 
@@ -1525,9 +1640,7 @@ describe("dashboard window", () => {
     const { dashboard, getCreatedWindow, timers } = createWindowHarness({
       onSaveBounds: (bounds) => {
         attempts.push(bounds);
-        return attempts.length === 1
-          ? { status: "error", message: "read only" }
-          : { status: "ok" };
+        return attempts.length === 1 ? { status: "error", message: "read only" } : { status: "ok" };
       },
     });
 
@@ -1535,9 +1648,15 @@ describe("dashboard window", () => {
     const win = getCreatedWindow();
     win.bounds = { x: 310, y: 220, width: 880, height: 620 };
     win.emit("resize");
-    timers.filter((t) => t.delay === 500).at(-1).callback();
+    timers
+      .filter((t) => t.delay === 500)
+      .at(-1)
+      .callback();
     win.emit("resize");
-    timers.filter((t) => t.delay === 500).at(-1).callback();
+    timers
+      .filter((t) => t.delay === 500)
+      .at(-1)
+      .callback();
 
     assert.strictEqual(attempts.length, 2);
   });
@@ -1547,9 +1666,9 @@ describe("dashboard window", () => {
     const { dashboard, getCreatedWindow, timers } = createWindowHarness({
       onSaveBounds: (bounds) => {
         attempts.push(bounds);
-        return Promise.resolve(attempts.length === 1
-          ? { status: "error", message: "disk full" }
-          : { status: "ok" });
+        return Promise.resolve(
+          attempts.length === 1 ? { status: "error", message: "disk full" } : { status: "ok" }
+        );
       },
     });
 
@@ -1557,11 +1676,17 @@ describe("dashboard window", () => {
     const win = getCreatedWindow();
     win.bounds = { x: 310, y: 220, width: 880, height: 620 };
     win.emit("resize");
-    timers.filter((t) => t.delay === 500).at(-1).callback();
+    timers
+      .filter((t) => t.delay === 500)
+      .at(-1)
+      .callback();
     await Promise.resolve();
     await Promise.resolve();
     win.emit("resize");
-    timers.filter((t) => t.delay === 500).at(-1).callback();
+    timers
+      .filter((t) => t.delay === 500)
+      .at(-1)
+      .callback();
 
     assert.strictEqual(attempts.length, 2);
   });
@@ -1600,12 +1725,12 @@ describe("dashboard window", () => {
     dashboard.showDashboard();
     const win = getCreatedWindow();
     win.bounds = { x: 330, y: 240, width: 860, height: 610 };
-    win.getNormalBounds = () => { throw new Error("unsupported"); };
+    win.getNormalBounds = () => {
+      throw new Error("unsupported");
+    };
     win.emit("close");
 
-    assert.deepStrictEqual(saved, [
-      { x: 330, y: 240, width: 860, height: 610 },
-    ]);
+    assert.deepStrictEqual(saved, [{ x: 330, y: 240, width: 860, height: 610 }]);
   });
 
   it("rounds fractional native bounds before handing them to persistence", () => {
@@ -1622,9 +1747,7 @@ describe("dashboard window", () => {
     win.bounds = { x: 10.6, y: -20.6, width: 801.7, height: 559.8 };
     win.emit("close");
 
-    assert.deepStrictEqual(saved, [
-      { x: 11, y: -21, width: 802, height: 560 },
-    ]);
+    assert.deepStrictEqual(saved, [{ x: 11, y: -21, width: 802, height: 560 }]);
   });
 
   it("saved bounds override native constructor frame drift", () => {
@@ -1665,8 +1788,14 @@ describe("dashboard window", () => {
   });
 
   it("exposes a Clawd-only hide action instead of a terminal close action", () => {
-    const rendererSource = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8");
-    const preloadSource = fs.readFileSync(path.join(__dirname, "..", "src", "preload-dashboard.js"), "utf8");
+    const rendererSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "dashboard-renderer.js"),
+      "utf8"
+    );
+    const preloadSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "preload-dashboard.js"),
+      "utf8"
+    );
 
     assert.match(rendererSource, /dashboardHideSessionTitle/);
     assert.match(rendererSource, /hideSession\(session\.id\)/);
@@ -1686,19 +1815,25 @@ describe("dashboard window", () => {
 
     assert.match(
       wiring,
-      /getSavedBounds:\s*\(\)\s*=>\s*_settingsController\.get\("dashboardWindowBounds"\)/,
+      /getSavedBounds:\s*\(\)\s*=>\s*_settingsController\.get\("dashboardWindowBounds"\)/
     );
     assert.match(
       wiring,
-      /onSaveBounds:\s*\(bounds\)\s*=>\s*_settingsController\.applyUpdate\("dashboardWindowBounds", bounds\)/,
+      /onSaveBounds:\s*\(bounds\)\s*=>\s*_settingsController\.applyUpdate\("dashboardWindowBounds", bounds\)/
     );
     assert.doesNotMatch(wiring, /settingsWindowBounds/);
   });
 
   it("wires account quota (including Dashboard-only Spark) into the dashboard header", () => {
-    const rendererSource = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8");
+    const rendererSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "dashboard-renderer.js"),
+      "utf8"
+    );
     const htmlSource = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard.html"), "utf8");
-    const preloadSource = fs.readFileSync(path.join(__dirname, "..", "src", "preload-dashboard.js"), "utf8");
+    const preloadSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "preload-dashboard.js"),
+      "utf8"
+    );
 
     assert.match(htmlSource, /id="quotaSummary" class="quota-summary" hidden/);
     // Quota renders from the session-independent per-source store
@@ -1742,7 +1877,10 @@ describe("dashboard window", () => {
   });
 
   it("memoizes the quota summary rebuild instead of rebuilding on every 1s render tick", () => {
-    const rendererSource = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8");
+    const rendererSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "dashboard-renderer.js"),
+      "utf8"
+    );
 
     assert.match(rendererSource, /computeQuotaSummarySignature\(accountQuota\)/);
     assert.match(rendererSource, /if \(signature === lastQuotaSummarySignature\) return;/);
@@ -1750,7 +1888,10 @@ describe("dashboard window", () => {
   });
 
   it("PR #1196 follow-up: Dashboard labels default Codex by provider only alongside an extra local profile", () => {
-    const rendererSource = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8");
+    const rendererSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "dashboard-renderer.js"),
+      "utf8"
+    );
     const functionSource = rendererSource.match(/function buildQuotaSourceHeader\([\s\S]*?^}/m);
     assert.ok(functionSource);
     const buildHeader = vm.runInNewContext(functionSource[0] + "\n buildQuotaSourceHeader", {
@@ -1765,19 +1906,48 @@ describe("dashboard window", () => {
     ]) {
       const local = { sourceKey: null, host: null, multiSource: true };
       assert.equal(buildHeader(local, currentQuota, null, provider), "dashboardQuotaSourceLocal");
-      assert.equal(buildHeader({ ...local, hasExtraCodexProfile: true }, currentQuota, null, provider), heading);
+      assert.equal(
+        buildHeader({ ...local, hasExtraCodexProfile: true }, currentQuota, null, provider),
+        heading
+      );
     }
-    assert.equal(buildHeader({
-      sourceKey: "codex-profile:company", host: "Company", multiSource: false,
-    }, currentQuota, null, "codexQuota"), "Company");
-    assert.equal(buildHeader({
-      sourceKey: null, host: null, multiSource: false,
-    }, currentQuota, null, "codexQuota"), null);
+    assert.equal(
+      buildHeader(
+        {
+          sourceKey: "codex-profile:company",
+          host: "Company",
+          multiSource: false,
+        },
+        currentQuota,
+        null,
+        "codexQuota"
+      ),
+      "Company"
+    );
+    assert.equal(
+      buildHeader(
+        {
+          sourceKey: null,
+          host: null,
+          multiSource: false,
+        },
+        currentQuota,
+        null,
+        "codexQuota"
+      ),
+      null
+    );
   });
 
   it("does not replace an open session automation picker on the one-second render tick", () => {
-    const rendererSource = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8");
-    const dashboardHtml = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard.html"), "utf8");
+    const rendererSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "dashboard-renderer.js"),
+      "utf8"
+    );
+    const dashboardHtml = fs.readFileSync(
+      path.join(__dirname, "..", "src", "dashboard.html"),
+      "utf8"
+    );
 
     assert.match(rendererSource, /function hasOpenSessionAutomationPicker\(/);
     assert.match(rendererSource, /element\.classList\.contains\("open"\)/);
@@ -1792,7 +1962,10 @@ describe("dashboard window", () => {
   });
 
   it("assigns a localized aria-label to .session-title-input in createTitle()", () => {
-    const rendererSource = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8");
+    const rendererSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "dashboard-renderer.js"),
+      "utf8"
+    );
     const { i18n, SUPPORTED_LANGS } = require("../src/i18n");
 
     assert.match(
