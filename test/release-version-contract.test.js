@@ -8,8 +8,18 @@ const test = require("node:test");
 
 const { resolveTagName, verifyReleaseVersion } = require("../scripts/verify-release-version");
 
+function makeChecklistDoc(version) {
+  return [
+    `### v${version} Draft Smoke Checklist`,
+    "",
+    `- [ ] On each target, verify the packaged app shows \`${version}\` metadata and About shows \`v${version}\`.`,
+    "",
+  ].join("\n");
+}
+
 function makeFixture(t, { packageVersion = "1.2.3", lockVersion = packageVersion,
-  rootVersion = packageVersion, releaseVersion = packageVersion } = {}) {
+  rootVersion = packageVersion, releaseVersion = packageVersion,
+  checklistVersion = packageVersion, processDocContent } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-release-contract-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, "docs", "releases"), { recursive: true });
@@ -21,28 +31,42 @@ function makeFixture(t, { packageVersion = "1.2.3", lockVersion = packageVersion
   if (releaseVersion) {
     fs.writeFileSync(path.join(root, "docs", "releases", `release-v${releaseVersion}.md`), "# release\n");
   }
+  const docContent = processDocContent !== undefined
+    ? processDocContent
+    : (checklistVersion ? makeChecklistDoc(checklistVersion) : null);
+  if (docContent !== null) {
+    fs.mkdirSync(path.join(root, "docs", "project"), { recursive: true });
+    fs.writeFileSync(path.join(root, "docs", "project", "release-process.md"), docContent);
+  }
   return root;
 }
 
 test("the current checkout satisfies the release version contract", () => {
-  const result = verifyReleaseVersion({ root: path.join(__dirname, ".."), env: {} });
+  const root = path.join(__dirname, "..");
+  const version = require(path.join(root, "package.json")).version;
+  const result = verifyReleaseVersion({ root, env: {} });
   assert.deepStrictEqual(result.errors, []);
   assert.strictEqual(result.ok, true);
-  assert.strictEqual(result.version, "1.7.2");
+  assert.strictEqual(result.version, version);
 });
 
 test("the authoritative draft smoke checklist tracks the current package version", () => {
   const root = path.join(__dirname, "..");
   const version = require(path.join(root, "package.json")).version;
-  const escapedVersion = version.replace(/\./g, "\\.");
+  const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const processDoc = fs.readFileSync(path.join(root, "docs", "project", "release-process.md"), "utf8");
   assert.match(processDoc, new RegExp(`### v${escapedVersion} Draft Smoke Checklist`));
   assert.match(processDoc, new RegExp("packaged app shows `" + escapedVersion + "` metadata"));
   assert.match(processDoc, new RegExp("About shows `v" + escapedVersion + "`"));
 });
 
-test("package, lock root, release note, and tag must agree exactly", (t) => {
-  const root = makeFixture(t, { lockVersion: "1.2.2", rootVersion: "1.2.1", releaseVersion: "" });
+test("package, lock root, release note, checklist, and tag must agree exactly", (t) => {
+  const root = makeFixture(t, {
+    lockVersion: "1.2.2",
+    rootVersion: "1.2.1",
+    releaseVersion: "",
+    checklistVersion: "1.2.2",
+  });
   const result = verifyReleaseVersion({
     root,
     env: { GITHUB_REF_TYPE: "tag", GITHUB_REF_NAME: "v1.2.4" },
@@ -52,7 +76,35 @@ test("package, lock root, release note, and tag must agree exactly", (t) => {
   assert.ok(result.errors.some((entry) => entry.includes("package-lock.json version")));
   assert.ok(result.errors.some((entry) => entry.includes("package-lock root version")));
   assert.ok(result.errors.some((entry) => entry.includes("missing release note")));
+  assert.ok(result.errors.some((entry) => entry.includes("missing draft smoke checklist heading")));
+  assert.ok(result.errors.some((entry) => entry.includes("missing packaged app metadata check")));
+  assert.ok(result.errors.some((entry) => entry.includes("missing About version check")));
   assert.ok(result.errors.some((entry) => entry.includes("must exactly equal")));
+});
+
+test("missing release process doc is reported by verifyReleaseVersion", (t) => {
+  const root = makeFixture(t, { checklistVersion: "" });
+  const result = verifyReleaseVersion({ root, env: {} });
+
+  assert.strictEqual(result.ok, false);
+  assert.ok(result.errors.some((entry) => entry.includes("missing release process doc")));
+});
+
+test("prerelease versions escape regex metacharacters when matching smoke checklist", (t) => {
+  const validRoot = makeFixture(t, { packageVersion: "1.8.0-rc.1" });
+  const validResult = verifyReleaseVersion({ root: validRoot, env: {} });
+  assert.deepStrictEqual(validResult.errors, []);
+  assert.strictEqual(validResult.ok, true);
+
+  const mismatchedRoot = makeFixture(t, {
+    packageVersion: "1.8.0-rc.1",
+    processDocContent: makeChecklistDoc("1.8.0-rcX1"),
+  });
+  const mismatchedResult = verifyReleaseVersion({ root: mismatchedRoot, env: {} });
+  assert.strictEqual(mismatchedResult.ok, false);
+  assert.ok(mismatchedResult.errors.some((entry) => entry.includes("missing draft smoke checklist heading")));
+  assert.ok(mismatchedResult.errors.some((entry) => entry.includes("missing packaged app metadata check")));
+  assert.ok(mismatchedResult.errors.some((entry) => entry.includes("missing About version check")));
 });
 
 test("branch workflow refs are ignored while tag refs are enforced", () => {
