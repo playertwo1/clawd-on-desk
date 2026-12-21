@@ -393,4 +393,18 @@ describe("tutorial window shell", () => {
     assert.strictEqual(after, before + 1, "state pushed exactly once despite synchronous effect");
     assert.strictEqual(h.getCreatedWindow().title, titles.zh, "native title updated");
   });
+
+  it("gives the tutorial step progressbar a localized accessible name in all locales", () => {
+    const renderer = fs.readFileSync(TUTORIAL_RENDERER_PATH, "utf8");
+    const { i18n, SUPPORTED_LANGS } = require("../src/i18n");
+
+    assert.match(
+      renderer,
+      /class:\s*"step-track"[\s\S]*?role:\s*"progressbar"[\s\S]*?"aria-label":\s*i18n\("tutorialProgressLabel",\s*"Tutorial progress"\)[\s\S]*?"aria-valuemin":\s*"1"[\s\S]*?"aria-valuemax":\s*String\(STEPS\.length\)[\s\S]*?"aria-valuenow":\s*String\(step \+ 1\)/
+    );
+    for (const lang of SUPPORTED_LANGS) {
+      assert.strictEqual(typeof i18n[lang].tutorialProgressLabel, "string", `${lang} missing tutorialProgressLabel`);
+      assert.ok(i18n[lang].tutorialProgressLabel.trim().length > 0, `${lang} empty tutorialProgressLabel`);
+    }
+  });
 });
