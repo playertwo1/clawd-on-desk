@@ -3,20 +3,17 @@
 const { isOpencodeFamilyEntry } = require("../agents/opencode-family");
 const { isPassiveNotifyEntry, isNativeQuestionNotify } = require("./passive-notify-entry");
 const { validateQuestionAnswers } = require("./agent-question-wire");
-const {
-  INTERACTION_INTENT,
-  isValidInteraction,
-} = require("./permission-automation-policy");
+const { INTERACTION_INTENT, isValidInteraction } = require("./permission-automation-policy");
 
 function applyPreResolveWireGuards(deps, permEntry, behavior, message) {
   const { isZcodeElicitationUpdatedInput, permLog } = deps;
   let planReviewUpdatedInput = null;
   let focusPlanReviewFallback = false;
   if (
-    behavior === "allow"
-    && permEntry.isZcode
-    && permEntry.isElicitation === true
-    && !isZcodeElicitationUpdatedInput(permEntry.resolvedUpdatedInput)
+    behavior === "allow" &&
+    permEntry.isZcode &&
+    permEntry.isElicitation === true &&
+    !isZcodeElicitationUpdatedInput(permEntry.resolvedUpdatedInput)
   ) {
     // #1264: an elicitation answer that fails the wire shape check must not
     // degrade to a bare allow — the question tool would run with no answers
@@ -28,10 +25,10 @@ function applyPreResolveWireGuards(deps, permEntry, behavior, message) {
     message = "ZCode question answer did not fit the wire contract";
   }
   if (
-    behavior === "allow"
-    && permEntry.agentId === "claude-code"
-    && isValidInteraction(permEntry.interaction)
-    && permEntry.interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
+    behavior === "allow" &&
+    permEntry.agentId === "claude-code" &&
+    isValidInteraction(permEntry.interaction) &&
+    permEntry.interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
   ) {
     const wireInput = permEntry.planReviewWireInput;
     if (!wireInput || typeof wireInput !== "object" || Array.isArray(wireInput)) {
@@ -72,9 +69,8 @@ function sendOpencodeFamilyResolution(deps, permEntry, behavior, message, res) {
       sendOpencodeV2NoDecisionResponse(res, message || "no-decision");
       return true;
     }
-    const decision = behavior === "deny"
-      ? "deny"
-      : (permEntry.familyAlwaysPicked ? "always" : "allow");
+    const decision =
+      behavior === "deny" ? "deny" : permEntry.familyAlwaysPicked ? "always" : "allow";
     sendOpencodeV2Response(res, decision, message);
     return true;
   }
@@ -183,13 +179,23 @@ function sendSpecializedAgentResolution(deps, permEntry, behavior, message, res)
   return false;
 }
 
-function sendDefaultPermissionResolution(deps, permEntry, behavior, message, res, planReviewUpdatedInput, focusPlanReviewFallback) {
+function sendDefaultPermissionResolution(
+  deps,
+  permEntry,
+  behavior,
+  message,
+  res,
+  planReviewUpdatedInput,
+  focusPlanReviewFallback
+) {
   const { ctx, sendPermissionResponse, buildPermissionFocusEntry } = deps;
   if (permEntry.isElicitation) {
     if (behavior === "no-decision") {
       // Autoclose: drop the socket so CC stops waiting, then refocus the
       // terminal — same UX as the deny path but without sending a decision.
-      try { res.destroy(); } catch {}
+      try {
+        res.destroy();
+      } catch {}
       ctx.focusTerminalForSession(permEntry.sessionId);
       return;
     }
@@ -210,7 +216,9 @@ function sendDefaultPermissionResolution(deps, permEntry, behavior, message, res
     // hook's curl sees a connection failure, which is a non-blocking error
     // per the hooks doc — CC falls back to its built-in chat prompt rather
     // than treating it as an explicit deny.
-    try { res.destroy(); } catch {}
+    try {
+      res.destroy();
+    } catch {}
     if (focusPlanReviewFallback && typeof ctx.focusTerminalForSession === "function") {
       ctx.focusTerminalForSession(permEntry.sessionId, {
         fallbackEntry: buildPermissionFocusEntry(permEntry),
@@ -229,7 +237,14 @@ function sendDefaultPermissionResolution(deps, permEntry, behavior, message, res
   sendPermissionResponse(res, decision);
 }
 
-function runResolvePermissionEntry(deps, permEntry, behavior, message, options = {}, resolvePermissionEntry) {
+function runResolvePermissionEntry(
+  deps,
+  permEntry,
+  behavior,
+  message,
+  options = {},
+  resolvePermissionEntry
+) {
   const {
     pendingPermissions,
     dismissPassiveNotify,
@@ -258,7 +273,9 @@ function runResolvePermissionEntry(deps, permEntry, behavior, message, options =
 
   const remoteOutcome = permEntry.remoteApprovalResolution || {
     decision: behavior === "deny" ? "deny" : behavior === "no-decision" ? "no-decision" : "allow",
-    actionLabel: remoteApprovalDecisionLabel(behavior === "deny" || behavior === "no-decision" ? behavior : "allow"),
+    actionLabel: remoteApprovalDecisionLabel(
+      behavior === "deny" || behavior === "no-decision" ? behavior : "allow"
+    ),
     source: "desktop",
   };
   cancelRemoteApproval(permEntry, {
@@ -271,7 +288,12 @@ function runResolvePermissionEntry(deps, permEntry, behavior, message, options =
   const MIN_BUBBLE_DISPLAY_MS = 2000;
   const age = Date.now() - (permEntry.createdAt || 0);
   const isAutoResolve = message === "Client disconnected";
-  if (isAutoResolve && permEntry.bubble && age < MIN_BUBBLE_DISPLAY_MS && !permEntry._delayedResolve) {
+  if (
+    isAutoResolve &&
+    permEntry.bubble &&
+    age < MIN_BUBBLE_DISPLAY_MS &&
+    !permEntry._delayedResolve
+  ) {
     permEntry._delayedResolve = true;
     permEntry._delayTimer = setTimeout(
       () => resolvePermissionEntry(permEntry, behavior, message, options),
@@ -280,13 +302,17 @@ function runResolvePermissionEntry(deps, permEntry, behavior, message, options =
     return;
   }
 
-  const disposition = options && options.disposition && typeof options.disposition === "object"
-    ? options.disposition
-    : { reason: "cancelled", decided: false };
-  if (!detachPendingPermission(
-    permEntry,
-    observationDisposition(disposition.reason, disposition.decided, "resolved")
-  )) return;
+  const disposition =
+    options && options.disposition && typeof options.disposition === "object"
+      ? options.disposition
+      : { reason: "cancelled", decided: false };
+  if (
+    !detachPendingPermission(
+      permEntry,
+      observationDisposition(disposition.reason, disposition.decided, "resolved")
+    )
+  )
+    return;
   notifyPermissionResolved(permEntry, "resolved", behavior);
 
   if (permEntry.autoCloseTimer) {
@@ -323,7 +349,14 @@ function runResolvePermissionEntry(deps, permEntry, behavior, message, options =
   );
 }
 
-function submitDesktopElicitationAnswers(deps, perm, behavior, logPrefix, resolvedDecisionOptions, resolvePermissionEntry) {
+function submitDesktopElicitationAnswers(
+  deps,
+  perm,
+  behavior,
+  logPrefix,
+  resolvedDecisionOptions,
+  resolvePermissionEntry
+) {
   const {
     validateAndRemapIndexedElicitationAnswers,
     permLog,
@@ -331,10 +364,7 @@ function submitDesktopElicitationAnswers(deps, perm, behavior, logPrefix, resolv
     buildElicitationUpdatedInput,
   } = deps;
   const wireInput = perm.elicitationWireInput || perm.toolInput;
-  const validatedAnswers = validateAndRemapIndexedElicitationAnswers(
-    wireInput,
-    behavior.answers
-  );
+  const validatedAnswers = validateAndRemapIndexedElicitationAnswers(wireInput, behavior.answers);
   if (!validatedAnswers.ok) {
     permLog(`${logPrefix}: ${validatedAnswers.reason}`);
     resolvePermissionEntry(
@@ -345,21 +375,18 @@ function submitDesktopElicitationAnswers(deps, perm, behavior, logPrefix, resolv
     );
     return;
   }
-  perm.resolvedUpdatedInput = buildElicitationUpdatedInput(
-    wireInput,
-    validatedAnswers.answers
-  );
+  perm.resolvedUpdatedInput = buildElicitationUpdatedInput(wireInput, validatedAnswers.answers);
   resolvePermissionEntry(perm, "allow", undefined, resolvedDecisionOptions);
 }
 
 function isDesktopElicitationSubmit(perm, behavior) {
   return !!(
-    isValidInteraction(perm.interaction)
-    && perm.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-    && perm.interaction.capabilities.answerQuestions
-    && behavior
-    && typeof behavior === "object"
-    && behavior.type === "elicitation-submit"
+    isValidInteraction(perm.interaction) &&
+    perm.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION &&
+    perm.interaction.capabilities.answerQuestions &&
+    behavior &&
+    typeof behavior === "object" &&
+    behavior.type === "elicitation-submit"
   );
 }
 
@@ -376,7 +403,9 @@ function handlePassiveOrMetaDecision(deps, perm, behavior, resolvePermissionEntr
   if (perm.isKiroDesktopNotify) {
     dismissPassiveNotify(perm, "ipc-decide");
     if (behavior === "kiro-desktop-focus") {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
+      ctx.focusTerminalForSession(perm.sessionId, {
+        fallbackEntry: buildPermissionFocusEntry(perm),
+      });
     }
     return true;
   }
@@ -385,14 +414,18 @@ function handlePassiveOrMetaDecision(deps, perm, behavior, resolvePermissionEntr
     // "codex-user-input-focus" is the renderer's generic native-question focus
     // action (name kept for compatibility); it covers the Claude card too.
     if (behavior === "codex-user-input-focus" && canFocusNativeQuestion(perm)) {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
+      ctx.focusTerminalForSession(perm.sessionId, {
+        fallbackEntry: buildPermissionFocusEntry(perm),
+      });
     }
     return true;
   }
   if (perm.isFamilyQuestion) {
     if (perm.questionAwaitingDelivery && behavior !== "deny-and-focus") return true;
-    const answers = !perm.questionDeliveryUnconfirmed && behavior && behavior.type === "elicitation-submit"
-      ? validateQuestionAnswers(perm.familyQuestionWire, behavior.answers) : null;
+    const answers =
+      !perm.questionDeliveryUnconfirmed && behavior && behavior.type === "elicitation-submit"
+        ? validateQuestionAnswers(perm.familyQuestionWire, behavior.answers)
+        : null;
     if (answers && typeof perm.submitQuestionAnswers === "function") {
       perm.submitQuestionAnswers(answers);
       return true;
@@ -408,7 +441,9 @@ function handlePassiveOrMetaDecision(deps, perm, behavior, resolvePermissionEntr
     // originating terminal after dismissing. Codex's passive notify is
     // informational-only, so it stays a plain acknowledge.
     if (perm.isKimiNotify) {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
+      ctx.focusTerminalForSession(perm.sessionId, {
+        fallbackEntry: buildPermissionFocusEntry(perm),
+      });
     }
     return true;
   }
@@ -416,9 +451,10 @@ function handlePassiveOrMetaDecision(deps, perm, behavior, resolvePermissionEntr
     if (typeof ctx.requestSessionTrust === "function") {
       Promise.resolve(ctx.requestSessionTrust(perm)).catch((err) => {
         permLog(`session trust request failed: ${err && err.message ? err.message : err}`);
-        perm.sessionTrustError = typeof ctx.translate === "function"
-          ? ctx.translate("sessionAutomationFailedRetry")
-          : "Session automation failed. Please try again.";
+        perm.sessionTrustError =
+          typeof ctx.translate === "function"
+            ? ctx.translate("sessionAutomationFailedRetry")
+            : "Session automation failed. Please try again.";
         endSessionTrustConfirmation(perm, { rearm: true });
         syncPermissionBubbleContent(perm);
       });
@@ -428,7 +464,16 @@ function handlePassiveOrMetaDecision(deps, perm, behavior, resolvePermissionEntr
   return false;
 }
 
-function handleSimpleAgentDecision(deps, perm, behavior, label, resolvedDecisionOptions, unsupportedActionOptions, resolvePermissionEntry, focusOnDenyAndFocus = true) {
+function handleSimpleAgentDecision(
+  deps,
+  perm,
+  behavior,
+  label,
+  resolvedDecisionOptions,
+  unsupportedActionOptions,
+  resolvePermissionEntry,
+  focusOnDenyAndFocus = true
+) {
   const { ctx, buildPermissionFocusEntry } = deps;
   if (behavior === "allow" || behavior === "deny") {
     resolvePermissionEntry(perm, behavior, undefined, resolvedDecisionOptions);
@@ -446,16 +491,39 @@ function handleSimpleAgentDecision(deps, perm, behavior, label, resolvedDecision
   return true;
 }
 
-function handleAgentSpecificDecision(deps, perm, behavior, resolvedDecisionOptions, unsupportedActionOptions, resolvePermissionEntry) {
+function handleAgentSpecificDecision(
+  deps,
+  perm,
+  behavior,
+  resolvedDecisionOptions,
+  unsupportedActionOptions,
+  resolvePermissionEntry
+) {
   const { ctx, buildPermissionFocusEntry } = deps;
   if (perm.isCodex) {
     // Codex is blocking on the hook socket. UI actions that mean "handle it
     // elsewhere" must answer no-decision immediately instead of leaving the
     // hook parked until its long timeout.
-    return handleSimpleAgentDecision(deps, perm, behavior, "Codex", resolvedDecisionOptions, unsupportedActionOptions, resolvePermissionEntry);
+    return handleSimpleAgentDecision(
+      deps,
+      perm,
+      behavior,
+      "Codex",
+      resolvedDecisionOptions,
+      unsupportedActionOptions,
+      resolvePermissionEntry
+    );
   }
   if (perm.isQwenCode) {
-    return handleSimpleAgentDecision(deps, perm, behavior, "Qwen", resolvedDecisionOptions, unsupportedActionOptions, resolvePermissionEntry);
+    return handleSimpleAgentDecision(
+      deps,
+      perm,
+      behavior,
+      "Qwen",
+      resolvedDecisionOptions,
+      unsupportedActionOptions,
+      resolvePermissionEntry
+    );
   }
   if (perm.isZcode) {
     if (behavior === "allow" || behavior === "deny") {
@@ -467,12 +535,25 @@ function handleAgentSpecificDecision(deps, perm, behavior, resolvedDecisionOptio
     // ({questions, answers}) — ZCode 3.16.3 applies that as a modify, exactly
     // like the Claude Code elicitation path.
     if (isDesktopElicitationSubmit(perm, behavior)) {
-      submitDesktopElicitationAnswers(deps, perm, behavior, "desktop zcode elicitation rejected", resolvedDecisionOptions, resolvePermissionEntry);
+      submitDesktopElicitationAnswers(
+        deps,
+        perm,
+        behavior,
+        "desktop zcode elicitation rejected",
+        resolvedDecisionOptions,
+        resolvePermissionEntry
+      );
       return true;
     }
-    resolvePermissionEntry(perm, "no-decision", `Unsupported ZCode bubble action: ${String(behavior)}`);
+    resolvePermissionEntry(
+      perm,
+      "no-decision",
+      `Unsupported ZCode bubble action: ${String(behavior)}`
+    );
     if (behavior === "deny-and-focus") {
-      ctx.focusTerminalForSession(perm.sessionId, { fallbackEntry: buildPermissionFocusEntry(perm) });
+      ctx.focusTerminalForSession(perm.sessionId, {
+        fallbackEntry: buildPermissionFocusEntry(perm),
+      });
     }
     return true;
   }
@@ -482,13 +563,38 @@ function handleAgentSpecificDecision(deps, perm, behavior, resolvedDecisionOptio
     // simple {behavior, message} wire format. Resolve as no-decision so
     // the hook returns empty stdout and Copilot's native menu owns the
     // call rather than the bubble parking until timeout.
-    return handleSimpleAgentDecision(deps, perm, behavior, "Copilot", resolvedDecisionOptions, unsupportedActionOptions, resolvePermissionEntry);
+    return handleSimpleAgentDecision(
+      deps,
+      perm,
+      behavior,
+      "Copilot",
+      resolvedDecisionOptions,
+      unsupportedActionOptions,
+      resolvePermissionEntry
+    );
   }
   if (perm.isAntigravity && behavior !== "allow" && behavior !== "deny") {
-    return handleSimpleAgentDecision(deps, perm, behavior, "Antigravity", resolvedDecisionOptions, unsupportedActionOptions, resolvePermissionEntry);
+    return handleSimpleAgentDecision(
+      deps,
+      perm,
+      behavior,
+      "Antigravity",
+      resolvedDecisionOptions,
+      unsupportedActionOptions,
+      resolvePermissionEntry
+    );
   }
   if (perm.isDsh) {
-    return handleSimpleAgentDecision(deps, perm, behavior, "DSH", resolvedDecisionOptions, unsupportedActionOptions, resolvePermissionEntry, false);
+    return handleSimpleAgentDecision(
+      deps,
+      perm,
+      behavior,
+      "DSH",
+      resolvedDecisionOptions,
+      unsupportedActionOptions,
+      resolvePermissionEntry,
+      false
+    );
   }
   if (perm.isHermes) {
     if (behavior === "allow" || behavior === "deny") {
@@ -496,19 +602,40 @@ function handleAgentSpecificDecision(deps, perm, behavior, resolvedDecisionOptio
       return true;
     }
     if (isDesktopElicitationSubmit(perm, behavior)) {
-      submitDesktopElicitationAnswers(deps, perm, behavior, "desktop Hermes elicitation rejected", resolvedDecisionOptions, resolvePermissionEntry);
+      submitDesktopElicitationAnswers(
+        deps,
+        perm,
+        behavior,
+        "desktop Hermes elicitation rejected",
+        resolvedDecisionOptions,
+        resolvePermissionEntry
+      );
       return true;
     }
     // Hermes' opt-in permission gate has no native approval prompt. The plugin
     // maps no-decision to a retryable block, while clarify elicitation maps it
     // to Hermes' native clarification UI. This branch backstops unknown/legacy
     // actions without fabricating allow or deny.
-    return handleSimpleAgentDecision(deps, perm, behavior, "Hermes", resolvedDecisionOptions, unsupportedActionOptions, resolvePermissionEntry);
+    return handleSimpleAgentDecision(
+      deps,
+      perm,
+      behavior,
+      "Hermes",
+      resolvedDecisionOptions,
+      unsupportedActionOptions,
+      resolvePermissionEntry
+    );
   }
   return false;
 }
 
-function handleDefaultBubbleDecision(deps, perm, behavior, resolvedDecisionOptions, resolvePermissionEntry) {
+function handleDefaultBubbleDecision(
+  deps,
+  perm,
+  behavior,
+  resolvedDecisionOptions,
+  resolvePermissionEntry
+) {
   const {
     PLAN_FEEDBACK_MAX_LENGTH,
     dismissPermissionForTerminal,
@@ -517,23 +644,28 @@ function handleDefaultBubbleDecision(deps, perm, behavior, resolvedDecisionOptio
     applyPermissionSuggestion,
   } = deps;
   if (isDesktopElicitationSubmit(perm, behavior)) {
-    submitDesktopElicitationAnswers(deps, perm, behavior, "desktop elicitation rejected", resolvedDecisionOptions, resolvePermissionEntry);
+    submitDesktopElicitationAnswers(
+      deps,
+      perm,
+      behavior,
+      "desktop elicitation rejected",
+      resolvedDecisionOptions,
+      resolvePermissionEntry
+    );
     return;
   }
   // Plan feedback: "Tell Claude what to change" textarea submitted from the
   // ExitPlanMode bubble. Sends deny + reason so CC feeds the feedback to
   // Claude as a system message for plan revision.
   if (
-    isValidInteraction(perm.interaction)
-    && perm.interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
-    && perm.interaction.capabilities.planFeedback
-    && behavior
-    && typeof behavior === "object"
-    && behavior.type === "plan-feedback"
+    isValidInteraction(perm.interaction) &&
+    perm.interaction.intent === INTERACTION_INTENT.PLAN_REVIEW &&
+    perm.interaction.capabilities.planFeedback &&
+    behavior &&
+    typeof behavior === "object" &&
+    behavior.type === "plan-feedback"
   ) {
-    const feedback = typeof behavior.feedback === "string"
-      ? behavior.feedback.trim()
-      : "";
+    const feedback = typeof behavior.feedback === "string" ? behavior.feedback.trim() : "";
     if (!feedback) {
       // Empty feedback → treat as "go to terminal"
       dismissPermissionForTerminal(perm);
@@ -591,17 +723,41 @@ function runHandleDecide(deps, event, behavior, resolvePermissionEntry) {
   permLog(`IPC permission-decide: behavior=${behavior} matched=${!!perm}`);
   if (!perm) return;
   const resolvedDecisionOptions = resolutionOptions("resolved", true);
-  const unsupportedActionOptions = behavior === "deny-and-focus"
-    ? resolutionOptions("handed_to_terminal", false)
-    : resolutionOptions("cancelled", false);
+  const unsupportedActionOptions =
+    behavior === "deny-and-focus"
+      ? resolutionOptions("handed_to_terminal", false)
+      : resolutionOptions("cancelled", false);
   if (handlePassiveOrMetaDecision(deps, perm, behavior, resolvePermissionEntry)) return;
-  if (handleAgentSpecificDecision(deps, perm, behavior, resolvedDecisionOptions, unsupportedActionOptions, resolvePermissionEntry)) return;
-  handleDefaultBubbleDecision(deps, perm, behavior, resolvedDecisionOptions, resolvePermissionEntry);
+  if (
+    handleAgentSpecificDecision(
+      deps,
+      perm,
+      behavior,
+      resolvedDecisionOptions,
+      unsupportedActionOptions,
+      resolvePermissionEntry
+    )
+  )
+    return;
+  handleDefaultBubbleDecision(
+    deps,
+    perm,
+    behavior,
+    resolvedDecisionOptions,
+    resolvePermissionEntry
+  );
 }
 
 function createPermissionDecisionResolver(deps) {
   function resolvePermissionEntry(permEntry, behavior, message, options = {}) {
-    return runResolvePermissionEntry(deps, permEntry, behavior, message, options, resolvePermissionEntry);
+    return runResolvePermissionEntry(
+      deps,
+      permEntry,
+      behavior,
+      message,
+      options,
+      resolvePermissionEntry
+    );
   }
   function handleDecide(event, behavior) {
     return runHandleDecide(deps, event, behavior, resolvePermissionEntry);

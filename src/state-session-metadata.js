@@ -14,11 +14,15 @@ function applyCodexPlanProgressMetadata(deps, id, session, opts) {
   const incomingPlanProgress = normalizePlanProgress(opts.planProgress);
   const incomingPlanProgressTurnId = normalizeCodexTurnId(opts.planProgressTurnId);
   const currentCodexTurnId = codexSessionTurnIds.get(id) || null;
-  const planTurnMatches = !!incomingPlanProgressTurnId
-    && (!currentCodexTurnId || currentCodexTurnId === incomingPlanProgressTurnId);
-  const incomingPlanSource = opts.planProgressSource === "codex-official" ? "codex-official" : "jsonl";
-  if (!planTurnMatches
-    || (incomingPlanSource !== "codex-official" && session.planProgressSource === "codex-official")) {
+  const planTurnMatches =
+    !!incomingPlanProgressTurnId &&
+    (!currentCodexTurnId || currentCodexTurnId === incomingPlanProgressTurnId);
+  const incomingPlanSource =
+    opts.planProgressSource === "codex-official" ? "codex-official" : "jsonl";
+  if (
+    !planTurnMatches ||
+    (incomingPlanSource !== "codex-official" && session.planProgressSource === "codex-official")
+  ) {
     return false;
   }
 
@@ -56,8 +60,10 @@ function applyContextUsageMetadata(deps, session, incomingContextUsage, opts) {
     incomingContextUsage,
     opts.contextUsageOrigin
   );
-  const usageChanged = JSON.stringify(resolved.contextUsage) !== JSON.stringify(session.contextUsage);
-  const originChanged = resolved.contextUsageOrigin !== normalizeContextUsageOrigin(session.contextUsageOrigin);
+  const usageChanged =
+    JSON.stringify(resolved.contextUsage) !== JSON.stringify(session.contextUsage);
+  const originChanged =
+    resolved.contextUsageOrigin !== normalizeContextUsageOrigin(session.contextUsageOrigin);
   if (!usageChanged && !originChanged) return false;
 
   session.contextUsage = resolved.contextUsage;
@@ -78,28 +84,44 @@ function updateSessionMetadata(deps, sessionId, opts = {}) {
   }
   const expectedAgentId = typeof opts.expectedAgentId === "string" ? opts.expectedAgentId : null;
   if (expectedAgentId && session.agentId !== expectedAgentId) {
-    debugSession(`metadata-only drop sid=${id} reason=agent-mismatch expected=${expectedAgentId} actual=${session.agentId}`);
+    debugSession(
+      `metadata-only drop sid=${id} reason=agent-mismatch expected=${expectedAgentId} actual=${session.agentId}`
+    );
     return false;
   }
 
   const incomingContextUsage = normalizeContextUsage(opts.contextUsage);
   const hasPlanProgress = Object.prototype.hasOwnProperty.call(opts, "planProgress");
-  const incomingTitle = typeof opts.sessionTitle === "string"
-    ? normalizeTitle(opts.sessionTitle)
-    : null;
+  const incomingTitle =
+    typeof opts.sessionTitle === "string" ? normalizeTitle(opts.sessionTitle) : null;
   const incomingModel = typeof opts.model === "string" ? opts.model.trim() : "";
   const clearContextUsage = opts.clearContextUsage === true;
-  const hasAttachUpdate = Object.hasOwn(opts, "opencodeAttachUrl")
-    && opts.opencodeAttachSource === "opencode-plugin" && session.agentId === "opencode"
-    && (session.profileId || "local") === "local" && !session.host && !session.wslDistro && !session.headless;
-  if (!incomingContextUsage && !clearContextUsage && !incomingTitle && !incomingModel
-    && !hasPlanProgress && !hasAttachUpdate) return false;
+  const hasAttachUpdate =
+    Object.hasOwn(opts, "opencodeAttachUrl") &&
+    opts.opencodeAttachSource === "opencode-plugin" &&
+    session.agentId === "opencode" &&
+    (session.profileId || "local") === "local" &&
+    !session.host &&
+    !session.wslDistro &&
+    !session.headless;
+  if (
+    !incomingContextUsage &&
+    !clearContextUsage &&
+    !incomingTitle &&
+    !incomingModel &&
+    !hasPlanProgress &&
+    !hasAttachUpdate
+  )
+    return false;
 
   let applied = false;
   if (applyCodexPlanProgressMetadata(deps, id, session, opts)) applied = true;
   if (hasAttachUpdate) {
     const url = normalizeOpencodeAttachUrl(opts.opencodeAttachUrl);
-    if (session.opencodeAttachUrl !== url || session.opencodeAttachSource !== opts.opencodeAttachSource) {
+    if (
+      session.opencodeAttachUrl !== url ||
+      session.opencodeAttachSource !== opts.opencodeAttachSource
+    ) {
       session.opencodeAttachUrl = url;
       session.opencodeAttachSource = opts.opencodeAttachSource;
       applied = true;

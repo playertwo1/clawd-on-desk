@@ -1,9 +1,6 @@
 // src/permission-remote-approval.js — Remote approval dispatch and decision handling
 
-const {
-  INTERACTION_INTENT,
-  isValidInteraction,
-} = require("./permission-automation-policy");
+const { INTERACTION_INTENT, isValidInteraction } = require("./permission-automation-policy");
 
 function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload, state) {
   const {
@@ -18,9 +15,9 @@ function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload
   let request;
   try {
     if (
-      isValidInteraction(permEntry.interaction)
-      && permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-      && permEntry.interaction.capabilities.answerQuestions
+      isValidInteraction(permEntry.interaction) &&
+      permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION &&
+      permEntry.interaction.capabilities.answerQuestions
     ) {
       if (typeof client.requestElicitation !== "function") return;
       request = client.requestElicitation(payload, {
@@ -30,8 +27,9 @@ function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload
     } else {
       const clientPayload = {
         ...payload,
-        canOfferSessionTrust: typeof ctx.canOfferRemoteSessionTrust === "function"
-          && ctx.canOfferRemoteSessionTrust(permEntry, { name, client }) === true,
+        canOfferSessionTrust:
+          typeof ctx.canOfferRemoteSessionTrust === "function" &&
+          ctx.canOfferRemoteSessionTrust(permEntry, { name, client }) === true,
       };
       request = client.requestApproval(clientPayload, {
         ...(controller ? { signal: controller.signal } : {}),
@@ -47,13 +45,18 @@ function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload
     permEntry.remoteApprovalRequests = state.remoteRequests;
     state.started = true;
   } catch (err) {
-    permLog(`${name} remote approval failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`);
+    permLog(
+      `${name} remote approval failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`
+    );
     return;
   }
   Promise.resolve(request)
     .then((decision) => {
       if (!isRemoteApprovalDecision(decision)) {
-        if (decision) permLog(`${name} remote approval ignored decision=${compactRemoteApprovalText(decision, 40)}`);
+        if (decision)
+          permLog(
+            `${name} remote approval ignored decision=${compactRemoteApprovalText(decision, 40)}`
+          );
         state.settledWithoutDecision += 1;
         state.maybeFallBackRemoteOnlyEntry();
         return;
@@ -61,22 +64,20 @@ function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload
       // A decision can pass the shape check above yet still be unusable
       // (e.g. "suggestion:9" for an entry with no such suggestion). That is
       // just as settled-without-a-decision as an invalid payload.
-      if (handleRemoteApprovalDecision(
-        permEntry,
-        decision,
-        name,
-        client,
-        () => {
+      if (
+        handleRemoteApprovalDecision(permEntry, decision, name, client, () => {
           state.settledWithoutDecision += 1;
           state.maybeFallBackRemoteOnlyEntry();
-        }
-      ) === false) {
+        }) === false
+      ) {
         state.settledWithoutDecision += 1;
         state.maybeFallBackRemoteOnlyEntry();
       }
     })
     .catch((err) => {
-      permLog(`${name} remote approval failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`);
+      permLog(
+        `${name} remote approval failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`
+      );
       state.settledWithoutDecision += 1;
       state.maybeFallBackRemoteOnlyEntry();
     })
@@ -106,10 +107,11 @@ function runMaybeStartRemoteApproval(deps, permEntry, handleRemoteApprovalDecisi
   const clients = getRemoteApprovalClients();
   if (!clients.length) return false;
 
-  const payload = isValidInteraction(permEntry.interaction)
-    && permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-    ? buildRemoteElicitationPayload(permEntry)
-    : buildRemoteApprovalPayload(permEntry);
+  const payload =
+    isValidInteraction(permEntry.interaction) &&
+    permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
+      ? buildRemoteElicitationPayload(permEntry)
+      : buildRemoteApprovalPayload(permEntry);
   if (!payload) return false;
 
   // Remote-only entries (bubble === null, from tryRemoteOnlyApproval when the
@@ -141,7 +143,9 @@ function runMaybeStartRemoteApproval(deps, permEntry, handleRemoteApprovalDecisi
       if (!permEntry.remoteOnly) return;
       if (state.settledWithoutDecision < state.remoteRequests.length) return;
       if (pendingPermissions.indexOf(permEntry) === -1) return;
-      permLog(`remote-only approval: all remote requests settled without a decision, falling back (tool=${permEntry.toolName} session=${permEntry.sessionId})`);
+      permLog(
+        `remote-only approval: all remote requests settled without a decision, falling back (tool=${permEntry.toolName} session=${permEntry.sessionId})`
+      );
       resolvePermissionEntry(
         permEntry,
         "no-decision",
@@ -182,21 +186,27 @@ function handleRemoteSessionTrustDecision(
       onSessionTrustSettledWithoutDecision();
     }
   };
-  Promise.resolve(ctx.requestRemoteSessionTrust(permEntry, {
-    clientName: sourceName,
-    client: sourceClient,
-    cardHandle: decision.cardHandle,
-  })).then((result) => {
-    const status = result && result.status;
-    if (status !== "applied" && status !== "equivalent") {
-      discardUnusedSessionTrustHandle("session-trust-unavailable");
+  Promise.resolve(
+    ctx.requestRemoteSessionTrust(permEntry, {
+      clientName: sourceName,
+      client: sourceClient,
+      cardHandle: decision.cardHandle,
+    })
+  )
+    .then((result) => {
+      const status = result && result.status;
+      if (status !== "applied" && status !== "equivalent") {
+        discardUnusedSessionTrustHandle("session-trust-unavailable");
+        reportUnresolved();
+      }
+    })
+    .catch((err) => {
+      permLog(
+        `${sourceName || "remote"} session trust failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`
+      );
+      discardUnusedSessionTrustHandle("session-trust-failed");
       reportUnresolved();
-    }
-  }).catch((err) => {
-    permLog(`${sourceName || "remote"} session trust failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`);
-    discardUnusedSessionTrustHandle("session-trust-failed");
-    reportUnresolved();
-  });
+    });
   return true;
 }
 
@@ -209,14 +219,18 @@ function handleRemoteTerminalDecision(deps, permEntry, source, sourceName) {
     buildPermissionFocusEntry,
     dismissPermissionForTerminal,
   } = deps;
-  setRemoteResolutionOutcome(permEntry, {
-    decision: "terminal",
-    actionLabel: "前往终端",
-    source,
-  }, sourceName);
+  setRemoteResolutionOutcome(
+    permEntry,
+    {
+      decision: "terminal",
+      actionLabel: "前往终端",
+      source,
+    },
+    sourceName
+  );
   if (
-    isValidInteraction(permEntry.interaction)
-    && permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
+    isValidInteraction(permEntry.interaction) &&
+    permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
   ) {
     if (permEntry.isHermes || permEntry.isDsh) {
       // Hermes treats an explicit deny as "clarification cancelled"; only a
@@ -228,7 +242,9 @@ function handleRemoteTerminalDecision(deps, permEntry, source, sourceName) {
         "Go to terminal from remote approval",
         resolutionOptions("handed_to_terminal", false)
       );
-      ctx.focusTerminalForSession(permEntry.sessionId, { fallbackEntry: buildPermissionFocusEntry(permEntry) });
+      ctx.focusTerminalForSession(permEntry.sessionId, {
+        fallbackEntry: buildPermissionFocusEntry(permEntry),
+      });
       return true;
     }
     resolvePermissionEntry(
@@ -239,14 +255,22 @@ function handleRemoteTerminalDecision(deps, permEntry, source, sourceName) {
     );
     return true;
   }
-  if (permEntry.isCodex || permEntry.isQwenCode || permEntry.isAntigravity || permEntry.isZcode || permEntry.isDsh) {
+  if (
+    permEntry.isCodex ||
+    permEntry.isQwenCode ||
+    permEntry.isAntigravity ||
+    permEntry.isZcode ||
+    permEntry.isDsh
+  ) {
     resolvePermissionEntry(
       permEntry,
       "no-decision",
       "Go to terminal from remote approval",
       resolutionOptions("handed_to_terminal", false)
     );
-    ctx.focusTerminalForSession(permEntry.sessionId, { fallbackEntry: buildPermissionFocusEntry(permEntry) });
+    ctx.focusTerminalForSession(permEntry.sessionId, {
+      fallbackEntry: buildPermissionFocusEntry(permEntry),
+    });
   } else {
     dismissPermissionForTerminal(permEntry);
   }
@@ -263,29 +287,27 @@ function handleRemoteElicitationDecision(deps, permEntry, decision, source, sour
     resolutionOptions,
   } = deps;
   const wireInput = permEntry.elicitationWireInput || permEntry.toolInput;
-  const validatedAnswers = validateAndRemapIndexedElicitationAnswers(
-    wireInput,
-    decision.answers
-  );
+  const validatedAnswers = validateAndRemapIndexedElicitationAnswers(wireInput, decision.answers);
   if (!validatedAnswers.ok) {
-    permLog(`${sourceName || "remote"} remote approval ignored incomplete elicitation: ${validatedAnswers.reason}`);
+    permLog(
+      `${sourceName || "remote"} remote approval ignored incomplete elicitation: ${validatedAnswers.reason}`
+    );
     return false;
   }
   permEntry.resolvedUpdatedInput = buildElicitationUpdatedInput(
     wireInput,
     validatedAnswers.answers
   );
-  setRemoteResolutionOutcome(permEntry, {
-    decision: "elicitation-submit",
-    actionLabel: "提交输入",
-    source,
-  }, sourceName);
-  resolvePermissionEntry(
+  setRemoteResolutionOutcome(
     permEntry,
-    "allow",
-    undefined,
-    resolutionOptions("resolved", true)
+    {
+      decision: "elicitation-submit",
+      actionLabel: "提交输入",
+      source,
+    },
+    sourceName
   );
+  resolvePermissionEntry(permEntry, "allow", undefined, resolutionOptions("resolved", true));
   return true;
 }
 
@@ -300,20 +322,21 @@ function handleRemoteSuggestionDecision(deps, permEntry, decision, source, sourc
   } = deps;
   const label = applyRemotePermissionSuggestion(permEntry, decision);
   if (!label) {
-    permLog(`${sourceName || "remote"} remote approval ignored invalid suggestion decision=${compactRemoteApprovalText(decision, 40)}`);
+    permLog(
+      `${sourceName || "remote"} remote approval ignored invalid suggestion decision=${compactRemoteApprovalText(decision, 40)}`
+    );
     return false;
   }
-  setRemoteResolutionOutcome(permEntry, {
-    decision,
-    actionLabel: label,
-    source,
-  }, sourceName);
-  resolvePermissionEntry(
+  setRemoteResolutionOutcome(
     permEntry,
-    "allow",
-    undefined,
-    resolutionOptions("resolved", true)
+    {
+      decision,
+      actionLabel: label,
+      source,
+    },
+    sourceName
   );
+  resolvePermissionEntry(permEntry, "allow", undefined, resolutionOptions("resolved", true));
   return true;
 }
 
@@ -341,9 +364,17 @@ function runHandleRemoteApprovalDecision(
     remoteApprovalDecisionLabel,
   } = deps;
 
-  const isSessionTrustDecision = !!(decision && typeof decision === "object" && decision.action === "session-trust");
+  const isSessionTrustDecision = !!(
+    decision &&
+    typeof decision === "object" &&
+    decision.action === "session-trust"
+  );
   const discardUnusedSessionTrustHandle = (reason) => {
-    if (!isSessionTrustDecision || !sourceClient || typeof sourceClient.discardSessionTrustCardHandle !== "function") {
+    if (
+      !isSessionTrustDecision ||
+      !sourceClient ||
+      typeof sourceClient.discardSessionTrustCardHandle !== "function"
+    ) {
       return false;
     }
     try {
@@ -359,37 +390,48 @@ function runHandleRemoteApprovalDecision(
   const source = remoteDecisionSource(sourceName);
   if (isSessionTrustDecision && typeof ctx.requestRemoteSessionTrust === "function") {
     return handleRemoteSessionTrustDecision(
-      deps, permEntry, decision, sourceName, sourceClient, discardUnusedSessionTrustHandle, onSessionTrustSettledWithoutDecision
+      deps,
+      permEntry,
+      decision,
+      sourceName,
+      sourceClient,
+      discardUnusedSessionTrustHandle,
+      onSessionTrustSettledWithoutDecision
     );
   }
   if (isSessionTrustDecision) discardUnusedSessionTrustHandle("session-trust-unavailable");
   const normalizedLegacy = normalizeRemoteApprovalDecision(decision);
   if (normalizedLegacy) {
-    decision = normalizedLegacy.action === "suggestion"
-      ? `suggestion:${normalizedLegacy.index}`
-      : normalizedLegacy.action;
+    decision =
+      normalizedLegacy.action === "suggestion"
+        ? `suggestion:${normalizedLegacy.index}`
+        : normalizedLegacy.action;
   }
   if (decision === "terminal") {
     return handleRemoteTerminalDecision(deps, permEntry, source, sourceName);
   }
   if (
-    isValidInteraction(permEntry.interaction)
-    && permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-    && permEntry.interaction.capabilities.answerQuestions
-    && decision
-    && typeof decision === "object"
-    && decision.type === "elicitation-submit"
+    isValidInteraction(permEntry.interaction) &&
+    permEntry.interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION &&
+    permEntry.interaction.capabilities.answerQuestions &&
+    decision &&
+    typeof decision === "object" &&
+    decision.type === "elicitation-submit"
   ) {
     return handleRemoteElicitationDecision(deps, permEntry, decision, source, sourceName);
   }
   if (typeof decision === "string" && decision.startsWith("suggestion:")) {
     return handleRemoteSuggestionDecision(deps, permEntry, decision, source, sourceName);
   }
-  setRemoteResolutionOutcome(permEntry, {
-    decision,
-    actionLabel: remoteApprovalDecisionLabel(decision),
-    source,
-  }, sourceName);
+  setRemoteResolutionOutcome(
+    permEntry,
+    {
+      decision,
+      actionLabel: remoteApprovalDecisionLabel(decision),
+      source,
+    },
+    sourceName
+  );
   resolvePermissionEntry(permEntry, decision, undefined, resolutionOptions("resolved", true));
   return true;
 }

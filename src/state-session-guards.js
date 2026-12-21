@@ -1,10 +1,7 @@
 "use strict";
 
 const { getClaudeStopDisposition } = require("../hooks/claude-stop-disposition");
-const {
-  clearSubagentTracker,
-  hasSubagentHoldEvidence,
-} = require("./subagent-lifecycle");
+const { clearSubagentTracker, hasSubagentHoldEvidence } = require("./subagent-lifecycle");
 
 const KIMI_HOLD_CLEAR_EVENTS = new Set([
   "PostToolUse",
@@ -31,37 +28,55 @@ function handlePreservedClaudePhase(deps, sessionId, event, opts, phase) {
     updateSessionMetadata,
   } = deps;
   const existing = sessions.get(sessionId);
-  const syntheticToolStart = event === "SubagentStart" && opts.subagentLifecycleSource === "synthetic-tool";
+  const syntheticToolStart =
+    event === "SubagentStart" && opts.subagentLifecycleSource === "synthetic-tool";
   if (phase.countToolCall && existing && (event === "PreToolUse" || syntheticToolStart)) {
-    recordAcceptedRecapEvent({
-      occurredAt: Number.isSafeInteger(opts.recapOccurredAt) && opts.recapOccurredAt >= 0
-        ? opts.recapOccurredAt : Date.now(),
-      agentId: "claude-code", sessionId, rawSessionId: existing.rawSessionId || sessionId,
-      profileId: existing.profileId || "local", host: existing.host || null,
-      wslDistro: existing.wslDistro || null, event: "PreToolUse", toolUseId: opts.toolUseId,
-      recapSuppressed: opts.recapSuppressed, recapIsSubagent: opts.recapIsSubagent,
-      subagentId: opts.subagentId, subagentType: opts.subagentType,
-    }, getLastSessionSnapshot());
+    recordAcceptedRecapEvent(
+      {
+        occurredAt:
+          Number.isSafeInteger(opts.recapOccurredAt) && opts.recapOccurredAt >= 0
+            ? opts.recapOccurredAt
+            : Date.now(),
+        agentId: "claude-code",
+        sessionId,
+        rawSessionId: existing.rawSessionId || sessionId,
+        profileId: existing.profileId || "local",
+        host: existing.host || null,
+        wslDistro: existing.wslDistro || null,
+        event: "PreToolUse",
+        toolUseId: opts.toolUseId,
+        recapSuppressed: opts.recapSuppressed,
+        recapIsSubagent: opts.recapIsSubagent,
+        subagentId: opts.subagentId,
+        subagentType: opts.subagentType,
+      },
+      getLastSessionSnapshot()
+    );
   }
-  if (phase.reason === "settled-tool-tail" && event === "PostToolUse"
-    && existing && existing.state === "thinking"
-    && isClaudeElicitationCompletionTool(opts.toolName || (existing && existing.lastToolName))) {
-    scheduleClaudeTranscriptCompletionProbe(sessionId,
-      opts.transcriptPath || (existing && existing.transcriptPath), existing && existing.state === "thinking");
+  if (
+    phase.reason === "settled-tool-tail" &&
+    event === "PostToolUse" &&
+    existing &&
+    existing.state === "thinking" &&
+    isClaudeElicitationCompletionTool(opts.toolName || (existing && existing.lastToolName))
+  ) {
+    scheduleClaudeTranscriptCompletionProbe(
+      sessionId,
+      opts.transcriptPath || (existing && existing.transcriptPath),
+      existing && existing.state === "thinking"
+    );
   }
   return updateSessionMetadata(sessionId, {
-    expectedAgentId: "claude-code", contextUsage: opts.contextUsage,
+    expectedAgentId: "claude-code",
+    contextUsage: opts.contextUsage,
     contextUsageOrigin: opts.contextUsageOrigin,
-    sessionTitle: opts.sessionTitleFromPrompt ? null : opts.sessionTitle, model: opts.model,
+    sessionTitle: opts.sessionTitleFromPrompt ? null : opts.sessionTitle,
+    model: opts.model,
   });
 }
 
 function resolveClaudeStopGate(deps, sessionId, state, event, context) {
-  const {
-    cancelCompletionDebounce,
-    debugSession,
-    scheduleCompletionDebounce,
-  } = deps;
+  const { cancelCompletionDebounce, debugSession, scheduleCompletionDebounce } = deps;
   const {
     opts,
     existing,
@@ -77,19 +92,20 @@ function resolveClaudeStopGate(deps, sessionId, state, event, context) {
     recapOccurredAt,
   } = context;
 
-  const typedSubagentSnapshotKnown = Object.prototype.hasOwnProperty.call(
-    opts,
-    "backgroundSubagentsCount",
-  ) && Number.isSafeInteger(backgroundSubagentsCount) && backgroundSubagentsCount >= 0;
+  const typedSubagentSnapshotKnown =
+    Object.prototype.hasOwnProperty.call(opts, "backgroundSubagentsCount") &&
+    Number.isSafeInteger(backgroundSubagentsCount) &&
+    backgroundSubagentsCount >= 0;
   const incomingTypedSubagentCount = typedSubagentSnapshotKnown ? backgroundSubagentsCount : 0;
-  const typedSubagentSnapshotIsZero = typedSubagentSnapshotKnown && incomingTypedSubagentCount === 0;
+  const typedSubagentSnapshotIsZero =
+    typedSubagentSnapshotKnown && incomingTypedSubagentCount === 0;
   const existingTypedSubagentHold = !!(
-    existing
-    && Number.isFinite(existing.claudeBackgroundSubagentHoldAt)
-    && existing.claudeBackgroundSubagentHoldAt > 0
+    existing &&
+    Number.isFinite(existing.claudeBackgroundSubagentHoldAt) &&
+    existing.claudeBackgroundSubagentHoldAt > 0
   );
-  const effectiveTypedSubagentHold = incomingTypedSubagentCount > 0
-    || (existingTypedSubagentHold && !typedSubagentSnapshotKnown);
+  const effectiveTypedSubagentHold =
+    incomingTypedSubagentCount > 0 || (existingTypedSubagentHold && !typedSubagentSnapshotKnown);
 
   let claudeBackgroundSubagentHoldAt = existingTypedSubagentHold
     ? existing.claudeBackgroundSubagentHoldAt
@@ -149,15 +165,17 @@ function resolveClaudeStopGate(deps, sessionId, state, event, context) {
 function shouldDropQwenSelfSubmit(deps, sessionId, existing, event, srcAgentId) {
   const { getQwenSelfSubmitWindowMs, isQwenSelfSubmitFilterEnabled, debugSession } = deps;
   if (
-    event === "UserPromptSubmit"
-    && srcAgentId === "qwen-code"
-    && existing
-    && Number.isFinite(existing.lastToolBoundaryAt)
-    && (Date.now() - existing.lastToolBoundaryAt) < getQwenSelfSubmitWindowMs()
-    && !(Number.isFinite(existing.lastStopAt) && existing.lastStopAt >= existing.lastToolBoundaryAt)
-    && isQwenSelfSubmitFilterEnabled()
+    event === "UserPromptSubmit" &&
+    srcAgentId === "qwen-code" &&
+    existing &&
+    Number.isFinite(existing.lastToolBoundaryAt) &&
+    Date.now() - existing.lastToolBoundaryAt < getQwenSelfSubmitWindowMs() &&
+    !(Number.isFinite(existing.lastStopAt) && existing.lastStopAt >= existing.lastToolBoundaryAt) &&
+    isQwenSelfSubmitFilterEnabled()
   ) {
-    debugSession(`qwen self-submit drop sid=${sessionId} elapsed=${Date.now() - existing.lastToolBoundaryAt}ms`);
+    debugSession(
+      `qwen self-submit drop sid=${sessionId} elapsed=${Date.now() - existing.lastToolBoundaryAt}ms`
+    );
     return true;
   }
   return false;
@@ -182,9 +200,9 @@ function updateSubagentTrackerForEvent(deps, subagentTracker, context) {
 
   if (event && preserveState !== true) subagentTracker.recoveredFloor = false;
   if (
-    event === "SessionStart"
-    && !normalizedSubagentId
-    && (sessionStartSource === "startup" || sessionStartSource === "clear")
+    event === "SessionStart" &&
+    !normalizedSubagentId &&
+    (sessionStartSource === "startup" || sessionStartSource === "clear")
   ) {
     clearSubagentTracker(subagentTracker);
     claudeBackgroundSubagentHoldAt = null;
@@ -211,16 +229,16 @@ function updateSubagentTrackerForEvent(deps, subagentTracker, context) {
     subagentTracker.confirmedIds.add(normalizedSubagentId);
   }
   if (
-    (isSubagentStop || isSubagentScopedSessionEnd)
-    && typedSubagentSnapshotIsZero
-    && !hasSubagentHoldEvidence(subagentTracker)
+    (isSubagentStop || isSubagentScopedSessionEnd) &&
+    typedSubagentSnapshotIsZero &&
+    !hasSubagentHoldEvidence(subagentTracker)
   ) {
     claudeBackgroundSubagentHoldAt = null;
   }
   if (
-    (event === "Stop" && !normalizedSubagentId)
-    || (isClaudeMainStop && typedSubagentSnapshotIsZero)
-    || (isClaudeMainStop && duplicateCompletionVisualAtEntry)
+    (event === "Stop" && !normalizedSubagentId) ||
+    (isClaudeMainStop && typedSubagentSnapshotIsZero) ||
+    (isClaudeMainStop && duplicateCompletionVisualAtEntry)
   ) {
     clearSubagentTracker(subagentTracker);
   }
@@ -266,7 +284,8 @@ function reconcileKimiPermissionHolds(deps, sessionId, event, srcAgentId, opts) 
 
   if (event === "PreToolUse") {
     const pendingGates = kimiPermissionGateLedgers.get(sessionId);
-    const preservePendingGateCue = permissionGateOpen !== true && pendingGates && pendingGates.length > 0;
+    const preservePendingGateCue =
+      permissionGateOpen !== true && pendingGates && pendingGates.length > 0;
     if (!preservePendingGateCue) {
       if (kimiPermissionHolds.has(sessionId)) stopKimiPermissionPoll(sessionId);
       else cancelPermissionSuspect(sessionId);
@@ -282,9 +301,10 @@ function reconcileKimiPermissionHolds(deps, sessionId, event, srcAgentId, opts) 
       );
     }
     const gates = kimiPermissionGateLedgers.get(sessionId);
-    const headDetail = gates && gates.length
-      ? gates[0].detail
-      : buildKimiGateDetail(toolName, permissionAction, permissionCommand, permissionToolInput);
+    const headDetail =
+      gates && gates.length
+        ? gates[0].detail
+        : buildKimiGateDetail(toolName, permissionAction, permissionCommand, permissionToolInput);
     schedulePermissionSuspect(sessionId, headDetail);
   }
 }

@@ -22,21 +22,18 @@ function normalizeFixedCorner(value) {
 
 function isUsableRect(rect) {
   return !!(
-    rect
-    && Number.isFinite(rect.x)
-    && Number.isFinite(rect.y)
-    && Number.isFinite(rect.width)
-    && rect.width > 0
-    && Number.isFinite(rect.height)
-    && rect.height > 0
+    rect &&
+    Number.isFinite(rect.x) &&
+    Number.isFinite(rect.y) &&
+    Number.isFinite(rect.width) &&
+    rect.width > 0 &&
+    Number.isFinite(rect.height) &&
+    rect.height > 0
   );
 }
 
 function rectsIntersect(a, b) {
-  return a.x < b.x + b.width
-    && a.x + a.width > b.x
-    && a.y < b.y + b.height
-    && a.y + a.height > b.y;
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
 function normalizeAvoidRects(avoidRects) {
@@ -55,7 +52,11 @@ function stackBoundsFromTop(bubbleHeights, x, yTop, width, gap) {
 }
 
 function alignVariableBubbleBounds(bounds, bubbleSizes, options) {
-  if (!Array.isArray(bounds) || !Array.isArray(bubbleSizes) || bounds.length !== bubbleSizes.length) {
+  if (
+    !Array.isArray(bounds) ||
+    !Array.isArray(bubbleSizes) ||
+    bounds.length !== bubbleSizes.length
+  ) {
     return bounds;
   }
   const maxWidth = Math.max(...bubbleSizes.map((size) => size.width));
@@ -132,15 +133,7 @@ function findNonOverlappingStackTop({
     });
 }
 
-function findDownwardStackTop({
-  x,
-  width,
-  totalHeight,
-  idealTop,
-  workArea,
-  gap,
-  avoidRects,
-}) {
+function findDownwardStackTop({ x, width, totalHeight, idealTop, workArea, gap, avoidRects }) {
   const minTop = workArea.y;
   const maxTop = workArea.y + workArea.height - totalHeight;
   if (maxTop < minTop || idealTop > maxTop) return null;
@@ -171,9 +164,7 @@ function buildCornerStackBounds({
   const normalizedCorner = normalizeFixedCorner(corner);
   const left = normalizedCorner.endsWith("left");
   const top = normalizedCorner.startsWith("top");
-  const x = left
-    ? wa.x + margin
-    : wa.x + wa.width - bw - margin;
+  const x = left ? wa.x + margin : wa.x + wa.width - bw - margin;
   const minTop = wa.y + margin;
   const bottomTop = wa.y + wa.height - margin - totalH;
   const idealTop = top || bottomTop < minTop ? minTop : bottomTop;
@@ -190,9 +181,7 @@ function buildCornerStackBounds({
   if (yTop !== undefined && yTop !== null) {
     return stackBoundsFromTop(bubbleHeights, x, yTop, bw, gap);
   }
-  return allowCollisionFallback
-    ? stackBoundsFromTop(bubbleHeights, x, idealTop, bw, gap)
-    : null;
+  return allowCollisionFallback ? stackBoundsFromTop(bubbleHeights, x, idealTop, bw, gap) : null;
 }
 
 function computeFollowPetStackBounds({
@@ -217,11 +206,12 @@ function computeFollowPetStackBounds({
   const spaceLeft = hitLeft - wa.x;
   const sideOrder = spaceRight >= spaceLeft ? ["right", "left"] : ["left", "right"];
   const preference = normalizeFollowPreference(followPreference);
-  const candidateOrder = preference === "left"
-    ? ["left", "below", "right"]
-    : (preference === "right"
-      ? ["right", "below", "left"]
-      : ["below", ...sideOrder]);
+  const candidateOrder =
+    preference === "left"
+      ? ["left", "below", "right"]
+      : preference === "right"
+        ? ["right", "below", "left"]
+        : ["below", ...sideOrder];
 
   const tryBelow = () => {
     const x = Math.max(wa.x, Math.min(hitCx - Math.round(bw / 2), wa.x + wa.width - bw));
@@ -388,7 +378,16 @@ function trimOverflowRepresentativesToFit(deps, entries, visibleEntries, hiddenE
   return { visibleEntries, hiddenEntries, overflowLayout };
 }
 
-function rollbackUnsafeOverflowExpandedBudgets(deps, entries, updatedExpandedBudgets, expandedBudgetSnapshots, preliminaryNormalLayout, previousPresentationMode, geometry, reason) {
+function rollbackUnsafeOverflowExpandedBudgets(
+  deps,
+  entries,
+  updatedExpandedBudgets,
+  expandedBudgetSnapshots,
+  preliminaryNormalLayout,
+  previousPresentationMode,
+  geometry,
+  reason
+) {
   const { overflowPresentation, applyNormalPresentation, permLog, syncPermissionShortcuts } = deps;
   for (const entry of updatedExpandedBudgets) {
     const snapshot = expandedBudgetSnapshots.get(entry);
@@ -434,7 +433,13 @@ function applyFallbackOverflowPresentation(deps, entries, geometry) {
   syncPermissionShortcuts();
 }
 
-function reconcileOverflowPresentationPass(deps, entries, geometry, preliminaryNormalLayout, reason) {
+function reconcileOverflowPresentationPass(
+  deps,
+  entries,
+  geometry,
+  preliminaryNormalLayout,
+  reason
+) {
   const {
     overflowPresentation,
     computePresentationLayout,
@@ -449,7 +454,7 @@ function reconcileOverflowPresentationPass(deps, entries, geometry, preliminaryN
 
   const previousPresentationMode = overflowPresentation.mode;
   overflowPresentation.mode = "overflow";
-  const canFitWithLauncher = (candidateEntries) => (
+  const canFitWithLauncher = (candidateEntries) =>
     computePresentationLayout(candidateEntries, geometry, {
       includeQueue: true,
       // Representative admission must respect the protected card's frozen
@@ -457,8 +462,7 @@ function reconcileOverflowPresentationPass(deps, entries, geometry, preliminaryN
       // otherwise each optional representative can make itself fit by
       // squeezing the expanded owner toward 1px.
       capExpandedForLauncher: false,
-    }).safe
-  );
+    }).safe;
   const selected = selectOverflowRepresentatives(entries, {
     selectedBySession: overflowPresentation.selectedEntryBySession,
     selectedGlobalEntryId: overflowPresentation.selectedGlobalEntryId,
@@ -506,11 +510,9 @@ function reconcileOverflowPresentationPass(deps, entries, geometry, preliminaryN
   for (const entry of updatedExpandedBudgets) sendPermissionPresentation(entry);
 
   if (
-    hiddenEntries.length === 0
-    || (
-      overflowPresentation.queueAttemptedInOverflowEpisode
-      && !isLiveBrowserWindow(overflowPresentation.queueWindow)
-    )
+    hiddenEntries.length === 0 ||
+    (overflowPresentation.queueAttemptedInOverflowEpisode &&
+      !isLiveBrowserWindow(overflowPresentation.queueWindow))
   ) {
     applyFallbackOverflowPresentation(deps, entries, geometry);
     return;
@@ -521,7 +523,8 @@ function reconcileOverflowPresentationPass(deps, entries, geometry, preliminaryN
     visibleEntries,
     hiddenEntries,
     overflowPresentation.queueDrawerOpen
-      ? computePresentationLayout([], geometry, { includeQueue: true, drawerOpen: true }).queueBounds
+      ? computePresentationLayout([], geometry, { includeQueue: true, drawerOpen: true })
+          .queueBounds
       : overflowLayout.queueBounds,
     geometry
   );
@@ -570,19 +573,20 @@ function runReconcilePermissionPresentation(deps, reason = "geometry") {
 
       const preliminaryNormalLayout = computePresentationLayout(entries, geometry);
       const exitSlack = scaleHeight(OVERFLOW_EXIT_SLACK_BASE, geometry.scale);
-      const normalHasExitSlack = preliminaryNormalLayout.stackHeight + exitSlack
-        <= geometry.workArea.height - geometry.margin * 2;
-      let normalSafe = preliminaryNormalLayout.safe
-        && (overflowPresentation.mode !== "overflow" || normalHasExitSlack);
+      const normalHasExitSlack =
+        preliminaryNormalLayout.stackHeight + exitSlack <=
+        geometry.workArea.height - geometry.margin * 2;
+      let normalSafe =
+        preliminaryNormalLayout.safe &&
+        (overflowPresentation.mode !== "overflow" || normalHasExitSlack);
       let normalLayout = preliminaryNormalLayout;
       if (normalSafe) {
         ensureExpandedBudgets(entries, geometry);
         normalLayout = computePresentationLayout(entries, geometry);
-        normalSafe = normalLayout.safe
-          && (overflowPresentation.mode !== "overflow" || (
-            normalLayout.stackHeight + exitSlack
-              <= geometry.workArea.height - geometry.margin * 2
-          ));
+        normalSafe =
+          normalLayout.safe &&
+          (overflowPresentation.mode !== "overflow" ||
+            normalLayout.stackHeight + exitSlack <= geometry.workArea.height - geometry.margin * 2);
       }
 
       if (normalSafe) {
@@ -594,13 +598,17 @@ function runReconcilePermissionPresentation(deps, reason = "geometry") {
       reconcileOverflowPresentationPass(deps, entries, geometry, preliminaryNormalLayout, reason);
     } while (overflowPresentation.reconcileAgain);
   } catch (err) {
-    permLog(`permission presentation reconcile failed (${reason}): ${err && err.message ? err.message : err}`);
+    permLog(
+      `permission presentation reconcile failed (${reason}): ${err && err.message ? err.message : err}`
+    );
     throw err;
   } finally {
     overflowPresentation.reconciling = false;
   }
   if (typeof ctx.reapplyMacVisibility === "function") {
-    try { ctx.reapplyMacVisibility(); } catch {}
+    try {
+      ctx.reapplyMacVisibility();
+    } catch {}
   }
 }
 
@@ -617,8 +625,8 @@ function createPermissionBubbleWindow(deps, permEntry, needsTextInput) {
     estimateBubbleHeight,
     getBubbleWidth,
   } = deps;
-  const canOfferSessionTrust = typeof ctx.canOfferSessionTrust === "function"
-    && ctx.canOfferSessionTrust(permEntry) === true;
+  const canOfferSessionTrust =
+    typeof ctx.canOfferSessionTrust === "function" && ctx.canOfferSessionTrust(permEntry) === true;
   const sugCount = (permEntry.suggestions || []).length + (canOfferSessionTrust ? 1 : 0);
   const initialGeometry = createPresentationGeometry();
   const wa = initialGeometry && initialGeometry.workArea;
@@ -708,15 +716,16 @@ function attachPermissionBubbleLifecycle(deps, permEntry, bub, reconcilePermissi
       // block. In every case we avoid fabricating a user denial.
       // Claude Code / CodeBuddy still get an explicit deny for this user-close
       // action.
-      const behavior = (
-        permEntry.isCodex
-        || permEntry.isQwenCode
-        || permEntry.isCopilotCli
-        || permEntry.isHermes
-        || permEntry.isZcode
-        || permEntry.isDsh
-        || isOpencodeFamilyEntry(permEntry)
-      ) ? "no-decision" : "deny";
+      const behavior =
+        permEntry.isCodex ||
+        permEntry.isQwenCode ||
+        permEntry.isCopilotCli ||
+        permEntry.isHermes ||
+        permEntry.isZcode ||
+        permEntry.isDsh ||
+        isOpencodeFamilyEntry(permEntry)
+          ? "no-decision"
+          : "deny";
       resolvePermissionEntry(
         permEntry,
         behavior,
@@ -731,9 +740,9 @@ function attachPermissionBubbleLifecycle(deps, permEntry, bub, reconcilePermissi
 
   function failPermissionBubble(reason) {
     if (
-      permEntry._bubbleFatalHandled
-      || pendingPermissions.indexOf(permEntry) === -1
-      || permEntry.bubble !== bub
+      permEntry._bubbleFatalHandled ||
+      pendingPermissions.indexOf(permEntry) === -1 ||
+      permEntry.bubble !== bub
     ) {
       return false;
     }
@@ -775,15 +784,16 @@ function finalizeCreatedPermissionBubble(deps, permEntry, bub, reconcilePermissi
   // request window refusing to show so they cannot interrupt another
   // request's decision response; this first show must still throw into the
   // partial-create rollback or the new request would have no UI at all.
-  const queueAlreadyRepresentsPending = overflowPresentation.mode === "overflow"
-    && overflowPresentation.queuePresentedRevision > 0
-    && isLiveBrowserWindow(overflowPresentation.queueWindow);
+  const queueAlreadyRepresentsPending =
+    overflowPresentation.mode === "overflow" &&
+    overflowPresentation.queuePresentedRevision > 0 &&
+    isLiveBrowserWindow(overflowPresentation.queueWindow);
   if (
-    !queueAlreadyRepresentsPending
-    && !isEntryCutOffByPet(permEntry)
-    && positionedPermissionWindows.has(bub)
-    && (typeof bub.isVisible !== "function" || !bub.isVisible())
-    && typeof bub.showInactive === "function"
+    !queueAlreadyRepresentsPending &&
+    !isEntryCutOffByPet(permEntry) &&
+    positionedPermissionWindows.has(bub) &&
+    (typeof bub.isVisible !== "function" || !bub.isVisible()) &&
+    typeof bub.showInactive === "function"
   ) {
     bub.showInactive();
   }
@@ -799,8 +809,12 @@ function finalizeCreatedPermissionBubble(deps, permEntry, bub, reconcilePermissi
 
 function rollbackCreatedPermissionBubble(deps, permEntry, bub, autoExpansionRollback) {
   const { permissionBubbleWindows, clearExpandedPermissionEntryIf } = deps;
-  try { bub.removeAllListeners("closed"); } catch {}
-  try { bub.destroy(); } catch {}
+  try {
+    bub.removeAllListeners("closed");
+  } catch {}
+  try {
+    bub.destroy();
+  } catch {}
   permissionBubbleWindows.delete(bub);
   permEntry.bubble = null;
   if (autoExpansionRollback) {
@@ -853,7 +867,9 @@ function runShowPermissionBubble(deps, permEntry, reconcilePermissionPresentatio
   // Claimed only for automation (see wouldAutoAllowPermission). If settings
   // changed since the route asked, give the request back to Codex.
   if (permEntry.codexAutomationClaim === true) {
-    permLog(`codex automation claim no longer applies -> no decision, native prompt fallback (tool=${permEntry.toolName})`);
+    permLog(
+      `codex automation claim no longer applies -> no decision, native prompt fallback (tool=${permEntry.toolName})`
+    );
     queueCodexRemoteFallbackForEntry(permEntry);
     resolvePermissionEntry(
       permEntry,
@@ -869,8 +885,9 @@ function runShowPermissionBubble(deps, permEntry, reconcilePermissionPresentatio
   const interactionCapabilities = isValidInteraction(permEntry.interaction)
     ? permEntry.interaction.capabilities
     : {};
-  const needsTextInput = interactionCapabilities.answerQuestions === true
-    || interactionCapabilities.planFeedback === true;
+  const needsTextInput =
+    interactionCapabilities.answerQuestions === true ||
+    interactionCapabilities.planFeedback === true;
 
   const bub = createPermissionBubbleWindow(deps, permEntry, needsTextInput);
 
@@ -920,7 +937,7 @@ function buildPermissionBubbleAgentFlags(deps, permEntry) {
     // familyDisplayName templates the blanket-always tooltip (plan §3.5).
     familyAgentId: isOpencodeFamilyEntry(permEntry) ? permEntry.agentId : null,
     familyDisplayName: isOpencodeFamilyEntry(permEntry)
-      ? ((getFamilyConfig(permEntry.agentId) || {}).displayName || permEntry.agentId)
+      ? (getFamilyConfig(permEntry.agentId) || {}).displayName || permEntry.agentId
       : null,
     // v2 family entries keep their "always" rule inside the host's background
     // service (plugin memory), not the CLI process, so the blanket-always
@@ -936,12 +953,13 @@ function buildPermissionBubbleAgentFlags(deps, permEntry) {
     // #1326: Claude Desktop's end-of-turn question box, rendered with the same
     // read-only native-question card as Codex request_user_input.
     isClaudeTurnAskNotify: permEntry.isClaudeTurnAskNotify || false,
-    turnAskAgentId: permEntry.isClaudeTurnAskNotify ? (permEntry.agentId || "claude-code") : null,
+    turnAskAgentId: permEntry.isClaudeTurnAskNotify ? permEntry.agentId || "claude-code" : null,
     turnAskKind: permEntry.turnAskKind || null,
     turnAskAgentName: permEntry.turnAskAgentName || null,
     turnAskInOrca: permEntry.turnAskInOrca === true,
     isRemote: !!permEntry.host,
-    nativeQuestionFocusUnavailable: isNativeQuestionNotify(permEntry) && !canFocusNativeQuestion(permEntry),
+    nativeQuestionFocusUnavailable:
+      isNativeQuestionNotify(permEntry) && !canFocusNativeQuestion(permEntry),
     // Hermes must NOT get the regular go-to-terminal fallback: its opt-in
     // permission gate has no native approval prompt to hand back to. A 204 is
     // converted into a retryable block by the plugin. Clarify elicitation is
@@ -974,13 +992,15 @@ function runBuildPermissionBubblePayload(deps, permEntry) {
   ensureBubblePresentationState(permEntry);
   const sess = ctx.sessions.get(permEntry.sessionId);
   const sessionFolder = sess && sess.cwd ? path.basename(sess.cwd) : null;
-  const sessionProfileLabel = sess && sess.agentId === "claude-code" && !sess.host && !sess.wslDistro
-    && typeof ctx.getClaudeConfigDirs === "function"
-    ? claudeProfileLabelFor(sess.claudeConfigDir || null, ctx.getClaudeConfigDirs())
-    : "";
-  const sessionShortId = permEntry.sessionId
-    ? String(permEntry.sessionId).slice(-3)
-    : null;
+  const sessionProfileLabel =
+    sess &&
+    sess.agentId === "claude-code" &&
+    !sess.host &&
+    !sess.wslDistro &&
+    typeof ctx.getClaudeConfigDirs === "function"
+      ? claudeProfileLabelFor(sess.claudeConfigDir || null, ctx.getClaudeConfigDirs())
+      : "";
+  const sessionShortId = permEntry.sessionId ? String(permEntry.sessionId).slice(-3) : null;
   const reviewIsReason = reviewIsWhyThisIsPending(permEntry);
   return {
     toolName: permEntry.toolName,
@@ -989,25 +1009,21 @@ function runBuildPermissionBubblePayload(deps, permEntry) {
     // for every other card -- including one whose command the display hint
     // badges anyway. The badge says "this looks destructive"; this says
     // "automation would have allowed this and Clawd stopped for you".
-    reminderTag: reminderIsWhyThisIsPending(permEntry)
-      ? permEntry.permissionReminder.tag
-      : null,
+    reminderTag: reminderIsWhyThisIsPending(permEntry) ? permEntry.permissionReminder.tag : null,
     // The external review command's reason for the same badge. `reviewNote`
     // is the command's last stdout line, already bounded and control-stripped
     // in the main process. `reviewWarning` is exit code 2's "worth a closer
     // look" bit; the renderer shows it as an extra clause on the badge.
     reviewTag: reviewIsReason ? "external-review" : null,
-    reviewNote: reviewIsReason
-      && permEntry.permissionReview
-      && typeof permEntry.permissionReview.note === "string"
-      ? permEntry.permissionReview.note
-      : null,
-    reviewWarning: reviewIsReason
-      && permEntry.permissionReview
-      && permEntry.permissionReview.warning === true,
-    detailText: typeof permEntry.detailText === "string"
-      ? permEntry.detailText
-      : null,
+    reviewNote:
+      reviewIsReason &&
+      permEntry.permissionReview &&
+      typeof permEntry.permissionReview.note === "string"
+        ? permEntry.permissionReview.note
+        : null,
+    reviewWarning:
+      reviewIsReason && permEntry.permissionReview && permEntry.permissionReview.warning === true,
+    detailText: typeof permEntry.detailText === "string" ? permEntry.detailText : null,
     detailTruncated: permEntry.detailTruncated === true,
     elicitationDetailInput: permEntry.elicitationDetailInput || null,
     presentation: {
@@ -1015,11 +1031,11 @@ function runBuildPermissionBubblePayload(deps, permEntry) {
       measurementEpoch: permEntry.measurementEpoch,
     },
     suggestions: permEntry.suggestions || [],
-    canOfferSessionTrust: typeof ctx.canOfferSessionTrust === "function"
-      && ctx.canOfferSessionTrust(permEntry) === true,
-    sessionTrustError: typeof permEntry.sessionTrustError === "string"
-      ? permEntry.sessionTrustError
-      : null,
+    canOfferSessionTrust:
+      typeof ctx.canOfferSessionTrust === "function" &&
+      ctx.canOfferSessionTrust(permEntry) === true,
+    sessionTrustError:
+      typeof permEntry.sessionTrustError === "string" ? permEntry.sessionTrustError : null,
     lang: ctx.lang,
     interaction: isValidInteraction(permEntry.interaction) ? permEntry.interaction : null,
     isElicitation: permEntry.isElicitation || false,
