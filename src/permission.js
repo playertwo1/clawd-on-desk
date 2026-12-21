@@ -1481,18 +1481,6 @@ function computeExpandedHeightBudget(perm, scale, workArea, margin, gap, sibling
   return Math.min(workAreaCap, Math.max(readableFloor, Math.min(preferred, stackBudget)));
 }
 
-function getExpandedBubbleHeight(perm, scale, workArea, margin, gap) {
-  const budget = Math.min(
-    perm.expandedHeightBudget || computeExpandedHeightBudget(perm, scale, workArea, margin, gap),
-    Math.max(1, workArea.height - margin * 2)
-  );
-  const natural = scaleHeight(
-    perm.expandedMeasuredHeight || BUBBLE_EXPANDED_PREFERRED_HEIGHT,
-    scale
-  );
-  return Math.max(1, Math.min(natural, budget));
-}
-
 function getExpandedBudgetKey(workArea, scale) {
   return [workArea.x, workArea.y, workArea.width, workArea.height, scale].join(":");
 }

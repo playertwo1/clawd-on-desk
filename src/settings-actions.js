@@ -937,16 +937,7 @@ const updateRegistry = {
 };
 
 // ── commandRegistry ──
-// Non-field actions. Phase 0 has only stubs — they'll be filled in by later phases.
-
-function notImplemented(name) {
-  return function () {
-    return {
-      status: "error",
-      message: `${name}: not implemented yet (Phase 0 stub)`,
-    };
-  };
-}
+// Non-field actions.
 
 function setAllBubblesHidden(payload, deps) {
   const hidden = typeof payload === "boolean" ? payload : payload && payload.hidden;

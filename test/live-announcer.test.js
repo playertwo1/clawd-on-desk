@@ -473,8 +473,8 @@ describe("surface 1: mobile PWA live-region announcements", () => {
     assert.equal(polite.textContent, "Connected");
 
     app._updateConnectionStatus("disconnected");
-    assert.equal(doc.getElementById("connection-text").textContent, "");
-    assert.equal(polite.textContent, "Disconnected", "disconnected announces localized text instead of empty string");
+    assert.equal(doc.getElementById("connection-text").textContent, "Disconnected");
+    assert.equal(polite.textContent, "Disconnected", "disconnected announces localized text");
 
     app._updateConnectionStatus("reconnecting");
     assert.equal(polite.textContent, "Reconnecting...");

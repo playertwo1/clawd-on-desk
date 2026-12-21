@@ -1752,4 +1752,25 @@ describe("dashboard window", () => {
     assert.match(dashboardHtml, /<link rel="stylesheet" href="language-picker\.css">/);
     assert.match(dashboardHtml, /<script src="\.\/language-picker\.js"><\/script>/);
   });
+
+  it("assigns a localized aria-label to .session-title-input in createTitle()", () => {
+    const rendererSource = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8");
+    const { i18n, SUPPORTED_LANGS } = require("../src/i18n");
+
+    assert.match(
+      rendererSource,
+      /input\.className = "session-title-input";[\s\S]*?input\.type = "text";[\s\S]*?input\.setAttribute\("aria-label", t\("dashboardRenameSessionLabel"\)\);/
+    );
+    for (const lang of SUPPORTED_LANGS) {
+      assert.strictEqual(
+        typeof i18n[lang].dashboardRenameSessionLabel,
+        "string",
+        `${lang} missing dashboardRenameSessionLabel`
+      );
+      assert.ok(
+        i18n[lang].dashboardRenameSessionLabel.trim().length > 0,
+        `${lang} empty dashboardRenameSessionLabel`
+      );
+    }
+  });
 });
