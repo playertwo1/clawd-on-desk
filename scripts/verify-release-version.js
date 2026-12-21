@@ -8,6 +8,10 @@ function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function resolveTagName(env = process.env) {
   if (env.GITHUB_REF_TYPE === "tag" && env.GITHUB_REF_NAME) {
     return String(env.GITHUB_REF_NAME).trim();
@@ -44,12 +48,29 @@ function verifyReleaseVersion(options = {}) {
     errors.push(`missing release note: docs/releases/release-v${version}.md`);
   }
 
+  const releaseProcessDoc = path.join(root, "docs", "project", "release-process.md");
+  if (!fs.existsSync(releaseProcessDoc)) {
+    errors.push("missing release process doc: docs/project/release-process.md");
+  } else if (version) {
+    const escapedVersion = escapeRegExp(version);
+    const processDoc = fs.readFileSync(releaseProcessDoc, "utf8");
+    if (!new RegExp(`^### v${escapedVersion} Draft Smoke Checklist\\s*$`, "m").test(processDoc)) {
+      errors.push(`missing draft smoke checklist heading for v${version} in docs/project/release-process.md`);
+    }
+    if (!new RegExp("packaged app shows `" + escapedVersion + "` metadata").test(processDoc)) {
+      errors.push(`missing packaged app metadata check for ${version} in docs/project/release-process.md`);
+    }
+    if (!new RegExp("About shows `v" + escapedVersion + "`").test(processDoc)) {
+      errors.push(`missing About version check for v${version} in docs/project/release-process.md`);
+    }
+  }
+
   const tag = resolveTagName(env);
   if (tag && tag !== `v${version}`) {
     errors.push(`release tag ${JSON.stringify(tag)} must exactly equal ${JSON.stringify(`v${version}`)}`);
   }
 
-  return { ok: errors.length === 0, version, tag, releaseNote, errors };
+  return { ok: errors.length === 0, version, tag, releaseNote, releaseProcessDoc, errors };
 }
 
 function main() {
