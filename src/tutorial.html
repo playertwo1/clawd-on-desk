@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: file:">
 <title>Getting started</title>
+<link rel="stylesheet" href="a11y-base.css">
 <link rel="stylesheet" href="language-picker.css">
 <style>
 * { box-sizing: border-box; }
@@ -491,9 +492,11 @@ body { user-select: none; }
 </head>
 <body>
 <div class="app">
-  <div class="steps" id="steps"></div>
-  <div class="body" id="body" data-language-picker-boundary></div>
-  <div class="footer" id="footer"></div>
+  <header class="steps" id="steps"></header>
+  <main class="body" id="body" data-language-picker-boundary>
+    <h1 class="sr-only">Getting started</h1>
+  </main>
+  <footer class="footer" id="footer"></footer>
 </div>
 <script src="live-announcer.js"></script>
 <script src="shortcut-actions.js"></script>

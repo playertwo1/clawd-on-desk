@@ -200,7 +200,8 @@ describe("PWA ARIA markup and WCAG AA styles", () => {
     assert.match(HTML_SOURCE, /<nav[^>]*id="bottom-nav"[^>]*role="tablist"/);
     assert.match(HTML_SOURCE, /<button[^>]*type="button"[^>]*role="tab"[^>]*aria-selected="true"[^>]*aria-controls="page-sessions"/);
     assert.match(HTML_SOURCE, /<button[^>]*type="button"[^>]*role="tab"[^>]*aria-selected="false"[^>]*aria-controls="page-settings"/);
-    assert.match(HTML_SOURCE, /<main[^>]*id="page-sessions"[^>]*role="tabpanel"/);
+    assert.match(HTML_SOURCE, /<main[^>]*id="main-content"/);
+    assert.match(HTML_SOURCE, /<section[^>]*id="page-sessions"[^>]*role="tabpanel"/);
     assert.match(HTML_SOURCE, /<section[^>]*id="page-settings"[^>]*role="tabpanel"/);
     assert.match(HTML_SOURCE, /<div[^>]*id="toast-container"[^>]*role="status"[^>]*aria-live="polite"/);
   });
