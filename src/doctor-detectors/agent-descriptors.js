@@ -344,6 +344,7 @@ const AGENT_DESCRIPTORS = Object.freeze([
     autoInstall: true,
     marker: pi.EXTENSION_FILE,
     coreFile: pi.CORE_FILE,
+    sharedFiles: pi.SHARED_FILES,
     markerFile: pi.MARKER_FILE,
   }),
   Object.freeze({
@@ -360,6 +361,7 @@ const AGENT_DESCRIPTORS = Object.freeze([
     autoInstall: true,
     marker: omp.EXTENSION_FILE,
     coreFile: omp.CORE_FILE,
+    sharedFiles: omp.SHARED_FILES,
     markerFile: omp.MARKER_FILE,
   }),
   Object.freeze({

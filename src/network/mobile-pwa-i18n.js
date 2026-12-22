@@ -24,6 +24,7 @@ const STRINGS = {
     connConnected: "Connected",
     connConnecting: "Connecting...",
     connReconnecting: "Reconnecting...",
+    connDisconnected: "Disconnected",
     connAuthFailed: "Auth failed",
 
     eventUserPromptSubmit: "User input",
@@ -62,6 +63,7 @@ const STRINGS = {
 
     toastConnected: "Connected to the desktop",
     toastReconnecting: "Still reconnecting… check the address, the port, or whether the desktop is running",
+    toastDismiss: "Dismiss notification",
 
     permUnsupported: "The desktop does not support permission preview",
     permDisabled: "Permission preview is off on the desktop",
@@ -73,12 +75,20 @@ const STRINGS = {
     permFallbackTool: "Permission request",
     permHandleOnDesktop: "Handle this request on the desktop",
 
+    sessionsLoadingTitle: "Connecting to the desktop...",
+    sessionsLoadingHint: "Waiting for the first session snapshot",
+    sessionsStaleBanner: "Disconnected — waiting to resync",
+    sessionsStaleBadge: "Stale",
     sessionsEmptyTitle: "Connect to the desktop to start monitoring",
     sessionsEmptyHint: "Set up the connection in Settings",
     sessionsActiveCount: "Active sessions · {n}",
     recentEvents: "Recent events",
+    noRecentEvents: "No recent events",
 
     settingsConnection: "Connection",
+    settingsAccessibility: "Accessibility",
+    settingsReduceMotion: "Reduce motion",
+    settingsReduceMotionDesc: "Stop continuous animations and transitions",
     settingsLogCount: "Log ({n})",
 
     pairLabel: "Enter pairing code",
@@ -103,6 +113,7 @@ const STRINGS = {
     connConnected: "已连接",
     connConnecting: "连接中...",
     connReconnecting: "重连中...",
+    connDisconnected: "已断开",
     connAuthFailed: "认证失败",
 
     eventUserPromptSubmit: "用户输入",
@@ -141,6 +152,7 @@ const STRINGS = {
 
     toastConnected: "已连接到桌面端",
     toastReconnecting: "仍在重连…请检查地址、端口或桌面端是否已开启",
+    toastDismiss: "关闭通知",
 
     permUnsupported: "桌面端不支持权限预览",
     permDisabled: "桌面端未开启权限预览",
@@ -152,12 +164,20 @@ const STRINGS = {
     permFallbackTool: "权限请求",
     permHandleOnDesktop: "请在桌面端处理此请求",
 
+    sessionsLoadingTitle: "正在连接桌面端...",
+    sessionsLoadingHint: "等待首次会话快照",
+    sessionsStaleBanner: "连接已断开 — 等待重新同步",
+    sessionsStaleBadge: "已过期",
     sessionsEmptyTitle: "连接桌面端开始监控",
     sessionsEmptyHint: "前往设置页配置连接",
     sessionsActiveCount: "活跃会话 · {n}",
     recentEvents: "最近事件",
+    noRecentEvents: "暂无最近事件",
 
     settingsConnection: "连接",
+    settingsAccessibility: "辅助功能",
+    settingsReduceMotion: "减少动态效果",
+    settingsReduceMotionDesc: "停止持续动画与过渡效果",
     settingsLogCount: "日志 ({n})",
 
     pairLabel: "输入配对码",
@@ -182,6 +202,7 @@ const STRINGS = {
     connConnected: "已連線",
     connConnecting: "連線中...",
     connReconnecting: "重新連線中...",
+    connDisconnected: "已斷開",
     connAuthFailed: "驗證失敗",
 
     eventUserPromptSubmit: "使用者輸入",
@@ -220,6 +241,7 @@ const STRINGS = {
 
     toastConnected: "已連線到桌面端",
     toastReconnecting: "仍在重新連線…請檢查位址、連接埠或桌面端是否已開啟",
+    toastDismiss: "關閉通知",
 
     permUnsupported: "桌面端不支援權限預覽",
     permDisabled: "桌面端未開啟權限預覽",
@@ -231,12 +253,20 @@ const STRINGS = {
     permFallbackTool: "權限請求",
     permHandleOnDesktop: "請在桌面端處理此請求",
 
+    sessionsLoadingTitle: "正在連線桌面端...",
+    sessionsLoadingHint: "等待首次會話快照",
+    sessionsStaleBanner: "連線已斷開 — 等待重新同步",
+    sessionsStaleBadge: "已過期",
     sessionsEmptyTitle: "連接桌面端開始監控",
     sessionsEmptyHint: "前往設定頁配置連線",
     sessionsActiveCount: "活躍會話 · {n}",
     recentEvents: "最近事件",
+    noRecentEvents: "暫無最近事件",
 
     settingsConnection: "連線",
+    settingsAccessibility: "輔助使用",
+    settingsReduceMotion: "減少動態效果",
+    settingsReduceMotionDesc: "停止持續動畫與過渡效果",
     settingsLogCount: "日誌 ({n})",
 
     pairLabel: "輸入配對碼",
@@ -261,6 +291,7 @@ const STRINGS = {
     connConnected: "연결됨",
     connConnecting: "연결 중...",
     connReconnecting: "다시 연결 중...",
+    connDisconnected: "연결 끊김",
     connAuthFailed: "인증 실패",
 
     eventUserPromptSubmit: "사용자 입력",
@@ -299,6 +330,7 @@ const STRINGS = {
 
     toastConnected: "데스크톱에 연결되었습니다",
     toastReconnecting: "아직 다시 연결 중입니다… 주소, 포트 또는 데스크톱이 실행 중인지 확인해 주세요",
+    toastDismiss: "알림 닫기",
 
     permUnsupported: "데스크톱이 권한 미리보기를 지원하지 않습니다",
     permDisabled: "데스크톱에서 권한 미리보기가 켜져 있지 않습니다",
@@ -310,12 +342,20 @@ const STRINGS = {
     permFallbackTool: "권한 요청",
     permHandleOnDesktop: "이 요청은 데스크톱에서 처리해 주세요",
 
+    sessionsLoadingTitle: "데스크톱에 연결 중...",
+    sessionsLoadingHint: "첫 번째 세션 스냅샷을 기다리는 중",
+    sessionsStaleBanner: "연결이 끊겼습니다 — 다시 동기화를 기다리는 중",
+    sessionsStaleBadge: "오래됨",
     sessionsEmptyTitle: "데스크톱에 연결하여 모니터링을 시작하세요",
     sessionsEmptyHint: "설정 페이지에서 연결을 구성하세요",
     sessionsActiveCount: "활성 세션 · {n}",
     recentEvents: "최근 이벤트",
+    noRecentEvents: "최근 이벤트 없음",
 
     settingsConnection: "연결",
+    settingsAccessibility: "손쉬운 사용",
+    settingsReduceMotion: "동작 줄이기",
+    settingsReduceMotionDesc: "반복 애니메이션과 전환 효과 중지",
     settingsLogCount: "로그 ({n})",
 
     pairLabel: "페어링 코드 입력",
@@ -340,6 +380,7 @@ const STRINGS = {
     connConnected: "接続済み",
     connConnecting: "接続中...",
     connReconnecting: "再接続中...",
+    connDisconnected: "未接続",
     connAuthFailed: "認証失敗",
 
     eventUserPromptSubmit: "ユーザー入力",
@@ -378,6 +419,7 @@ const STRINGS = {
 
     toastConnected: "デスクトップに接続しました",
     toastReconnecting: "再接続中です…アドレス、ポート、デスクトップが起動しているか確認してください",
+    toastDismiss: "通知を閉じる",
 
     permUnsupported: "デスクトップは権限プレビューに対応していません",
     permDisabled: "デスクトップで権限プレビューが有効になっていません",
@@ -389,12 +431,20 @@ const STRINGS = {
     permFallbackTool: "権限リクエスト",
     permHandleOnDesktop: "このリクエストはデスクトップで処理してください",
 
+    sessionsLoadingTitle: "デスクトップに接続中...",
+    sessionsLoadingHint: "最初のセッションスナップショットを待っています",
+    sessionsStaleBanner: "接続が切断されました — 再同期を待っています",
+    sessionsStaleBadge: "古い情報",
     sessionsEmptyTitle: "デスクトップに接続して監視を開始",
     sessionsEmptyHint: "設定ページで接続を構成してください",
     sessionsActiveCount: "アクティブなセッション · {n}",
     recentEvents: "最近のイベント",
+    noRecentEvents: "最近のイベントはありません",
 
     settingsConnection: "接続",
+    settingsAccessibility: "アクセシビリティ",
+    settingsReduceMotion: "視差効果を減らす",
+    settingsReduceMotionDesc: "継続的なアニメーションとトランジションを停止",
     settingsLogCount: "ログ ({n})",
 
     pairLabel: "ペアリングコードを入力",
@@ -419,6 +469,7 @@ const STRINGS = {
     connConnected: "Conectado",
     connConnecting: "Conectando...",
     connReconnecting: "Reconectando...",
+    connDisconnected: "Desconectado",
     connAuthFailed: "Falha de autenticação",
 
     eventUserPromptSubmit: "Entrada do usuário",
@@ -457,6 +508,7 @@ const STRINGS = {
 
     toastConnected: "Conectado ao desktop",
     toastReconnecting: "Ainda reconectando… verifique o endereço, a porta ou se o desktop está aberto",
+    toastDismiss: "Dispensar notificação",
 
     permUnsupported: "O desktop não suporta pré-visualização de permissões",
     permDisabled: "A pré-visualização de permissões está desativada no desktop",
@@ -468,12 +520,20 @@ const STRINGS = {
     permFallbackTool: "Solicitação de permissão",
     permHandleOnDesktop: "Trate esta solicitação no desktop",
 
+    sessionsLoadingTitle: "Conectando ao desktop...",
+    sessionsLoadingHint: "Aguardando o primeiro snapshot de sessões",
+    sessionsStaleBanner: "Desconectado — aguardando ressincronização",
+    sessionsStaleBadge: "Desatualizado",
     sessionsEmptyTitle: "Conecte ao desktop para começar a monitorar",
     sessionsEmptyHint: "Configure a conexão na página de configurações",
     sessionsActiveCount: "Sessões ativas · {n}",
     recentEvents: "Eventos recentes",
+    noRecentEvents: "Sem eventos recentes",
 
     settingsConnection: "Conexão",
+    settingsAccessibility: "Acessibilidade",
+    settingsReduceMotion: "Reduzir movimento",
+    settingsReduceMotionDesc: "Parar animações contínuas e transições",
     settingsLogCount: "Log ({n})",
 
     pairLabel: "Digite o código de pareamento",
@@ -498,6 +558,7 @@ const STRINGS = {
     connConnected: "Conectado",
     connConnecting: "Conectando...",
     connReconnecting: "Reconectando...",
+    connDisconnected: "Desconectado",
     connAuthFailed: "Error de autenticación",
 
     eventUserPromptSubmit: "Entrada del usuario",
@@ -536,6 +597,7 @@ const STRINGS = {
 
     toastConnected: "Conectado al escritorio",
     toastReconnecting: "Sigue reconectando… comprueba la dirección, el puerto o si el escritorio está abierto",
+    toastDismiss: "Descartar notificación",
 
     permUnsupported: "El escritorio no admite la vista previa de permisos",
     permDisabled: "La vista previa de permisos no está activada en el escritorio",
@@ -547,12 +609,20 @@ const STRINGS = {
     permFallbackTool: "Solicitud de permiso",
     permHandleOnDesktop: "Gestiona esta solicitud en el escritorio",
 
+    sessionsLoadingTitle: "Conectando al escritorio...",
+    sessionsLoadingHint: "Esperando la primera instantánea de sesiones",
+    sessionsStaleBanner: "Desconectado — esperando resincronización",
+    sessionsStaleBadge: "Desactualizado",
     sessionsEmptyTitle: "Conéctate al escritorio para empezar a monitorizar",
     sessionsEmptyHint: "Configura la conexión en la página de ajustes",
     sessionsActiveCount: "Sesiones activas · {n}",
     recentEvents: "Eventos recientes",
+    noRecentEvents: "Sin eventos recientes",
 
     settingsConnection: "Conexión",
+    settingsAccessibility: "Accesibilidad",
+    settingsReduceMotion: "Reducir movimiento",
+    settingsReduceMotionDesc: "Detener animaciones continuas y transiciones",
     settingsLogCount: "Registro ({n})",
 
     pairLabel: "Escribe el código de emparejamiento",

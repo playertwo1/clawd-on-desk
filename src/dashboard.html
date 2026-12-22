@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: file:">
 <title>Sessions</title>
+<link rel="stylesheet" href="a11y-base.css">
+<link rel="stylesheet" href="focus-tokens.css">
 <link rel="stylesheet" href="language-picker.css">
 <style>
 * { box-sizing: border-box; }
@@ -134,7 +136,9 @@ h1 {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 22px;
+  min-width: var(--a11y-target-min, 24px);
+  min-height: var(--a11y-target-min, 24px);
+  height: var(--a11y-target-min, 24px);
   margin-left: auto;
   padding: 0 8px;
   border: none;
@@ -188,6 +192,24 @@ h1 {
 
 @keyframes quota-refresh-spin {
   to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quota-refresh-button.is-refreshing .quota-refresh-icon {
+    animation: none;
+  }
+
+  .quota-refresh-button {
+    transition: none;
+  }
+}
+
+:root[data-reduced-motion="true"] .quota-refresh-button.is-refreshing .quota-refresh-icon {
+  animation: none;
+}
+
+:root[data-reduced-motion="true"] .quota-refresh-button {
+  transition: none;
 }
 
 .quota-empty-hint {
@@ -256,6 +278,30 @@ h1 {
   color: var(--muted);
 }
 
+.quota-percent-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.quota-severity-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+}
+
+.quota-severity-glyph.sev-warn { color: var(--sev-warn); }
+.quota-severity-glyph.sev-hot { color: var(--sev-hot); }
+.quota-severity-glyph svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+}
+
 .quota-percent {
   color: var(--subtle);
   font-variant-numeric: tabular-nums;
@@ -314,9 +360,26 @@ h1 {
 .quota-bar-fill.pv-kimiQuota.rg-outer { background: var(--id-kimi-outer); }
 .quota-bar-fill.pv-kimiQuota.rg-inner { background: var(--id-kimi-inner); }
 .quota-bar-fill.pv-deepseekQuota.rg-outer { background: var(--id-deepseek-outer); }
-/* Severity overrides identity exactly like on the coins: warn 60, hot 85. */
-.quota-bar-fill.sev-warn { background: var(--sev-warn); }
-.quota-bar-fill.sev-hot { background: var(--sev-hot); }
+/* Severity overrides identity exactly like on the coins: warn 60, hot 85.
+   Subtle diagonal stripe patterns ensure severity does not rely on color alone. */
+.quota-bar-fill[class*="pv-"].sev-warn,
+.quota-bar-fill.sev-warn {
+  background: var(--sev-warn);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(0, 0, 0, 0.22) 0 2px,
+    transparent 2px 5px
+  );
+}
+.quota-bar-fill[class*="pv-"].sev-hot,
+.quota-bar-fill.sev-hot {
+  background: var(--sev-hot);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(0, 0, 0, 0.30) 0 2px,
+    transparent 2px 4px
+  );
+}
 
 .content {
   flex: 1 1 auto;
@@ -490,13 +553,17 @@ h1 {
   padding: 1px 5px;
   border: 1px solid var(--accent);
   border-radius: 5px;
-  outline: none;
   background: var(--surface-alt);
   color: var(--text);
   font: inherit;
   font-weight: 700;
   line-height: 1.35;
   user-select: text;
+}
+.session-title-input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 
 .meta,
@@ -728,16 +795,37 @@ h1 {
 }
 
 .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--idle);
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--idle);
 }
 
-.badge-running .dot { background: var(--running); }
-.badge-done .dot { background: var(--done); }
-.badge-interrupted .dot { background: var(--interrupted); }
-.badge-idle .dot { background: var(--idle); }
+.dot svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+}
+
+.badge-running .dot { color: var(--running); }
+.badge-done .dot { color: var(--done); }
+.badge-interrupted .dot { color: var(--interrupted); }
+.badge-idle .dot { color: var(--idle); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 .source-badge {
   font-size: 10px;
@@ -847,11 +935,12 @@ button:disabled {
 
 .hide-session-button {
   position: absolute;
-  top: 5px;
-  right: 8px;
-  min-width: 22px;
-  width: 22px;
-  height: 22px;
+  top: 4px;
+  right: 6px;
+  min-width: var(--a11y-target-min, 24px);
+  min-height: var(--a11y-target-min, 24px);
+  width: var(--a11y-target-min, 24px);
+  height: var(--a11y-target-min, 24px);
   padding: 0;
   border-color: transparent;
   border-radius: 6px;
@@ -935,6 +1024,7 @@ button:disabled {
   <script src="./session-focus-unavailable.js"></script>
   <script src="./language-picker.js"></script>
   <script src="./quota-balance.js"></script>
+  <script src="./status-indicator.js"></script>
   <script src="./dashboard-renderer.js"></script>
 </body>
 </html>

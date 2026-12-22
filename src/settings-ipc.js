@@ -3,7 +3,9 @@
 const defaultFs = require("fs");
 const defaultPath = require("path");
 const { pathToFileURL } = require("url");
-const { detectAgentInstallations: defaultDetectAgentInstallations } = require("./agent-installation-detector");
+const {
+  detectAgentInstallations: defaultDetectAgentInstallations,
+} = require("./agent-installation-detector");
 const {
   readDeepSeekHarnessNotices: defaultReadDshNotices,
   acknowledgeDeepSeekHarnessNotice: defaultAcknowledgeDshNotice,
@@ -16,6 +18,13 @@ const {
   listPetAccessoryOptions,
   listPetMouthAccessoryOptions,
 } = require("./pet-customization-catalog");
+const {
+  TEXT_SCALE_MIN,
+  TEXT_SCALE_MAX,
+  TEXT_SCALE_DEFAULT,
+  TEXT_SCALE_STEP,
+  textScaleToUiPercent,
+} = require("./text-scale");
 
 const SOUND_OVERRIDE_ASSET_EXTS = new Set([".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac"]);
 // #895: cleanup prompts must skip the default integrations, referencing the
@@ -85,8 +94,10 @@ function toDshNoticeView(notice) {
 }
 
 function compareDshNoticeViews(left, right) {
-  const rankLeft = DSH_NOTICE_KIND_RANK[left.kind] === undefined ? 99 : DSH_NOTICE_KIND_RANK[left.kind];
-  const rankRight = DSH_NOTICE_KIND_RANK[right.kind] === undefined ? 99 : DSH_NOTICE_KIND_RANK[right.kind];
+  const rankLeft =
+    DSH_NOTICE_KIND_RANK[left.kind] === undefined ? 99 : DSH_NOTICE_KIND_RANK[left.kind];
+  const rankRight =
+    DSH_NOTICE_KIND_RANK[right.kind] === undefined ? 99 : DSH_NOTICE_KIND_RANK[right.kind];
   if (rankLeft !== rankRight) return rankLeft - rankRight;
   if (left.profile !== right.profile) return left.profile === "web" ? -1 : 1;
   return 0;
@@ -98,8 +109,14 @@ const AGENT_DISCOVERY_DIALOG_STRINGS = {
   "zh-TW": { file: "選擇工具執行檔", directory: "選擇工具安裝目錄" },
   ko: { file: "도구 실행 파일 선택", directory: "도구 설치 폴더 선택" },
   ja: { file: "ツールの実行ファイルを選択", directory: "ツールのインストールフォルダーを選択" },
-  "pt-BR": { file: "Escolha o executável da ferramenta", directory: "Escolha a pasta de instalação da ferramenta" },
-  es: { file: "Elige el ejecutable de la herramienta", directory: "Elige la carpeta de instalación de la herramienta" },
+  "pt-BR": {
+    file: "Escolha o executável da ferramenta",
+    directory: "Escolha a pasta de instalação da ferramenta",
+  },
+  es: {
+    file: "Elige el ejecutable de la herramienta",
+    directory: "Elige la carpeta de instalación de la herramienta",
+  },
 };
 
 const CLAUDE_CONFIG_DIR_DIALOG_STRINGS = {
@@ -153,7 +170,8 @@ const REMOVE_THEME_DIALOG_STRINGS = {
     delete: "Eliminar",
     cancel: "Cancelar",
     message: (name) => `¿Eliminar el tema "${name}"?`,
-    detail: "Esta acción no se puede deshacer. Todos los archivos de este tema se eliminarán del disco.",
+    detail:
+      "Esta acción no se puede deshacer. Todos los archivos de este tema se eliminarán del disco.",
   },
 };
 
@@ -167,57 +185,78 @@ const UNINSTALL_OFFICIAL_THEME_DIALOG_STRINGS = {
     uninstall: "Uninstall",
     cancel: "Cancel",
     message: (name) => `Uninstall official theme "${name}"?`,
-    detail: (mib) => `This frees about ${mib} MB and cannot be undone. Re-downloading later is not a lossless upgrade: this theme's customizations and Clawd-managed sound overrides will be cleared.`,
-    archiveDetail: (mib) => `The download package is about ${mib} MB; the installed theme may use more disk space. Uninstalling cannot be undone. Re-downloading later is not a lossless upgrade: this theme's customizations and Clawd-managed sound overrides will be cleared.`,
-    unknownDetail: "The installed size is unavailable. Uninstalling cannot be undone. Re-downloading later is not a lossless upgrade: this theme's customizations and Clawd-managed sound overrides will be cleared.",
+    detail: (mib) =>
+      `This frees about ${mib} MB and cannot be undone. Re-downloading later is not a lossless upgrade: this theme's customizations and Clawd-managed sound overrides will be cleared.`,
+    archiveDetail: (mib) =>
+      `The download package is about ${mib} MB; the installed theme may use more disk space. Uninstalling cannot be undone. Re-downloading later is not a lossless upgrade: this theme's customizations and Clawd-managed sound overrides will be cleared.`,
+    unknownDetail:
+      "The installed size is unavailable. Uninstalling cannot be undone. Re-downloading later is not a lossless upgrade: this theme's customizations and Clawd-managed sound overrides will be cleared.",
   },
   zh: {
     uninstall: "卸载",
     cancel: "取消",
     message: (name) => `确认卸载官方主题 "${name}"？`,
-    detail: (mib) => `将释放约 ${mib} MB，且不可撤销。以后重新下载不是无损升级：该主题的自定义设置和 Clawd 管理的声音覆盖会被清除。`,
-    archiveDetail: (mib) => `下载包约 ${mib} MB；主题安装后占用的磁盘空间可能更大。卸载不可撤销。以后重新下载不是无损升级：该主题的自定义设置和 Clawd 管理的声音覆盖会被清除。`,
-    unknownDetail: "无法确定已安装主题占用的空间。卸载不可撤销。以后重新下载不是无损升级：该主题的自定义设置和 Clawd 管理的声音覆盖会被清除。",
+    detail: (mib) =>
+      `将释放约 ${mib} MB，且不可撤销。以后重新下载不是无损升级：该主题的自定义设置和 Clawd 管理的声音覆盖会被清除。`,
+    archiveDetail: (mib) =>
+      `下载包约 ${mib} MB；主题安装后占用的磁盘空间可能更大。卸载不可撤销。以后重新下载不是无损升级：该主题的自定义设置和 Clawd 管理的声音覆盖会被清除。`,
+    unknownDetail:
+      "无法确定已安装主题占用的空间。卸载不可撤销。以后重新下载不是无损升级：该主题的自定义设置和 Clawd 管理的声音覆盖会被清除。",
   },
   "zh-TW": {
     uninstall: "解除安裝",
     cancel: "取消",
     message: (name) => `確定要解除安裝官方主題「${name}」？`,
-    detail: (mib) => `將釋放約 ${mib} MB，且無法復原。之後重新下載並非無損升級：此主題的自訂設定與 Clawd 管理的音效覆寫會被清除。`,
-    archiveDetail: (mib) => `下載包約 ${mib} MB；主題安裝後佔用的磁碟空間可能更大。解除安裝後無法復原。之後重新下載並非無損升級：此主題的自訂設定與 Clawd 管理的音效覆寫會被清除。`,
-    unknownDetail: "無法確定已安裝主題佔用的空間。解除安裝後無法復原。之後重新下載並非無損升級：此主題的自訂設定與 Clawd 管理的音效覆寫會被清除。",
+    detail: (mib) =>
+      `將釋放約 ${mib} MB，且無法復原。之後重新下載並非無損升級：此主題的自訂設定與 Clawd 管理的音效覆寫會被清除。`,
+    archiveDetail: (mib) =>
+      `下載包約 ${mib} MB；主題安裝後佔用的磁碟空間可能更大。解除安裝後無法復原。之後重新下載並非無損升級：此主題的自訂設定與 Clawd 管理的音效覆寫會被清除。`,
+    unknownDetail:
+      "無法確定已安裝主題佔用的空間。解除安裝後無法復原。之後重新下載並非無損升級：此主題的自訂設定與 Clawd 管理的音效覆寫會被清除。",
   },
   ko: {
     uninstall: "제거",
     cancel: "취소",
     message: (name) => `공식 테마 "${name}"을(를) 제거할까요?`,
-    detail: (mib) => `약 ${mib} MB가 확보되며 되돌릴 수 없습니다. 나중에 다시 받는 것은 무손실 업그레이드가 아니며, 이 테마의 사용자 설정과 Clawd가 관리하는 사운드 오버라이드가 지워집니다.`,
-    archiveDetail: (mib) => `다운로드 패키지는 약 ${mib} MB이며 설치된 테마는 더 많은 디스크 공간을 사용할 수 있습니다. 제거는 되돌릴 수 없습니다. 나중에 다시 받는 것은 무손실 업그레이드가 아니며, 이 테마의 사용자 설정과 Clawd가 관리하는 사운드 오버라이드가 지워집니다.`,
-    unknownDetail: "설치된 테마가 사용하는 공간을 확인할 수 없습니다. 제거는 되돌릴 수 없습니다. 나중에 다시 받는 것은 무손실 업그레이드가 아니며, 이 테마의 사용자 설정과 Clawd가 관리하는 사운드 오버라이드가 지워집니다.",
+    detail: (mib) =>
+      `약 ${mib} MB가 확보되며 되돌릴 수 없습니다. 나중에 다시 받는 것은 무손실 업그레이드가 아니며, 이 테마의 사용자 설정과 Clawd가 관리하는 사운드 오버라이드가 지워집니다.`,
+    archiveDetail: (mib) =>
+      `다운로드 패키지는 약 ${mib} MB이며 설치된 테마는 더 많은 디스크 공간을 사용할 수 있습니다. 제거는 되돌릴 수 없습니다. 나중에 다시 받는 것은 무손실 업그레이드가 아니며, 이 테마의 사용자 설정과 Clawd가 관리하는 사운드 오버라이드가 지워집니다.`,
+    unknownDetail:
+      "설치된 테마가 사용하는 공간을 확인할 수 없습니다. 제거는 되돌릴 수 없습니다. 나중에 다시 받는 것은 무손실 업그레이드가 아니며, 이 테마의 사용자 설정과 Clawd가 관리하는 사운드 오버라이드가 지워집니다.",
   },
   ja: {
     uninstall: "アンインストール",
     cancel: "キャンセル",
     message: (name) => `公式テーマ「${name}」をアンインストールしますか？`,
-    detail: (mib) => `約 ${mib} MB 解放され、元に戻せません。後で再ダウンロードしても無損失アップグレードではなく、このテーマのカスタマイズと Clawd 管理のサウンド上書きは消去されます。`,
-    archiveDetail: (mib) => `ダウンロードパッケージは約 ${mib} MB で、インストール後のテーマはより多くのディスク容量を使用する場合があります。アンインストールは元に戻せません。後で再ダウンロードしても無損失アップグレードではなく、このテーマのカスタマイズと Clawd 管理のサウンド上書きは消去されます。`,
-    unknownDetail: "インストール済みテーマの使用容量を確認できません。アンインストールは元に戻せません。後で再ダウンロードしても無損失アップグレードではなく、このテーマのカスタマイズと Clawd 管理のサウンド上書きは消去されます。",
+    detail: (mib) =>
+      `約 ${mib} MB 解放され、元に戻せません。後で再ダウンロードしても無損失アップグレードではなく、このテーマのカスタマイズと Clawd 管理のサウンド上書きは消去されます。`,
+    archiveDetail: (mib) =>
+      `ダウンロードパッケージは約 ${mib} MB で、インストール後のテーマはより多くのディスク容量を使用する場合があります。アンインストールは元に戻せません。後で再ダウンロードしても無損失アップグレードではなく、このテーマのカスタマイズと Clawd 管理のサウンド上書きは消去されます。`,
+    unknownDetail:
+      "インストール済みテーマの使用容量を確認できません。アンインストールは元に戻せません。後で再ダウンロードしても無損失アップグレードではなく、このテーマのカスタマイズと Clawd 管理のサウンド上書きは消去されます。",
   },
   "pt-BR": {
     uninstall: "Desinstalar",
     cancel: "Cancelar",
     message: (name) => `Desinstalar o tema oficial "${name}"?`,
-    detail: (mib) => `Libera cerca de ${mib} MB e não pode ser desfeito. Baixar de novo depois não é uma atualização sem perdas: as personalizações e os overrides de som gerenciados pelo Clawd deste tema serão apagados.`,
-    archiveDetail: (mib) => `O pacote de download tem cerca de ${mib} MB; o tema instalado pode ocupar mais espaço em disco. A desinstalação não pode ser desfeita. Baixar de novo depois não é uma atualização sem perdas: as personalizações e os overrides de som gerenciados pelo Clawd deste tema serão apagados.`,
-    unknownDetail: "O tamanho instalado não está disponível. A desinstalação não pode ser desfeita. Baixar de novo depois não é uma atualização sem perdas: as personalizações e os overrides de som gerenciados pelo Clawd deste tema serão apagados.",
+    detail: (mib) =>
+      `Libera cerca de ${mib} MB e não pode ser desfeito. Baixar de novo depois não é uma atualização sem perdas: as personalizações e os overrides de som gerenciados pelo Clawd deste tema serão apagados.`,
+    archiveDetail: (mib) =>
+      `O pacote de download tem cerca de ${mib} MB; o tema instalado pode ocupar mais espaço em disco. A desinstalação não pode ser desfeita. Baixar de novo depois não é uma atualização sem perdas: as personalizações e os overrides de som gerenciados pelo Clawd deste tema serão apagados.`,
+    unknownDetail:
+      "O tamanho instalado não está disponível. A desinstalação não pode ser desfeita. Baixar de novo depois não é uma atualização sem perdas: as personalizações e os overrides de som gerenciados pelo Clawd deste tema serão apagados.",
   },
   es: {
     uninstall: "Desinstalar",
     cancel: "Cancelar",
     message: (name) => `¿Desinstalar el tema oficial "${name}"?`,
-    detail: (mib) => `Libera unos ${mib} MB y no se puede deshacer. Volver a descargarlo no es una actualización sin pérdidas: se borrarán las personalizaciones y los reemplazos de sonido gestionados por Clawd de este tema.`,
-    archiveDetail: (mib) => `El paquete de descarga ocupa unos ${mib} MB; el tema instalado puede usar más espacio en disco. La desinstalación no se puede deshacer. Volver a descargarlo no es una actualización sin pérdidas: se borrarán las personalizaciones y los reemplazos de sonido gestionados por Clawd de este tema.`,
-    unknownDetail: "El tamaño instalado no está disponible. La desinstalación no se puede deshacer. Volver a descargarlo no es una actualización sin pérdidas: se borrarán las personalizaciones y los reemplazos de sonido gestionados por Clawd de este tema.",
+    detail: (mib) =>
+      `Libera unos ${mib} MB y no se puede deshacer. Volver a descargarlo no es una actualización sin pérdidas: se borrarán las personalizaciones y los reemplazos de sonido gestionados por Clawd de este tema.`,
+    archiveDetail: (mib) =>
+      `El paquete de descarga ocupa unos ${mib} MB; el tema instalado puede usar más espacio en disco. La desinstalación no se puede deshacer. Volver a descargarlo no es una actualización sin pérdidas: se borrarán las personalizaciones y los reemplazos de sonido gestionados por Clawd de este tema.`,
+    unknownDetail:
+      "El tamaño instalado no está disponible. La desinstalación no se puede deshacer. Volver a descargarlo no es una actualización sin pérdidas: se borrarán las personalizaciones y los reemplazos de sonido gestionados por Clawd de este tema.",
   },
 };
 
@@ -227,20 +266,28 @@ function isPlainObject(value) {
 
 function getSettingsDialogParent(event, { BrowserWindow, getSettingsWindow }) {
   const sender = event && event.sender;
-  const fromSender = sender && BrowserWindow && typeof BrowserWindow.fromWebContents === "function"
-    ? BrowserWindow.fromWebContents(sender)
-    : null;
-  return fromSender || (typeof getSettingsWindow === "function" ? getSettingsWindow() : null) || null;
+  const fromSender =
+    sender && BrowserWindow && typeof BrowserWindow.fromWebContents === "function"
+      ? BrowserWindow.fromWebContents(sender)
+      : null;
+  return (
+    fromSender || (typeof getSettingsWindow === "function" ? getSettingsWindow() : null) || null
+  );
 }
 
 function cleanupSiblingSoundOverrides(fs, path, overridesDir, soundName, keepExt) {
   let entries;
-  try { entries = fs.readdirSync(overridesDir); }
-  catch { return; }
+  try {
+    entries = fs.readdirSync(overridesDir);
+  } catch {
+    return;
+  }
   for (const entry of entries) {
     if (path.parse(entry).name !== soundName) continue;
     if (path.extname(entry).toLowerCase() === keepExt) continue;
-    try { fs.unlinkSync(path.join(overridesDir, entry)); } catch {}
+    try {
+      fs.unlinkSync(path.join(overridesDir, entry));
+    } catch {}
   }
 }
 
@@ -312,7 +359,7 @@ function registerSettingsIpc(options = {}) {
   const fs = options.fs || defaultFs;
   const path = options.path || defaultPath;
   const settingsPageUrl = pathToFileURL(
-    options.settingsHtmlPath || defaultPath.join(__dirname, "settings.html"),
+    options.settingsHtmlPath || defaultPath.join(__dirname, "settings.html")
   ).href;
   const getSettingsWindow = options.getSettingsWindow || (() => null);
   const getActiveTheme = options.getActiveTheme || (() => null);
@@ -333,48 +380,64 @@ function registerSettingsIpc(options = {}) {
   const getSoundVolume = options.getSoundVolume || (() => 1);
   const saveFeishuApproverByEmail = requiredDependency(
     options.saveFeishuApproverByEmail,
-    "saveFeishuApproverByEmail",
+    "saveFeishuApproverByEmail"
   );
-  const previewTextScale = options.previewTextScale
-    || (() => ({ status: "error", message: "text scale preview unavailable" }));
-  const endTextScalePreview = options.endTextScalePreview
-    || (() => ({ status: "error", message: "text scale preview unavailable" }));
-  const getTextScaleContext = options.getTextScaleContext
-    || (() => ({ percent: 100 }));
+  const previewTextScale =
+    options.previewTextScale ||
+    (() => ({ status: "error", message: "text scale preview unavailable" }));
+  const endTextScalePreview =
+    options.endTextScalePreview ||
+    (() => ({ status: "error", message: "text scale preview unavailable" }));
+  const getTextScaleContext =
+    options.getTextScaleContext ||
+    (() => ({
+      percent: textScaleToUiPercent(TEXT_SCALE_DEFAULT),
+      min: textScaleToUiPercent(TEXT_SCALE_MIN),
+      max: textScaleToUiPercent(TEXT_SCALE_MAX),
+      step: Math.round(TEXT_SCALE_STEP * 100),
+    }));
   const getSizeContext = options.getSizeContext || (() => null);
   const getAllAgents = requiredDependency(options.getAllAgents, "getAllAgents");
-  const detectAgentInstallations = options.detectAgentInstallations || defaultDetectAgentInstallations;
-  const readDshNotices = typeof options.readDshNotices === "function" ? options.readDshNotices : defaultReadDshNotices;
-  const acknowledgeDshNotice = typeof options.acknowledgeDshNotice === "function"
-    ? options.acknowledgeDshNotice
-    : defaultAcknowledgeDshNotice;
+  const detectAgentInstallations =
+    options.detectAgentInstallations || defaultDetectAgentInstallations;
+  const readDshNotices =
+    typeof options.readDshNotices === "function" ? options.readDshNotices : defaultReadDshNotices;
+  const acknowledgeDshNotice =
+    typeof options.acknowledgeDshNotice === "function"
+      ? options.acknowledgeDshNotice
+      : defaultAcknowledgeDshNotice;
   const platform = options.platform || process.platform;
   // Injectable for tests; production refreshes the Windows registry snapshot.
-  const refreshDshDesktopDiscovery = typeof options.refreshDshDesktopDiscovery === "function"
-    ? options.refreshDshDesktopDiscovery
-    : async () => {
-      const { refreshDshDesktopDiscovery: refresh } = require("../hooks/dsh-install.js");
-      return refresh({});
-    };
-  const refreshWslDetection = typeof options.refreshWslDetection === "function"
-    ? options.refreshWslDetection
-    : require("./agent-installation-detector").refreshWslDetection;
+  const refreshDshDesktopDiscovery =
+    typeof options.refreshDshDesktopDiscovery === "function"
+      ? options.refreshDshDesktopDiscovery
+      : async () => {
+          const { refreshDshDesktopDiscovery: refresh } = require("../hooks/dsh-install.js");
+          return refresh({});
+        };
+  const refreshWslDetection =
+    typeof options.refreshWslDetection === "function"
+      ? options.refreshWslDetection
+      : require("./agent-installation-detector").refreshWslDetection;
   const getHookServerPort = options.getHookServerPort || (() => null);
   const getRecentHookEvents = options.getRecentHookEvents || (() => []);
   const checkForUpdates = options.checkForUpdates || (() => {});
   const getUpdateCheckSnapshot = options.getUpdateCheckSnapshot || (() => ({ state: "idle" }));
   const clearUpdateError = options.clearUpdateError || (() => ({ state: "idle" }));
-  const copyUpdateError = options.copyUpdateError || (() => ({ status: "error", message: "clipboard unavailable" }));
+  const copyUpdateError =
+    options.copyUpdateError || (() => ({ status: "error", message: "clipboard unavailable" }));
   const getHardwareAccelerationDisabledAtStartup =
     options.getHardwareAccelerationDisabledAtStartup || (() => false);
   const getPetAlwaysOnTopAtStartup = options.getPetAlwaysOnTopAtStartup || (() => true);
-  const showTutorial = options.showTutorial || (() => ({
-    status: "error",
-    message: "Tutorial is unavailable",
-  }));
+  const showTutorial =
+    options.showTutorial ||
+    (() => ({
+      status: "error",
+      message: "Tutorial is unavailable",
+    }));
   const now = options.now || (() => Date.now());
-  const aboutHeroSvgPath = options.aboutHeroSvgPath
-    || path.join(__dirname, "..", "assets", "svg", "clawd-about-hero.svg");
+  const aboutHeroSvgPath =
+    options.aboutHeroSvgPath || path.join(__dirname, "..", "assets", "svg", "clawd-about-hero.svg");
   const disposers = [];
   let currentFeishuApproverLookup = null;
 
@@ -392,11 +455,13 @@ function registerSettingsIpc(options = {}) {
     if (!win || (typeof win.isDestroyed === "function" && win.isDestroyed())) return false;
     const contents = win.webContents;
     const frame = event && event.senderFrame;
-    return !!contents
-      && event.sender === contents
-      && !!frame
-      && frame === contents.mainFrame
-      && frame.url === settingsPageUrl;
+    return (
+      !!contents &&
+      event.sender === contents &&
+      !!frame &&
+      frame === contents.mainFrame &&
+      frame.url === settingsPageUrl
+    );
   }
 
   function rejectUntrustedSettingsEvent(event) {
@@ -406,7 +471,8 @@ function registerSettingsIpc(options = {}) {
   }
 
   function removeFeishuLookupListeners(operation) {
-    if (!operation || !operation.sender || typeof operation.sender.removeListener !== "function") return;
+    if (!operation || !operation.sender || typeof operation.sender.removeListener !== "function")
+      return;
     operation.sender.removeListener("destroyed", operation.onDestroyed);
     operation.sender.removeListener("render-process-gone", operation.onRenderProcessGone);
   }
@@ -486,8 +552,9 @@ function registerSettingsIpc(options = {}) {
     try {
       if (typeof runtime.whenReady === "function") await runtime.whenReady();
       return runtime.query(period);
+    } catch {
+      return { status: "error", reason: "query-failed" };
     }
-    catch { return { status: "error", reason: "query-failed" }; }
   });
   handle("settings:recap-clear", (event) => {
     const rejected = rejectUntrustedSettingsEvent(event);
@@ -497,9 +564,7 @@ function registerSettingsIpc(options = {}) {
       return { status: "error", reason: "runtime-unavailable" };
     }
     try {
-      return runtime.clear()
-        ? { status: "ok" }
-        : { status: "error", reason: "clear-failed" };
+      return runtime.clear() ? { status: "ok" } : { status: "error", reason: "clear-failed" };
     } catch {
       return { status: "error", reason: "clear-failed" };
     }
@@ -651,15 +716,18 @@ function registerSettingsIpc(options = {}) {
       return { status: "error", message: "settings:update payload must be { key, value }" };
     }
     if (payload.key === "tgMigration") {
-      return { status: "error", message: "tgMigration is internal; use telegramMigration.dispatch" };
+      return {
+        status: "error",
+        message: "tgMigration is internal; use telegramMigration.dispatch",
+      };
     }
     // Permission automation is command-only: the command enforces confirmed
     // transitions for both automatic modes at the data layer.
     if (
-      payload.key === "permissionAutomationMode"
-      || payload.key === "permissionAutomationAutoToolsWarningDismissed"
-      || payload.key === "permissionAutomationUnattendedWarningDismissed"
-      || payload.key === "autoApproveAllPermissions"
+      payload.key === "permissionAutomationMode" ||
+      payload.key === "permissionAutomationAutoToolsWarningDismissed" ||
+      payload.key === "permissionAutomationUnattendedWarningDismissed" ||
+      payload.key === "autoApproveAllPermissions"
     ) {
       return {
         status: "error",
@@ -669,7 +737,8 @@ function registerSettingsIpc(options = {}) {
     if (payload.key === "mobilePermissionPreviewEnabled") {
       return {
         status: "error",
-        message: "mobile permission preview is gated; use the setMobilePermissionPreviewEnabled command",
+        message:
+          "mobile permission preview is gated; use the setMobilePermissionPreviewEnabled command",
       };
     }
     return settingsController.applyUpdate(payload.key, payload.value);
@@ -704,8 +773,11 @@ function registerSettingsIpc(options = {}) {
   handle("settings:get-text-scale-context", () => getTextScaleContext());
   handle("settings:get-size-context", () => getSizeContext());
   handle("settings:get-preview-sound-url", () => {
-    try { return themeLoader.getPreviewSoundUrl(); }
-    catch { return null; }
+    try {
+      return themeLoader.getPreviewSoundUrl();
+    } catch {
+      return null;
+    }
   });
   handle("settings:command", async (event, payload) => {
     if (!payload || typeof payload !== "object") {
@@ -714,9 +786,8 @@ function registerSettingsIpc(options = {}) {
     if (payload.action === "feishuApproval.saveApproverByEmail") {
       const rejected = rejectUntrustedSettingsEvent(event);
       if (rejected) return rejected;
-      const email = payload.payload && typeof payload.payload === "object"
-        ? payload.payload.email
-        : undefined;
+      const email =
+        payload.payload && typeof payload.payload === "object" ? payload.payload.email : undefined;
       return runFeishuApproverLookup(event, email);
     }
     if (payload.action === "feishuApproval.cancelApproverLookup") {
@@ -740,21 +811,27 @@ function registerSettingsIpc(options = {}) {
       return { status: "error", message: "pickSoundFile.soundName must be a non-empty string" };
     }
     if (!/^[a-zA-Z0-9_-]+$/.test(soundName)) {
-      return { status: "error", message: `pickSoundFile.soundName "${soundName}" contains invalid characters` };
+      return {
+        status: "error",
+        message: `pickSoundFile.soundName "${soundName}" contains invalid characters`,
+      };
     }
 
     const activeTheme = getActiveTheme();
     if (!activeTheme) return { status: "error", message: "no active theme" };
     const themeId = activeTheme._id;
     if (!isPlainObject(activeTheme.sounds) || !activeTheme.sounds[soundName]) {
-      return { status: "error", message: `sound "${soundName}" not declared by theme "${themeId}"` };
+      return {
+        status: "error",
+        message: `sound "${soundName}" not declared by theme "${themeId}"`,
+      };
     }
     const overridesDir = themeLoader.getSoundOverridesDir(themeId);
     if (!overridesDir) return { status: "error", message: "sound-overrides directory unavailable" };
 
     const lang = getLang();
     const strings = SOUND_OVERRIDE_DIALOG_STRINGS[lang] || SOUND_OVERRIDE_DIALOG_STRINGS.en;
-    const extList = [...SOUND_OVERRIDE_ASSET_EXTS].map((ext) => ext.slice(1));
+    const extList = [...SOUND_OVERRIDE_ASSET_EXTS].map((assetExt) => assetExt.slice(1));
     let result;
     try {
       result = await dialog.showOpenDialog(getDialogParent(event), {
@@ -775,8 +852,11 @@ function registerSettingsIpc(options = {}) {
       return { status: "error", message: `unsupported audio extension: ${ext || "(none)"}` };
     }
 
-    try { fs.mkdirSync(overridesDir, { recursive: true }); }
-    catch (err) { return { status: "error", message: `mkdir failed: ${err && err.message}` }; }
+    try {
+      fs.mkdirSync(overridesDir, { recursive: true });
+    } catch (err) {
+      return { status: "error", message: `mkdir failed: ${err && err.message}` };
+    }
 
     const destFilename = `${soundName}${ext}`;
     const destPath = path.join(overridesDir, destFilename);
@@ -827,7 +907,9 @@ function registerSettingsIpc(options = {}) {
     if (!activeTheme) return { status: "error", message: "no active theme" };
     const dir = themeLoader.getSoundOverridesDir(activeTheme._id);
     if (!dir) return { status: "error", message: "sound-overrides directory unavailable" };
-    try { fs.mkdirSync(dir, { recursive: true }); } catch {}
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+    } catch {}
     const openResult = await shell.openPath(dir);
     if (openResult) return { status: "error", message: openResult };
     return { status: "ok", path: dir };
@@ -839,11 +921,10 @@ function registerSettingsIpc(options = {}) {
       const activeId = activeTheme ? activeTheme._id : "clawd";
       return themeLoader.listThemesWithMetadata().map((theme) => {
         const active = theme.id === activeId;
-        const runtimeCapabilities = active
-          && activeTheme
-          && isPlainObject(activeTheme._capabilities)
-          ? activeTheme._capabilities
-          : null;
+        const runtimeCapabilities =
+          active && activeTheme && isPlainObject(activeTheme._capabilities)
+            ? activeTheme._capabilities
+            : null;
         const decorated = codexPetMain.decorateThemeMetadata({
           ...theme,
           active,
@@ -851,9 +932,7 @@ function registerSettingsIpc(options = {}) {
             ? { capabilities: { ...(theme.capabilities || {}), ...runtimeCapabilities } }
             : {}),
         });
-        return officialThemeMain
-          ? officialThemeMain.decorateThemeMetadata(decorated)
-          : decorated;
+        return officialThemeMain ? officialThemeMain.decorateThemeMetadata(decorated) : decorated;
       });
     } catch (err) {
       console.warn("Clawd: settings:list-themes failed:", err && err.message);
@@ -942,7 +1021,10 @@ function registerSettingsIpc(options = {}) {
             return themeId;
           };
           displayName = localize(card.officialThemeName) || localize(card.name) || themeId;
-          if (Number.isFinite(card.officialThemeUnpackedBytes) && card.officialThemeUnpackedBytes > 0) {
+          if (
+            Number.isFinite(card.officialThemeUnpackedBytes) &&
+            card.officialThemeUnpackedBytes > 0
+          ) {
             bytes = card.officialThemeUnpackedBytes;
             byteKind = "unpacked";
           } else if (Number.isFinite(card.officialThemeBytes) && card.officialThemeBytes > 0) {
@@ -954,7 +1036,8 @@ function registerSettingsIpc(options = {}) {
     }
     const mib = bytes ? Math.max(1, Math.round(bytes / (1024 * 1024))) : null;
     const lang = getLang();
-    const strings = UNINSTALL_OFFICIAL_THEME_DIALOG_STRINGS[lang] || UNINSTALL_OFFICIAL_THEME_DIALOG_STRINGS.en;
+    const strings =
+      UNINSTALL_OFFICIAL_THEME_DIALOG_STRINGS[lang] || UNINSTALL_OFFICIAL_THEME_DIALOG_STRINGS.en;
     try {
       const { response } = await dialog.showMessageBox(getDialogParent(event), {
         type: "warning",
@@ -962,11 +1045,12 @@ function registerSettingsIpc(options = {}) {
         defaultId: 1,
         cancelId: 1,
         message: strings.message(displayName),
-        detail: byteKind === "unpacked"
-          ? strings.detail(mib)
-          : byteKind === "archive"
-            ? strings.archiveDetail(mib)
-            : strings.unknownDetail,
+        detail:
+          byteKind === "unpacked"
+            ? strings.detail(mib)
+            : byteKind === "archive"
+              ? strings.archiveDetail(mib)
+              : strings.unknownDetail,
         noLink: true,
       });
       return { confirmed: response === 0 };
@@ -977,9 +1061,10 @@ function registerSettingsIpc(options = {}) {
   });
 
   handle("settings:open-user-themes-dir", async () => {
-    const dir = typeof themeLoader.ensureUserThemesDir === "function"
-      ? themeLoader.ensureUserThemesDir()
-      : null;
+    const dir =
+      typeof themeLoader.ensureUserThemesDir === "function"
+        ? themeLoader.ensureUserThemesDir()
+        : null;
     if (!dir) return { status: "error", message: "user themes directory unavailable" };
     const openResult = await shell.openPath(dir);
     if (openResult) return { status: "error", message: openResult };
@@ -1001,9 +1086,10 @@ function registerSettingsIpc(options = {}) {
     }
 
     try {
-      const userThemesDir = typeof themeLoader.ensureUserThemesDir === "function"
-        ? themeLoader.ensureUserThemesDir()
-        : null;
+      const userThemesDir =
+        typeof themeLoader.ensureUserThemesDir === "function"
+          ? themeLoader.ensureUserThemesDir()
+          : null;
       return settingsThemeImporter.importUserThemeZip(result.filePaths[0], {
         fs,
         path,
@@ -1047,17 +1133,19 @@ function registerSettingsIpc(options = {}) {
       const snapshot = settingsController.getSnapshot();
       const custom = Array.isArray(snapshot.customApplications)
         ? snapshot.customApplications.map((application) => {
-          const port = getHookServerPort();
-          const stateEvents = getRecentHookEvents({ agentId: application.id })
-            .filter((event) => event && event.route === "state" && event.outcome === "accepted");
-          const lastStateEvent = stateEvents.length > 0 ? stateEvents[stateEvents.length - 1] : null;
-          return mapCustomApplicationMetadata(application, {
-            stateEndpoint: Number.isInteger(port) ? `http://127.0.0.1:${port}/state` : "",
-            lastStateEvent: lastStateEvent
-              ? { timestamp: lastStateEvent.timestamp, eventType: lastStateEvent.eventType }
-              : null,
-          });
-        })
+            const port = getHookServerPort();
+            const stateEvents = getRecentHookEvents({ agentId: application.id }).filter(
+              (event) => event && event.route === "state" && event.outcome === "accepted"
+            );
+            const lastStateEvent =
+              stateEvents.length > 0 ? stateEvents[stateEvents.length - 1] : null;
+            return mapCustomApplicationMetadata(application, {
+              stateEndpoint: Number.isInteger(port) ? `http://127.0.0.1:${port}/state` : "",
+              lastStateEvent: lastStateEvent
+                ? { timestamp: lastStateEvent.timestamp, eventType: lastStateEvent.eventType }
+                : null,
+            });
+          })
         : [];
       return [...getAllAgents().map(mapAgentMetadata), ...custom];
     } catch (err) {
@@ -1083,7 +1171,10 @@ function registerSettingsIpc(options = {}) {
       }
       return { status: "ok", path: result.filePaths[0] };
     } catch (err) {
-      return { status: "error", message: `agent discovery path picker failed: ${err && err.message}` };
+      return {
+        status: "error",
+        message: `agent discovery path picker failed: ${err && err.message}`,
+      };
     }
   });
 
@@ -1107,7 +1198,8 @@ function registerSettingsIpc(options = {}) {
   });
 
   handle("settings:pick-claude-config-dir", async (event) => {
-    const title = CLAUDE_CONFIG_DIR_DIALOG_STRINGS[getLang()] || CLAUDE_CONFIG_DIR_DIALOG_STRINGS.en;
+    const title =
+      CLAUDE_CONFIG_DIR_DIALOG_STRINGS[getLang()] || CLAUDE_CONFIG_DIR_DIALOG_STRINGS.en;
     try {
       const result = await dialog.showOpenDialog(getDialogParent(event), {
         title,
@@ -1119,15 +1211,18 @@ function registerSettingsIpc(options = {}) {
       }
       return { status: "ok", path: result.filePaths[0] };
     } catch (err) {
-      return { status: "error", message: `claude config folder picker failed: ${err && err.message}` };
+      return {
+        status: "error",
+        message: `claude config folder picker failed: ${err && err.message}`,
+      };
     }
   });
 
   handle("settings:detect-agent-installations", async (_ev, opts) => {
     try {
-      const options = opts && typeof opts === "object" ? opts : {};
+      const detectOptions = opts && typeof opts === "object" ? opts : {};
       const detectorOptions = { fs, path, now, snapshot: settingsController.getSnapshot() };
-      if (options.refreshWsl) {
+      if (detectOptions.refreshWsl) {
         await refreshWslDetection({ ...detectorOptions, skipDefaultIntegrations: false });
         // The manual Scan waits for the Windows registry too, so the report it
         // returns already sees the desktop app. Opening the page without a scan
@@ -1258,7 +1353,6 @@ function registerSettingsIpc(options = {}) {
     }
   });
 
-
   handle("settings:open-external", async (_event, url) => {
     if (typeof url !== "string" || !/^https?:\/\//i.test(url)) {
       return { status: "error", message: "Invalid URL" };
@@ -1276,12 +1370,23 @@ function registerSettingsIpc(options = {}) {
       const lanWsServer = options.getLanWsServer ? options.getLanWsServer() : null;
       if (!lanWsServer) return { status: "error", message: "LAN bridge not available" };
       const info = lanWsServer.getConnectionInfo();
-      if (!Number.isInteger(info.port) || info.port <= 0 || typeof info.lanIp !== "string" || !info.lanIp) {
+      if (
+        !Number.isInteger(info.port) ||
+        info.port <= 0 ||
+        typeof info.lanIp !== "string" ||
+        !info.lanIp
+      ) {
         return { status: "starting", message: "LAN bridge is starting" };
       }
-      return { status: "ok", port: info.port, lanIp: info.lanIp,
-        pairUrl: info.pairUrl, pairCode: info.pairCode, pairExpiresAt: info.pairExpiresAt,
-        pairQrSvg: info.pairQrSvg };
+      return {
+        status: "ok",
+        port: info.port,
+        lanIp: info.lanIp,
+        pairUrl: info.pairUrl,
+        pairCode: info.pairCode,
+        pairExpiresAt: info.pairExpiresAt,
+        pairQrSvg: info.pairQrSvg,
+      };
     } catch (err) {
       return { status: "error", message: (err && err.message) || String(err) };
     }
@@ -1322,7 +1427,9 @@ function registerSettingsIpc(options = {}) {
       abortCurrentFeishuApproverLookup("destroyed");
       while (disposers.length) {
         const dispose = disposers.pop();
-        try { dispose(); } catch {}
+        try {
+          dispose();
+        } catch {}
       }
     },
   };

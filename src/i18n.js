@@ -34,60 +34,74 @@ const i18n = {
     startOnLogin: "Start on Login",
     startWithClaude: "Start with Claude Code",
     codexHookHealthNudgeTitle: "Codex approval hook needs attention",
-    codexHookHealthNudgeBody: "Codex won't show approval prompts until its hook is fixed. Open Clawd Settings → AI Coding Tools.",
+    codexHookHealthNudgeBody:
+      "Codex won't show approval prompts until its hook is fixed. Open Clawd Settings → AI Coding Tools.",
     codexHookHealthOptionalNudgeTitle: "Codex has new Clawd hooks to review",
-    codexHookHealthOptionalNudgeBody: "Approval prompts still work. Run /hooks in Codex to approve the new hooks. Until then, some Codex status updates may be missing, and finished chats can stay in the HUD.",
+    codexHookHealthOptionalNudgeBody:
+      "Approval prompts still work. Run /hooks in Codex to approve the new hooks. Until then, some Codex status updates may be missing, and finished chats can stay in the HUD.",
     claudeHookGuardNudgeTitle: "Claude hook auto-repair paused",
-    claudeHookGuardNudgeBody: "Something shrank Claude's settings.json, so Clawd paused auto-repair to protect third-party hooks. Open Clawd Settings → AI Coding Tools.",
+    claudeHookGuardNudgeBody:
+      "Something shrank Claude's settings.json, so Clawd paused auto-repair to protect third-party hooks. Open Clawd Settings → AI Coding Tools.",
     feishuApprovalMigrationNudgeTitle: "Feishu/Lark approval needs attention",
-    feishuApprovalMigrationNudgeBody: "This saved setup predates platform binding. Open Settings → Permissions & approval → IM channels, select Feishu or Lark, save App ID/App Secret again, then save the approver again.",
+    feishuApprovalMigrationNudgeBody:
+      "This saved setup predates platform binding. Open Settings → Permissions & approval → IM channels, select Feishu or Lark, save App ID/App Secret again, then save the approver again.",
     prefsReadFailureNudgeTitle: "Clawd preferences could not be read",
-    prefsReadFailureNudgeBody: "Agent events and approvals are paused to protect your existing settings. Restore access to clawd-prefs.json, then restart Clawd.",
+    prefsReadFailureNudgeBody:
+      "Agent events and approvals are paused to protect your existing settings. Restore access to clawd-prefs.json, then restart Clawd.",
     prefsRecoveredNudgeTitle: "Clawd recovered damaged preferences",
-    prefsRecoveredNudgeBody: "The original was backed up as clawd-prefs.json.bak. Agent events and approvals are paused for this launch. Review Settings, then restart Clawd.",
+    prefsRecoveredNudgeBody:
+      "The original was backed up as clawd-prefs.json.bak. Agent events and approvals are paused for this launch. Review Settings, then restart Clawd.",
     prefsRecoveryBackupFailedNudgeTitle: "Clawd could not back up damaged preferences",
-    prefsRecoveryBackupFailedNudgeBody: "The original file was kept unchanged. Settings writes, agent events, and approvals are paused. Repair or move clawd-prefs.json, then restart Clawd.",
+    prefsRecoveryBackupFailedNudgeBody:
+      "The original file was kept unchanged. Settings writes, agent events, and approvals are paused. Repair or move clawd-prefs.json, then restart Clawd.",
     showInMenuBar: "Show in Menu Bar",
     showInDock: "Show in Dock",
     language: "Language",
     checkForUpdates: "Check for Updates",
     checkForUpdatesPending: "Update available · v{version}",
     autoUpdateCheck: "Automatically check for updates",
-    autoUpdateCheckDescription: "Quietly checks GitHub every 12 hours. Only notifies you when a new version is available.",
+    autoUpdateCheckDescription:
+      "Quietly checks GitHub every 12 hours. Only notifies you when a new version is available.",
     aboutUpdateAvailableHint: "Update available: v{version}",
     checkingForUpdates: "Checking for Updates…",
     updateAvailable: "Update Available",
     updateAvailableMsg: "v{version} is available. Download and install now?",
     updateWithApt: "Update with APT",
-    updateAptMsg: "v{version} is released. Open the APT guide, quit Clawd, then update and reopen it. The APT source may take a few minutes to catch up.",
+    updateAptMsg:
+      "v{version} is released. Open the APT guide, quit Clawd, then update and reopen it. The APT source may take a few minutes to catch up.",
     openUpdateDownloads: "Open Downloads",
-    updateManualLinuxMsg: "v{version} is released. Open the downloads page to update this installation manually.",
+    updateManualLinuxMsg:
+      "v{version} is released. Open the downloads page to update this installation manually.",
     updateNotAvailable: "You're Up to Date",
     updateNotAvailableMsg: "Clawd v{version} is the latest version.",
     updateDownloading: "Downloading Update…",
     updateInstalling: "Installing Update…",
     updateInstallingMsg: "Preparing the update. Clawd will restart when it is ready.",
     updateReady: "Update Ready",
-    updateReadyMsg: "v{version} has been downloaded. Restart now to finish updating, or choose Later to finish after you quit and reopen Clawd.",
+    updateReadyMsg:
+      "v{version} has been downloaded. Restart now to finish updating, or choose Later to finish after you quit and reopen Clawd.",
     updateError: "Update Error",
     updateErrorMsg: "Failed to check for updates. Please try again later.",
     updateErrorCopy: "Copy Error",
     updateErrorCopied: "Copied",
     updateErrorCopyFailed: "Copy failed",
     updateErrorSuggestionLabel: "Repair suggestion (for reference only):",
-    updateErrorNetworkOfflineMsg: "Clawd could not reach the update service because the network appears to be offline.",
+    updateErrorNetworkOfflineMsg:
+      "Clawd could not reach the update service because the network appears to be offline.",
     updateErrorNetworkOfflineNext: "Reconnect to the internet, then check for updates again.",
     updateErrorDnsFailedMsg: "The update service address could not be resolved.",
     updateErrorDnsFailedNext: "Check DNS, VPN, or proxy settings, then try again.",
     updateErrorConnectionTimeoutMsg: "The update request timed out before the service responded.",
     updateErrorConnectionTimeoutNext: "Check the connection or proxy and retry in a moment.",
-    updateErrorTlsOrProxyMsg: "A TLS certificate or proxy prevented a secure connection to the update service.",
+    updateErrorTlsOrProxyMsg:
+      "A TLS certificate or proxy prevented a secure connection to the update service.",
     updateErrorTlsOrProxyNext: "Review proxy and certificate settings, then try again.",
     updateErrorRateLimitMsg: "GitHub temporarily limited update requests.",
     updateErrorRateLimitNext: "Wait a few minutes before checking again.",
     updateErrorServiceMsg: "The update service returned a temporary server error.",
     updateErrorServiceNext: "Try again later or open the releases page manually.",
-    updateErrorDirtyWorktreeMsg: "Local files have uncommitted changes, so the source checkout cannot be updated safely.",
+    updateErrorDirtyWorktreeMsg:
+      "Local files have uncommitted changes, so the source checkout cannot be updated safely.",
     updateErrorDirtyWorktreeNext: "Commit or stash your changes, then try the update again.",
     updateErrorGitFetchMsg: "Clawd could not fetch the latest source revision.",
     updateErrorGitFetchNext: "Check the Git remote and network connection, then try again.",
@@ -96,22 +110,29 @@ const i18n = {
     updateErrorGitUpdateMsg: "The source checkout could not apply the latest update.",
     updateErrorGitUpdateNext: "Resolve the reported Git error, then try again.",
     updateErrorUpdaterUnavailableMsg: "The packaged updater is unavailable in this installation.",
-    updateErrorUpdaterUnavailableNext: "Restart Clawd or reinstall it from the latest official package.",
-    updateErrorNoAssetMsg: "A newer release exists, but it has no compatible package for this platform and architecture.",
-    updateErrorNoAssetNext: "Open the releases page and check whether a matching installer is available.",
+    updateErrorUpdaterUnavailableNext:
+      "Restart Clawd or reinstall it from the latest official package.",
+    updateErrorNoAssetMsg:
+      "A newer release exists, but it has no compatible package for this platform and architecture.",
+    updateErrorNoAssetNext:
+      "Open the releases page and check whether a matching installer is available.",
     updateErrorDownloadMsg: "The update package could not be downloaded.",
     updateErrorDownloadNext: "Check the network and available disk space, then try again.",
     updateErrorIntegrityMsg: "The downloaded update failed its integrity check.",
     updateErrorIntegrityNext: "Retry the download. If it repeats, install the release manually.",
-    updateErrorDiskPermissionMsg: "Clawd could not write the update because of disk space or file permissions.",
-    updateErrorDiskPermissionNext: "Free disk space or check install-folder permissions, then retry.",
+    updateErrorDiskPermissionMsg:
+      "Clawd could not write the update because of disk space or file permissions.",
+    updateErrorDiskPermissionNext:
+      "Free disk space or check install-folder permissions, then retry.",
     updateErrorDependencyMsg: "Updated dependencies could not be installed.",
     updateErrorDependencyNext: "Run npm install in the Clawd repository, then restart Clawd.",
     updateErrorUnknownMsg: "Clawd encountered an unexpected error while updating.",
     updateErrorUnknownNext: "Copy the error details and try again later.",
-    updateDirtyMsg: "Local files have been modified. Please commit or stash your changes before updating.",
+    updateDirtyMsg:
+      "Local files have been modified. Please commit or stash your changes before updating.",
     nativeArm64Available: "Native ARM64 Build Available",
-    nativeArm64AvailableMsg: "Clawd v{version} has a native Windows ARM64 installer. Install it for better performance and battery life?",
+    nativeArm64AvailableMsg:
+      "Clawd v{version} has a native Windows ARM64 installer. Install it for better performance and battery life?",
     nativeArm64DownloadOpened: "Opened the ARM64 installer download in your browser.",
     updateNow: "Update Now",
     updating: "Updating…",
@@ -127,11 +148,15 @@ const i18n = {
     permissionAutomationAutoTools: "Question prompts only",
     permissionAutomationUnattended: "Auto-approve",
     permissionAutomationAutoToolsConfirmTitle: "Auto-approve tool requests?",
-    permissionAutomationAutoToolsConfirmDetail: "When enabled, supported tool requests such as terminal commands, file writes, and deletions are approved without asking each time. Questions and plan reviews still wait for you. CodeBuddy questions and plan reviews return to its native approval flow.",
+    permissionAutomationAutoToolsConfirmDetail:
+      "When enabled, supported tool requests such as terminal commands, file writes, and deletions are approved without asking each time. Questions and plan reviews still wait for you. CodeBuddy questions and plan reviews return to its native approval flow.",
     permissionAutomationUnattendedConfirmTitle: "Automate tools and decisions?",
-    permissionAutomationUnattendedConfirmDetail: "When enabled, supported requests are handled automatically: tools are approved, questions are answered, and plans are approved. CodeBuddy questions and plans still return to its native flow. Use this only if you are comfortable letting the agent decide for you. After Clawd restarts, this resets to Question prompts only.",
-    permissionAutomationAutoToolsDontShowAgain: "I understand the risks. Don’t remind me when enabling this again.",
-    permissionAutomationUnattendedDontShowAgain: "I understand the risks. Don’t remind me when enabling this again.",
+    permissionAutomationUnattendedConfirmDetail:
+      "When enabled, supported requests are handled automatically: tools are approved, questions are answered, and plans are approved. CodeBuddy questions and plans still return to its native flow. Use this only if you are comfortable letting the agent decide for you. After Clawd restarts, this resets to Question prompts only.",
+    permissionAutomationAutoToolsDontShowAgain:
+      "I understand the risks. Don’t remind me when enabling this again.",
+    permissionAutomationUnattendedDontShowAgain:
+      "I understand the risks. Don’t remind me when enabling this again.",
     permissionAutomationEnableAutoTools: "Auto-approve tools",
     permissionAutomationEnableUnattended: "Handle all automatically",
     permissionAutomationCancel: "Cancel",
@@ -165,21 +190,29 @@ const i18n = {
     dashboardOpenFolder: "Open Folder",
     dashboardOpenInTerminal: "Open in new terminal",
     dashboardOpenTerminalDirectory: "The session directory is no longer available.",
-    dashboardOpenTerminalOpencode: "OpenCode v1 native executable was not found. Check your installation and PATH.",
+    dashboardOpenTerminalOpencode:
+      "OpenCode v1 native executable was not found. Check your installation and PATH.",
     dashboardOpenTerminalUnavailable: "This session is no longer available for attach.",
-    dashboardOpenTerminalFailed: "Could not start Windows Terminal. Check that it is installed and try again.",
+    dashboardOpenTerminalFailed:
+      "Could not start Windows Terminal. Check that it is installed and try again.",
     sessionOpenFolderFailed: "Could not open folder: {reason}",
     sessionOpenFolderUnavailable: "This folder is no longer available.",
-    sessionFocusUnavailableRemote: "This session is remote, so its terminal cannot be focused on this computer.",
-    sessionFocusUnavailableWebui: "This WebUI session does not have a local terminal window to focus.",
-    sessionFocusUnavailableMissingTerminalInfo: "This session did not provide terminal window information.",
-    sessionFocusUnavailableCodexProfile: "Clawd cannot select a Codex account for this session. Switch to this profile in Codex first.",
-    sessionFocusUnavailableLinuxWayland: "Clawd cannot bring terminal windows to the front on this Wayland desktop.",
+    sessionFocusUnavailableRemote:
+      "This session is remote, so its terminal cannot be focused on this computer.",
+    sessionFocusUnavailableWebui:
+      "This WebUI session does not have a local terminal window to focus.",
+    sessionFocusUnavailableMissingTerminalInfo:
+      "This session did not provide terminal window information.",
+    sessionFocusUnavailableCodexProfile:
+      "Clawd cannot select a Codex account for this session. Switch to this profile in Codex first.",
+    sessionFocusUnavailableLinuxWayland:
+      "Clawd cannot bring terminal windows to the front on this Wayland desktop.",
     dashboardOpenCodexSession: "Open Codex Session",
     dashboardOpenCodexApp: "Open Codex",
     dashboardOpenDshDesktop: "Open DeepSeek Harness",
     dashboardOpenCodeBuddy: "Open CodeBuddy",
     dashboardHideSessionTitle: "Hide from Clawd. This does not close the terminal.",
+    dashboardRenameSessionLabel: "Rename session",
     dashboardMarkRead: "Mark read",
     dashboardMarkReadTitle: "Acknowledge this remote session and let it age normally.",
     sessionAutomationLabel: "This session",
@@ -187,19 +220,25 @@ const i18n = {
     sessionAutomationAsk: "Ask every time",
     sessionAutomationAutoTools: "Auto-approve tool requests",
     sessionAutomationUnavailableValue: "Unavailable",
-    sessionAutomationUnavailable: "Per-session permission settings are unavailable for this session.",
-    sessionAutomationUnavailableCodexDesktop: "Codex Desktop does not support per-session permission settings yet.",
+    sessionAutomationUnavailable:
+      "Per-session permission settings are unavailable for this session.",
+    sessionAutomationUnavailableCodexDesktop:
+      "Codex Desktop does not support per-session permission settings yet.",
     sessionAutomationOrphansTitle: "Session overrides without a visible session",
-    sessionAutomationOrphansHint: "These overrides remain active until revoked, the agent is disabled, Clawd restarts, or the session end is observed.",
+    sessionAutomationOrphansHint:
+      "These overrides remain active until revoked, the agent is disabled, Clawd restarts, or the session end is observed.",
     sessionAutomationRevoke: "Revoke",
     sessionAutomationChangeFailed: "Could not change this session setting.",
     sessionAutomationConfirmTitle: "Trust this session?",
     sessionAutomationConfirmMessage: "Stop asking for tool permissions in this session?",
-    sessionAutomationConfirmDetail: "Supported tool requests in this exact session will be approved automatically. Questions and plan reviews still wait for you. This ends when the session ends, the agent is disabled, or Clawd restarts.",
+    sessionAutomationConfirmDetail:
+      "Supported tool requests in this exact session will be approved automatically. Questions and plan reviews still wait for you. This ends when the session ends, the agent is disabled, or Clawd restarts.",
     sessionAutomationConfirmEnable: "Trust this session",
-    sessionAutomationRequestUnavailable: "Session automation is no longer available for this request.",
+    sessionAutomationRequestUnavailable:
+      "Session automation is no longer available for this request.",
     sessionAutomationRequestExpired: "This permission request is no longer active.",
-    sessionAutomationLimitReached: "Session automation limit reached. Revoke an old session override in Dashboard.",
+    sessionAutomationLimitReached:
+      "Session automation limit reached. Revoke an old session override in Dashboard.",
     sessionAutomationChangedRetry: "The session automation setting changed. Please try again.",
     sessionAutomationFailedRetry: "Session automation failed. Please try again.",
     dashboardLastEventPrefix: "Last",
@@ -229,6 +268,9 @@ const i18n = {
     dashboardQuotaResetMinutes: "{m}m",
     quotaRingRemainingWord: "remaining",
     quotaRingReset: "reset",
+    quotaSeverityWarning: "Warning",
+    quotaSeverityCritical: "Critical",
+    quotaStateStale: "Stale",
     dashboardHeadless: "Headless",
     codexPlanProgress: "Plan {completed}/{total} · {percent}%",
     dashboardNoPath: "No path",
@@ -307,25 +349,32 @@ const i18n = {
     shortcutLabelOpenDashboard: "Open session dashboard",
     shortcutBuiltinKeyTooltip: "This shortcut is built in and cannot be changed.",
     tutorialWindowTitle: "Welcome to Clawd on Desk",
+    tutorialProgressLabel: "Tutorial progress",
     tutorialWelcomeTitle: "Welcome to Clawd on Desk",
-    tutorialWelcomeBody: "Clawd follows the AI tools you choose, then reacts on your desktop when they work, wait for approval, or finish.",
+    tutorialWelcomeBody:
+      "Clawd follows the AI tools you choose, then reacts on your desktop when they work, wait for approval, or finish.",
     tutorialWelcomeLangLabel: "Language",
     tutorialGetStarted: "Get started",
     tutorialBack: "Back",
     tutorialContinue: "Continue",
     tutorialSkip: "Skip setup",
+    tutorialSkipForNow: "Skip for now",
     tutorialFinish: "Finish",
     tutorialWorking: "Working…",
     tutorialAgentsTitle: "Let Clawd follow your AI tools",
-    tutorialAgentsSub: "This only changes Clawd's connection. It won't install or remove the tools themselves.",
-    tutorialAgentsEmpty: "No AI tools were found yet. You can connect them anytime in Settings → AI Coding Tools.",
+    tutorialAgentsSub:
+      "This only changes Clawd's connection. It won't install or remove the tools themselves.",
+    tutorialAgentsEmpty:
+      "No AI tools were found yet. You can connect them anytime in Settings → AI Coding Tools.",
     tutorialAgentsOpenSettings: "Open Settings to manage agents",
     tutorialAgentsActiveLabel: "Already on",
     tutorialAgentsActiveDesc: "Clawd is set up to listen to these tools.",
     tutorialAgentsInstallLabel: "Recommended to enable",
-    tutorialAgentsInstallDesc: "Clawd found these tools on this computer. Select the ones it should follow.",
+    tutorialAgentsInstallDesc:
+      "Clawd found these tools on this computer. Select the ones it should follow, then continue.",
     tutorialAgentsCleanupLabel: "Recommended cleanup",
-    tutorialAgentsCleanupDesc: "These Clawd connections still exist, but the tools were not found. Disconnect the ones you no longer use.",
+    tutorialAgentsCleanupDesc:
+      "These Clawd connections still exist, but the tools were not found. Disconnect the ones you no longer use.",
     tutorialAgentsActiveTag: "On",
     tutorialAgentsInstallTag: "Found",
     tutorialAgentsCleanupTag: "Tool not found",
@@ -333,6 +382,9 @@ const i18n = {
     tutorialAgentsCleanupRowDesc: "A Clawd connection exists, but the tool was not found.",
     tutorialAgentsActiveRowDesc: "Clawd can listen when this tool sends activity.",
     tutorialAgentsInstallAction: "Enable selected",
+    tutorialAgentsConnectOneAndContinue: "Connect 1 tool & Continue",
+    tutorialAgentsConnectManyAndContinue: "Connect {count} tools & Continue",
+    tutorialAgentsConnecting: "Connecting…",
     tutorialAgentsCleanupAction: "Disconnect selected",
     tutorialAgentsInstallingSelected: "Enabling…",
     tutorialAgentsDisconnectingSelected: "Disconnecting…",
@@ -341,31 +393,42 @@ const i18n = {
     tutorialAgentsCleanupDone: "Done. The selected Clawd connections were disconnected.",
     tutorialAgentsActionFailed: "Could not update every selected item: {message}",
     tutorialShortcutsTitle: "Set your shortcuts",
-    tutorialShortcutsSub: "Change the shortcuts you will actually use. Built-in keys are listed below for reference.",
+    tutorialShortcutsSub:
+      "Change the shortcuts you will actually use. Built-in keys are listed below for reference.",
     tutorialShortcutsEditableTitle: "Can change now",
-    tutorialShortcutsEditableDesc: "Pick the shortcuts you want. Clawd checks conflicts when you save.",
+    tutorialShortcutsEditableDesc:
+      "Pick the shortcuts you want. Clawd checks conflicts when you save.",
     tutorialShortcutsFixedTitle: "Built in",
-    tutorialShortcutsFixedDesc: "These keys and gestures work as-is, so there is nothing to configure.",
+    tutorialShortcutsFixedDesc:
+      "These keys and gestures work as-is, so there is nothing to configure.",
     tutorialShortcutRecordingHelp: "Press a new shortcut. Esc cancels.",
     tutorialShortcutChecking: "Checking…",
     tutorialShortcutClickPet: "Click pet",
-    tutorialShortcutsHint: "You can always click the bubble with the mouse too. Shortcuts are just there when you want to stay in the keyboard.",
+    tutorialShortcutsHint:
+      "You can always click the bubble with the mouse too. Shortcuts are just there when you want to stay in the keyboard.",
     tutorialFeaturesTitle: "Useful things to try later",
-    tutorialFeaturesSub: "Nothing here is required for setup. These are handy once Clawd is running.",
+    tutorialFeaturesSub:
+      "Nothing here is required for setup. These are handy once Clawd is running.",
     tutorialFeatureDrag: "Drop a project folder",
     tutorialFeatureDragDesc: "Drop a folder on Clawd to open a terminal in that directory.",
     tutorialFeatureDragPlatform: "Windows / Linux",
     tutorialFeatureDashboard: "Session dashboard",
     tutorialFeatureDashboardDesc: "See live sessions, aliases, and recent activity in one place.",
     tutorialFeatureAuto: "Auto-approve requests",
-    tutorialFeatureAutoDesc: "Enable only when you fully trust the agent; every request is allowed automatically.",
+    tutorialFeatureAutoDesc:
+      "Enable only when you fully trust the agent; every request is allowed automatically.",
     tutorialFeatureThemes: "Themes and mini mode",
     tutorialFeatureThemesDesc: "Switch character themes, or tuck Clawd against a screen edge.",
     tutorialFeatureMobile: "Phone / Telegram approval",
     tutorialFeatureMobileDesc: "Handle permission requests from your phone when you are away.",
     tutorialDoneTitle: "You're all set",
-    tutorialDoneBody: "Start a connected AI tool and Clawd will react on your desktop. You can reopen this guide from Settings → General.",
+    tutorialDoneBody:
+      "Start a connected AI tool and Clawd will react on your desktop. You can reopen this guide from Settings → General.",
     tutorialDoneOpenSettings: "Open Settings",
+    tutorialDoneNoAgentsTitle: "No AI tools connected yet",
+    tutorialDoneNoAgentsBody:
+      "Clawd isn't following any AI tools yet. You can connect them anytime in Settings → AI Coding Tools, or reopen this guide from Settings → General.",
+    tutorialDoneOpenAgentsSettings: "Open Settings → AI Coding Tools",
     shortcutRecordButton: "Change",
     shortcutRecordingHint: "Press keys (Esc)",
     shortcutClearButton: "Clear",
@@ -375,7 +438,8 @@ const i18n = {
     shortcutToastSaved: "Saved.",
     shortcutErrorConflict: "Conflict with {other}. Try another key.",
     shortcutErrorSystemConflict: "Already in use by system or another app.",
-    shortcutErrorRegistrationFailed: "Saved, but currently not active due to system conflict. Rebind or try again later.",
+    shortcutErrorRegistrationFailed:
+      "Saved, but currently not active due to system conflict. Rebind or try again later.",
     shortcutErrorReserved: "That shortcut is reserved. Try another key.",
     shortcutErrorInvalid: "That shortcut is not valid.",
     shortcutErrorNeedsModifier: "Use at least one modifier key.",
@@ -391,11 +455,13 @@ const i18n = {
     modeNormal: "Normal",
     modeDangerous: "Dangerous",
     dangerousConfirmTitle: "Confirm Dangerous Mode",
-    dangerousConfirmMessage: "Dangerous mode skips ALL permission checks. Only use in sandboxed environments.",
+    dangerousConfirmMessage:
+      "Dangerous mode skips ALL permission checks. Only use in sandboxed environments.",
     confirm: "Confirm",
     cancel: "Cancel",
     claudeStatuslineCoexistTitle: "Keep your existing Claude statusline and collect usage?",
-    claudeStatuslineCoexistDetail: "Clawd will preserve the current statusline and forward the same input to it while collecting Claude usage locally. Its display stays in charge. Turning collection off restores the original configuration. Cancel leaves everything unchanged.",
+    claudeStatuslineCoexistDetail:
+      "Clawd will preserve the current statusline and forward the same input to it while collecting Claude usage locally. Its display stays in charge. Turning collection off restores the original configuration. Cancel leaves everything unchanged.",
     selectFolder: "Select Project Folder",
     launchFailed: "Failed to launch Claude Code. No supported terminal was found.",
     quit: "Quit",
@@ -409,22 +475,33 @@ const i18n = {
     approvalDetailReviewValue: "Automatic approval paused: external review",
     approvalDetailIrreversibleValue: "Potentially destructive action: {reason}",
     approvalSummaryFallbackDetail: "Details: {detail}",
-    approvalSummaryUnavailable: "No description available — check the Clawd bubble on your desktop before deciding.",
+    approvalSummaryUnavailable:
+      "No description available — check the Clawd bubble on your desktop before deciding.",
     directSendEmptyText: "Send text as a reply to a Clawd completion notification.",
-    directSendUnmapped: "Reply to a newly delivered Clawd completion notification sent after Direct Send was enabled. Older notifications may no longer select a session after a restart or Telegram settings change.",
+    directSendUnmapped:
+      "Reply to a newly delivered Clawd completion notification sent after Direct Send was enabled. Older notifications may no longer select a session after a restart or Telegram settings change.",
     directSendSessionNotLive: "That session is no longer live on this computer.",
-    directSendPermissionPending: "That session appears to be waiting for a permission decision, so the reply was not submitted.",
+    directSendPermissionPending:
+      "That session appears to be waiting for a permission decision, so the reply was not submitted.",
     directSendNotFocusable: "That session is not an interactive local terminal on this computer.",
-    directSendSessionChanged: "That session changed after the completion notification, so the reply was not submitted.",
-    directSendFocusUnconfirmed: "I could not confirm that terminal was foregrounded. Direct Send stayed in focus-only fallback; no text was pasted.",
+    directSendSessionChanged:
+      "That session changed after the completion notification, so the reply was not submitted.",
+    directSendFocusUnconfirmed:
+      "I could not confirm that terminal was foregrounded. Direct Send stayed in focus-only fallback; no text was pasted.",
     directSendAckSent: "Sent to terminal for session {session}.",
     directSendAckQueued: "Queued in Codex session {session}.",
-    directSendAckPastedRestored: "Pasted text into session {session}; press Enter locally to send it. Your previous clipboard text was restored.",
-    directSendAckPastedManual: "Pasted text into session {session}; press Enter locally to send it. The text is still on this computer's clipboard for manual retry.",
-    directSendAckCopied: "Copied text to this computer's clipboard for session {session}. Paste and send it locally when ready.",
-    directSendAckFailed: "Direct Send could not confirm complete Console delivery. No text was pasted from the clipboard; check the target terminal before retrying.",
-    directSendAckFocusOnlyDogfood: "Focused session {session} on your computer. Direct Send is in focus-only dogfood mode; no text was pasted.",
-    directSendAckFocusOnly: "Focused session {session} on your computer. Direct Send did not send text.",
+    directSendAckPastedRestored:
+      "Pasted text into session {session}; press Enter locally to send it. Your previous clipboard text was restored.",
+    directSendAckPastedManual:
+      "Pasted text into session {session}; press Enter locally to send it. The text is still on this computer's clipboard for manual retry.",
+    directSendAckCopied:
+      "Copied text to this computer's clipboard for session {session}. Paste and send it locally when ready.",
+    directSendAckFailed:
+      "Direct Send could not confirm complete Console delivery. No text was pasted from the clipboard; check the target terminal before retrying.",
+    directSendAckFocusOnlyDogfood:
+      "Focused session {session} on your computer. Direct Send is in focus-only dogfood mode; no text was pasted.",
+    directSendAckFocusOnly:
+      "Focused session {session} on your computer. Direct Send did not send text.",
     approvalRequestsTitle: "{agent} requests {tool}",
     approvalUnknownTool: "Unknown",
     approvalSuggestionAutoEdits: "Auto edits",
@@ -449,15 +526,20 @@ const i18n = {
     telegramSessionTrustButton: "Trust this session",
     telegramSessionTrustConfirmButton: "Confirm",
     telegramSessionTrustCancelButton: "Cancel",
-    telegramSessionTrustConfirmText: "Confirm: supported tool requests in this exact session will be approved automatically. Questions and plan reviews still wait for you.",
+    telegramSessionTrustConfirmText:
+      "Confirm: supported tool requests in this exact session will be approved automatically. Questions and plan reviews still wait for you.",
     telegramSessionTrustConfirmToast: "Confirm session trust",
     telegramSessionTrustPreparingToast: "Enabling session trust…",
     telegramSessionTrustRevokeButton: "Revoke session trust",
-    telegramSessionTrustPreparingStatus: "Enabling session trust… You can revoke it from this card.",
-    telegramSessionTrustActiveStatus: "Session trust is active. This request was approved automatically.",
-    telegramSessionTrustAlreadyActiveStatus: "Session trust was already active. This request was approved automatically.",
+    telegramSessionTrustPreparingStatus:
+      "Enabling session trust… You can revoke it from this card.",
+    telegramSessionTrustActiveStatus:
+      "Session trust is active. This request was approved automatically.",
+    telegramSessionTrustAlreadyActiveStatus:
+      "Session trust was already active. This request was approved automatically.",
     telegramSessionTrustResolvedStatus: "This request was handled elsewhere.",
-    telegramSessionTrustFailedStatus: "Session trust was not enabled. Use the remaining one-time approval controls if they are still available.",
+    telegramSessionTrustFailedStatus:
+      "Session trust was not enabled. Use the remaining one-time approval controls if they are still available.",
     telegramSessionTrustRevokedStatus: "Session trust was revoked.",
     telegramSessionTrustExpiredStatus: "Session trust expired.",
     telegramSessionTrustStaleStatus: "This session-trust card is no longer current.",
@@ -469,7 +551,8 @@ const i18n = {
     telegramTestMessage: "Clawd: test native Telegram bot. Tap to confirm.",
     telegramTestConfirmButton: "Confirm",
     telegramSettingsTestTitle: "Clawd Telegram approval test",
-    telegramSettingsTestDetail: "This is a settings test message. It is not attached to any agent permission request.",
+    telegramSettingsTestDetail:
+      "This is a settings test message. It is not attached to any agent permission request.",
     telegramApprovalDisabledMessage: "Telegram approval is disabled",
     telegramApprovalMissingTokenMessage: "Telegram bot token is not configured",
     telegramApprovalIncompleteConfigMessage: "Telegram approval config is incomplete",
@@ -509,13 +592,16 @@ const i18n = {
     feishuCardButtonAllow: "Approve once",
     feishuSessionTrustButton: "Trust this session",
     feishuSessionTrustConfirmTitle: "Trust this session?",
-    feishuSessionTrustConfirmDetail: "Supported tool requests in this exact session will be approved automatically. Questions and plan reviews still wait for you.",
+    feishuSessionTrustConfirmDetail:
+      "Supported tool requests in this exact session will be approved automatically. Questions and plan reviews still wait for you.",
     feishuSessionTrustConfirmButton: "Confirm session trust",
     feishuSessionTrustCancelButton: "Cancel",
     feishuSessionTrustRevokeButton: "Revoke session trust",
     feishuSessionTrustPreparingStatus: "Enabling session trust… You can revoke it from this card.",
-    feishuSessionTrustActiveStatus: "Session trust is active. This request was approved automatically.",
-    feishuSessionTrustAlreadyActiveStatus: "Session trust was already active. This request was approved automatically.",
+    feishuSessionTrustActiveStatus:
+      "Session trust is active. This request was approved automatically.",
+    feishuSessionTrustAlreadyActiveStatus:
+      "Session trust was already active. This request was approved automatically.",
     feishuSessionTrustResolvedStatus: "This request was handled elsewhere.",
     feishuSessionTrustFailedStatus: "Session trust was not enabled.",
     feishuSessionTrustRevokedStatus: "Session trust was revoked.",
@@ -556,7 +642,8 @@ const i18n = {
     feishuCardStatusSubmittedResult: "Answers submitted",
     feishuCardStatusInputCancelledResult: "No input was returned",
     feishuCardTestTitle: "Clawd remote approval test",
-    feishuCardTestDetail: "This is a settings test card. It is not attached to any agent permission request.",
+    feishuCardTestDetail:
+      "This is a settings test card. It is not attached to any agent permission request.",
   },
   zh: {
     quotaRingBalance: "余额",
@@ -588,17 +675,23 @@ const i18n = {
     codexHookHealthNudgeTitle: "Codex 审批 hook 需要注意",
     codexHookHealthNudgeBody: "在修复前 Codex 不会弹出审批提示。打开 Clawd 设置 → AI 编程工具。",
     codexHookHealthOptionalNudgeTitle: "Codex 有新的 Clawd hook 待审核",
-    codexHookHealthOptionalNudgeBody: "审批提示不受影响。在 Codex 里运行 /hooks 批准新增的 hook。批准前，部分 Codex 状态可能显示不全，已结束的对话也可能一直留在 HUD 里。",
+    codexHookHealthOptionalNudgeBody:
+      "审批提示不受影响。在 Codex 里运行 /hooks 批准新增的 hook。批准前，部分 Codex 状态可能显示不全，已结束的对话也可能一直留在 HUD 里。",
     claudeHookGuardNudgeTitle: "Claude hook 自动修复已暂停",
-    claudeHookGuardNudgeBody: "有程序删减了 Claude 的 settings.json，Clawd 已暂停自动修复以保护第三方 hook。打开 Clawd 设置 → AI 编程工具。",
+    claudeHookGuardNudgeBody:
+      "有程序删减了 Claude 的 settings.json，Clawd 已暂停自动修复以保护第三方 hook。打开 Clawd 设置 → AI 编程工具。",
     feishuApprovalMigrationNudgeTitle: "飞书 / Lark 审批需要处理",
-    feishuApprovalMigrationNudgeBody: "这份旧配置尚未绑定平台。请打开设置 → 权限与审批 → IM 渠道，选择飞书或 Lark，重新保存 App ID / App Secret，再重新保存审批人。",
+    feishuApprovalMigrationNudgeBody:
+      "这份旧配置尚未绑定平台。请打开设置 → 权限与审批 → IM 渠道，选择飞书或 Lark，重新保存 App ID / App Secret，再重新保存审批人。",
     prefsReadFailureNudgeTitle: "Clawd 无法读取偏好设置",
-    prefsReadFailureNudgeBody: "为保护现有配置，Agent 事件和审批已暂停。请恢复 clawd-prefs.json 的读取权限，然后重启 Clawd。",
+    prefsReadFailureNudgeBody:
+      "为保护现有配置，Agent 事件和审批已暂停。请恢复 clawd-prefs.json 的读取权限，然后重启 Clawd。",
     prefsRecoveredNudgeTitle: "Clawd 已恢复损坏的偏好设置",
-    prefsRecoveredNudgeBody: "原文件已备份为 clawd-prefs.json.bak。本次启动期间 Agent 事件和审批保持暂停。请检查设置，然后重启 Clawd。",
+    prefsRecoveredNudgeBody:
+      "原文件已备份为 clawd-prefs.json.bak。本次启动期间 Agent 事件和审批保持暂停。请检查设置，然后重启 Clawd。",
     prefsRecoveryBackupFailedNudgeTitle: "Clawd 无法备份损坏的偏好设置",
-    prefsRecoveryBackupFailedNudgeBody: "原文件已保持不变。设置写入、Agent 事件和审批均已暂停。请修复或移走 clawd-prefs.json，然后重启 Clawd。",
+    prefsRecoveryBackupFailedNudgeBody:
+      "原文件已保持不变。设置写入、Agent 事件和审批均已暂停。请修复或移走 clawd-prefs.json，然后重启 Clawd。",
     showInMenuBar: "在菜单栏显示",
     showInDock: "在 Dock 显示",
     language: "语言",
@@ -611,7 +704,8 @@ const i18n = {
     updateAvailable: "发现新版本",
     updateAvailableMsg: "v{version} 已发布，是否下载并安装？",
     updateWithApt: "通过 APT 更新",
-    updateAptMsg: "v{version} 已发布。请打开 APT 指南，退出 Clawd 后更新，再重新打开。软件源可能需要几分钟才会同步新版本。",
+    updateAptMsg:
+      "v{version} 已发布。请打开 APT 指南，退出 Clawd 后更新，再重新打开。软件源可能需要几分钟才会同步新版本。",
     openUpdateDownloads: "打开下载页面",
     updateManualLinuxMsg: "v{version} 已发布。请打开下载页面，手动更新此安装版本。",
     updateNotAvailable: "已是最新版本",
@@ -620,7 +714,8 @@ const i18n = {
     updateInstalling: "正在安装更新…",
     updateInstallingMsg: "正在准备更新。准备就绪后 Clawd 将重新启动。",
     updateReady: "更新就绪",
-    updateReadyMsg: "v{version} 已下载完成。立即重启可完成更新；选择“稍后”则会在退出并重新打开 Clawd 后完成。",
+    updateReadyMsg:
+      "v{version} 已下载完成。立即重启可完成更新；选择“稍后”则会在退出并重新打开 Clawd 后完成。",
     updateError: "更新失败",
     updateErrorMsg: "检查更新失败，请稍后再试。",
     updateErrorCopy: "复制报错信息",
@@ -663,7 +758,8 @@ const i18n = {
     updateErrorUnknownNext: "复制报错详情，并稍后重试。",
     updateDirtyMsg: "本地文件有未提交的修改，请先 commit 或 stash 后再更新。",
     nativeArm64Available: "发现原生 ARM64 版本",
-    nativeArm64AvailableMsg: "Clawd v{version} 提供原生 Windows ARM64 安装包。是否安装以获得更好的性能和续航？",
+    nativeArm64AvailableMsg:
+      "Clawd v{version} 提供原生 Windows ARM64 安装包。是否安装以获得更好的性能和续航？",
     nativeArm64DownloadOpened: "已在浏览器中打开 ARM64 安装包下载。",
     updateNow: "立即更新",
     updating: "正在更新…",
@@ -679,9 +775,11 @@ const i18n = {
     permissionAutomationAutoTools: "仅提问弹窗",
     permissionAutomationUnattended: "自动放行",
     permissionAutomationAutoToolsConfirmTitle: "自动放行工具请求？",
-    permissionAutomationAutoToolsConfirmDetail: "开启后，受支持的终端命令、写文件和删除等工具请求会直接放行，不再逐次询问；提问和计划审批仍由你决定。CodeBuddy 的提问和计划审批会回到原生流程。",
+    permissionAutomationAutoToolsConfirmDetail:
+      "开启后，受支持的终端命令、写文件和删除等工具请求会直接放行，不再逐次询问；提问和计划审批仍由你决定。CodeBuddy 的提问和计划审批会回到原生流程。",
     permissionAutomationUnattendedConfirmTitle: "让工具和决策全自动处理？",
-    permissionAutomationUnattendedConfirmDetail: "开启后，受支持的请求会自动处理：工具直接放行、提问自动作答、计划自动批准；CodeBuddy 的提问和计划仍回到原生流程。请仅在你愿意把这些决定交给 agent 时使用。重启 Clawd 后会回到「仅提问弹窗」。",
+    permissionAutomationUnattendedConfirmDetail:
+      "开启后，受支持的请求会自动处理：工具直接放行、提问自动作答、计划自动批准；CodeBuddy 的提问和计划仍回到原生流程。请仅在你愿意把这些决定交给 agent 时使用。重启 Clawd 后会回到「仅提问弹窗」。",
     permissionAutomationAutoToolsDontShowAgain: "我已了解上述风险，以后启用时不再提醒",
     permissionAutomationUnattendedDontShowAgain: "我已了解上述风险，以后启用时不再提醒",
     permissionAutomationEnableAutoTools: "自动放行工具",
@@ -725,13 +823,15 @@ const i18n = {
     sessionFocusUnavailableRemote: "此会话运行在远程环境中，无法在这台电脑上聚焦其终端。",
     sessionFocusUnavailableWebui: "此 WebUI 会话没有可聚焦的本地终端窗口。",
     sessionFocusUnavailableMissingTerminalInfo: "此会话未提供终端窗口信息。",
-    sessionFocusUnavailableCodexProfile: "Clawd 无法替此会话选择 Codex 账号，请先在 Codex 中切换到对应 profile。",
+    sessionFocusUnavailableCodexProfile:
+      "Clawd 无法替此会话选择 Codex 账号，请先在 Codex 中切换到对应 profile。",
     sessionFocusUnavailableLinuxWayland: "Clawd 无法在此 Wayland 桌面上将终端窗口置于前台。",
     dashboardOpenCodexSession: "打开 Codex 会话",
     dashboardOpenCodexApp: "打开 Codex",
     dashboardOpenDshDesktop: "打开 DeepSeek Harness",
     dashboardOpenCodeBuddy: "打开 CodeBuddy",
     dashboardHideSessionTitle: "从 Clawd 隐藏，不会关闭终端。",
+    dashboardRenameSessionLabel: "重命名会话",
     dashboardMarkRead: "标记已读",
     dashboardMarkReadTitle: "确认这个远程会话，之后按正常空闲规则清理。",
     sessionAutomationLabel: "本会话",
@@ -742,12 +842,14 @@ const i18n = {
     sessionAutomationUnavailable: "此会话暂不支持单会话权限设置。",
     sessionAutomationUnavailableCodexDesktop: "Codex Desktop 暂不支持单会话权限设置。",
     sessionAutomationOrphansTitle: "当前不可见会话的覆盖设置",
-    sessionAutomationOrphansHint: "这些覆盖仍然有效，直到撤销、禁用 agent、Clawd 重启或检测到会话结束。",
+    sessionAutomationOrphansHint:
+      "这些覆盖仍然有效，直到撤销、禁用 agent、Clawd 重启或检测到会话结束。",
     sessionAutomationRevoke: "撤销",
     sessionAutomationChangeFailed: "无法修改该会话设置。",
     sessionAutomationConfirmTitle: "信任本会话？",
     sessionAutomationConfirmMessage: "本会话后续不再询问工具权限？",
-    sessionAutomationConfirmDetail: "这个精确会话内受支持的工具请求将自动放行；提问和计划审批仍会等待你。会话结束、agent 禁用或 Clawd 重启后自动失效。",
+    sessionAutomationConfirmDetail:
+      "这个精确会话内受支持的工具请求将自动放行；提问和计划审批仍会等待你。会话结束、agent 禁用或 Clawd 重启后自动失效。",
     sessionAutomationConfirmEnable: "信任本会话",
     sessionAutomationRequestUnavailable: "该请求已无法使用会话自动化。",
     sessionAutomationRequestExpired: "该权限请求已不再有效。",
@@ -781,6 +883,9 @@ const i18n = {
     dashboardQuotaResetMinutes: "{m} 分",
     quotaRingRemainingWord: "剩余",
     quotaRingReset: "已重置",
+    quotaSeverityWarning: "警告",
+    quotaSeverityCritical: "严重",
+    quotaStateStale: "已过期",
     dashboardHeadless: "后台",
     codexPlanProgress: "计划 {completed}/{total} · {percent}%",
     dashboardNoPath: "无路径",
@@ -857,6 +962,7 @@ const i18n = {
     shortcutLabelOpenDashboard: "打开会话面板",
     shortcutBuiltinKeyTooltip: "这是内置快捷键，不能修改。",
     tutorialWindowTitle: "欢迎使用 Clawd on Desk",
+    tutorialProgressLabel: "引导进度",
     tutorialWelcomeTitle: "欢迎使用 Clawd on Desk",
     tutorialWelcomeBody: "Clawd 会跟随你选择的 AI 工具，在它们工作、等待审批或完成时显示对应动作。",
     tutorialWelcomeLangLabel: "语言设定",
@@ -864,6 +970,7 @@ const i18n = {
     tutorialBack: "上一步",
     tutorialContinue: "继续",
     tutorialSkip: "跳过设置",
+    tutorialSkipForNow: "暂时跳过",
     tutorialFinish: "完成",
     tutorialWorking: "处理中…",
     tutorialAgentsTitle: "让 Clawd 跟随你的 AI 工具",
@@ -873,7 +980,8 @@ const i18n = {
     tutorialAgentsActiveLabel: "已开启",
     tutorialAgentsActiveDesc: "Clawd 已设置为监听这些工具。",
     tutorialAgentsInstallLabel: "推荐开启",
-    tutorialAgentsInstallDesc: "Clawd 在这台电脑上找到了这些工具。勾选你希望它跟随的工具。",
+    tutorialAgentsInstallDesc:
+      "Clawd 在这台电脑上找到了这些工具。勾选你希望它跟随的工具，然后继续。",
     tutorialAgentsCleanupLabel: "建议清理",
     tutorialAgentsCleanupDesc: "这些 Clawd 连接还在，但没有找到对应工具。不再使用的话可以断开。",
     tutorialAgentsActiveTag: "已开启",
@@ -883,6 +991,9 @@ const i18n = {
     tutorialAgentsCleanupRowDesc: "Clawd 连接还在，但没有找到这个工具。",
     tutorialAgentsActiveRowDesc: "这个工具有活动时，Clawd 可以跟随显示。",
     tutorialAgentsInstallAction: "开启所选",
+    tutorialAgentsConnectOneAndContinue: "连接 1 个工具并继续",
+    tutorialAgentsConnectManyAndContinue: "连接 {count} 个工具并继续",
+    tutorialAgentsConnecting: "连接中…",
     tutorialAgentsCleanupAction: "断开所选连接",
     tutorialAgentsInstallingSelected: "开启中…",
     tutorialAgentsDisconnectingSelected: "断开中…",
@@ -914,8 +1025,13 @@ const i18n = {
     tutorialFeatureMobile: "手机 / Telegram 审批",
     tutorialFeatureMobileDesc: "离开电脑时，也可以在手机上处理权限请求。",
     tutorialDoneTitle: "全部就绪",
-    tutorialDoneBody: "启动已连接的 AI 工具，Clawd 就会在桌面上跟随显示。之后可在「设置 → 通用」重新打开本指南。",
+    tutorialDoneBody:
+      "启动已连接的 AI 工具，Clawd 就会在桌面上跟随显示。之后可在「设置 → 通用」重新打开本指南。",
     tutorialDoneOpenSettings: "打开设置",
+    tutorialDoneNoAgentsTitle: "尚未连接 AI 工具",
+    tutorialDoneNoAgentsBody:
+      "Clawd 还没有跟随任何 AI 工具。之后可随时在「设置 → AI 编程工具」中连接，或在「设置 → 通用」重新打开本指南。",
+    tutorialDoneOpenAgentsSettings: "打开设置 → AI 编程工具",
     shortcutRecordButton: "修改",
     shortcutRecordingHint: "按下组合键（Esc）",
     shortcutClearButton: "清空",
@@ -945,7 +1061,8 @@ const i18n = {
     confirm: "确认",
     cancel: "取消",
     claudeStatuslineCoexistTitle: "保留现有 Claude 状态栏，同时采集使用信息？",
-    claudeStatuslineCoexistDetail: "Clawd 会保存现有状态栏配置，将同一份输入转交给它，并在本机采集 Claude 使用信息。显示仍由原状态栏负责；关闭采集时恢复原配置。取消不会改变任何配置。",
+    claudeStatuslineCoexistDetail:
+      "Clawd 会保存现有状态栏配置，将同一份输入转交给它，并在本机采集 Claude 使用信息。显示仍由原状态栏负责；关闭采集时恢复原配置。取消不会改变任何配置。",
     selectFolder: "选择项目文件夹",
     launchFailed: "启动 Claude Code 失败，未找到可用的终端。",
     quit: "退出",
@@ -961,19 +1078,25 @@ const i18n = {
     approvalSummaryFallbackDetail: "详情：{detail}",
     approvalSummaryUnavailable: "工具未提供描述——决定前请先看一下桌面上的 Clawd 气泡。",
     directSendEmptyText: "请回复一条 Clawd 完成通知来发送文字。",
-    directSendUnmapped: "请回复一条在“回复完成通知”开启后新发送的 Clawd 完成通知。Clawd 重启或 Telegram 设置变更后，旧通知可能已失效。",
+    directSendUnmapped:
+      "请回复一条在“回复完成通知”开启后新发送的 Clawd 完成通知。Clawd 重启或 Telegram 设置变更后，旧通知可能已失效。",
     directSendSessionNotLive: "那个会话在这台电脑上已经不在运行了。",
     directSendPermissionPending: "那个会话似乎正在等待权限决定，因此没有提交这条回复。",
     directSendNotFocusable: "那个会话不是这台电脑上可交互的本地终端。",
     directSendSessionChanged: "完成通知发出后，那个会话的状态发生了变化，因此没有提交这条回复。",
-    directSendFocusUnconfirmed: "没能确认那个终端窗口被切到了前台，Direct Send 停在了仅聚焦模式，没有粘贴文字。",
+    directSendFocusUnconfirmed:
+      "没能确认那个终端窗口被切到了前台，Direct Send 停在了仅聚焦模式，没有粘贴文字。",
     directSendAckSent: "已发送到会话 {session} 的终端。",
     directSendAckQueued: "已排入 Codex 会话 {session}。",
-    directSendAckPastedRestored: "已把文字粘贴到会话 {session}，请在本地按回车发送。你之前的剪贴板内容已恢复。",
-    directSendAckPastedManual: "已把文字粘贴到会话 {session}，请在本地按回车发送。这段文字还留在这台电脑的剪贴板里，可以手动重试。",
+    directSendAckPastedRestored:
+      "已把文字粘贴到会话 {session}，请在本地按回车发送。你之前的剪贴板内容已恢复。",
+    directSendAckPastedManual:
+      "已把文字粘贴到会话 {session}，请在本地按回车发送。这段文字还留在这台电脑的剪贴板里，可以手动重试。",
     directSendAckCopied: "已把文字复制到这台电脑的剪贴板，对应会话 {session}。请在本地粘贴并发送。",
-    directSendAckFailed: "Direct Send 未确认 Console 输入是否完整送达，也没有通过剪贴板粘贴。重试前请先检查目标终端。",
-    directSendAckFocusOnlyDogfood: "已把会话 {session} 聚焦到前台。Direct Send 目前是仅聚焦的内测模式，没有发送文字。",
+    directSendAckFailed:
+      "Direct Send 未确认 Console 输入是否完整送达，也没有通过剪贴板粘贴。重试前请先检查目标终端。",
+    directSendAckFocusOnlyDogfood:
+      "已把会话 {session} 聚焦到前台。Direct Send 目前是仅聚焦的内测模式，没有发送文字。",
     directSendAckFocusOnly: "已把会话 {session} 聚焦到前台。Direct Send 没有发送文字。",
     approvalRequestsTitle: "{agent} 请求使用 {tool}",
     approvalUnknownTool: "未知",
@@ -999,7 +1122,8 @@ const i18n = {
     telegramSessionTrustButton: "信任本会话",
     telegramSessionTrustConfirmButton: "确认",
     telegramSessionTrustCancelButton: "取消",
-    telegramSessionTrustConfirmText: "请再次确认：这个精确会话内受支持的工具请求将自动放行；提问和计划审批仍会等待你。",
+    telegramSessionTrustConfirmText:
+      "请再次确认：这个精确会话内受支持的工具请求将自动放行；提问和计划审批仍会等待你。",
     telegramSessionTrustConfirmToast: "请确认是否信任本会话",
     telegramSessionTrustPreparingToast: "正在开启本会话信任…",
     telegramSessionTrustRevokeButton: "撤销本会话信任",
@@ -1007,7 +1131,8 @@ const i18n = {
     telegramSessionTrustActiveStatus: "本会话信任已开启，本次请求已自动放行。",
     telegramSessionTrustAlreadyActiveStatus: "本会话信任已经开启，本次请求已自动放行。",
     telegramSessionTrustResolvedStatus: "本次请求已在其他位置处理。",
-    telegramSessionTrustFailedStatus: "未能开启本会话信任；若一次性审批按钮仍可用，可继续逐次处理。",
+    telegramSessionTrustFailedStatus:
+      "未能开启本会话信任；若一次性审批按钮仍可用，可继续逐次处理。",
     telegramSessionTrustRevokedStatus: "本会话信任已撤销。",
     telegramSessionTrustExpiredStatus: "本会话信任已失效。",
     telegramSessionTrustStaleStatus: "这张会话信任卡已不是当前授权。",
@@ -1052,7 +1177,8 @@ const i18n = {
     feishuCardButtonAllow: "批准一次",
     feishuSessionTrustButton: "信任本会话",
     feishuSessionTrustConfirmTitle: "信任本会话？",
-    feishuSessionTrustConfirmDetail: "这个精确会话内受支持的工具请求将自动放行；提问和计划审批仍会等待你。",
+    feishuSessionTrustConfirmDetail:
+      "这个精确会话内受支持的工具请求将自动放行；提问和计划审批仍会等待你。",
     feishuSessionTrustConfirmButton: "确认信任本会话",
     feishuSessionTrustCancelButton: "取消",
     feishuSessionTrustRevokeButton: "撤销本会话信任",
@@ -1129,19 +1255,26 @@ const i18n = {
     startOnLogin: "登入時啟動",
     startWithClaude: "隨 Claude Code 啟動",
     codexHookHealthNudgeTitle: "Codex 審批 hook 需要注意",
-    codexHookHealthNudgeBody: "在修復前 Codex 不會跳出審批提示。開啟 Clawd 設定 → AI 程式設計工具。",
+    codexHookHealthNudgeBody:
+      "在修復前 Codex 不會跳出審批提示。開啟 Clawd 設定 → AI 程式設計工具。",
     codexHookHealthOptionalNudgeTitle: "Codex 有新的 Clawd hook 待審核",
-    codexHookHealthOptionalNudgeBody: "審批提示不受影響。在 Codex 裡執行 /hooks 核准新增的 hook。核准前，部分 Codex 狀態可能顯示不全，已結束的對話也可能一直留在 HUD 裡。",
+    codexHookHealthOptionalNudgeBody:
+      "審批提示不受影響。在 Codex 裡執行 /hooks 核准新增的 hook。核准前，部分 Codex 狀態可能顯示不全，已結束的對話也可能一直留在 HUD 裡。",
     claudeHookGuardNudgeTitle: "Claude hook 自動修復已暫停",
-    claudeHookGuardNudgeBody: "有程式刪減了 Claude 的 settings.json，Clawd 已暫停自動修復以保護第三方 hook。開啟 Clawd 設定 → AI 程式設計工具。",
+    claudeHookGuardNudgeBody:
+      "有程式刪減了 Claude 的 settings.json，Clawd 已暫停自動修復以保護第三方 hook。開啟 Clawd 設定 → AI 程式設計工具。",
     feishuApprovalMigrationNudgeTitle: "飛書 / Lark 核准需要處理",
-    feishuApprovalMigrationNudgeBody: "此舊設定尚未綁定平台。請開啟設定 → 權限與核准 → IM 通道，選擇飛書或 Lark，重新儲存 App ID / App Secret，再重新儲存核准人。",
+    feishuApprovalMigrationNudgeBody:
+      "此舊設定尚未綁定平台。請開啟設定 → 權限與核准 → IM 通道，選擇飛書或 Lark，重新儲存 App ID / App Secret，再重新儲存核准人。",
     prefsReadFailureNudgeTitle: "Clawd 無法讀取偏好設定",
-    prefsReadFailureNudgeBody: "為保護現有設定，Agent 事件與核准已暫停。請恢復 clawd-prefs.json 的讀取權限，然後重新啟動 Clawd。",
+    prefsReadFailureNudgeBody:
+      "為保護現有設定，Agent 事件與核准已暫停。請恢復 clawd-prefs.json 的讀取權限，然後重新啟動 Clawd。",
     prefsRecoveredNudgeTitle: "Clawd 已復原損壞的偏好設定",
-    prefsRecoveredNudgeBody: "原始檔案已備份為 clawd-prefs.json.bak。本次啟動期間 Agent 事件與核准會維持暫停。請檢查設定，然後重新啟動 Clawd。",
+    prefsRecoveredNudgeBody:
+      "原始檔案已備份為 clawd-prefs.json.bak。本次啟動期間 Agent 事件與核准會維持暫停。請檢查設定，然後重新啟動 Clawd。",
     prefsRecoveryBackupFailedNudgeTitle: "Clawd 無法備份損壞的偏好設定",
-    prefsRecoveryBackupFailedNudgeBody: "原始檔案保持不變。設定寫入、Agent 事件與核准均已暫停。請修復或移走 clawd-prefs.json，然後重新啟動 Clawd。",
+    prefsRecoveryBackupFailedNudgeBody:
+      "原始檔案保持不變。設定寫入、Agent 事件與核准均已暫停。請修復或移走 clawd-prefs.json，然後重新啟動 Clawd。",
     showInMenuBar: "在選單列顯示",
     showInDock: "在 Dock 顯示",
     language: "語言",
@@ -1154,7 +1287,8 @@ const i18n = {
     updateAvailable: "找到新版本",
     updateAvailableMsg: "v{version} 已發布，是否下載並安裝？",
     updateWithApt: "透過 APT 更新",
-    updateAptMsg: "v{version} 已發布。請開啟 APT 指南，結束 Clawd 後更新，再重新開啟。軟體來源可能需要幾分鐘才會同步新版本。",
+    updateAptMsg:
+      "v{version} 已發布。請開啟 APT 指南，結束 Clawd 後更新，再重新開啟。軟體來源可能需要幾分鐘才會同步新版本。",
     openUpdateDownloads: "開啟下載頁面",
     updateManualLinuxMsg: "v{version} 已發布。請開啟下載頁面，手動更新此安裝版本。",
     updateNotAvailable: "已是最新版本",
@@ -1163,7 +1297,8 @@ const i18n = {
     updateInstalling: "正在安裝更新……",
     updateInstallingMsg: "正在準備更新。準備就緒後 Clawd 將重新啟動。",
     updateReady: "更新已就緒",
-    updateReadyMsg: "v{version} 已下載完成。立即重新啟動可完成更新；選擇「稍後」則會在結束並重新開啟 Clawd 後完成。",
+    updateReadyMsg:
+      "v{version} 已下載完成。立即重新啟動可完成更新；選擇「稍後」則會在結束並重新開啟 Clawd 後完成。",
     updateError: "更新失敗",
     updateErrorMsg: "檢查更新失敗，請稍後再試。",
     updateErrorCopy: "複製錯誤資訊",
@@ -1223,9 +1358,11 @@ const i18n = {
     permissionAutomationAutoTools: "僅提問彈窗",
     permissionAutomationUnattended: "自動允許",
     permissionAutomationAutoToolsConfirmTitle: "自動允許工具請求？",
-    permissionAutomationAutoToolsConfirmDetail: "開啟後，受支援的終端命令、寫入檔案和刪除等工具請求會直接允許，不再逐次詢問；提問和計畫審批仍由你決定。CodeBuddy 的提問和計畫審批會回到原生流程。",
+    permissionAutomationAutoToolsConfirmDetail:
+      "開啟後，受支援的終端命令、寫入檔案和刪除等工具請求會直接允許，不再逐次詢問；提問和計畫審批仍由你決定。CodeBuddy 的提問和計畫審批會回到原生流程。",
     permissionAutomationUnattendedConfirmTitle: "讓工具與決策全自動處理？",
-    permissionAutomationUnattendedConfirmDetail: "開啟後，受支援的請求會自動處理：工具直接允許、提問自動作答、計畫自動批准；CodeBuddy 的提問和計畫仍回到原生流程。請僅在你願意把這些決定交給 agent 時使用。重新啟動 Clawd 後會回到「僅提問彈窗」。",
+    permissionAutomationUnattendedConfirmDetail:
+      "開啟後，受支援的請求會自動處理：工具直接允許、提問自動作答、計畫自動批准；CodeBuddy 的提問和計畫仍回到原生流程。請僅在你願意把這些決定交給 agent 時使用。重新啟動 Clawd 後會回到「僅提問彈窗」。",
     permissionAutomationAutoToolsDontShowAgain: "我已了解上述風險，以後啟用時不再提醒",
     permissionAutomationUnattendedDontShowAgain: "我已了解上述風險，以後啟用時不再提醒",
     permissionAutomationEnableAutoTools: "自動允許工具",
@@ -1247,8 +1384,7 @@ const i18n = {
     dashboardHistoryTranscriptMissing: "記錄已遺失",
     dashboardHistoryProfileUnverified: "無法繼續：設定來源未經驗證",
     dashboardEmpty: "沒有進行中的工作階段",
-    dashboardEmptyHint:
-      "Claude Code、Codex 及其他 agent 工作階段會顯示在這裡。",
+    dashboardEmptyHint: "Claude Code、Codex 及其他 agent 工作階段會顯示在這裡。",
     dashboardQuickSelectTitle: "快速選擇工作階段",
     dashboardQuickSelectHint: "按 1–9 跳轉 · Esc / Tab 關閉",
     dashboardQuickSelectClose: "關閉快速選擇",
@@ -1270,13 +1406,15 @@ const i18n = {
     sessionFocusUnavailableRemote: "此工作階段在遠端環境中執行，無法在這台電腦上聚焦其終端機。",
     sessionFocusUnavailableWebui: "此 WebUI 工作階段沒有可聚焦的本機終端機視窗。",
     sessionFocusUnavailableMissingTerminalInfo: "此工作階段未提供終端機視窗資訊。",
-    sessionFocusUnavailableCodexProfile: "Clawd 無法替此工作階段選擇 Codex 帳號，請先在 Codex 中切換至對應 profile。",
+    sessionFocusUnavailableCodexProfile:
+      "Clawd 無法替此工作階段選擇 Codex 帳號，請先在 Codex 中切換至對應 profile。",
     sessionFocusUnavailableLinuxWayland: "Clawd 無法在此 Wayland 桌面上將終端機視窗帶到最前面。",
     dashboardOpenCodexSession: "開啟 Codex 工作階段",
     dashboardOpenCodexApp: "開啟 Codex",
     dashboardOpenDshDesktop: "開啟 DeepSeek Harness",
     dashboardOpenCodeBuddy: "開啟 CodeBuddy",
     dashboardHideSessionTitle: "從 Clawd 隱藏，不會關閉終端機。",
+    dashboardRenameSessionLabel: "重新命名工作階段",
     dashboardMarkRead: "標記已讀",
     dashboardMarkReadTitle: "確認這個遠端工作階段，之後依照正常閒置規則清理。",
     sessionAutomationLabel: "本工作階段",
@@ -1287,12 +1425,14 @@ const i18n = {
     sessionAutomationUnavailable: "此工作階段暫不支援單一工作階段權限設定。",
     sessionAutomationUnavailableCodexDesktop: "Codex Desktop 暫不支援單一工作階段權限設定。",
     sessionAutomationOrphansTitle: "目前不可見工作階段的覆寫設定",
-    sessionAutomationOrphansHint: "這些覆寫仍然有效，直到撤銷、停用 agent、Clawd 重新啟動或偵測到工作階段結束。",
+    sessionAutomationOrphansHint:
+      "這些覆寫仍然有效，直到撤銷、停用 agent、Clawd 重新啟動或偵測到工作階段結束。",
     sessionAutomationRevoke: "撤銷",
     sessionAutomationChangeFailed: "無法變更此工作階段設定。",
     sessionAutomationConfirmTitle: "信任本工作階段？",
     sessionAutomationConfirmMessage: "本工作階段後續不再詢問工具權限？",
-    sessionAutomationConfirmDetail: "這個精確工作階段內支援的工具請求將自動允許；提問與計畫審查仍會等待你。工作階段結束、agent 停用或 Clawd 重新啟動後會自動失效。",
+    sessionAutomationConfirmDetail:
+      "這個精確工作階段內支援的工具請求將自動允許；提問與計畫審查仍會等待你。工作階段結束、agent 停用或 Clawd 重新啟動後會自動失效。",
     sessionAutomationConfirmEnable: "信任本工作階段",
     sessionAutomationRequestUnavailable: "此請求已無法使用工作階段自動化。",
     sessionAutomationRequestExpired: "此權限請求已不再有效。",
@@ -1326,6 +1466,9 @@ const i18n = {
     dashboardQuotaResetMinutes: "{m} 分",
     quotaRingRemainingWord: "剩餘",
     quotaRingReset: "已重置",
+    quotaSeverityWarning: "警告",
+    quotaSeverityCritical: "嚴重",
+    quotaStateStale: "已過期",
     dashboardHeadless: "背景",
     codexPlanProgress: "計劃 {completed}/{total} · {percent}%",
     dashboardNoPath: "無路徑",
@@ -1402,6 +1545,7 @@ const i18n = {
     shortcutLabelOpenDashboard: "開啟工作階段面板",
     shortcutBuiltinKeyTooltip: "這是內建快速鍵，無法修改。",
     tutorialWindowTitle: "歡迎使用 Clawd on Desk",
+    tutorialProgressLabel: "引導進度",
     tutorialWelcomeTitle: "歡迎使用 Clawd on Desk",
     tutorialWelcomeBody: "Clawd 會跟隨你選擇的 AI 工具，在它們工作、等待審批或完成時顯示對應動作。",
     tutorialWelcomeLangLabel: "語言設定",
@@ -1409,6 +1553,7 @@ const i18n = {
     tutorialBack: "上一步",
     tutorialContinue: "繼續",
     tutorialSkip: "略過設定",
+    tutorialSkipForNow: "暫時略過",
     tutorialFinish: "完成",
     tutorialWorking: "處理中…",
     tutorialAgentsTitle: "讓 Clawd 跟隨你的 AI 工具",
@@ -1418,7 +1563,8 @@ const i18n = {
     tutorialAgentsActiveLabel: "已開啟",
     tutorialAgentsActiveDesc: "Clawd 已設定為監聽這些工具。",
     tutorialAgentsInstallLabel: "建議開啟",
-    tutorialAgentsInstallDesc: "Clawd 在這台裝置上找到了這些工具。勾選你希望它跟隨的工具。",
+    tutorialAgentsInstallDesc:
+      "Clawd 在這台裝置上找到了這些工具。勾選你希望它跟隨的工具，然後繼續。",
     tutorialAgentsCleanupLabel: "建議清理",
     tutorialAgentsCleanupDesc: "這些 Clawd 連接還在，但找不到對應工具。不再使用的話可以斷開。",
     tutorialAgentsActiveTag: "已開啟",
@@ -1428,6 +1574,9 @@ const i18n = {
     tutorialAgentsCleanupRowDesc: "Clawd 連接還在，但找不到這個工具。",
     tutorialAgentsActiveRowDesc: "這個工具有活動時，Clawd 可以跟隨顯示。",
     tutorialAgentsInstallAction: "開啟所選",
+    tutorialAgentsConnectOneAndContinue: "連接 1 個工具並繼續",
+    tutorialAgentsConnectManyAndContinue: "連接 {count} 個工具並繼續",
+    tutorialAgentsConnecting: "連接中…",
     tutorialAgentsCleanupAction: "斷開所選連接",
     tutorialAgentsInstallingSelected: "開啟中…",
     tutorialAgentsDisconnectingSelected: "斷開中…",
@@ -1459,8 +1608,13 @@ const i18n = {
     tutorialFeatureMobile: "手機 / Telegram 審批",
     tutorialFeatureMobileDesc: "離開電腦時，也可以在手機上處理權限請求。",
     tutorialDoneTitle: "全部就緒",
-    tutorialDoneBody: "啟動已連接的 AI 工具，Clawd 就會在桌面上跟隨顯示。之後可在「設定 → 一般」重新開啟本指南。",
+    tutorialDoneBody:
+      "啟動已連接的 AI 工具，Clawd 就會在桌面上跟隨顯示。之後可在「設定 → 一般」重新開啟本指南。",
     tutorialDoneOpenSettings: "開啟設定",
+    tutorialDoneNoAgentsTitle: "尚未連接 AI 工具",
+    tutorialDoneNoAgentsBody:
+      "Clawd 還沒有跟隨任何 AI 工具。之後可隨時在「設定 → AI 程式設計工具」中連接，或在「設定 → 一般」重新開啟本指南。",
+    tutorialDoneOpenAgentsSettings: "開啟設定 → AI 程式設計工具",
     shortcutRecordButton: "修改",
     shortcutRecordingHint: "按下組合鍵（Esc）",
     shortcutClearButton: "清除",
@@ -1470,8 +1624,7 @@ const i18n = {
     shortcutToastSaved: "已儲存。",
     shortcutErrorConflict: "與 {other} 衝突，請改用其他組合鍵。",
     shortcutErrorSystemConflict: "此組合鍵已被系統或其他應用程式占用。",
-    shortcutErrorRegistrationFailed:
-      "已儲存，但目前因系統衝突未生效。請重新綁定或稍後再試。",
+    shortcutErrorRegistrationFailed: "已儲存，但目前因系統衝突未生效。請重新綁定或稍後再試。",
     shortcutErrorReserved: "這個快速鍵是保留組合，請改用其他鍵。",
     shortcutErrorInvalid: "這個快速鍵無效。",
     shortcutErrorNeedsModifier: "請至少包含一個修飾鍵。",
@@ -1491,7 +1644,8 @@ const i18n = {
     confirm: "確認",
     cancel: "取消",
     claudeStatuslineCoexistTitle: "保留現有 Claude 狀態列，同時收集使用資訊？",
-    claudeStatuslineCoexistDetail: "Clawd 會保存現有狀態列設定，將同一份輸入轉交給它，並在本機收集 Claude 使用資訊。顯示仍由原狀態列負責；關閉收集時恢復原設定。取消不會變更任何設定。",
+    claudeStatuslineCoexistDetail:
+      "Clawd 會保存現有狀態列設定，將同一份輸入轉交給它，並在本機收集 Claude 使用資訊。顯示仍由原狀態列負責；關閉收集時恢復原設定。取消不會變更任何設定。",
     selectFolder: "選擇專案資料夾",
     launchFailed: "啟動 Claude Code 失敗，找不到可用的終端機。",
     quit: "結束",
@@ -1507,19 +1661,26 @@ const i18n = {
     approvalSummaryFallbackDetail: "詳情：{detail}",
     approvalSummaryUnavailable: "工具未提供描述——決定前請先看一下桌面上的 Clawd 泡泡。",
     directSendEmptyText: "請回覆一則 Clawd 完成通知來傳送文字。",
-    directSendUnmapped: "請回覆一則在「回覆完成通知」開啟後新送出的 Clawd 完成通知。Clawd 重新啟動或 Telegram 設定變更後，舊通知可能已失效。",
+    directSendUnmapped:
+      "請回覆一則在「回覆完成通知」開啟後新送出的 Clawd 完成通知。Clawd 重新啟動或 Telegram 設定變更後，舊通知可能已失效。",
     directSendSessionNotLive: "那個工作階段在這台電腦上已經沒在執行了。",
     directSendPermissionPending: "那個工作階段似乎正在等待權限決定，因此沒有提交這則回覆。",
     directSendNotFocusable: "那個工作階段不是這台電腦上可互動的本機終端機。",
     directSendSessionChanged: "完成通知送出後，那個工作階段的狀態已變更，因此沒有提交這則回覆。",
-    directSendFocusUnconfirmed: "沒能確認那個終端機視窗被切到前景，Direct Send 停在僅聚焦模式，沒有貼上文字。",
+    directSendFocusUnconfirmed:
+      "沒能確認那個終端機視窗被切到前景，Direct Send 停在僅聚焦模式，沒有貼上文字。",
     directSendAckSent: "已傳送到工作階段 {session} 的終端機。",
     directSendAckQueued: "已排入 Codex 工作階段 {session}。",
-    directSendAckPastedRestored: "已將文字貼到工作階段 {session}，請在本機按 Enter 傳送。你先前的剪貼簿內容已還原。",
-    directSendAckPastedManual: "已將文字貼到工作階段 {session}，請在本機按 Enter 傳送。這段文字仍留在這台電腦的剪貼簿裡，可以手動重試。",
-    directSendAckCopied: "已將文字複製到這台電腦的剪貼簿，對應工作階段 {session}。請在本機貼上並傳送。",
-    directSendAckFailed: "Direct Send 未確認 Console 輸入是否完整送達，也沒有透過剪貼簿貼上。重試前請先檢查目標終端機。",
-    directSendAckFocusOnlyDogfood: "已將工作階段 {session} 聚焦到前景。Direct Send 目前是僅聚焦的內測模式，沒有傳送文字。",
+    directSendAckPastedRestored:
+      "已將文字貼到工作階段 {session}，請在本機按 Enter 傳送。你先前的剪貼簿內容已還原。",
+    directSendAckPastedManual:
+      "已將文字貼到工作階段 {session}，請在本機按 Enter 傳送。這段文字仍留在這台電腦的剪貼簿裡，可以手動重試。",
+    directSendAckCopied:
+      "已將文字複製到這台電腦的剪貼簿，對應工作階段 {session}。請在本機貼上並傳送。",
+    directSendAckFailed:
+      "Direct Send 未確認 Console 輸入是否完整送達，也沒有透過剪貼簿貼上。重試前請先檢查目標終端機。",
+    directSendAckFocusOnlyDogfood:
+      "已將工作階段 {session} 聚焦到前景。Direct Send 目前是僅聚焦的內測模式，沒有傳送文字。",
     directSendAckFocusOnly: "已將工作階段 {session} 聚焦到前景。Direct Send 沒有傳送文字。",
     approvalRequestsTitle: "{agent} 請求使用 {tool}",
     approvalUnknownTool: "未知",
@@ -1545,7 +1706,8 @@ const i18n = {
     telegramSessionTrustButton: "信任本工作階段",
     telegramSessionTrustConfirmButton: "確認",
     telegramSessionTrustCancelButton: "取消",
-    telegramSessionTrustConfirmText: "請再次確認：這個精確工作階段內支援的工具請求將自動允許；提問與計畫審查仍會等待你。",
+    telegramSessionTrustConfirmText:
+      "請再次確認：這個精確工作階段內支援的工具請求將自動允許；提問與計畫審查仍會等待你。",
     telegramSessionTrustConfirmToast: "請確認是否信任本工作階段",
     telegramSessionTrustPreparingToast: "正在開啟本工作階段信任…",
     telegramSessionTrustRevokeButton: "撤銷本工作階段信任",
@@ -1553,7 +1715,8 @@ const i18n = {
     telegramSessionTrustActiveStatus: "本工作階段信任已開啟，本次請求已自動允許。",
     telegramSessionTrustAlreadyActiveStatus: "本工作階段信任已經開啟，本次請求已自動允許。",
     telegramSessionTrustResolvedStatus: "本次請求已在其他位置處理。",
-    telegramSessionTrustFailedStatus: "未能開啟本工作階段信任；若一次性審批按鈕仍可用，可繼續逐次處理。",
+    telegramSessionTrustFailedStatus:
+      "未能開啟本工作階段信任；若一次性審批按鈕仍可用，可繼續逐次處理。",
     telegramSessionTrustRevokedStatus: "本工作階段信任已撤銷。",
     telegramSessionTrustExpiredStatus: "本工作階段信任已失效。",
     telegramSessionTrustStaleStatus: "這張工作階段信任卡已不是目前授權。",
@@ -1598,7 +1761,8 @@ const i18n = {
     feishuCardButtonAllow: "批准一次",
     feishuSessionTrustButton: "信任本工作階段",
     feishuSessionTrustConfirmTitle: "信任本工作階段？",
-    feishuSessionTrustConfirmDetail: "這個精確工作階段內支援的工具請求將自動允許；提問與計畫審查仍會等待你。",
+    feishuSessionTrustConfirmDetail:
+      "這個精確工作階段內支援的工具請求將自動允許；提問與計畫審查仍會等待你。",
     feishuSessionTrustConfirmButton: "確認信任本工作階段",
     feishuSessionTrustCancelButton: "取消",
     feishuSessionTrustRevokeButton: "撤銷本工作階段信任",
@@ -1675,60 +1839,74 @@ const i18n = {
     startOnLogin: "로그인 시 자동 시작",
     startWithClaude: "Claude Code와 함께 시작",
     codexHookHealthNudgeTitle: "Codex 승인 훅에 주의가 필요합니다",
-    codexHookHealthNudgeBody: "훅을 고치기 전까지 Codex는 승인 프롬프트를 표시하지 않습니다. Clawd 설정 → AI 코딩 도구를 여세요.",
+    codexHookHealthNudgeBody:
+      "훅을 고치기 전까지 Codex는 승인 프롬프트를 표시하지 않습니다. Clawd 설정 → AI 코딩 도구를 여세요.",
     codexHookHealthOptionalNudgeTitle: "Codex에 검토할 새 Clawd 훅이 있습니다",
-    codexHookHealthOptionalNudgeBody: "승인 프롬프트는 계속 작동합니다. Codex에서 /hooks를 실행해 새 훅을 승인하세요. 승인 전에는 일부 Codex 상태가 표시되지 않고, 끝난 대화가 HUD에 남아 있을 수 있습니다.",
+    codexHookHealthOptionalNudgeBody:
+      "승인 프롬프트는 계속 작동합니다. Codex에서 /hooks를 실행해 새 훅을 승인하세요. 승인 전에는 일부 Codex 상태가 표시되지 않고, 끝난 대화가 HUD에 남아 있을 수 있습니다.",
     claudeHookGuardNudgeTitle: "Claude 훅 자동 복구가 일시 중지됨",
-    claudeHookGuardNudgeBody: "무언가 Claude의 settings.json을 축소해 Clawd가 서드파티 훅 보호를 위해 자동 복구를 일시 중지했습니다. Clawd 설정 → AI 코딩 도구를 여세요.",
+    claudeHookGuardNudgeBody:
+      "무언가 Claude의 settings.json을 축소해 Clawd가 서드파티 훅 보호를 위해 자동 복구를 일시 중지했습니다. Clawd 설정 → AI 코딩 도구를 여세요.",
     feishuApprovalMigrationNudgeTitle: "Feishu/Lark 승인을 확인해야 합니다",
-    feishuApprovalMigrationNudgeBody: "이 저장된 설정은 플랫폼 바인딩 이전 형식입니다. 설정 → 권한 및 승인 → IM 채널을 열고 Feishu 또는 Lark를 선택한 뒤 App ID/App Secret과 승인자를 다시 저장하세요.",
+    feishuApprovalMigrationNudgeBody:
+      "이 저장된 설정은 플랫폼 바인딩 이전 형식입니다. 설정 → 권한 및 승인 → IM 채널을 열고 Feishu 또는 Lark를 선택한 뒤 App ID/App Secret과 승인자를 다시 저장하세요.",
     prefsReadFailureNudgeTitle: "Clawd 환경설정을 읽을 수 없습니다",
-    prefsReadFailureNudgeBody: "기존 설정을 보호하기 위해 Agent 이벤트와 승인을 일시 중지했습니다. clawd-prefs.json 읽기 권한을 복구한 뒤 Clawd를 다시 시작하세요.",
+    prefsReadFailureNudgeBody:
+      "기존 설정을 보호하기 위해 Agent 이벤트와 승인을 일시 중지했습니다. clawd-prefs.json 읽기 권한을 복구한 뒤 Clawd를 다시 시작하세요.",
     prefsRecoveredNudgeTitle: "Clawd가 손상된 환경설정을 복구했습니다",
-    prefsRecoveredNudgeBody: "원본은 clawd-prefs.json.bak으로 백업되었습니다. 이번 실행에서는 Agent 이벤트와 승인이 일시 중지됩니다. 설정을 확인한 뒤 Clawd를 다시 시작하세요.",
+    prefsRecoveredNudgeBody:
+      "원본은 clawd-prefs.json.bak으로 백업되었습니다. 이번 실행에서는 Agent 이벤트와 승인이 일시 중지됩니다. 설정을 확인한 뒤 Clawd를 다시 시작하세요.",
     prefsRecoveryBackupFailedNudgeTitle: "Clawd가 손상된 환경설정을 백업하지 못했습니다",
-    prefsRecoveryBackupFailedNudgeBody: "원본 파일은 변경하지 않았습니다. 설정 쓰기, Agent 이벤트와 승인을 일시 중지했습니다. clawd-prefs.json을 복구하거나 옮긴 뒤 Clawd를 다시 시작하세요.",
+    prefsRecoveryBackupFailedNudgeBody:
+      "원본 파일은 변경하지 않았습니다. 설정 쓰기, Agent 이벤트와 승인을 일시 중지했습니다. clawd-prefs.json을 복구하거나 옮긴 뒤 Clawd를 다시 시작하세요.",
     showInMenuBar: "메뉴바에 표시",
     showInDock: "Dock에 표시",
     language: "언어",
     checkForUpdates: "업데이트 확인",
     checkForUpdatesPending: "새 버전 · v{version}",
     autoUpdateCheck: "업데이트 자동 확인",
-    autoUpdateCheckDescription: "12시간마다 GitHub를 조용히 확인하고, 새 버전이 있을 때만 알려드립니다.",
+    autoUpdateCheckDescription:
+      "12시간마다 GitHub를 조용히 확인하고, 새 버전이 있을 때만 알려드립니다.",
     aboutUpdateAvailableHint: "새 버전 있음: v{version}",
     checkingForUpdates: "업데이트 확인 중…",
     updateAvailable: "새 버전 발견",
     updateAvailableMsg: "v{version}이(가) 출시되었습니다. 지금 다운로드하고 설치할까요?",
     updateWithApt: "APT로 업데이트",
-    updateAptMsg: "v{version}이(가) 출시되었습니다. APT 안내를 열고 Clawd를 종료한 뒤 업데이트하고 다시 실행하세요. 저장소에 반영되기까지 몇 분 걸릴 수 있습니다.",
+    updateAptMsg:
+      "v{version}이(가) 출시되었습니다. APT 안내를 열고 Clawd를 종료한 뒤 업데이트하고 다시 실행하세요. 저장소에 반영되기까지 몇 분 걸릴 수 있습니다.",
     openUpdateDownloads: "다운로드 페이지 열기",
-    updateManualLinuxMsg: "v{version}이(가) 출시되었습니다. 다운로드 페이지에서 이 설치본을 수동으로 업데이트하세요.",
+    updateManualLinuxMsg:
+      "v{version}이(가) 출시되었습니다. 다운로드 페이지에서 이 설치본을 수동으로 업데이트하세요.",
     updateNotAvailable: "최신 버전입니다",
     updateNotAvailableMsg: "Clawd v{version}은(는) 최신 버전입니다.",
     updateDownloading: "업데이트 다운로드 중…",
     updateInstalling: "업데이트 설치 중…",
     updateInstallingMsg: "업데이트를 준비하고 있습니다. 준비가 완료되면 Clawd가 다시 시작됩니다.",
     updateReady: "업데이트 준비 완료",
-    updateReadyMsg: "v{version} 다운로드가 완료되었습니다. 지금 재시작하여 업데이트를 완료하거나, 나중에 Clawd를 종료하고 다시 열 때 완료할 수 있습니다.",
+    updateReadyMsg:
+      "v{version} 다운로드가 완료되었습니다. 지금 재시작하여 업데이트를 완료하거나, 나중에 Clawd를 종료하고 다시 열 때 완료할 수 있습니다.",
     updateError: "업데이트 오류",
     updateErrorMsg: "업데이트 확인에 실패했습니다. 나중에 다시 시도해 주세요.",
     updateErrorCopy: "오류 정보 복사",
     updateErrorCopied: "복사됨",
     updateErrorCopyFailed: "복사 실패",
     updateErrorSuggestionLabel: "권장 조치 (참고용):",
-    updateErrorNetworkOfflineMsg: "네트워크가 오프라인 상태여서 업데이트 서비스에 연결할 수 없습니다.",
+    updateErrorNetworkOfflineMsg:
+      "네트워크가 오프라인 상태여서 업데이트 서비스에 연결할 수 없습니다.",
     updateErrorNetworkOfflineNext: "인터넷 연결을 복구한 후 다시 확인하세요.",
     updateErrorDnsFailedMsg: "업데이트 서비스 주소를 확인할 수 없습니다.",
     updateErrorDnsFailedNext: "DNS, VPN 또는 프록시 설정을 확인한 후 다시 시도하세요.",
     updateErrorConnectionTimeoutMsg: "서비스가 응답하기 전에 업데이트 요청 시간이 초과되었습니다.",
     updateErrorConnectionTimeoutNext: "네트워크 또는 프록시를 확인하고 잠시 후 다시 시도하세요.",
-    updateErrorTlsOrProxyMsg: "TLS 인증서 또는 프록시가 업데이트 서비스와의 보안 연결을 차단했습니다.",
+    updateErrorTlsOrProxyMsg:
+      "TLS 인증서 또는 프록시가 업데이트 서비스와의 보안 연결을 차단했습니다.",
     updateErrorTlsOrProxyNext: "프록시와 인증서 설정을 확인한 후 다시 시도하세요.",
     updateErrorRateLimitMsg: "GitHub가 업데이트 요청을 일시적으로 제한했습니다.",
     updateErrorRateLimitNext: "몇 분 후 다시 확인하세요.",
     updateErrorServiceMsg: "업데이트 서비스에서 일시적인 서버 오류를 반환했습니다.",
     updateErrorServiceNext: "나중에 다시 시도하거나 Releases 페이지를 직접 여세요.",
-    updateErrorDirtyWorktreeMsg: "커밋되지 않은 로컬 변경 사항이 있어 소스 체크아웃을 안전하게 업데이트할 수 없습니다.",
+    updateErrorDirtyWorktreeMsg:
+      "커밋되지 않은 로컬 변경 사항이 있어 소스 체크아웃을 안전하게 업데이트할 수 없습니다.",
     updateErrorDirtyWorktreeNext: "변경 사항을 commit 또는 stash한 후 다시 시도하세요.",
     updateErrorGitFetchMsg: "최신 소스 버전을 가져오지 못했습니다.",
     updateErrorGitFetchNext: "Git 원격과 네트워크 연결을 확인한 후 다시 시도하세요.",
@@ -1745,14 +1923,17 @@ const i18n = {
     updateErrorIntegrityMsg: "다운로드한 업데이트가 무결성 검사를 통과하지 못했습니다.",
     updateErrorIntegrityNext: "다시 다운로드하고, 반복되면 릴리스를 직접 설치하세요.",
     updateErrorDiskPermissionMsg: "디스크 공간 또는 파일 권한 문제로 업데이트를 쓸 수 없습니다.",
-    updateErrorDiskPermissionNext: "디스크 공간을 확보하거나 설치 폴더 권한을 확인한 후 다시 시도하세요.",
+    updateErrorDiskPermissionNext:
+      "디스크 공간을 확보하거나 설치 폴더 권한을 확인한 후 다시 시도하세요.",
     updateErrorDependencyMsg: "업데이트된 종속성을 설치하지 못했습니다.",
     updateErrorDependencyNext: "Clawd 저장소에서 npm install을 실행한 후 Clawd를 재시작하세요.",
     updateErrorUnknownMsg: "Clawd 업데이트 중 알 수 없는 오류가 발생했습니다.",
     updateErrorUnknownNext: "오류 세부 정보를 복사하고 나중에 다시 시도하세요.",
-    updateDirtyMsg: "로컬 파일이 수정되었습니다. 업데이트 전에 변경 사항을 commit 또는 stash 해 주세요.",
+    updateDirtyMsg:
+      "로컬 파일이 수정되었습니다. 업데이트 전에 변경 사항을 commit 또는 stash 해 주세요.",
     nativeArm64Available: "네이티브 ARM64 빌드 사용 가능",
-    nativeArm64AvailableMsg: "Clawd v{version}에는 네이티브 Windows ARM64 설치 파일이 있습니다. 더 나은 성능과 배터리 사용 시간을 위해 설치할까요?",
+    nativeArm64AvailableMsg:
+      "Clawd v{version}에는 네이티브 Windows ARM64 설치 파일이 있습니다. 더 나은 성능과 배터리 사용 시간을 위해 설치할까요?",
     nativeArm64DownloadOpened: "브라우저에서 ARM64 설치 파일 다운로드를 열었습니다.",
     updateNow: "지금 업데이트",
     updating: "업데이트 중…",
@@ -1768,11 +1949,15 @@ const i18n = {
     permissionAutomationAutoTools: "질문만 표시",
     permissionAutomationUnattended: "자동 승인",
     permissionAutomationAutoToolsConfirmTitle: "도구 요청을 자동 승인할까요?",
-    permissionAutomationAutoToolsConfirmDetail: "켜면 지원되는 터미널 명령, 파일 쓰기와 삭제 같은 도구 요청을 매번 묻지 않고 바로 승인합니다. 질문과 계획 승인은 계속 사용자의 결정을 기다리며, CodeBuddy의 질문과 계획 승인은 기본 승인 흐름으로 돌아갑니다.",
+    permissionAutomationAutoToolsConfirmDetail:
+      "켜면 지원되는 터미널 명령, 파일 쓰기와 삭제 같은 도구 요청을 매번 묻지 않고 바로 승인합니다. 질문과 계획 승인은 계속 사용자의 결정을 기다리며, CodeBuddy의 질문과 계획 승인은 기본 승인 흐름으로 돌아갑니다.",
     permissionAutomationUnattendedConfirmTitle: "도구와 결정을 모두 자동 처리할까요?",
-    permissionAutomationUnattendedConfirmDetail: "켜면 지원되는 요청을 자동 처리합니다. 도구는 바로 승인하고, 질문은 자동 답변하며, 계획도 자동 승인합니다. CodeBuddy의 질문과 계획은 계속 기본 흐름으로 돌아갑니다. 에이전트에게 결정을 맡겨도 괜찮을 때만 사용하세요. Clawd를 다시 시작하면 ‘질문만 표시’로 돌아갑니다.",
-    permissionAutomationAutoToolsDontShowAgain: "위 위험을 이해했습니다. 다음에 활성화할 때 다시 알리지 않습니다.",
-    permissionAutomationUnattendedDontShowAgain: "위 위험을 이해했습니다. 다음에 활성화할 때 다시 알리지 않습니다.",
+    permissionAutomationUnattendedConfirmDetail:
+      "켜면 지원되는 요청을 자동 처리합니다. 도구는 바로 승인하고, 질문은 자동 답변하며, 계획도 자동 승인합니다. CodeBuddy의 질문과 계획은 계속 기본 흐름으로 돌아갑니다. 에이전트에게 결정을 맡겨도 괜찮을 때만 사용하세요. Clawd를 다시 시작하면 ‘질문만 표시’로 돌아갑니다.",
+    permissionAutomationAutoToolsDontShowAgain:
+      "위 위험을 이해했습니다. 다음에 활성화할 때 다시 알리지 않습니다.",
+    permissionAutomationUnattendedDontShowAgain:
+      "위 위험을 이해했습니다. 다음에 활성화할 때 다시 알리지 않습니다.",
     permissionAutomationEnableAutoTools: "도구 자동 승인",
     permissionAutomationEnableUnattended: "모두 자동 처리",
     permissionAutomationCancel: "취소",
@@ -1788,7 +1973,8 @@ const i18n = {
     dashboardHistoryResume: "이어하기",
     dashboardHistoryResuming: "이어하는 중…",
     dashboardHistoryResumeFailed: "이어할 수 없음",
-    dashboardHistoryNotConfirmed: "아직 세션이 감지되지 않았습니다. 다시 시도하기 전에 터미널을 확인하세요.",
+    dashboardHistoryNotConfirmed:
+      "아직 세션이 감지되지 않았습니다. 다시 시도하기 전에 터미널을 확인하세요.",
     dashboardHistoryTranscriptMissing: "기록 없음",
     dashboardHistoryProfileUnverified: "이어할 수 없음: 프로필을 확인할 수 없습니다",
     dashboardEmpty: "활성 세션 없음",
@@ -1806,21 +1992,27 @@ const i18n = {
     dashboardOpenFolder: "폴더 열기",
     dashboardOpenInTerminal: "새 터미널에서 열기",
     dashboardOpenTerminalDirectory: "세션 디렉터리를 사용할 수 없습니다.",
-    dashboardOpenTerminalOpencode: "OpenCode v1 실행 파일을 찾지 못했습니다. 설치 및 PATH를 확인하세요.",
+    dashboardOpenTerminalOpencode:
+      "OpenCode v1 실행 파일을 찾지 못했습니다. 설치 및 PATH를 확인하세요.",
     dashboardOpenTerminalUnavailable: "이 세션은 더 이상 attach로 열 수 없습니다.",
-    dashboardOpenTerminalFailed: "Windows Terminal을 시작하지 못했습니다. 설치 여부를 확인하고 다시 시도하세요.",
+    dashboardOpenTerminalFailed:
+      "Windows Terminal을 시작하지 못했습니다. 설치 여부를 확인하고 다시 시도하세요.",
     sessionOpenFolderFailed: "폴더를 열 수 없습니다: {reason}",
     sessionOpenFolderUnavailable: "이 폴더는 더 이상 사용할 수 없습니다.",
-    sessionFocusUnavailableRemote: "이 세션은 원격에서 실행 중이므로 이 컴퓨터에서 터미널에 포커스할 수 없습니다.",
+    sessionFocusUnavailableRemote:
+      "이 세션은 원격에서 실행 중이므로 이 컴퓨터에서 터미널에 포커스할 수 없습니다.",
     sessionFocusUnavailableWebui: "이 WebUI 세션에는 포커스할 로컬 터미널 창이 없습니다.",
     sessionFocusUnavailableMissingTerminalInfo: "이 세션이 터미널 창 정보를 제공하지 않았습니다.",
-    sessionFocusUnavailableCodexProfile: "Clawd는 이 세션의 Codex 계정을 선택할 수 없습니다. 먼저 Codex에서 이 프로필로 전환하세요.",
-    sessionFocusUnavailableLinuxWayland: "이 Wayland 데스크톱에서는 Clawd가 터미널 창을 앞으로 가져올 수 없습니다.",
+    sessionFocusUnavailableCodexProfile:
+      "Clawd는 이 세션의 Codex 계정을 선택할 수 없습니다. 먼저 Codex에서 이 프로필로 전환하세요.",
+    sessionFocusUnavailableLinuxWayland:
+      "이 Wayland 데스크톱에서는 Clawd가 터미널 창을 앞으로 가져올 수 없습니다.",
     dashboardOpenCodexSession: "Codex 세션 열기",
     dashboardOpenCodexApp: "Codex 열기",
     dashboardOpenDshDesktop: "DeepSeek Harness 열기",
     dashboardOpenCodeBuddy: "CodeBuddy 열기",
     dashboardHideSessionTitle: "Clawd에서 숨깁니다. 터미널은 닫지 않습니다.",
+    dashboardRenameSessionLabel: "세션 이름 변경",
     dashboardMarkRead: "읽음 표시",
     dashboardMarkReadTitle: "이 원격 세션을 확인하고 이후에는 일반 유휴 규칙으로 정리합니다.",
     sessionAutomationLabel: "이 세션",
@@ -1829,18 +2021,22 @@ const i18n = {
     sessionAutomationAutoTools: "도구 요청 자동 승인",
     sessionAutomationUnavailableValue: "사용 불가",
     sessionAutomationUnavailable: "이 세션에서는 세션별 권한 설정을 사용할 수 없습니다.",
-    sessionAutomationUnavailableCodexDesktop: "Codex Desktop은 아직 세션별 권한 설정을 지원하지 않습니다.",
+    sessionAutomationUnavailableCodexDesktop:
+      "Codex Desktop은 아직 세션별 권한 설정을 지원하지 않습니다.",
     sessionAutomationOrphansTitle: "표시되지 않는 세션의 재정의",
-    sessionAutomationOrphansHint: "이 재정의는 취소하거나 agent를 비활성화하거나 Clawd를 다시 시작하거나 세션 종료가 감지될 때까지 유지됩니다.",
+    sessionAutomationOrphansHint:
+      "이 재정의는 취소하거나 agent를 비활성화하거나 Clawd를 다시 시작하거나 세션 종료가 감지될 때까지 유지됩니다.",
     sessionAutomationRevoke: "취소",
     sessionAutomationChangeFailed: "이 세션 설정을 변경할 수 없습니다.",
     sessionAutomationConfirmTitle: "이 세션을 신뢰할까요?",
     sessionAutomationConfirmMessage: "이 세션에서 도구 권한을 더 이상 묻지 않을까요?",
-    sessionAutomationConfirmDetail: "이 정확한 세션의 지원되는 도구 요청은 자동 승인됩니다. 질문과 계획 검토는 계속 사용자를 기다립니다. 세션 종료, agent 비활성화 또는 Clawd 재시작 시 자동으로 해제됩니다.",
+    sessionAutomationConfirmDetail:
+      "이 정확한 세션의 지원되는 도구 요청은 자동 승인됩니다. 질문과 계획 검토는 계속 사용자를 기다립니다. 세션 종료, agent 비활성화 또는 Clawd 재시작 시 자동으로 해제됩니다.",
     sessionAutomationConfirmEnable: "이 세션 신뢰",
     sessionAutomationRequestUnavailable: "이 요청에서는 더 이상 세션 자동화를 사용할 수 없습니다.",
     sessionAutomationRequestExpired: "이 권한 요청은 더 이상 활성 상태가 아닙니다.",
-    sessionAutomationLimitReached: "세션 재정의 한도에 도달했습니다. Dashboard에서 이전 재정의를 취소하세요.",
+    sessionAutomationLimitReached:
+      "세션 재정의 한도에 도달했습니다. Dashboard에서 이전 재정의를 취소하세요.",
     sessionAutomationChangedRetry: "세션 자동화 설정이 변경되었습니다. 다시 시도하세요.",
     sessionAutomationFailedRetry: "세션 자동화 처리에 실패했습니다. 다시 시도하세요.",
     dashboardLastEventPrefix: "최근",
@@ -1870,6 +2066,9 @@ const i18n = {
     dashboardQuotaResetMinutes: "{m}분",
     quotaRingRemainingWord: "남음",
     quotaRingReset: "초기화됨",
+    quotaSeverityWarning: "경고",
+    quotaSeverityCritical: "위험",
+    quotaStateStale: "오래됨",
     dashboardHeadless: "백그라운드",
     codexPlanProgress: "계획 {completed}/{total} · {percent}%",
     dashboardNoPath: "경로 없음",
@@ -1946,25 +2145,31 @@ const i18n = {
     shortcutLabelOpenDashboard: "세션 대시보드 열기",
     shortcutBuiltinKeyTooltip: "이 단축키는 내장되어 있어 변경할 수 없습니다.",
     tutorialWindowTitle: "Clawd on Desk에 오신 것을 환영합니다",
+    tutorialProgressLabel: "튜토리얼 진행률",
     tutorialWelcomeTitle: "Clawd on Desk에 오신 것을 환영합니다",
-    tutorialWelcomeBody: "Clawd는 선택한 AI 도구를 따라가며, 작업 중이거나 승인 대기 중이거나 완료되면 데스크톱에서 반응합니다.",
+    tutorialWelcomeBody:
+      "Clawd는 선택한 AI 도구를 따라가며, 작업 중이거나 승인 대기 중이거나 완료되면 데스크톱에서 반응합니다.",
     tutorialWelcomeLangLabel: "언어 설정",
     tutorialGetStarted: "시작하기",
     tutorialBack: "뒤로",
     tutorialContinue: "계속",
     tutorialSkip: "설정 건너뛰기",
+    tutorialSkipForNow: "지금은 건너뛰기",
     tutorialFinish: "완료",
     tutorialWorking: "처리 중…",
     tutorialAgentsTitle: "Clawd가 따라갈 AI 도구 선택",
     tutorialAgentsSub: "여기서는 Clawd 연결만 변경합니다. 도구 자체를 설치하거나 삭제하지 않아요.",
-    tutorialAgentsEmpty: "아직 AI 도구를 찾지 못했습니다. 언제든지 설정 → AI 코딩 도구에서 연결할 수 있어요.",
+    tutorialAgentsEmpty:
+      "아직 AI 도구를 찾지 못했습니다. 언제든지 설정 → AI 코딩 도구에서 연결할 수 있어요.",
     tutorialAgentsOpenSettings: "설정을 열어 에이전트 관리",
     tutorialAgentsActiveLabel: "이미 켜짐",
     tutorialAgentsActiveDesc: "Clawd가 이 도구들을 감지하도록 설정되어 있습니다.",
     tutorialAgentsInstallLabel: "켜기 추천",
-    tutorialAgentsInstallDesc: "Clawd가 이 컴퓨터에서 도구를 찾았습니다. 따라갈 도구를 선택하세요.",
+    tutorialAgentsInstallDesc:
+      "Clawd가 이 컴퓨터에서 도구를 찾았습니다. 따라갈 도구를 선택한 뒤 계속하세요.",
     tutorialAgentsCleanupLabel: "정리 추천",
-    tutorialAgentsCleanupDesc: "Clawd 연결은 남아 있지만 해당 도구를 찾지 못했습니다. 더 쓰지 않는 연결은 끊으세요.",
+    tutorialAgentsCleanupDesc:
+      "Clawd 연결은 남아 있지만 해당 도구를 찾지 못했습니다. 더 쓰지 않는 연결은 끊으세요.",
     tutorialAgentsActiveTag: "켜짐",
     tutorialAgentsInstallTag: "찾음",
     tutorialAgentsCleanupTag: "도구 없음",
@@ -1972,6 +2177,9 @@ const i18n = {
     tutorialAgentsCleanupRowDesc: "Clawd 연결은 있지만 이 도구를 찾지 못했습니다.",
     tutorialAgentsActiveRowDesc: "이 도구가 활동을 보내면 Clawd가 따라갈 수 있습니다.",
     tutorialAgentsInstallAction: "선택 항목 켜기",
+    tutorialAgentsConnectOneAndContinue: "도구 1개 연결 후 계속",
+    tutorialAgentsConnectManyAndContinue: "도구 {count}개 연결 후 계속",
+    tutorialAgentsConnecting: "연결 중…",
     tutorialAgentsCleanupAction: "선택 연결 끊기",
     tutorialAgentsInstallingSelected: "켜는 중…",
     tutorialAgentsDisconnectingSelected: "끊는 중…",
@@ -1988,7 +2196,8 @@ const i18n = {
     tutorialShortcutRecordingHelp: "새 단축키를 누르세요. Esc로 취소합니다.",
     tutorialShortcutChecking: "확인 중…",
     tutorialShortcutClickPet: "펫 클릭",
-    tutorialShortcutsHint: "마우스로 버블을 클릭해도 됩니다. 단축키는 키보드 흐름을 유지하고 싶을 때 쓰세요.",
+    tutorialShortcutsHint:
+      "마우스로 버블을 클릭해도 됩니다. 단축키는 키보드 흐름을 유지하고 싶을 때 쓰세요.",
     tutorialFeaturesTitle: "나중에 써볼 만한 기능",
     tutorialFeaturesSub: "설정에 꼭 필요한 것은 아닙니다. Clawd가 실행된 뒤 천천히 살펴보세요.",
     tutorialFeatureDrag: "프로젝트 폴더 놓기",
@@ -1997,14 +2206,21 @@ const i18n = {
     tutorialFeatureDashboard: "세션 대시보드",
     tutorialFeatureDashboardDesc: "실행 중인 세션, 별칭, 최근 상태를 한곳에서 확인합니다.",
     tutorialFeatureAuto: "요청 자동 승인",
-    tutorialFeatureAutoDesc: "에이전트를 완전히 신뢰할 때만 켜세요. 모든 요청을 자동으로 승인합니다.",
+    tutorialFeatureAutoDesc:
+      "에이전트를 완전히 신뢰할 때만 켜세요. 모든 요청을 자동으로 승인합니다.",
     tutorialFeatureThemes: "테마와 미니 모드",
-    tutorialFeatureThemesDesc: "캐릭터 테마를 바꾸거나 Clawd를 화면 가장자리에 붙여 둘 수 있습니다.",
+    tutorialFeatureThemesDesc:
+      "캐릭터 테마를 바꾸거나 Clawd를 화면 가장자리에 붙여 둘 수 있습니다.",
     tutorialFeatureMobile: "휴대폰 / Telegram 승인",
     tutorialFeatureMobileDesc: "자리를 비웠을 때도 휴대폰에서 권한 요청을 처리할 수 있습니다.",
     tutorialDoneTitle: "준비 완료",
-    tutorialDoneBody: "연결된 AI 도구를 시작하면 Clawd가 데스크톱에서 반응합니다. 나중에 설정 → 일반에서 이 가이드를 다시 열 수 있어요.",
+    tutorialDoneBody:
+      "연결된 AI 도구를 시작하면 Clawd가 데스크톱에서 반응합니다. 나중에 설정 → 일반에서 이 가이드를 다시 열 수 있어요.",
     tutorialDoneOpenSettings: "설정 열기",
+    tutorialDoneNoAgentsTitle: "아직 연결된 AI 도구가 없어요",
+    tutorialDoneNoAgentsBody:
+      "Clawd가 아직 어떤 AI 도구도 따라가고 있지 않습니다. 언제든 설정 → AI 코딩 도구에서 연결하거나, 설정 → 일반에서 이 가이드를 다시 열 수 있어요.",
+    tutorialDoneOpenAgentsSettings: "설정 → AI 코딩 도구 열기",
     shortcutRecordButton: "변경",
     shortcutRecordingHint: "키 조합 (Esc)",
     shortcutClearButton: "해제",
@@ -2014,7 +2230,8 @@ const i18n = {
     shortcutToastSaved: "저장됨.",
     shortcutErrorConflict: "{other} 와(과) 충돌합니다. 다른 키를 사용해 주세요.",
     shortcutErrorSystemConflict: "시스템 또는 다른 앱이 이미 사용 중입니다.",
-    shortcutErrorRegistrationFailed: "저장되었지만 현재는 시스템 충돌로 활성화되지 않았습니다. 다시 바인딩하거나 나중에 다시 시도해 주세요.",
+    shortcutErrorRegistrationFailed:
+      "저장되었지만 현재는 시스템 충돌로 활성화되지 않았습니다. 다시 바인딩하거나 나중에 다시 시도해 주세요.",
     shortcutErrorReserved: "예약된 단축키입니다. 다른 키를 사용해 주세요.",
     shortcutErrorInvalid: "유효하지 않은 단축키입니다.",
     shortcutErrorNeedsModifier: "수정 키를 하나 이상 포함해 주세요.",
@@ -2030,11 +2247,13 @@ const i18n = {
     modeNormal: "일반",
     modeDangerous: "위험",
     dangerousConfirmTitle: "위험 모드 확인",
-    dangerousConfirmMessage: "위험 모드는 모든 권한 검사를 건너뜁니다. 샌드박스 환경에서만 사용하세요.",
+    dangerousConfirmMessage:
+      "위험 모드는 모든 권한 검사를 건너뜁니다. 샌드박스 환경에서만 사용하세요.",
     confirm: "확인",
     cancel: "취소",
     claudeStatuslineCoexistTitle: "기존 Claude 상태 표시줄을 유지하면서 사용량을 수집할까요?",
-    claudeStatuslineCoexistDetail: "Clawd는 기존 설정을 보존하고 동일한 입력을 기존 상태 표시줄에 전달하면서 로컬에서 Claude 사용량을 수집합니다. 표시는 기존 상태 표시줄이 담당합니다. 수집을 끄면 원래 설정이 복원됩니다. 취소하면 아무것도 변경하지 않습니다.",
+    claudeStatuslineCoexistDetail:
+      "Clawd는 기존 설정을 보존하고 동일한 입력을 기존 상태 표시줄에 전달하면서 로컬에서 Claude 사용량을 수집합니다. 표시는 기존 상태 표시줄이 담당합니다. 수집을 끄면 원래 설정이 복원됩니다. 취소하면 아무것도 변경하지 않습니다.",
     selectFolder: "프로젝트 폴더 선택",
     launchFailed: "Claude Code 실행에 실패했습니다. 지원되는 터미널을 찾을 수 없습니다.",
     quit: "종료",
@@ -2048,22 +2267,32 @@ const i18n = {
     approvalDetailReviewValue: "자동 승인을 일시 중지했습니다: 외부 검토",
     approvalDetailIrreversibleValue: "파괴적일 수 있는 작업: {reason}",
     approvalSummaryFallbackDetail: "세부 정보: {detail}",
-    approvalSummaryUnavailable: "도구가 설명을 제공하지 않았습니다 — 결정하기 전에 데스크톱의 Clawd 말풍선을 확인하세요.",
+    approvalSummaryUnavailable:
+      "도구가 설명을 제공하지 않았습니다 — 결정하기 전에 데스크톱의 Clawd 말풍선을 확인하세요.",
     directSendEmptyText: "Clawd 완료 알림에 답장하는 형태로 텍스트를 보내주세요.",
-    directSendUnmapped: "완료 알림 답장 기능을 켠 뒤 새로 전달된 Clawd 완료 알림에 답장하세요. Clawd를 재시작하거나 Telegram 설정을 변경하면 이전 알림은 더 이상 세션을 선택하지 못할 수 있습니다.",
+    directSendUnmapped:
+      "완료 알림 답장 기능을 켠 뒤 새로 전달된 Clawd 완료 알림에 답장하세요. Clawd를 재시작하거나 Telegram 설정을 변경하면 이전 알림은 더 이상 세션을 선택하지 못할 수 있습니다.",
     directSendSessionNotLive: "그 세션은 이 컴퓨터에서 더 이상 실행 중이 아닙니다.",
-    directSendPermissionPending: "그 세션은 권한 결정을 기다리고 있는 것 같아서 답장을 제출하지 않았습니다.",
+    directSendPermissionPending:
+      "그 세션은 권한 결정을 기다리고 있는 것 같아서 답장을 제출하지 않았습니다.",
     directSendNotFocusable: "그 세션은 이 컴퓨터의 대화형 로컬 터미널이 아닙니다.",
     directSendSessionChanged: "완료 알림 이후 세션 상태가 변경되어 답장을 제출하지 않았습니다.",
-    directSendFocusUnconfirmed: "터미널이 전면에 있는지 확인하지 못했습니다. Direct Send는 포커스 전용 모드로 머물렀고, 텍스트는 붙여넣지 않았습니다.",
+    directSendFocusUnconfirmed:
+      "터미널이 전면에 있는지 확인하지 못했습니다. Direct Send는 포커스 전용 모드로 머물렀고, 텍스트는 붙여넣지 않았습니다.",
     directSendAckSent: "세션 {session}의 터미널로 전송했습니다.",
     directSendAckQueued: "Codex 세션 {session}에 대기열로 추가했습니다.",
-    directSendAckPastedRestored: "세션 {session}에 텍스트를 붙여넣었습니다. 로컬에서 Enter를 눌러 전송하세요. 이전 클립보드 내용은 복원되었습니다.",
-    directSendAckPastedManual: "세션 {session}에 텍스트를 붙여넣었습니다. 로컬에서 Enter를 눌러 전송하세요. 이 텍스트는 이 컴퓨터의 클립보드에 남아 있어 수동으로 재시도할 수 있습니다.",
-    directSendAckCopied: "이 컴퓨터의 클립보드에 텍스트를 복사했습니다 (세션 {session}). 로컬에서 붙여넣고 전송하세요.",
-    directSendAckFailed: "Direct Send의 Console 입력이 완전히 전달되었는지 확인하지 못했으며 클립보드로 붙여넣지는 않았습니다. 다시 시도하기 전에 대상 터미널을 확인하세요.",
-    directSendAckFocusOnlyDogfood: "세션 {session}을(를) 이 컴퓨터에서 포커스했습니다. Direct Send는 현재 포커스 전용 도그푸드 모드라 텍스트를 보내지 않았습니다.",
-    directSendAckFocusOnly: "세션 {session}을(를) 이 컴퓨터에서 포커스했습니다. Direct Send가 텍스트를 보내지 않았습니다.",
+    directSendAckPastedRestored:
+      "세션 {session}에 텍스트를 붙여넣었습니다. 로컬에서 Enter를 눌러 전송하세요. 이전 클립보드 내용은 복원되었습니다.",
+    directSendAckPastedManual:
+      "세션 {session}에 텍스트를 붙여넣었습니다. 로컬에서 Enter를 눌러 전송하세요. 이 텍스트는 이 컴퓨터의 클립보드에 남아 있어 수동으로 재시도할 수 있습니다.",
+    directSendAckCopied:
+      "이 컴퓨터의 클립보드에 텍스트를 복사했습니다 (세션 {session}). 로컬에서 붙여넣고 전송하세요.",
+    directSendAckFailed:
+      "Direct Send의 Console 입력이 완전히 전달되었는지 확인하지 못했으며 클립보드로 붙여넣지는 않았습니다. 다시 시도하기 전에 대상 터미널을 확인하세요.",
+    directSendAckFocusOnlyDogfood:
+      "세션 {session}을(를) 이 컴퓨터에서 포커스했습니다. Direct Send는 현재 포커스 전용 도그푸드 모드라 텍스트를 보내지 않았습니다.",
+    directSendAckFocusOnly:
+      "세션 {session}을(를) 이 컴퓨터에서 포커스했습니다. Direct Send가 텍스트를 보내지 않았습니다.",
     approvalRequestsTitle: "{agent}이(가) {tool} 사용을 요청합니다",
     approvalUnknownTool: "알 수 없음",
     approvalSuggestionAutoEdits: "자동 편집",
@@ -2088,15 +2317,19 @@ const i18n = {
     telegramSessionTrustButton: "이 세션 신뢰",
     telegramSessionTrustConfirmButton: "확인",
     telegramSessionTrustCancelButton: "취소",
-    telegramSessionTrustConfirmText: "다시 확인하세요. 이 정확한 세션의 지원되는 도구 요청은 자동 승인됩니다. 질문과 계획 검토는 계속 사용자를 기다립니다.",
+    telegramSessionTrustConfirmText:
+      "다시 확인하세요. 이 정확한 세션의 지원되는 도구 요청은 자동 승인됩니다. 질문과 계획 검토는 계속 사용자를 기다립니다.",
     telegramSessionTrustConfirmToast: "세션 신뢰를 확인하세요",
     telegramSessionTrustPreparingToast: "세션 신뢰를 활성화하는 중…",
     telegramSessionTrustRevokeButton: "세션 신뢰 취소",
-    telegramSessionTrustPreparingStatus: "세션 신뢰를 활성화하는 중입니다… 이 카드에서 언제든 취소할 수 있습니다.",
+    telegramSessionTrustPreparingStatus:
+      "세션 신뢰를 활성화하는 중입니다… 이 카드에서 언제든 취소할 수 있습니다.",
     telegramSessionTrustActiveStatus: "세션 신뢰가 활성화되었으며 이 요청은 자동 승인되었습니다.",
-    telegramSessionTrustAlreadyActiveStatus: "세션 신뢰가 이미 활성화되어 있으며 이 요청은 자동 승인되었습니다.",
+    telegramSessionTrustAlreadyActiveStatus:
+      "세션 신뢰가 이미 활성화되어 있으며 이 요청은 자동 승인되었습니다.",
     telegramSessionTrustResolvedStatus: "이 요청은 다른 위치에서 처리되었습니다.",
-    telegramSessionTrustFailedStatus: "세션 신뢰가 활성화되지 않았습니다. 일회성 승인 버튼이 남아 있으면 계속 사용할 수 있습니다.",
+    telegramSessionTrustFailedStatus:
+      "세션 신뢰가 활성화되지 않았습니다. 일회성 승인 버튼이 남아 있으면 계속 사용할 수 있습니다.",
     telegramSessionTrustRevokedStatus: "세션 신뢰가 취소되었습니다.",
     telegramSessionTrustExpiredStatus: "세션 신뢰가 만료되었습니다.",
     telegramSessionTrustStaleStatus: "이 세션 신뢰 카드는 더 이상 현재 권한이 아닙니다.",
@@ -2108,7 +2341,8 @@ const i18n = {
     telegramTestMessage: "Clawd: 네이티브 Telegram 봇 테스트. 눌러서 확인하세요.",
     telegramTestConfirmButton: "확인",
     telegramSettingsTestTitle: "Clawd Telegram 승인 테스트",
-    telegramSettingsTestDetail: "이것은 설정에서 보낸 테스트 메시지입니다. 어떤 에이전트의 권한 요청과도 연결되어 있지 않습니다.",
+    telegramSettingsTestDetail:
+      "이것은 설정에서 보낸 테스트 메시지입니다. 어떤 에이전트의 권한 요청과도 연결되어 있지 않습니다.",
     telegramApprovalDisabledMessage: "Telegram 승인이 비활성화되어 있습니다",
     telegramApprovalMissingTokenMessage: "Telegram bot token이 설정되지 않았습니다",
     telegramApprovalIncompleteConfigMessage: "Telegram 승인 설정이 불완전합니다",
@@ -2141,13 +2375,16 @@ const i18n = {
     feishuCardButtonAllow: "한 번 승인",
     feishuSessionTrustButton: "이 세션 신뢰",
     feishuSessionTrustConfirmTitle: "이 세션을 신뢰할까요?",
-    feishuSessionTrustConfirmDetail: "이 정확한 세션의 지원되는 도구 요청은 자동 승인됩니다. 질문과 계획 검토는 계속 사용자를 기다립니다.",
+    feishuSessionTrustConfirmDetail:
+      "이 정확한 세션의 지원되는 도구 요청은 자동 승인됩니다. 질문과 계획 검토는 계속 사용자를 기다립니다.",
     feishuSessionTrustConfirmButton: "세션 신뢰 확인",
     feishuSessionTrustCancelButton: "취소",
     feishuSessionTrustRevokeButton: "세션 신뢰 취소",
-    feishuSessionTrustPreparingStatus: "세션 신뢰를 활성화하는 중입니다… 이 카드에서 언제든 취소할 수 있습니다.",
+    feishuSessionTrustPreparingStatus:
+      "세션 신뢰를 활성화하는 중입니다… 이 카드에서 언제든 취소할 수 있습니다.",
     feishuSessionTrustActiveStatus: "세션 신뢰가 활성화되었으며 이 요청은 자동 승인되었습니다.",
-    feishuSessionTrustAlreadyActiveStatus: "세션 신뢰가 이미 활성화되어 있으며 이 요청은 자동 승인되었습니다.",
+    feishuSessionTrustAlreadyActiveStatus:
+      "세션 신뢰가 이미 활성화되어 있으며 이 요청은 자동 승인되었습니다.",
     feishuSessionTrustResolvedStatus: "이 요청은 다른 위치에서 처리되었습니다.",
     feishuSessionTrustFailedStatus: "세션 신뢰가 활성화되지 않았습니다.",
     feishuSessionTrustRevokedStatus: "세션 신뢰가 취소되었습니다.",
@@ -2188,7 +2425,8 @@ const i18n = {
     feishuCardStatusSubmittedResult: "답변이 제출되었습니다",
     feishuCardStatusInputCancelledResult: "입력 결과가 반환되지 않았습니다",
     feishuCardTestTitle: "Clawd 원격 승인 테스트",
-    feishuCardTestDetail: "설정 페이지의 테스트 카드입니다. 어떤 에이전트 권한 요청과도 연결되어 있지 않습니다.",
+    feishuCardTestDetail:
+      "설정 페이지의 테스트 카드입니다. 어떤 에이전트 권한 요청과도 연결되어 있지 않습니다.",
   },
   ja: {
     quotaRingBalance: "残高",
@@ -2218,60 +2456,75 @@ const i18n = {
     startOnLogin: "ログイン時に自動起動",
     startWithClaude: "Claude Code と同時に起動",
     codexHookHealthNudgeTitle: "Codex 承認フックの確認が必要です",
-    codexHookHealthNudgeBody: "フックを修正するまで Codex は承認プロンプトを表示しません。Clawd 設定 → AI コーディングツール を開いてください。",
+    codexHookHealthNudgeBody:
+      "フックを修正するまで Codex は承認プロンプトを表示しません。Clawd 設定 → AI コーディングツール を開いてください。",
     codexHookHealthOptionalNudgeTitle: "Codex に確認が必要な新しい Clawd フックがあります",
-    codexHookHealthOptionalNudgeBody: "承認プロンプトは引き続き機能します。Codex で /hooks を実行して新しいフックを承認してください。承認するまでは Codex の一部の状態が表示されず、終了した会話が HUD に残ることがあります。",
+    codexHookHealthOptionalNudgeBody:
+      "承認プロンプトは引き続き機能します。Codex で /hooks を実行して新しいフックを承認してください。承認するまでは Codex の一部の状態が表示されず、終了した会話が HUD に残ることがあります。",
     claudeHookGuardNudgeTitle: "Claude フックの自動修復を一時停止しました",
-    claudeHookGuardNudgeBody: "何かが Claude の settings.json を縮小したため、Clawd はサードパーティ製フックを保護するために自動修復を一時停止しました。Clawd 設定 → AI コーディングツール を開いてください。",
+    claudeHookGuardNudgeBody:
+      "何かが Claude の settings.json を縮小したため、Clawd はサードパーティ製フックを保護するために自動修復を一時停止しました。Clawd 設定 → AI コーディングツール を開いてください。",
     feishuApprovalMigrationNudgeTitle: "Feishu/Lark 承認の確認が必要です",
-    feishuApprovalMigrationNudgeBody: "この保存済み設定はプラットフォーム紐付け前の形式です。設定 → 権限と承認 → IM チャンネルで Feishu または Lark を選び、App ID/App Secret と承認者を保存し直してください。",
+    feishuApprovalMigrationNudgeBody:
+      "この保存済み設定はプラットフォーム紐付け前の形式です。設定 → 権限と承認 → IM チャンネルで Feishu または Lark を選び、App ID/App Secret と承認者を保存し直してください。",
     prefsReadFailureNudgeTitle: "Clawd の設定を読み取れません",
-    prefsReadFailureNudgeBody: "既存設定を保護するため Agent イベントと承認を停止しました。clawd-prefs.json の読み取り権限を復旧してから Clawd を再起動してください。",
+    prefsReadFailureNudgeBody:
+      "既存設定を保護するため Agent イベントと承認を停止しました。clawd-prefs.json の読み取り権限を復旧してから Clawd を再起動してください。",
     prefsRecoveredNudgeTitle: "Clawd が破損した設定を復旧しました",
-    prefsRecoveredNudgeBody: "元のファイルは clawd-prefs.json.bak にバックアップされました。この起動中は Agent イベントと承認を停止します。設定を確認してから Clawd を再起動してください。",
+    prefsRecoveredNudgeBody:
+      "元のファイルは clawd-prefs.json.bak にバックアップされました。この起動中は Agent イベントと承認を停止します。設定を確認してから Clawd を再起動してください。",
     prefsRecoveryBackupFailedNudgeTitle: "Clawd は破損した設定をバックアップできませんでした",
-    prefsRecoveryBackupFailedNudgeBody: "元のファイルは変更せず保持しました。設定の書き込み、Agent イベント、承認を停止しています。clawd-prefs.json を修復または移動してから Clawd を再起動してください。",
+    prefsRecoveryBackupFailedNudgeBody:
+      "元のファイルは変更せず保持しました。設定の書き込み、Agent イベント、承認を停止しています。clawd-prefs.json を修復または移動してから Clawd を再起動してください。",
     showInMenuBar: "メニューバーに表示",
     showInDock: "Dock に表示",
     language: "言語",
     checkForUpdates: "アップデートを確認",
     checkForUpdatesPending: "新しいバージョン · v{version}",
     autoUpdateCheck: "アップデートを自動で確認",
-    autoUpdateCheckDescription: "12 時間ごとに GitHub を静かに確認し、新しいバージョンがある時だけ通知します。",
+    autoUpdateCheckDescription:
+      "12 時間ごとに GitHub を静かに確認し、新しいバージョンがある時だけ通知します。",
     aboutUpdateAvailableHint: "新しいバージョンがあります: v{version}",
     checkingForUpdates: "アップデートを確認中…",
     updateAvailable: "新しいバージョンがあります",
     updateAvailableMsg: "v{version} が公開されました。今すぐダウンロードしてインストールしますか？",
     updateWithApt: "APT で更新",
-    updateAptMsg: "v{version} が公開されました。APT ガイドを開き、Clawd を終了してから更新し、再起動してください。リポジトリへの反映には数分かかる場合があります。",
+    updateAptMsg:
+      "v{version} が公開されました。APT ガイドを開き、Clawd を終了してから更新し、再起動してください。リポジトリへの反映には数分かかる場合があります。",
     openUpdateDownloads: "ダウンロードを開く",
-    updateManualLinuxMsg: "v{version} が公開されました。ダウンロードページを開いて手動で更新してください。",
+    updateManualLinuxMsg:
+      "v{version} が公開されました。ダウンロードページを開いて手動で更新してください。",
     updateNotAvailable: "最新バージョンです",
     updateNotAvailableMsg: "Clawd v{version} は最新バージョンです。",
     updateDownloading: "アップデートをダウンロード中…",
     updateInstalling: "アップデートをインストール中…",
     updateInstallingMsg: "アップデートを準備しています。準備ができ次第 Clawd を再起動します。",
     updateReady: "アップデートの準備が完了しました",
-    updateReadyMsg: "v{version} のダウンロードが完了しました。今すぐ再起動して更新を完了するか、「あとで」を選ぶと Clawd を終了して再度開いたときに完了します。",
+    updateReadyMsg:
+      "v{version} のダウンロードが完了しました。今すぐ再起動して更新を完了するか、「あとで」を選ぶと Clawd を終了して再度開いたときに完了します。",
     updateError: "アップデートエラー",
     updateErrorMsg: "アップデートの確認に失敗しました。あとでもう一度お試しください。",
     updateErrorCopy: "エラー情報をコピー",
     updateErrorCopied: "コピーしました",
     updateErrorCopyFailed: "コピーに失敗しました",
     updateErrorSuggestionLabel: "推奨される修正方法（参考のみ）：",
-    updateErrorNetworkOfflineMsg: "ネットワークがオフラインのため、アップデートサービスに接続できません。",
+    updateErrorNetworkOfflineMsg:
+      "ネットワークがオフラインのため、アップデートサービスに接続できません。",
     updateErrorNetworkOfflineNext: "インターネット接続を復旧してから再度確認してください。",
     updateErrorDnsFailedMsg: "アップデートサービスのアドレスを解決できませんでした。",
     updateErrorDnsFailedNext: "DNS、VPN、またはプロキシ設定を確認して再試行してください。",
-    updateErrorConnectionTimeoutMsg: "サービスが応答する前にアップデート要求がタイムアウトしました。",
-    updateErrorConnectionTimeoutNext: "ネットワークまたはプロキシを確認し、しばらくしてから再試行してください。",
+    updateErrorConnectionTimeoutMsg:
+      "サービスが応答する前にアップデート要求がタイムアウトしました。",
+    updateErrorConnectionTimeoutNext:
+      "ネットワークまたはプロキシを確認し、しばらくしてから再試行してください。",
     updateErrorTlsOrProxyMsg: "TLS 証明書またはプロキシにより、安全な接続が妨げられました。",
     updateErrorTlsOrProxyNext: "プロキシと証明書の設定を確認して再試行してください。",
     updateErrorRateLimitMsg: "GitHub がアップデート要求を一時的に制限しています。",
     updateErrorRateLimitNext: "数分待ってから再度確認してください。",
     updateErrorServiceMsg: "アップデートサービスが一時的なサーバーエラーを返しました。",
     updateErrorServiceNext: "あとで再試行するか、Releases ページを手動で開いてください。",
-    updateErrorDirtyWorktreeMsg: "未コミットのローカル変更があるため、ソースを安全に更新できません。",
+    updateErrorDirtyWorktreeMsg:
+      "未コミットのローカル変更があるため、ソースを安全に更新できません。",
     updateErrorDirtyWorktreeNext: "変更を commit または stash してから再試行してください。",
     updateErrorGitFetchMsg: "最新のソースリビジョンを取得できませんでした。",
     updateErrorGitFetchNext: "Git リモートとネットワーク接続を確認して再試行してください。",
@@ -2280,22 +2533,30 @@ const i18n = {
     updateErrorGitUpdateMsg: "ソースに最新の更新を適用できませんでした。",
     updateErrorGitUpdateNext: "表示された Git エラーを解決してから再試行してください。",
     updateErrorUpdaterUnavailableMsg: "このインストールではパッケージ更新機能を利用できません。",
-    updateErrorUpdaterUnavailableNext: "Clawd を再起動するか、最新の公式パッケージから再インストールしてください。",
-    updateErrorNoAssetMsg: "新しいリリースはありますが、現在のプラットフォームとアーキテクチャに対応するパッケージがありません。",
+    updateErrorUpdaterUnavailableNext:
+      "Clawd を再起動するか、最新の公式パッケージから再インストールしてください。",
+    updateErrorNoAssetMsg:
+      "新しいリリースはありますが、現在のプラットフォームとアーキテクチャに対応するパッケージがありません。",
     updateErrorNoAssetNext: "Releases ページで対応するインストーラーがあるか確認してください。",
     updateErrorDownloadMsg: "アップデートパッケージをダウンロードできませんでした。",
     updateErrorDownloadNext: "ネットワークと空きディスク容量を確認して再試行してください。",
     updateErrorIntegrityMsg: "ダウンロードしたアップデートが整合性チェックに失敗しました。",
-    updateErrorIntegrityNext: "再ダウンロードし、繰り返す場合はリリースを手動でインストールしてください。",
-    updateErrorDiskPermissionMsg: "ディスク容量またはファイル権限の問題でアップデートを書き込めません。",
-    updateErrorDiskPermissionNext: "空き容量を増やすか、インストール先の権限を確認して再試行してください。",
+    updateErrorIntegrityNext:
+      "再ダウンロードし、繰り返す場合はリリースを手動でインストールしてください。",
+    updateErrorDiskPermissionMsg:
+      "ディスク容量またはファイル権限の問題でアップデートを書き込めません。",
+    updateErrorDiskPermissionNext:
+      "空き容量を増やすか、インストール先の権限を確認して再試行してください。",
     updateErrorDependencyMsg: "更新された依存関係をインストールできませんでした。",
-    updateErrorDependencyNext: "Clawd リポジトリで npm install を実行してから Clawd を再起動してください。",
+    updateErrorDependencyNext:
+      "Clawd リポジトリで npm install を実行してから Clawd を再起動してください。",
     updateErrorUnknownMsg: "Clawd のアップデート中に予期しないエラーが発生しました。",
     updateErrorUnknownNext: "エラー詳細をコピーし、あとで再試行してください。",
-    updateDirtyMsg: "ローカルファイルが変更されています。アップデート前に commit または stash してください。",
+    updateDirtyMsg:
+      "ローカルファイルが変更されています。アップデート前に commit または stash してください。",
     nativeArm64Available: "ネイティブ ARM64 ビルドが利用可能",
-    nativeArm64AvailableMsg: "Clawd v{version} にはネイティブの Windows ARM64 インストーラーがあります。パフォーマンスとバッテリー寿命のためにインストールしますか？",
+    nativeArm64AvailableMsg:
+      "Clawd v{version} にはネイティブの Windows ARM64 インストーラーがあります。パフォーマンスとバッテリー寿命のためにインストールしますか？",
     nativeArm64DownloadOpened: "ブラウザで ARM64 インストーラーのダウンロードを開きました。",
     updateNow: "今すぐアップデート",
     updating: "アップデート中…",
@@ -2311,11 +2572,15 @@ const i18n = {
     permissionAutomationAutoTools: "質問のみ表示",
     permissionAutomationUnattended: "自動承認",
     permissionAutomationAutoToolsConfirmTitle: "ツール要求を自動承認しますか？",
-    permissionAutomationAutoToolsConfirmDetail: "有効にすると、対応しているターミナルコマンド、ファイル書き込み、削除などのツールリクエストを毎回確認せずに承認します。質問と計画承認は引き続きあなたの判断を待ち、CodeBuddy の質問と計画承認は標準の承認フローに戻ります。",
+    permissionAutomationAutoToolsConfirmDetail:
+      "有効にすると、対応しているターミナルコマンド、ファイル書き込み、削除などのツールリクエストを毎回確認せずに承認します。質問と計画承認は引き続きあなたの判断を待ち、CodeBuddy の質問と計画承認は標準の承認フローに戻ります。",
     permissionAutomationUnattendedConfirmTitle: "ツールと判断をすべて自動処理しますか？",
-    permissionAutomationUnattendedConfirmDetail: "有効にすると、対応しているリクエストを自動処理します。ツールを承認し、質問に自動回答し、計画も自動承認します。CodeBuddy の質問と計画は引き続き標準フローに戻ります。判断をエージェントに任せてもよい場合のみ使用してください。Clawd の再起動後は「質問のみ表示」に戻ります。",
-    permissionAutomationAutoToolsDontShowAgain: "上記のリスクを理解しました。今後、有効にするときは表示しません。",
-    permissionAutomationUnattendedDontShowAgain: "上記のリスクを理解しました。今後、有効にするときは表示しません。",
+    permissionAutomationUnattendedConfirmDetail:
+      "有効にすると、対応しているリクエストを自動処理します。ツールを承認し、質問に自動回答し、計画も自動承認します。CodeBuddy の質問と計画は引き続き標準フローに戻ります。判断をエージェントに任せてもよい場合のみ使用してください。Clawd の再起動後は「質問のみ表示」に戻ります。",
+    permissionAutomationAutoToolsDontShowAgain:
+      "上記のリスクを理解しました。今後、有効にするときは表示しません。",
+    permissionAutomationUnattendedDontShowAgain:
+      "上記のリスクを理解しました。今後、有効にするときは表示しません。",
     permissionAutomationEnableAutoTools: "ツールを自動承認",
     permissionAutomationEnableUnattended: "すべて自動処理",
     permissionAutomationCancel: "キャンセル",
@@ -2331,7 +2596,8 @@ const i18n = {
     dashboardHistoryResume: "再開",
     dashboardHistoryResuming: "再開中…",
     dashboardHistoryResumeFailed: "再開できません",
-    dashboardHistoryNotConfirmed: "セッションがまだ検出されていません。再試行する前にターミナルを確認してください。",
+    dashboardHistoryNotConfirmed:
+      "セッションがまだ検出されていません。再試行する前にターミナルを確認してください。",
     dashboardHistoryTranscriptMissing: "記録がありません",
     dashboardHistoryProfileUnverified: "再開できません：プロファイルを確認できません",
     dashboardEmpty: "アクティブなセッションはありません",
@@ -2339,7 +2605,8 @@ const i18n = {
     dashboardQuickSelectTitle: "セッションをクイック選択",
     dashboardQuickSelectHint: "1〜9で移動 · Esc / Tabで閉じる",
     dashboardQuickSelectClose: "クイック選択を閉じる",
-    dashboardQuickSelectSubmitted: "移動をリクエストしました。開かない場合は Esc で閉じてください。",
+    dashboardQuickSelectSubmitted:
+      "移動をリクエストしました。開かない場合は Esc で閉じてください。",
     dashboardQuickSelectEmpty: "フォーカスできるセッションがありません。",
     dashboardQuickSelectUnavailable: "このセッションは利用できなくなりました。",
     dashboardQuickSelectAlreadyRequested: "このセッションへの移動はすでにリクエスト済みです。",
@@ -2349,42 +2616,56 @@ const i18n = {
     dashboardOpenFolder: "フォルダーを開く",
     dashboardOpenInTerminal: "新しいターミナルで開く",
     dashboardOpenTerminalDirectory: "セッションのディレクトリを利用できません。",
-    dashboardOpenTerminalOpencode: "OpenCode v1 の実行ファイルが見つかりません。インストールと PATH を確認してください。",
+    dashboardOpenTerminalOpencode:
+      "OpenCode v1 の実行ファイルが見つかりません。インストールと PATH を確認してください。",
     dashboardOpenTerminalUnavailable: "このセッションは attach で開けなくなりました。",
-    dashboardOpenTerminalFailed: "Windows Terminal を起動できません。インストールを確認して再試行してください。",
+    dashboardOpenTerminalFailed:
+      "Windows Terminal を起動できません。インストールを確認して再試行してください。",
     sessionOpenFolderFailed: "フォルダーを開けませんでした: {reason}",
     sessionOpenFolderUnavailable: "このフォルダーは利用できなくなりました。",
-    sessionFocusUnavailableRemote: "このセッションはリモートで実行されているため、このコンピューターではターミナルにフォーカスできません。",
-    sessionFocusUnavailableWebui: "この WebUI セッションにはフォーカスできるローカルターミナルウィンドウがありません。",
-    sessionFocusUnavailableMissingTerminalInfo: "このセッションからターミナルウィンドウ情報が提供されていません。",
-    sessionFocusUnavailableCodexProfile: "Clawd はこのセッションの Codex アカウントを選べません。先に Codex でこのプロファイルへ切り替えてください。",
-    sessionFocusUnavailableLinuxWayland: "この Wayland デスクトップでは、Clawd はターミナルウィンドウを前面に表示できません。",
+    sessionFocusUnavailableRemote:
+      "このセッションはリモートで実行されているため、このコンピューターではターミナルにフォーカスできません。",
+    sessionFocusUnavailableWebui:
+      "この WebUI セッションにはフォーカスできるローカルターミナルウィンドウがありません。",
+    sessionFocusUnavailableMissingTerminalInfo:
+      "このセッションからターミナルウィンドウ情報が提供されていません。",
+    sessionFocusUnavailableCodexProfile:
+      "Clawd はこのセッションの Codex アカウントを選べません。先に Codex でこのプロファイルへ切り替えてください。",
+    sessionFocusUnavailableLinuxWayland:
+      "この Wayland デスクトップでは、Clawd はターミナルウィンドウを前面に表示できません。",
     dashboardOpenCodexSession: "Codex セッションを開く",
     dashboardOpenCodexApp: "Codex を開く",
     dashboardOpenDshDesktop: "DeepSeek Harness を開く",
     dashboardOpenCodeBuddy: "CodeBuddy を開く",
     dashboardHideSessionTitle: "Clawd から非表示にします。ターミナルは閉じません。",
+    dashboardRenameSessionLabel: "セッション名を変更",
     dashboardMarkRead: "既読にする",
-    dashboardMarkReadTitle: "このリモートセッションを確認し、以降は通常のアイドルルールで整理します。",
+    dashboardMarkReadTitle:
+      "このリモートセッションを確認し、以降は通常のアイドルルールで整理します。",
     sessionAutomationLabel: "このセッション",
     sessionAutomationFollowGlobal: "グローバル設定に従う",
     sessionAutomationAsk: "毎回確認する",
     sessionAutomationAutoTools: "ツール要求を自動承認",
     sessionAutomationUnavailableValue: "利用不可",
     sessionAutomationUnavailable: "このセッションでは、セッションごとの権限設定を利用できません。",
-    sessionAutomationUnavailableCodexDesktop: "Codex Desktop は、まだセッションごとの権限設定に対応していません。",
+    sessionAutomationUnavailableCodexDesktop:
+      "Codex Desktop は、まだセッションごとの権限設定に対応していません。",
     sessionAutomationOrphansTitle: "表示されていないセッションの上書き",
-    sessionAutomationOrphansHint: "これらの上書きは、取り消し、agent の無効化、Clawd の再起動、またはセッション終了の検出まで有効です。",
+    sessionAutomationOrphansHint:
+      "これらの上書きは、取り消し、agent の無効化、Clawd の再起動、またはセッション終了の検出まで有効です。",
     sessionAutomationRevoke: "取り消す",
     sessionAutomationChangeFailed: "このセッション設定を変更できませんでした。",
     sessionAutomationConfirmTitle: "このセッションを信頼しますか？",
     sessionAutomationConfirmMessage: "このセッションでは今後ツール権限を確認しませんか？",
-    sessionAutomationConfirmDetail: "この正確なセッション内の対応ツール要求は自動承認されます。質問とプランレビューは引き続き確認を待ちます。セッション終了、agent の無効化、または Clawd の再起動で自動的に失効します。",
+    sessionAutomationConfirmDetail:
+      "この正確なセッション内の対応ツール要求は自動承認されます。質問とプランレビューは引き続き確認を待ちます。セッション終了、agent の無効化、または Clawd の再起動で自動的に失効します。",
     sessionAutomationConfirmEnable: "このセッションを信頼",
     sessionAutomationRequestUnavailable: "この要求ではセッション自動化を利用できなくなりました。",
     sessionAutomationRequestExpired: "この権限要求はすでに有効ではありません。",
-    sessionAutomationLimitReached: "セッション上書きの上限に達しました。Dashboard で古い上書きを取り消してください。",
-    sessionAutomationChangedRetry: "セッション自動化の設定が変更されました。もう一度お試しください。",
+    sessionAutomationLimitReached:
+      "セッション上書きの上限に達しました。Dashboard で古い上書きを取り消してください。",
+    sessionAutomationChangedRetry:
+      "セッション自動化の設定が変更されました。もう一度お試しください。",
     sessionAutomationFailedRetry: "セッション自動化の処理に失敗しました。もう一度お試しください。",
     dashboardLastEventPrefix: "最終",
     dashboardContextUsage: "コンテキスト",
@@ -2413,6 +2694,9 @@ const i18n = {
     dashboardQuotaResetMinutes: "{m}分",
     quotaRingRemainingWord: "残り",
     quotaRingReset: "リセット",
+    quotaSeverityWarning: "警告",
+    quotaSeverityCritical: "危険",
+    quotaStateStale: "古いデータ",
     dashboardHeadless: "バックグラウンド",
     codexPlanProgress: "計画 {completed}/{total} · {percent}%",
     dashboardNoPath: "パスなし",
@@ -2489,32 +2773,43 @@ const i18n = {
     shortcutLabelOpenDashboard: "セッションダッシュボードを開く",
     shortcutBuiltinKeyTooltip: "このショートカットは組み込みのため変更できません。",
     tutorialWindowTitle: "Clawd on Desk へようこそ",
+    tutorialProgressLabel: "チュートリアルの進行状況",
     tutorialWelcomeTitle: "Clawd on Desk へようこそ",
-    tutorialWelcomeBody: "Clawd は選んだ AI ツールを追いかけ、作業中・承認待ち・完了に合わせてデスクトップで反応します。",
+    tutorialWelcomeBody:
+      "Clawd は選んだ AI ツールを追いかけ、作業中・承認待ち・完了に合わせてデスクトップで反応します。",
     tutorialWelcomeLangLabel: "言語設定",
     tutorialGetStarted: "はじめる",
     tutorialBack: "戻る",
     tutorialContinue: "続ける",
     tutorialSkip: "設定をスキップ",
+    tutorialSkipForNow: "今はスキップ",
     tutorialFinish: "完了",
     tutorialWorking: "処理中…",
     tutorialAgentsTitle: "Clawd が追いかける AI ツールを選択",
-    tutorialAgentsSub: "ここで変わるのは Clawd の接続だけです。ツール本体をインストールしたり削除したりはしません。",
-    tutorialAgentsEmpty: "まだ AI ツールが見つかりません。いつでも「設定 → AI コーディングツール」から接続できます。",
+    tutorialAgentsSub:
+      "ここで変わるのは Clawd の接続だけです。ツール本体をインストールしたり削除したりはしません。",
+    tutorialAgentsEmpty:
+      "まだ AI ツールが見つかりません。いつでも「設定 → AI コーディングツール」から接続できます。",
     tutorialAgentsOpenSettings: "設定を開いてエージェントを管理",
     tutorialAgentsActiveLabel: "有効化済み",
     tutorialAgentsActiveDesc: "Clawd はこれらのツールを監視するよう設定されています。",
     tutorialAgentsInstallLabel: "有効化をおすすめ",
-    tutorialAgentsInstallDesc: "Clawd がこのコンピューターでこれらのツールを見つけました。追いかけたいものを選んでください。",
+    tutorialAgentsInstallDesc:
+      "Clawd がこのコンピューターでこれらのツールを見つけました。追いかけたいものを選んで続けてください。",
     tutorialAgentsCleanupLabel: "整理をおすすめ",
-    tutorialAgentsCleanupDesc: "Clawd の接続は残っていますが、対応するツールが見つかりません。もう使わないものは切断できます。",
+    tutorialAgentsCleanupDesc:
+      "Clawd の接続は残っていますが、対応するツールが見つかりません。もう使わないものは切断できます。",
     tutorialAgentsActiveTag: "有効",
     tutorialAgentsInstallTag: "見つかりました",
     tutorialAgentsCleanupTag: "ツールなし",
-    tutorialAgentsInstallRowDesc: "このコンピューターで見つかりました。有効にすると Clawd が活動を追いかけます。",
+    tutorialAgentsInstallRowDesc:
+      "このコンピューターで見つかりました。有効にすると Clawd が活動を追いかけます。",
     tutorialAgentsCleanupRowDesc: "Clawd の接続はありますが、このツールは見つかりませんでした。",
     tutorialAgentsActiveRowDesc: "このツールが活動を送ると、Clawd が反応できます。",
     tutorialAgentsInstallAction: "選択項目を有効化",
+    tutorialAgentsConnectOneAndContinue: "1 件接続して続ける",
+    tutorialAgentsConnectManyAndContinue: "{count} 件接続して続ける",
+    tutorialAgentsConnecting: "接続中…",
     tutorialAgentsCleanupAction: "選択した接続を切断",
     tutorialAgentsInstallingSelected: "有効化中…",
     tutorialAgentsDisconnectingSelected: "切断中…",
@@ -2523,7 +2818,8 @@ const i18n = {
     tutorialAgentsCleanupDone: "完了しました。選択した Clawd 接続を切断しました。",
     tutorialAgentsActionFailed: "一部の項目を更新できませんでした: {message}",
     tutorialShortcutsTitle: "ショートカットを設定",
-    tutorialShortcutsSub: "よく使うショートカットを先に決めます。組み込みキーは下に参考として表示します。",
+    tutorialShortcutsSub:
+      "よく使うショートカットを先に決めます。組み込みキーは下に参考として表示します。",
     tutorialShortcutsEditableTitle: "変更できます",
     tutorialShortcutsEditableDesc: "ここで直接変更できます。保存時に Clawd が競合を確認します。",
     tutorialShortcutsFixedTitle: "組み込みショートカット",
@@ -2531,7 +2827,8 @@ const i18n = {
     tutorialShortcutRecordingHelp: "新しいショートカットを押してください。Esc でキャンセルします。",
     tutorialShortcutChecking: "確認中…",
     tutorialShortcutClickPet: "ペットをクリック",
-    tutorialShortcutsHint: "もちろんマウスでバブルをクリックしても大丈夫です。ショートカットはキーボードの流れを保ちたいとき用です。",
+    tutorialShortcutsHint:
+      "もちろんマウスでバブルをクリックしても大丈夫です。ショートカットはキーボードの流れを保ちたいとき用です。",
     tutorialFeaturesTitle: "あとで試せる便利機能",
     tutorialFeaturesSub: "ここは必須設定ではありません。Clawd が動き始めてから、ゆっくり試せます。",
     tutorialFeatureDrag: "プロジェクトフォルダをドロップ",
@@ -2540,14 +2837,20 @@ const i18n = {
     tutorialFeatureDashboard: "セッションダッシュボード",
     tutorialFeatureDashboardDesc: "実行中のセッション、別名、最近の状態をまとめて確認できます。",
     tutorialFeatureAuto: "リクエストを自動承認",
-    tutorialFeatureAutoDesc: "エージェントを完全に信頼できるときだけ有効にしてください。すべてのリクエストを自動で承認します。",
+    tutorialFeatureAutoDesc:
+      "エージェントを完全に信頼できるときだけ有効にしてください。すべてのリクエストを自動で承認します。",
     tutorialFeatureThemes: "テーマとミニモード",
     tutorialFeatureThemesDesc: "キャラクターテーマを切り替えたり、Clawd を画面の端にしまえます。",
     tutorialFeatureMobile: "スマホ / Telegram 承認",
     tutorialFeatureMobileDesc: "席を離れていても、スマホから権限リクエストを処理できます。",
     tutorialDoneTitle: "準備完了",
-    tutorialDoneBody: "接続済みの AI ツールを起動すると、Clawd がデスクトップで反応します。あとで「設定 → 一般」からこのガイドをもう一度開けます。",
+    tutorialDoneBody:
+      "接続済みの AI ツールを起動すると、Clawd がデスクトップで反応します。あとで「設定 → 一般」からこのガイドをもう一度開けます。",
     tutorialDoneOpenSettings: "設定を開く",
+    tutorialDoneNoAgentsTitle: "AI ツールはまだ未接続です",
+    tutorialDoneNoAgentsBody:
+      "Clawd はまだどの AI ツールも追いかけていません。いつでも「設定 → AI コーディングツール」から接続でき、「設定 → 一般」からこのガイドをもう一度開けます。",
+    tutorialDoneOpenAgentsSettings: "設定 → AI コーディングツールを開く",
     shortcutRecordButton: "変更",
     shortcutRecordingHint: "キーを押してください (Esc)",
     shortcutClearButton: "クリア",
@@ -2557,7 +2860,8 @@ const i18n = {
     shortcutToastSaved: "保存しました。",
     shortcutErrorConflict: "{other} と競合しています。別のキーを試してください。",
     shortcutErrorSystemConflict: "システムまたは他のアプリで既に使用されています。",
-    shortcutErrorRegistrationFailed: "保存しましたが、システム競合により現在は無効です。再バインドするか後で再試行してください。",
+    shortcutErrorRegistrationFailed:
+      "保存しましたが、システム競合により現在は無効です。再バインドするか後で再試行してください。",
     shortcutErrorReserved: "このショートカットは予約されています。別のキーを試してください。",
     shortcutErrorInvalid: "このショートカットは無効です。",
     shortcutErrorNeedsModifier: "修飾キーを 1 つ以上含めてください。",
@@ -2573,11 +2877,13 @@ const i18n = {
     modeNormal: "通常",
     modeDangerous: "危険",
     dangerousConfirmTitle: "危険モードの確認",
-    dangerousConfirmMessage: "危険モードはすべての権限チェックをスキップします。サンドボックス環境でのみ使用してください。",
+    dangerousConfirmMessage:
+      "危険モードはすべての権限チェックをスキップします。サンドボックス環境でのみ使用してください。",
     confirm: "確認",
     cancel: "キャンセル",
     claudeStatuslineCoexistTitle: "既存の Claude ステータスラインを維持して使用量を収集しますか？",
-    claudeStatuslineCoexistDetail: "Clawd は既存の設定を保存し、同じ入力を元のステータスラインに渡しながら、Claude の使用情報をローカルで収集します。表示は元のステータスラインが担当します。収集をオフにすると元の設定に戻ります。キャンセルすると何も変更しません。",
+    claudeStatuslineCoexistDetail:
+      "Clawd は既存の設定を保存し、同じ入力を元のステータスラインに渡しながら、Claude の使用情報をローカルで収集します。表示は元のステータスラインが担当します。収集をオフにすると元の設定に戻ります。キャンセルすると何も変更しません。",
     selectFolder: "プロジェクトフォルダを選択",
     launchFailed: "Claude Code の起動に失敗しました。利用可能なターミナルが見つかりません。",
     quit: "終了",
@@ -2591,22 +2897,34 @@ const i18n = {
     approvalDetailReviewValue: "自動承認を一時停止しました：外部レビュー",
     approvalDetailIrreversibleValue: "破壊的な可能性がある操作：{reason}",
     approvalSummaryFallbackDetail: "詳細：{detail}",
-    approvalSummaryUnavailable: "ツールから説明が提供されていません — 判断する前にデスクトップの Clawd の吹き出しを確認してください。",
+    approvalSummaryUnavailable:
+      "ツールから説明が提供されていません — 判断する前にデスクトップの Clawd の吹き出しを確認してください。",
     directSendEmptyText: "Clawd の完了通知に返信する形でテキストを送ってください。",
-    directSendUnmapped: "「完了通知に返信」を有効にした後に新しく届いた Clawd の完了通知へ返信してください。Clawd の再起動や Telegram 設定の変更後は、古い通知でセッションを選べない場合があります。",
+    directSendUnmapped:
+      "「完了通知に返信」を有効にした後に新しく届いた Clawd の完了通知へ返信してください。Clawd の再起動や Telegram 設定の変更後は、古い通知でセッションを選べない場合があります。",
     directSendSessionNotLive: "そのセッションはこのコンピューターでもう実行されていません。",
-    directSendPermissionPending: "そのセッションは権限の判断待ちのようなので、返信を送信しませんでした。",
-    directSendNotFocusable: "そのセッションはこのコンピューター上の対話可能なローカルターミナルではありません。",
-    directSendSessionChanged: "完了通知の送信後にセッションの状態が変わったため、この返信は送信されませんでした。",
-    directSendFocusUnconfirmed: "ターミナルが前面にあることを確認できませんでした。Direct Send はフォーカスのみのモードにとどまり、テキストは貼り付けていません。",
+    directSendPermissionPending:
+      "そのセッションは権限の判断待ちのようなので、返信を送信しませんでした。",
+    directSendNotFocusable:
+      "そのセッションはこのコンピューター上の対話可能なローカルターミナルではありません。",
+    directSendSessionChanged:
+      "完了通知の送信後にセッションの状態が変わったため、この返信は送信されませんでした。",
+    directSendFocusUnconfirmed:
+      "ターミナルが前面にあることを確認できませんでした。Direct Send はフォーカスのみのモードにとどまり、テキストは貼り付けていません。",
     directSendAckSent: "セッション {session} のターミナルに送信しました。",
     directSendAckQueued: "Codex セッション {session} にキューしました。",
-    directSendAckPastedRestored: "セッション {session} にテキストを貼り付けました。ローカルで Enter を押して送信してください。以前のクリップボードの内容は復元されています。",
-    directSendAckPastedManual: "セッション {session} にテキストを貼り付けました。ローカルで Enter を押して送信してください。このテキストはこのコンピューターのクリップボードに残っているので、手動で再試行できます。",
-    directSendAckCopied: "このコンピューターのクリップボードにテキストをコピーしました（セッション {session}）。ローカルで貼り付けて送信してください。",
-    directSendAckFailed: "Direct Send の Console 入力が完全に届いたことを確認できず、クリップボードからの貼り付けも行っていません。再試行する前に対象のターミナルを確認してください。",
-    directSendAckFocusOnlyDogfood: "セッション {session} をこのコンピューターでフォーカスしました。Direct Send は現在フォーカスのみのドッグフードモードのため、テキストは送信していません。",
-    directSendAckFocusOnly: "セッション {session} をこのコンピューターでフォーカスしました。Direct Send はテキストを送信しませんでした。",
+    directSendAckPastedRestored:
+      "セッション {session} にテキストを貼り付けました。ローカルで Enter を押して送信してください。以前のクリップボードの内容は復元されています。",
+    directSendAckPastedManual:
+      "セッション {session} にテキストを貼り付けました。ローカルで Enter を押して送信してください。このテキストはこのコンピューターのクリップボードに残っているので、手動で再試行できます。",
+    directSendAckCopied:
+      "このコンピューターのクリップボードにテキストをコピーしました（セッション {session}）。ローカルで貼り付けて送信してください。",
+    directSendAckFailed:
+      "Direct Send の Console 入力が完全に届いたことを確認できず、クリップボードからの貼り付けも行っていません。再試行する前に対象のターミナルを確認してください。",
+    directSendAckFocusOnlyDogfood:
+      "セッション {session} をこのコンピューターでフォーカスしました。Direct Send は現在フォーカスのみのドッグフードモードのため、テキストは送信していません。",
+    directSendAckFocusOnly:
+      "セッション {session} をこのコンピューターでフォーカスしました。Direct Send はテキストを送信しませんでした。",
     approvalRequestsTitle: "{agent} が {tool} の使用を要求しています",
     approvalUnknownTool: "不明",
     approvalSuggestionAutoEdits: "自動編集",
@@ -2631,15 +2949,20 @@ const i18n = {
     telegramSessionTrustButton: "このセッションを信頼",
     telegramSessionTrustConfirmButton: "確認",
     telegramSessionTrustCancelButton: "キャンセル",
-    telegramSessionTrustConfirmText: "もう一度確認してください。この正確なセッション内の対応ツール要求は自動承認されます。質問とプランレビューは引き続き確認を待ちます。",
+    telegramSessionTrustConfirmText:
+      "もう一度確認してください。この正確なセッション内の対応ツール要求は自動承認されます。質問とプランレビューは引き続き確認を待ちます。",
     telegramSessionTrustConfirmToast: "セッションの信頼を確認してください",
     telegramSessionTrustPreparingToast: "セッションの信頼を有効化中…",
     telegramSessionTrustRevokeButton: "セッションの信頼を取り消す",
-    telegramSessionTrustPreparingStatus: "セッションの信頼を有効化中です…このカードからいつでも取り消せます。",
-    telegramSessionTrustActiveStatus: "セッションの信頼が有効になり、この要求は自動承認されました。",
-    telegramSessionTrustAlreadyActiveStatus: "セッションの信頼はすでに有効で、この要求は自動承認されました。",
+    telegramSessionTrustPreparingStatus:
+      "セッションの信頼を有効化中です…このカードからいつでも取り消せます。",
+    telegramSessionTrustActiveStatus:
+      "セッションの信頼が有効になり、この要求は自動承認されました。",
+    telegramSessionTrustAlreadyActiveStatus:
+      "セッションの信頼はすでに有効で、この要求は自動承認されました。",
     telegramSessionTrustResolvedStatus: "この要求は別の場所で処理されました。",
-    telegramSessionTrustFailedStatus: "セッションの信頼は有効になりませんでした。1 回限りの承認ボタンが残っている場合は引き続き使用できます。",
+    telegramSessionTrustFailedStatus:
+      "セッションの信頼は有効になりませんでした。1 回限りの承認ボタンが残っている場合は引き続き使用できます。",
     telegramSessionTrustRevokedStatus: "セッションの信頼は取り消されました。",
     telegramSessionTrustExpiredStatus: "セッションの信頼は失効しました。",
     telegramSessionTrustStaleStatus: "このセッション信頼カードは現在の権限ではありません。",
@@ -2648,10 +2971,12 @@ const i18n = {
     telegramApprovalToastAck: "OK",
     telegramApprovalToastExpired: "期限切れ",
     telegramApprovalToastNotAllowed: "権限がありません",
-    telegramTestMessage: "Clawd: ネイティブ Telegram ボットのテストです。タップして確認してください。",
+    telegramTestMessage:
+      "Clawd: ネイティブ Telegram ボットのテストです。タップして確認してください。",
     telegramTestConfirmButton: "確認",
     telegramSettingsTestTitle: "Clawd Telegram 承認テスト",
-    telegramSettingsTestDetail: "これは設定画面から送信されたテストメッセージです。どの agent の権限リクエストにも紐づいていません。",
+    telegramSettingsTestDetail:
+      "これは設定画面から送信されたテストメッセージです。どの agent の権限リクエストにも紐づいていません。",
     telegramApprovalDisabledMessage: "Telegram 承認は無効になっています",
     telegramApprovalMissingTokenMessage: "Telegram bot token が設定されていません",
     telegramApprovalIncompleteConfigMessage: "Telegram 承認の設定が不完全です",
@@ -2684,13 +3009,16 @@ const i18n = {
     feishuCardButtonAllow: "1回だけ許可",
     feishuSessionTrustButton: "このセッションを信頼",
     feishuSessionTrustConfirmTitle: "このセッションを信頼しますか？",
-    feishuSessionTrustConfirmDetail: "この正確なセッション内の対応ツール要求は自動承認されます。質問とプランレビューは引き続き確認を待ちます。",
+    feishuSessionTrustConfirmDetail:
+      "この正確なセッション内の対応ツール要求は自動承認されます。質問とプランレビューは引き続き確認を待ちます。",
     feishuSessionTrustConfirmButton: "セッションの信頼を確認",
     feishuSessionTrustCancelButton: "キャンセル",
     feishuSessionTrustRevokeButton: "セッションの信頼を取り消す",
-    feishuSessionTrustPreparingStatus: "セッションの信頼を有効化中です…このカードからいつでも取り消せます。",
+    feishuSessionTrustPreparingStatus:
+      "セッションの信頼を有効化中です…このカードからいつでも取り消せます。",
     feishuSessionTrustActiveStatus: "セッションの信頼が有効になり、この要求は自動承認されました。",
-    feishuSessionTrustAlreadyActiveStatus: "セッションの信頼はすでに有効で、この要求は自動承認されました。",
+    feishuSessionTrustAlreadyActiveStatus:
+      "セッションの信頼はすでに有効で、この要求は自動承認されました。",
     feishuSessionTrustResolvedStatus: "この要求は別の場所で処理されました。",
     feishuSessionTrustFailedStatus: "セッションの信頼は有効になりませんでした。",
     feishuSessionTrustRevokedStatus: "セッションの信頼は取り消されました。",
@@ -2731,7 +3059,8 @@ const i18n = {
     feishuCardStatusSubmittedResult: "回答を送信しました",
     feishuCardStatusInputCancelledResult: "入力結果が返されませんでした",
     feishuCardTestTitle: "Clawd リモート承認テスト",
-    feishuCardTestDetail: "これは設定画面のテストカードです。エージェントの権限リクエストには関連付けられていません。",
+    feishuCardTestDetail:
+      "これは設定画面のテストカードです。エージェントの権限リクエストには関連付けられていません。",
   },
   "pt-BR": {
     quotaRingBalance: "Saldo",
@@ -2761,84 +3090,110 @@ const i18n = {
     startOnLogin: "Iniciar ao fazer login",
     startWithClaude: "Iniciar com o Claude Code",
     codexHookHealthNudgeTitle: "O hook de aprovação do Codex precisa de atenção",
-    codexHookHealthNudgeBody: "O Codex não vai mostrar pedidos de aprovação enquanto o hook dele não for corrigido. Abra Configurações do Clawd → Ferramentas de IA para código.",
+    codexHookHealthNudgeBody:
+      "O Codex não vai mostrar pedidos de aprovação enquanto o hook dele não for corrigido. Abra Configurações do Clawd → Ferramentas de IA para código.",
     codexHookHealthOptionalNudgeTitle: "O Codex tem novos hooks do Clawd para revisar",
-    codexHookHealthOptionalNudgeBody: "Os pedidos de aprovação continuam funcionando. Execute /hooks no Codex para aprovar os novos hooks. Até lá, algumas atualizações de status do Codex podem faltar, e conversas encerradas podem continuar no HUD.",
+    codexHookHealthOptionalNudgeBody:
+      "Os pedidos de aprovação continuam funcionando. Execute /hooks no Codex para aprovar os novos hooks. Até lá, algumas atualizações de status do Codex podem faltar, e conversas encerradas podem continuar no HUD.",
     claudeHookGuardNudgeTitle: "Reparo automático do hook do Claude pausado",
-    claudeHookGuardNudgeBody: "Algo reduziu o settings.json do Claude, então o Clawd pausou o reparo automático para proteger hooks de terceiros. Abra Configurações do Clawd → Ferramentas de IA para código.",
+    claudeHookGuardNudgeBody:
+      "Algo reduziu o settings.json do Claude, então o Clawd pausou o reparo automático para proteger hooks de terceiros. Abra Configurações do Clawd → Ferramentas de IA para código.",
     feishuApprovalMigrationNudgeTitle: "A aprovação Feishu/Lark precisa de atenção",
-    feishuApprovalMigrationNudgeBody: "Esta configuração salva é anterior à vinculação de plataforma. Abra Configurações → Permissões e aprovação → Canais de mensageria, escolha Feishu ou Lark, salve novamente o App ID/App Secret e depois o aprovador.",
+    feishuApprovalMigrationNudgeBody:
+      "Esta configuração salva é anterior à vinculação de plataforma. Abra Configurações → Permissões e aprovação → Canais de mensageria, escolha Feishu ou Lark, salve novamente o App ID/App Secret e depois o aprovador.",
     prefsReadFailureNudgeTitle: "As preferências do Clawd não puderam ser lidas",
-    prefsReadFailureNudgeBody: "Eventos e aprovações de agentes foram pausados para proteger suas configurações. Restaure o acesso a clawd-prefs.json e reinicie o Clawd.",
+    prefsReadFailureNudgeBody:
+      "Eventos e aprovações de agentes foram pausados para proteger suas configurações. Restaure o acesso a clawd-prefs.json e reinicie o Clawd.",
     prefsRecoveredNudgeTitle: "O Clawd recuperou preferências danificadas",
-    prefsRecoveredNudgeBody: "O arquivo original foi salvo como clawd-prefs.json.bak. Eventos e aprovações de agentes ficam pausados nesta execução. Revise as Configurações e reinicie o Clawd.",
+    prefsRecoveredNudgeBody:
+      "O arquivo original foi salvo como clawd-prefs.json.bak. Eventos e aprovações de agentes ficam pausados nesta execução. Revise as Configurações e reinicie o Clawd.",
     prefsRecoveryBackupFailedNudgeTitle: "O Clawd não conseguiu salvar as preferências danificadas",
-    prefsRecoveryBackupFailedNudgeBody: "O arquivo original foi mantido sem alterações. Gravações de configurações, eventos e aprovações de agentes estão pausados. Repare ou mova clawd-prefs.json e reinicie o Clawd.",
+    prefsRecoveryBackupFailedNudgeBody:
+      "O arquivo original foi mantido sem alterações. Gravações de configurações, eventos e aprovações de agentes estão pausados. Repare ou mova clawd-prefs.json e reinicie o Clawd.",
     showInMenuBar: "Mostrar na barra de menus",
     showInDock: "Mostrar no Dock",
     language: "Idioma",
     checkForUpdates: "Verificar atualizações",
     checkForUpdatesPending: "Atualização disponível · v{version}",
     autoUpdateCheck: "Verificar atualizações automaticamente",
-    autoUpdateCheckDescription: "Consulta o GitHub silenciosamente a cada 12 horas. Só avisa quando há uma versão nova.",
+    autoUpdateCheckDescription:
+      "Consulta o GitHub silenciosamente a cada 12 horas. Só avisa quando há uma versão nova.",
     aboutUpdateAvailableHint: "Atualização disponível: v{version}",
     checkingForUpdates: "Verificando atualizações…",
     updateAvailable: "Atualização disponível",
     updateAvailableMsg: "A v{version} está disponível. Baixar e instalar agora?",
     updateWithApt: "Atualizar com APT",
-    updateAptMsg: "A v{version} foi lançada. Abra o guia APT, feche o Clawd, atualize e abra novamente. O repositório pode levar alguns minutos para receber a versão.",
+    updateAptMsg:
+      "A v{version} foi lançada. Abra o guia APT, feche o Clawd, atualize e abra novamente. O repositório pode levar alguns minutos para receber a versão.",
     openUpdateDownloads: "Abrir downloads",
-    updateManualLinuxMsg: "A v{version} foi lançada. Abra a página de downloads para atualizar esta instalação manualmente.",
+    updateManualLinuxMsg:
+      "A v{version} foi lançada. Abra a página de downloads para atualizar esta instalação manualmente.",
     updateNotAvailable: "Tudo em dia",
     updateNotAvailableMsg: "O Clawd v{version} é a versão mais recente.",
     updateDownloading: "Baixando a atualização…",
     updateInstalling: "Instalando a atualização…",
     updateInstallingMsg: "Preparando a atualização. O Clawd será reiniciado quando estiver pronta.",
     updateReady: "Atualização pronta",
-    updateReadyMsg: "A v{version} foi baixada. Reinicie agora para concluir ou escolha Depois para concluir ao fechar e abrir o Clawd novamente.",
+    updateReadyMsg:
+      "A v{version} foi baixada. Reinicie agora para concluir ou escolha Depois para concluir ao fechar e abrir o Clawd novamente.",
     updateError: "Erro na atualização",
     updateErrorMsg: "Não foi possível verificar as atualizações. Tente de novo mais tarde.",
     updateErrorCopy: "Copiar erro",
     updateErrorCopied: "Copiado",
     updateErrorCopyFailed: "Falha ao copiar",
     updateErrorSuggestionLabel: "Sugestão de correção (apenas para referência):",
-    updateErrorNetworkOfflineMsg: "O Clawd não conseguiu acessar o serviço de atualização porque a rede parece estar offline.",
+    updateErrorNetworkOfflineMsg:
+      "O Clawd não conseguiu acessar o serviço de atualização porque a rede parece estar offline.",
     updateErrorNetworkOfflineNext: "Reconecte à internet e verifique as atualizações de novo.",
     updateErrorDnsFailedMsg: "Não foi possível resolver o endereço do serviço de atualização.",
     updateErrorDnsFailedNext: "Verifique as configurações de DNS, VPN ou proxy e tente de novo.",
-    updateErrorConnectionTimeoutMsg: "O pedido de atualização expirou antes de o serviço responder.",
-    updateErrorConnectionTimeoutNext: "Verifique a conexão ou o proxy e tente de novo em instantes.",
-    updateErrorTlsOrProxyMsg: "Um certificado TLS ou um proxy impediu a conexão segura com o serviço de atualização.",
+    updateErrorConnectionTimeoutMsg:
+      "O pedido de atualização expirou antes de o serviço responder.",
+    updateErrorConnectionTimeoutNext:
+      "Verifique a conexão ou o proxy e tente de novo em instantes.",
+    updateErrorTlsOrProxyMsg:
+      "Um certificado TLS ou um proxy impediu a conexão segura com o serviço de atualização.",
     updateErrorTlsOrProxyNext: "Revise as configurações de proxy e certificado e tente de novo.",
     updateErrorRateLimitMsg: "O GitHub limitou temporariamente os pedidos de atualização.",
     updateErrorRateLimitNext: "Espere alguns minutos antes de verificar de novo.",
     updateErrorServiceMsg: "O serviço de atualização retornou um erro temporário de servidor.",
     updateErrorServiceNext: "Tente de novo mais tarde ou abra a página de releases manualmente.",
-    updateErrorDirtyWorktreeMsg: "Há alterações não commitadas nos arquivos locais, então o checkout do código não pode ser atualizado com segurança.",
-    updateErrorDirtyWorktreeNext: "Faça commit ou stash das suas alterações e tente atualizar de novo.",
+    updateErrorDirtyWorktreeMsg:
+      "Há alterações não commitadas nos arquivos locais, então o checkout do código não pode ser atualizado com segurança.",
+    updateErrorDirtyWorktreeNext:
+      "Faça commit ou stash das suas alterações e tente atualizar de novo.",
     updateErrorGitFetchMsg: "O Clawd não conseguiu buscar a revisão mais recente do código.",
     updateErrorGitFetchNext: "Verifique o remote do Git e a conexão de rede e tente de novo.",
     updateErrorGitRemoteMsg: "O remote ou a branch do Git configurados estão indisponíveis.",
-    updateErrorGitRemoteNext: "Confirme a branch atual e o remote origin dela antes de tentar de novo.",
-    updateErrorGitUpdateMsg: "O checkout do código não conseguiu aplicar a atualização mais recente.",
+    updateErrorGitRemoteNext:
+      "Confirme a branch atual e o remote origin dela antes de tentar de novo.",
+    updateErrorGitUpdateMsg:
+      "O checkout do código não conseguiu aplicar a atualização mais recente.",
     updateErrorGitUpdateNext: "Resolva o erro do Git informado e tente de novo.",
-    updateErrorUpdaterUnavailableMsg: "O atualizador empacotado não está disponível nesta instalação.",
-    updateErrorUpdaterUnavailableNext: "Reinicie o Clawd ou reinstale a partir do pacote oficial mais recente.",
-    updateErrorNoAssetMsg: "Existe uma versão mais nova, mas ela não tem pacote compatível com esta plataforma e arquitetura.",
+    updateErrorUpdaterUnavailableMsg:
+      "O atualizador empacotado não está disponível nesta instalação.",
+    updateErrorUpdaterUnavailableNext:
+      "Reinicie o Clawd ou reinstale a partir do pacote oficial mais recente.",
+    updateErrorNoAssetMsg:
+      "Existe uma versão mais nova, mas ela não tem pacote compatível com esta plataforma e arquitetura.",
     updateErrorNoAssetNext: "Abra a página de releases e veja se há um instalador correspondente.",
     updateErrorDownloadMsg: "Não foi possível baixar o pacote de atualização.",
     updateErrorDownloadNext: "Verifique a rede e o espaço em disco disponível e tente de novo.",
     updateErrorIntegrityMsg: "A atualização baixada não passou na verificação de integridade.",
     updateErrorIntegrityNext: "Baixe de novo. Se o erro se repetir, instale a versão manualmente.",
-    updateErrorDiskPermissionMsg: "O Clawd não conseguiu gravar a atualização por falta de espaço em disco ou por permissões de arquivo.",
-    updateErrorDiskPermissionNext: "Libere espaço em disco ou verifique as permissões da pasta de instalação e tente de novo.",
+    updateErrorDiskPermissionMsg:
+      "O Clawd não conseguiu gravar a atualização por falta de espaço em disco ou por permissões de arquivo.",
+    updateErrorDiskPermissionNext:
+      "Libere espaço em disco ou verifique as permissões da pasta de instalação e tente de novo.",
     updateErrorDependencyMsg: "Não foi possível instalar as dependências atualizadas.",
     updateErrorDependencyNext: "Rode npm install no repositório do Clawd e reinicie o Clawd.",
     updateErrorUnknownMsg: "O Clawd encontrou um erro inesperado durante a atualização.",
     updateErrorUnknownNext: "Copie os detalhes do erro e tente de novo mais tarde.",
-    updateDirtyMsg: "Os arquivos locais foram modificados. Faça commit ou stash das suas alterações antes de atualizar.",
+    updateDirtyMsg:
+      "Os arquivos locais foram modificados. Faça commit ou stash das suas alterações antes de atualizar.",
     nativeArm64Available: "Build nativo ARM64 disponível",
-    nativeArm64AvailableMsg: "O Clawd v{version} tem um instalador nativo para Windows ARM64. Instalar para ganhar desempenho e autonomia de bateria?",
+    nativeArm64AvailableMsg:
+      "O Clawd v{version} tem um instalador nativo para Windows ARM64. Instalar para ganhar desempenho e autonomia de bateria?",
     nativeArm64DownloadOpened: "O download do instalador ARM64 foi aberto no seu navegador.",
     updateNow: "Atualizar agora",
     updating: "Atualizando…",
@@ -2854,11 +3209,15 @@ const i18n = {
     permissionAutomationAutoTools: "Somente perguntas",
     permissionAutomationUnattended: "Aprovar automaticamente",
     permissionAutomationAutoToolsConfirmTitle: "Aprovar pedidos de ferramenta automaticamente?",
-    permissionAutomationAutoToolsConfirmDetail: "Quando ativado, pedidos de ferramenta suportados — como comandos de terminal, escrita e exclusão de arquivos — são aprovados sem perguntar toda vez. Perguntas e revisões de plano continuam esperando por você. Perguntas e revisões de plano do CodeBuddy voltam para o fluxo de aprovação nativo dele.",
+    permissionAutomationAutoToolsConfirmDetail:
+      "Quando ativado, pedidos de ferramenta suportados — como comandos de terminal, escrita e exclusão de arquivos — são aprovados sem perguntar toda vez. Perguntas e revisões de plano continuam esperando por você. Perguntas e revisões de plano do CodeBuddy voltam para o fluxo de aprovação nativo dele.",
     permissionAutomationUnattendedConfirmTitle: "Automatizar ferramentas e decisões?",
-    permissionAutomationUnattendedConfirmDetail: "Quando ativado, os pedidos suportados são tratados automaticamente: ferramentas são aprovadas, perguntas são respondidas e planos são aprovados. Perguntas e planos do CodeBuddy continuam voltando para o fluxo nativo dele. Use isso só se você estiver à vontade para deixar o agente decidir por você. Depois que o Clawd reiniciar, esta opção volta para Somente perguntas.",
-    permissionAutomationAutoToolsDontShowAgain: "Entendo os riscos. Não avisar novamente ao ativar esta opção.",
-    permissionAutomationUnattendedDontShowAgain: "Entendo os riscos. Não avisar novamente ao ativar esta opção.",
+    permissionAutomationUnattendedConfirmDetail:
+      "Quando ativado, os pedidos suportados são tratados automaticamente: ferramentas são aprovadas, perguntas são respondidas e planos são aprovados. Perguntas e planos do CodeBuddy continuam voltando para o fluxo nativo dele. Use isso só se você estiver à vontade para deixar o agente decidir por você. Depois que o Clawd reiniciar, esta opção volta para Somente perguntas.",
+    permissionAutomationAutoToolsDontShowAgain:
+      "Entendo os riscos. Não avisar novamente ao ativar esta opção.",
+    permissionAutomationUnattendedDontShowAgain:
+      "Entendo os riscos. Não avisar novamente ao ativar esta opção.",
     permissionAutomationEnableAutoTools: "Aprovar ferramentas automaticamente",
     permissionAutomationEnableUnattended: "Tratar tudo automaticamente",
     permissionAutomationCancel: "Cancelar",
@@ -2874,7 +3233,8 @@ const i18n = {
     dashboardHistoryResume: "Retomar",
     dashboardHistoryResuming: "Retomando…",
     dashboardHistoryResumeFailed: "Não foi possível retomar",
-    dashboardHistoryNotConfirmed: "Sessão ainda não detectada. Confira o terminal antes de tentar novamente.",
+    dashboardHistoryNotConfirmed:
+      "Sessão ainda não detectada. Confira o terminal antes de tentar novamente.",
     dashboardHistoryTranscriptMissing: "Transcrição ausente",
     dashboardHistoryProfileUnverified: "Não é possível retomar: perfil não verificado",
     dashboardEmpty: "Nenhuma sessão ativa",
@@ -2882,7 +3242,8 @@ const i18n = {
     dashboardQuickSelectTitle: "Seleção rápida de sessão",
     dashboardQuickSelectHint: "Pressione 1–9 · Esc / Tab para fechar",
     dashboardQuickSelectClose: "Fechar seleção rápida",
-    dashboardQuickSelectSubmitted: "Mudança solicitada. Se o destino não abrir, pressione Esc para fechar.",
+    dashboardQuickSelectSubmitted:
+      "Mudança solicitada. Se o destino não abrir, pressione Esc para fechar.",
     dashboardQuickSelectEmpty: "Não há sessões que possam receber foco.",
     dashboardQuickSelectUnavailable: "Esta sessão não está mais disponível.",
     dashboardQuickSelectAlreadyRequested: "A mudança para esta sessão já foi solicitada.",
@@ -2892,21 +3253,29 @@ const i18n = {
     dashboardOpenFolder: "Abrir pasta",
     dashboardOpenInTerminal: "Abrir em novo terminal",
     dashboardOpenTerminalDirectory: "A pasta da sessão não está mais disponível.",
-    dashboardOpenTerminalOpencode: "Executável nativo do OpenCode v1 não encontrado. Verifique a instalação e o PATH.",
+    dashboardOpenTerminalOpencode:
+      "Executável nativo do OpenCode v1 não encontrado. Verifique a instalação e o PATH.",
     dashboardOpenTerminalUnavailable: "Esta sessão não pode mais ser aberta com attach.",
-    dashboardOpenTerminalFailed: "Não foi possível iniciar o Windows Terminal. Verifique a instalação e tente novamente.",
+    dashboardOpenTerminalFailed:
+      "Não foi possível iniciar o Windows Terminal. Verifique a instalação e tente novamente.",
     sessionOpenFolderFailed: "Não foi possível abrir a pasta: {reason}",
     sessionOpenFolderUnavailable: "Esta pasta não está mais disponível.",
-    sessionFocusUnavailableRemote: "Esta sessão é remota, então o terminal dela não pode receber foco neste computador.",
-    sessionFocusUnavailableWebui: "Esta sessão de WebUI não tem uma janela de terminal local para focar.",
-    sessionFocusUnavailableMissingTerminalInfo: "Esta sessão não informou os dados da janela de terminal.",
-    sessionFocusUnavailableCodexProfile: "O Clawd não pode selecionar a conta do Codex desta sessão. Troque para este perfil no Codex primeiro.",
-    sessionFocusUnavailableLinuxWayland: "O Clawd não consegue trazer janelas de terminal para a frente neste desktop Wayland.",
+    sessionFocusUnavailableRemote:
+      "Esta sessão é remota, então o terminal dela não pode receber foco neste computador.",
+    sessionFocusUnavailableWebui:
+      "Esta sessão de WebUI não tem uma janela de terminal local para focar.",
+    sessionFocusUnavailableMissingTerminalInfo:
+      "Esta sessão não informou os dados da janela de terminal.",
+    sessionFocusUnavailableCodexProfile:
+      "O Clawd não pode selecionar a conta do Codex desta sessão. Troque para este perfil no Codex primeiro.",
+    sessionFocusUnavailableLinuxWayland:
+      "O Clawd não consegue trazer janelas de terminal para a frente neste desktop Wayland.",
     dashboardOpenCodexSession: "Abrir a sessão do Codex",
     dashboardOpenCodexApp: "Abrir Codex",
     dashboardOpenDshDesktop: "Abrir o DeepSeek Harness",
     dashboardOpenCodeBuddy: "Abrir o CodeBuddy",
     dashboardHideSessionTitle: "Ocultar do Clawd. Isso não fecha o terminal.",
+    dashboardRenameSessionLabel: "Renomear sessão",
     dashboardMarkRead: "Marcar como lida",
     dashboardMarkReadTitle: "Dar ciência desta sessão remota e deixar que ela expire normalmente.",
     sessionAutomationLabel: "Esta sessão",
@@ -2914,19 +3283,25 @@ const i18n = {
     sessionAutomationAsk: "Perguntar sempre",
     sessionAutomationAutoTools: "Aprovar pedidos de ferramenta automaticamente",
     sessionAutomationUnavailableValue: "Indisponível",
-    sessionAutomationUnavailable: "As configurações de permissão por sessão não estão disponíveis para esta sessão.",
-    sessionAutomationUnavailableCodexDesktop: "O Codex Desktop ainda não oferece configurações de permissão por sessão.",
+    sessionAutomationUnavailable:
+      "As configurações de permissão por sessão não estão disponíveis para esta sessão.",
+    sessionAutomationUnavailableCodexDesktop:
+      "O Codex Desktop ainda não oferece configurações de permissão por sessão.",
     sessionAutomationOrphansTitle: "Exceções de sessão sem sessão visível",
-    sessionAutomationOrphansHint: "Estas exceções continuam ativas até serem revogadas, o agente ser desativado, o Clawd reiniciar ou o fim da sessão ser observado.",
+    sessionAutomationOrphansHint:
+      "Estas exceções continuam ativas até serem revogadas, o agente ser desativado, o Clawd reiniciar ou o fim da sessão ser observado.",
     sessionAutomationRevoke: "Revogar",
     sessionAutomationChangeFailed: "Não foi possível alterar esta configuração de sessão.",
     sessionAutomationConfirmTitle: "Confiar nesta sessão?",
     sessionAutomationConfirmMessage: "Parar de pedir permissões de ferramenta nesta sessão?",
-    sessionAutomationConfirmDetail: "Os pedidos de ferramenta suportados nesta sessão específica serão aprovados automaticamente. Perguntas e revisões de plano continuam esperando por você. Isso termina quando a sessão acaba, o agente é desativado ou o Clawd reinicia.",
+    sessionAutomationConfirmDetail:
+      "Os pedidos de ferramenta suportados nesta sessão específica serão aprovados automaticamente. Perguntas e revisões de plano continuam esperando por você. Isso termina quando a sessão acaba, o agente é desativado ou o Clawd reinicia.",
     sessionAutomationConfirmEnable: "Confiar nesta sessão",
-    sessionAutomationRequestUnavailable: "A automação de sessão não está mais disponível para este pedido.",
+    sessionAutomationRequestUnavailable:
+      "A automação de sessão não está mais disponível para este pedido.",
     sessionAutomationRequestExpired: "Este pedido de permissão não está mais ativo.",
-    sessionAutomationLimitReached: "Limite de automação de sessão atingido. Revogue uma exceção antiga no painel.",
+    sessionAutomationLimitReached:
+      "Limite de automação de sessão atingido. Revogue uma exceção antiga no painel.",
     sessionAutomationChangedRetry: "A configuração de automação da sessão mudou. Tente de novo.",
     sessionAutomationFailedRetry: "A automação de sessão falhou. Tente de novo.",
     dashboardLastEventPrefix: "Último",
@@ -2956,6 +3331,9 @@ const i18n = {
     dashboardQuotaResetMinutes: "{m}min",
     quotaRingRemainingWord: "restante",
     quotaRingReset: "renova",
+    quotaSeverityWarning: "Aviso",
+    quotaSeverityCritical: "Crítico",
+    quotaStateStale: "Desatualizado",
     dashboardHeadless: "Headless",
     codexPlanProgress: "Plano {completed}/{total} · {percent}%",
     dashboardNoPath: "Sem caminho",
@@ -3019,7 +3397,8 @@ const i18n = {
     toggleShortcut: "Atalho de exibição: {shortcut}",
     settingsTabShortcuts: "Atalhos",
     shortcutsTitle: "Atalhos",
-    shortcutsSubtitle: "Altere os atalhos do Clawd. Os conflitos são verificados quando você salva.",
+    shortcutsSubtitle:
+      "Altere os atalhos do Clawd. Os conflitos são verificados quando você salva.",
     shortcutLabelTogglePet: "Mostrar/ocultar o pet",
     shortcutLabelQuickSelectSession: "Seleção rápida de sessão",
     shortcutLabelPermissionAllow: "Permissão: permitir",
@@ -3032,32 +3411,44 @@ const i18n = {
     shortcutLabelOpenDashboard: "Abrir o painel de sessões",
     shortcutBuiltinKeyTooltip: "Este atalho é nativo e não pode ser alterado.",
     tutorialWindowTitle: "Boas-vindas ao Clawd on Desk",
+    tutorialProgressLabel: "Progresso do tutorial",
     tutorialWelcomeTitle: "Boas-vindas ao Clawd on Desk",
-    tutorialWelcomeBody: "O Clawd acompanha as ferramentas de IA que você escolher e reage na sua área de trabalho quando elas trabalham, esperam aprovação ou terminam.",
+    tutorialWelcomeBody:
+      "O Clawd acompanha as ferramentas de IA que você escolher e reage na sua área de trabalho quando elas trabalham, esperam aprovação ou terminam.",
     tutorialWelcomeLangLabel: "Idioma",
     tutorialGetStarted: "Começar",
     tutorialBack: "Voltar",
     tutorialContinue: "Continuar",
     tutorialSkip: "Pular a configuração",
+    tutorialSkipForNow: "Pular por agora",
     tutorialFinish: "Concluir",
     tutorialWorking: "Processando…",
     tutorialAgentsTitle: "Deixe o Clawd acompanhar suas ferramentas de IA",
-    tutorialAgentsSub: "Isso muda apenas a conexão do Clawd. Não instala nem remove as ferramentas em si.",
-    tutorialAgentsEmpty: "Nenhuma ferramenta de IA foi encontrada ainda. Você pode conectá-las quando quiser em Configurações → Ferramentas de IA para código.",
+    tutorialAgentsSub:
+      "Isso muda apenas a conexão do Clawd. Não instala nem remove as ferramentas em si.",
+    tutorialAgentsEmpty:
+      "Nenhuma ferramenta de IA foi encontrada ainda. Você pode conectá-las quando quiser em Configurações → Ferramentas de IA para código.",
     tutorialAgentsOpenSettings: "Abrir as configurações para gerenciar os agentes",
     tutorialAgentsActiveLabel: "Já ativas",
     tutorialAgentsActiveDesc: "O Clawd está configurado para ouvir estas ferramentas.",
     tutorialAgentsInstallLabel: "Recomendado ativar",
-    tutorialAgentsInstallDesc: "O Clawd encontrou estas ferramentas neste computador. Selecione as que ele deve acompanhar.",
+    tutorialAgentsInstallDesc:
+      "O Clawd encontrou estas ferramentas neste computador. Selecione as que ele deve acompanhar e continue.",
     tutorialAgentsCleanupLabel: "Limpeza recomendada",
-    tutorialAgentsCleanupDesc: "Estas conexões do Clawd ainda existem, mas as ferramentas não foram encontradas. Desconecte as que você não usa mais.",
+    tutorialAgentsCleanupDesc:
+      "Estas conexões do Clawd ainda existem, mas as ferramentas não foram encontradas. Desconecte as que você não usa mais.",
     tutorialAgentsActiveTag: "Ativa",
     tutorialAgentsInstallTag: "Encontrada",
     tutorialAgentsCleanupTag: "Ferramenta não encontrada",
-    tutorialAgentsInstallRowDesc: "Encontrada neste computador. Deixe o Clawd acompanhar a atividade dela.",
-    tutorialAgentsCleanupRowDesc: "Existe uma conexão do Clawd, mas a ferramenta não foi encontrada.",
+    tutorialAgentsInstallRowDesc:
+      "Encontrada neste computador. Deixe o Clawd acompanhar a atividade dela.",
+    tutorialAgentsCleanupRowDesc:
+      "Existe uma conexão do Clawd, mas a ferramenta não foi encontrada.",
     tutorialAgentsActiveRowDesc: "O Clawd pode ouvir quando esta ferramenta enviar atividade.",
     tutorialAgentsInstallAction: "Ativar as selecionadas",
+    tutorialAgentsConnectOneAndContinue: "Conectar 1 ferramenta e continuar",
+    tutorialAgentsConnectManyAndContinue: "Conectar {count} ferramentas e continuar",
+    tutorialAgentsConnecting: "Conectando…",
     tutorialAgentsCleanupAction: "Desconectar as selecionadas",
     tutorialAgentsInstallingSelected: "Ativando…",
     tutorialAgentsDisconnectingSelected: "Desconectando…",
@@ -3066,31 +3457,44 @@ const i18n = {
     tutorialAgentsCleanupDone: "Pronto. As conexões selecionadas do Clawd foram desfeitas.",
     tutorialAgentsActionFailed: "Não foi possível atualizar todos os itens selecionados: {message}",
     tutorialShortcutsTitle: "Defina seus atalhos",
-    tutorialShortcutsSub: "Altere os atalhos que você realmente vai usar. As teclas nativas estão listadas abaixo para referência.",
+    tutorialShortcutsSub:
+      "Altere os atalhos que você realmente vai usar. As teclas nativas estão listadas abaixo para referência.",
     tutorialShortcutsEditableTitle: "Dá para mudar agora",
-    tutorialShortcutsEditableDesc: "Escolha os atalhos que quiser. O Clawd verifica conflitos quando você salva.",
+    tutorialShortcutsEditableDesc:
+      "Escolha os atalhos que quiser. O Clawd verifica conflitos quando você salva.",
     tutorialShortcutsFixedTitle: "Nativos",
-    tutorialShortcutsFixedDesc: "Estas teclas e gestos funcionam como estão, então não há nada para configurar.",
+    tutorialShortcutsFixedDesc:
+      "Estas teclas e gestos funcionam como estão, então não há nada para configurar.",
     tutorialShortcutRecordingHelp: "Pressione um novo atalho. Esc cancela.",
     tutorialShortcutChecking: "Verificando…",
     tutorialShortcutClickPet: "Clicar no pet",
-    tutorialShortcutsHint: "Você sempre pode clicar no balão com o mouse. Os atalhos existem para quando você quiser continuar no teclado.",
+    tutorialShortcutsHint:
+      "Você sempre pode clicar no balão com o mouse. Os atalhos existem para quando você quiser continuar no teclado.",
     tutorialFeaturesTitle: "Coisas úteis para testar depois",
-    tutorialFeaturesSub: "Nada aqui é obrigatório na configuração. São recursos práticos para quando o Clawd já estiver rodando.",
+    tutorialFeaturesSub:
+      "Nada aqui é obrigatório na configuração. São recursos práticos para quando o Clawd já estiver rodando.",
     tutorialFeatureDrag: "Solte uma pasta de projeto",
-    tutorialFeatureDragDesc: "Solte uma pasta sobre o Clawd para abrir um terminal naquele diretório.",
+    tutorialFeatureDragDesc:
+      "Solte uma pasta sobre o Clawd para abrir um terminal naquele diretório.",
     tutorialFeatureDragPlatform: "Windows / Linux",
     tutorialFeatureDashboard: "Painel de sessões",
-    tutorialFeatureDashboardDesc: "Veja as sessões ao vivo, os apelidos e a atividade recente em um só lugar.",
+    tutorialFeatureDashboardDesc:
+      "Veja as sessões ao vivo, os apelidos e a atividade recente em um só lugar.",
     tutorialFeatureAuto: "Aprovar pedidos automaticamente",
-    tutorialFeatureAutoDesc: "Ative apenas quando confiar totalmente no agente; todos os pedidos são permitidos automaticamente.",
+    tutorialFeatureAutoDesc:
+      "Ative apenas quando confiar totalmente no agente; todos os pedidos são permitidos automaticamente.",
     tutorialFeatureThemes: "Temas e modo mini",
     tutorialFeatureThemesDesc: "Troque os temas do personagem ou encoste o Clawd na borda da tela.",
     tutorialFeatureMobile: "Aprovação por celular / Telegram",
     tutorialFeatureMobileDesc: "Resolva os pedidos de permissão pelo celular quando estiver longe.",
     tutorialDoneTitle: "Tudo pronto",
-    tutorialDoneBody: "Inicie uma ferramenta de IA conectada e o Clawd vai reagir na sua área de trabalho. Você pode reabrir este guia em Configurações → Geral.",
+    tutorialDoneBody:
+      "Inicie uma ferramenta de IA conectada e o Clawd vai reagir na sua área de trabalho. Você pode reabrir este guia em Configurações → Geral.",
     tutorialDoneOpenSettings: "Abrir as configurações",
+    tutorialDoneNoAgentsTitle: "Nenhuma ferramenta de IA conectada",
+    tutorialDoneNoAgentsBody:
+      "O Clawd ainda não está acompanhando nenhuma ferramenta de IA. Você pode conectá-las quando quiser em Configurações → Ferramentas de IA para código ou reabrir este guia em Configurações → Geral.",
+    tutorialDoneOpenAgentsSettings: "Abrir Configurações → Ferramentas de IA para código",
     shortcutRecordButton: "Alterar",
     shortcutRecordingHint: "Pressione as teclas (Esc)",
     shortcutClearButton: "Limpar",
@@ -3100,7 +3504,8 @@ const i18n = {
     shortcutToastSaved: "Salvo.",
     shortcutErrorConflict: "Conflito com {other}. Tente outra tecla.",
     shortcutErrorSystemConflict: "Já está em uso pelo sistema ou por outro app.",
-    shortcutErrorRegistrationFailed: "Salvo, mas inativo no momento por conflito com o sistema. Refaça o atalho ou tente de novo mais tarde.",
+    shortcutErrorRegistrationFailed:
+      "Salvo, mas inativo no momento por conflito com o sistema. Refaça o atalho ou tente de novo mais tarde.",
     shortcutErrorReserved: "Esse atalho é reservado. Tente outra tecla.",
     shortcutErrorInvalid: "Esse atalho não é válido.",
     shortcutErrorNeedsModifier: "Use pelo menos uma tecla modificadora.",
@@ -3116,13 +3521,16 @@ const i18n = {
     modeNormal: "Normal",
     modeDangerous: "Perigoso",
     dangerousConfirmTitle: "Confirmar o modo perigoso",
-    dangerousConfirmMessage: "O modo perigoso pula TODAS as verificações de permissão. Use apenas em ambientes isolados.",
+    dangerousConfirmMessage:
+      "O modo perigoso pula TODAS as verificações de permissão. Use apenas em ambientes isolados.",
     confirm: "Confirmar",
     cancel: "Cancelar",
     claudeStatuslineCoexistTitle: "Manter a linha de status do Claude e coletar o uso?",
-    claudeStatuslineCoexistDetail: "O Clawd preserva a configuração atual e encaminha a mesma entrada para ela enquanto coleta o uso do Claude localmente. A exibição continua sob controle da linha original. Desativar a coleta restaura a configuração original. Cancelar não altera nada.",
+    claudeStatuslineCoexistDetail:
+      "O Clawd preserva a configuração atual e encaminha a mesma entrada para ela enquanto coleta o uso do Claude localmente. A exibição continua sob controle da linha original. Desativar a coleta restaura a configuração original. Cancelar não altera nada.",
     selectFolder: "Selecionar a pasta do projeto",
-    launchFailed: "Não foi possível iniciar o Claude Code. Nenhum terminal compatível foi encontrado.",
+    launchFailed:
+      "Não foi possível iniciar o Claude Code. Nenhum terminal compatível foi encontrado.",
     quit: "Sair",
     approvalDetailAgent: "Agente",
     approvalDetailTool: "Ferramenta",
@@ -3134,22 +3542,33 @@ const i18n = {
     approvalDetailReviewValue: "A aprovação automática foi pausada: revisão externa",
     approvalDetailIrreversibleValue: "Ação potencialmente destrutiva: {reason}",
     approvalSummaryFallbackDetail: "Detalhes: {detail}",
-    approvalSummaryUnavailable: "Nenhuma descrição disponível — confira o balão do Clawd na sua área de trabalho antes de decidir.",
+    approvalSummaryUnavailable:
+      "Nenhuma descrição disponível — confira o balão do Clawd na sua área de trabalho antes de decidir.",
     directSendEmptyText: "Envie um texto respondendo a uma notificação de conclusão do Clawd.",
-    directSendUnmapped: "Responda a uma nova notificação de conclusão do Clawd enviada depois de ativar as respostas. Após reiniciar o Clawd ou alterar as configurações do Telegram, notificações antigas podem deixar de selecionar uma sessão.",
+    directSendUnmapped:
+      "Responda a uma nova notificação de conclusão do Clawd enviada depois de ativar as respostas. Após reiniciar o Clawd ou alterar as configurações do Telegram, notificações antigas podem deixar de selecionar uma sessão.",
     directSendSessionNotLive: "Essa sessão não está mais ativa neste computador.",
-    directSendPermissionPending: "Essa sessão parece estar aguardando uma decisão de permissão, então a resposta não foi enviada.",
+    directSendPermissionPending:
+      "Essa sessão parece estar aguardando uma decisão de permissão, então a resposta não foi enviada.",
     directSendNotFocusable: "Essa sessão não é um terminal local interativo neste computador.",
-    directSendSessionChanged: "Essa sessão mudou depois da notificação de conclusão, então a resposta não foi enviada.",
-    directSendFocusUnconfirmed: "Não consegui confirmar que o terminal foi trazido para a frente. O envio direto ficou no modo somente foco; nenhum texto foi colado.",
+    directSendSessionChanged:
+      "Essa sessão mudou depois da notificação de conclusão, então a resposta não foi enviada.",
+    directSendFocusUnconfirmed:
+      "Não consegui confirmar que o terminal foi trazido para a frente. O envio direto ficou no modo somente foco; nenhum texto foi colado.",
     directSendAckSent: "Enviado ao terminal da sessão {session}.",
     directSendAckQueued: "Enfileirado na sessão Codex {session}.",
-    directSendAckPastedRestored: "Texto colado na sessão {session}; pressione Enter localmente para enviá-lo. O conteúdo anterior da sua área de transferência foi restaurado.",
-    directSendAckPastedManual: "Texto colado na sessão {session}; pressione Enter localmente para enviá-lo. O texto continua na área de transferência deste computador para uma nova tentativa manual.",
-    directSendAckCopied: "Texto copiado para a área de transferência deste computador, referente à sessão {session}. Cole e envie localmente quando quiser.",
-    directSendAckFailed: "O envio direto não confirmou a entrega completa pelo Console. Nenhum texto foi colado pela área de transferência; verifique o terminal de destino antes de tentar novamente.",
-    directSendAckFocusOnlyDogfood: "A sessão {session} recebeu foco no seu computador. O envio direto está no modo somente foco para testes internos; nenhum texto foi colado.",
-    directSendAckFocusOnly: "A sessão {session} recebeu foco no seu computador. O envio direto não enviou texto.",
+    directSendAckPastedRestored:
+      "Texto colado na sessão {session}; pressione Enter localmente para enviá-lo. O conteúdo anterior da sua área de transferência foi restaurado.",
+    directSendAckPastedManual:
+      "Texto colado na sessão {session}; pressione Enter localmente para enviá-lo. O texto continua na área de transferência deste computador para uma nova tentativa manual.",
+    directSendAckCopied:
+      "Texto copiado para a área de transferência deste computador, referente à sessão {session}. Cole e envie localmente quando quiser.",
+    directSendAckFailed:
+      "O envio direto não confirmou a entrega completa pelo Console. Nenhum texto foi colado pela área de transferência; verifique o terminal de destino antes de tentar novamente.",
+    directSendAckFocusOnlyDogfood:
+      "A sessão {session} recebeu foco no seu computador. O envio direto está no modo somente foco para testes internos; nenhum texto foi colado.",
+    directSendAckFocusOnly:
+      "A sessão {session} recebeu foco no seu computador. O envio direto não enviou texto.",
     approvalRequestsTitle: "{agent} está pedindo {tool}",
     approvalUnknownTool: "Desconhecida",
     approvalSuggestionAutoEdits: "Edições automáticas",
@@ -3174,15 +3593,20 @@ const i18n = {
     telegramSessionTrustButton: "Confiar nesta sessão",
     telegramSessionTrustConfirmButton: "Confirmar",
     telegramSessionTrustCancelButton: "Cancelar",
-    telegramSessionTrustConfirmText: "Confirme: os pedidos de ferramenta suportados nesta sessão específica serão aprovados automaticamente. Perguntas e revisões de plano continuam esperando por você.",
+    telegramSessionTrustConfirmText:
+      "Confirme: os pedidos de ferramenta suportados nesta sessão específica serão aprovados automaticamente. Perguntas e revisões de plano continuam esperando por você.",
     telegramSessionTrustConfirmToast: "Confirme a confiança na sessão",
     telegramSessionTrustPreparingToast: "Ativando a confiança na sessão…",
     telegramSessionTrustRevokeButton: "Revogar a confiança na sessão",
-    telegramSessionTrustPreparingStatus: "Ativando a confiança na sessão… Você pode revogá-la por este card.",
-    telegramSessionTrustActiveStatus: "A confiança na sessão está ativa. Este pedido foi aprovado automaticamente.",
-    telegramSessionTrustAlreadyActiveStatus: "A confiança na sessão já estava ativa. Este pedido foi aprovado automaticamente.",
+    telegramSessionTrustPreparingStatus:
+      "Ativando a confiança na sessão… Você pode revogá-la por este card.",
+    telegramSessionTrustActiveStatus:
+      "A confiança na sessão está ativa. Este pedido foi aprovado automaticamente.",
+    telegramSessionTrustAlreadyActiveStatus:
+      "A confiança na sessão já estava ativa. Este pedido foi aprovado automaticamente.",
     telegramSessionTrustResolvedStatus: "Este pedido foi resolvido em outro lugar.",
-    telegramSessionTrustFailedStatus: "A confiança na sessão não foi ativada. Use os controles de aprovação avulsa que ainda estiverem disponíveis.",
+    telegramSessionTrustFailedStatus:
+      "A confiança na sessão não foi ativada. Use os controles de aprovação avulsa que ainda estiverem disponíveis.",
     telegramSessionTrustRevokedStatus: "A confiança na sessão foi revogada.",
     telegramSessionTrustExpiredStatus: "A confiança na sessão expirou.",
     telegramSessionTrustStaleStatus: "Este card de confiança na sessão não está mais atualizado.",
@@ -3194,12 +3618,15 @@ const i18n = {
     telegramTestMessage: "Clawd: teste do bot nativo do Telegram. Toque para confirmar.",
     telegramTestConfirmButton: "Confirmar",
     telegramSettingsTestTitle: "Teste de aprovação do Clawd pelo Telegram",
-    telegramSettingsTestDetail: "Esta é uma mensagem de teste das configurações. Ela não está vinculada a nenhum pedido de permissão de agente.",
+    telegramSettingsTestDetail:
+      "Esta é uma mensagem de teste das configurações. Ela não está vinculada a nenhum pedido de permissão de agente.",
     telegramApprovalDisabledMessage: "A aprovação pelo Telegram está desativada",
     telegramApprovalMissingTokenMessage: "O token do bot do Telegram não está configurado",
-    telegramApprovalIncompleteConfigMessage: "A configuração da aprovação pelo Telegram está incompleta",
+    telegramApprovalIncompleteConfigMessage:
+      "A configuração da aprovação pelo Telegram está incompleta",
     telegramApprovalNativeInactiveMessage: "A aprovação nativa pelo Telegram não está ativa",
-    telegramApprovalNativeTestingMessage: "Já existe um teste de aprovação nativa pelo Telegram em andamento",
+    telegramApprovalNativeTestingMessage:
+      "Já existe um teste de aprovação nativa pelo Telegram em andamento",
     telegramApprovalNoButtonResponseMessage: "O teste do Telegram não recebeu resposta de botão",
     telegramElicitationProgress: "Pergunta {current}/{total}",
     telegramElicitationOtherButton: "Outra",
@@ -3227,13 +3654,17 @@ const i18n = {
     feishuCardButtonAllow: "Permitir uma vez",
     feishuSessionTrustButton: "Confiar nesta sessão",
     feishuSessionTrustConfirmTitle: "Confiar nesta sessão?",
-    feishuSessionTrustConfirmDetail: "Os pedidos de ferramenta suportados nesta sessão específica serão aprovados automaticamente. Perguntas e revisões de plano continuam esperando por você.",
+    feishuSessionTrustConfirmDetail:
+      "Os pedidos de ferramenta suportados nesta sessão específica serão aprovados automaticamente. Perguntas e revisões de plano continuam esperando por você.",
     feishuSessionTrustConfirmButton: "Confirmar a confiança na sessão",
     feishuSessionTrustCancelButton: "Cancelar",
     feishuSessionTrustRevokeButton: "Revogar a confiança na sessão",
-    feishuSessionTrustPreparingStatus: "Ativando a confiança na sessão… Você pode revogá-la por este card.",
-    feishuSessionTrustActiveStatus: "A confiança na sessão está ativa. Este pedido foi aprovado automaticamente.",
-    feishuSessionTrustAlreadyActiveStatus: "A confiança na sessão já estava ativa. Este pedido foi aprovado automaticamente.",
+    feishuSessionTrustPreparingStatus:
+      "Ativando a confiança na sessão… Você pode revogá-la por este card.",
+    feishuSessionTrustActiveStatus:
+      "A confiança na sessão está ativa. Este pedido foi aprovado automaticamente.",
+    feishuSessionTrustAlreadyActiveStatus:
+      "A confiança na sessão já estava ativa. Este pedido foi aprovado automaticamente.",
     feishuSessionTrustResolvedStatus: "Este pedido foi resolvido em outro lugar.",
     feishuSessionTrustFailedStatus: "A confiança na sessão não foi ativada.",
     feishuSessionTrustRevokedStatus: "A confiança na sessão foi revogada.",
@@ -3274,7 +3705,8 @@ const i18n = {
     feishuCardStatusSubmittedResult: "Respostas enviadas",
     feishuCardStatusInputCancelledResult: "Nenhuma entrada foi retornada",
     feishuCardTestTitle: "Teste de aprovação remota do Clawd",
-    feishuCardTestDetail: "Este é um card de teste das configurações. Ele não está vinculado a nenhum pedido de permissão de agente.",
+    feishuCardTestDetail:
+      "Este é um card de teste das configurações. Ele não está vinculado a nenhum pedido de permissão de agente.",
   },
   es: {
     quotaRingBalance: "Saldo",
@@ -3304,84 +3736,115 @@ const i18n = {
     startOnLogin: "Iniciar al iniciar sesión",
     startWithClaude: "Iniciar con Claude Code",
     codexHookHealthNudgeTitle: "El hook de aprobación de Codex requiere atención",
-    codexHookHealthNudgeBody: "Codex no mostrará solicitudes de aprobación hasta que se corrija su hook. Abre Ajustes de Clawd → Herramientas de IA para código.",
+    codexHookHealthNudgeBody:
+      "Codex no mostrará solicitudes de aprobación hasta que se corrija su hook. Abre Ajustes de Clawd → Herramientas de IA para código.",
     codexHookHealthOptionalNudgeTitle: "Codex tiene nuevos hooks de Clawd por revisar",
-    codexHookHealthOptionalNudgeBody: "Las solicitudes de aprobación siguen funcionando. Ejecuta /hooks en Codex para aprobar los nuevos hooks. Hasta entonces, pueden faltar algunas actualizaciones de estado de Codex, y las conversaciones terminadas pueden quedarse en el HUD.",
+    codexHookHealthOptionalNudgeBody:
+      "Las solicitudes de aprobación siguen funcionando. Ejecuta /hooks en Codex para aprobar los nuevos hooks. Hasta entonces, pueden faltar algunas actualizaciones de estado de Codex, y las conversaciones terminadas pueden quedarse en el HUD.",
     claudeHookGuardNudgeTitle: "Reparación automática del hook de Claude en pausa",
-    claudeHookGuardNudgeBody: "Algo redujo el settings.json de Claude, así que Clawd pausó la reparación automática para proteger hooks de terceros. Abre Ajustes de Clawd → Herramientas de IA para código.",
+    claudeHookGuardNudgeBody:
+      "Algo redujo el settings.json de Claude, así que Clawd pausó la reparación automática para proteger hooks de terceros. Abre Ajustes de Clawd → Herramientas de IA para código.",
     feishuApprovalMigrationNudgeTitle: "La aprobación de Feishu/Lark requiere atención",
-    feishuApprovalMigrationNudgeBody: "Esta configuración guardada es anterior a la vinculación de plataforma. Abre Ajustes → Permisos y aprobación → Canales de mensajería, elige Feishu o Lark, vuelve a guardar App ID/App Secret y después el aprobador.",
+    feishuApprovalMigrationNudgeBody:
+      "Esta configuración guardada es anterior a la vinculación de plataforma. Abre Ajustes → Permisos y aprobación → Canales de mensajería, elige Feishu o Lark, vuelve a guardar App ID/App Secret y después el aprobador.",
     prefsReadFailureNudgeTitle: "No se pudieron leer las preferencias de Clawd",
-    prefsReadFailureNudgeBody: "Los eventos y aprobaciones de agentes están en pausa para proteger la configuración existente. Restaura el acceso a clawd-prefs.json y reinicia Clawd.",
+    prefsReadFailureNudgeBody:
+      "Los eventos y aprobaciones de agentes están en pausa para proteger la configuración existente. Restaura el acceso a clawd-prefs.json y reinicia Clawd.",
     prefsRecoveredNudgeTitle: "Clawd recuperó preferencias dañadas",
-    prefsRecoveredNudgeBody: "El archivo original se guardó como clawd-prefs.json.bak. Los eventos y aprobaciones de agentes quedan en pausa durante esta ejecución. Revisa Ajustes y reinicia Clawd.",
+    prefsRecoveredNudgeBody:
+      "El archivo original se guardó como clawd-prefs.json.bak. Los eventos y aprobaciones de agentes quedan en pausa durante esta ejecución. Revisa Ajustes y reinicia Clawd.",
     prefsRecoveryBackupFailedNudgeTitle: "Clawd no pudo guardar las preferencias dañadas",
-    prefsRecoveryBackupFailedNudgeBody: "El archivo original se conservó sin cambios. La escritura de ajustes, los eventos y las aprobaciones de agentes están en pausa. Repara o mueve clawd-prefs.json y reinicia Clawd.",
+    prefsRecoveryBackupFailedNudgeBody:
+      "El archivo original se conservó sin cambios. La escritura de ajustes, los eventos y las aprobaciones de agentes están en pausa. Repara o mueve clawd-prefs.json y reinicia Clawd.",
     showInMenuBar: "Mostrar en la barra de menús",
     showInDock: "Mostrar en el Dock",
     language: "Idioma",
     checkForUpdates: "Buscar actualizaciones",
     checkForUpdatesPending: "Actualización disponible · v{version}",
     autoUpdateCheck: "Buscar actualizaciones automáticamente",
-    autoUpdateCheckDescription: "Revisa GitHub en silencio cada 12 horas. Solo te avisa cuando hay una versión nueva.",
+    autoUpdateCheckDescription:
+      "Revisa GitHub en silencio cada 12 horas. Solo te avisa cuando hay una versión nueva.",
     aboutUpdateAvailableHint: "Actualización disponible: v{version}",
     checkingForUpdates: "Buscando actualizaciones…",
     updateAvailable: "Actualización disponible",
     updateAvailableMsg: "La v{version} está disponible. ¿Descargar e instalar ahora?",
     updateWithApt: "Actualizar con APT",
-    updateAptMsg: "Se ha publicado la v{version}. Abre la guía APT, cierra Clawd, actualiza y vuelve a abrirlo. El repositorio puede tardar unos minutos en recibir la versión.",
+    updateAptMsg:
+      "Se ha publicado la v{version}. Abre la guía APT, cierra Clawd, actualiza y vuelve a abrirlo. El repositorio puede tardar unos minutos en recibir la versión.",
     openUpdateDownloads: "Abrir descargas",
-    updateManualLinuxMsg: "Se ha publicado la v{version}. Abre la página de descargas para actualizar esta instalación manualmente.",
+    updateManualLinuxMsg:
+      "Se ha publicado la v{version}. Abre la página de descargas para actualizar esta instalación manualmente.",
     updateNotAvailable: "Estás al día",
     updateNotAvailableMsg: "Clawd v{version} es la versión más reciente.",
     updateDownloading: "Descargando actualización…",
     updateInstalling: "Instalando actualización…",
     updateInstallingMsg: "Preparando la actualización. Clawd se reiniciará cuando esté lista.",
     updateReady: "Actualización lista",
-    updateReadyMsg: "Se descargó la v{version}. Reinicia ahora para terminar o elige Más tarde para terminar al cerrar y volver a abrir Clawd.",
+    updateReadyMsg:
+      "Se descargó la v{version}. Reinicia ahora para terminar o elige Más tarde para terminar al cerrar y volver a abrir Clawd.",
     updateError: "Error de actualización",
     updateErrorMsg: "No se pudieron buscar actualizaciones. Inténtalo de nuevo más tarde.",
     updateErrorCopy: "Copiar error",
     updateErrorCopied: "Copiado",
     updateErrorCopyFailed: "No se pudo copiar",
     updateErrorSuggestionLabel: "Sugerencia de solución (solo como referencia):",
-    updateErrorNetworkOfflineMsg: "Clawd no pudo acceder al servicio de actualización porque la red parece estar sin conexión.",
-    updateErrorNetworkOfflineNext: "Vuelve a conectarte a internet y busca actualizaciones de nuevo.",
+    updateErrorNetworkOfflineMsg:
+      "Clawd no pudo acceder al servicio de actualización porque la red parece estar sin conexión.",
+    updateErrorNetworkOfflineNext:
+      "Vuelve a conectarte a internet y busca actualizaciones de nuevo.",
     updateErrorDnsFailedMsg: "No se pudo resolver la dirección del servicio de actualización.",
     updateErrorDnsFailedNext: "Revisa la configuración de DNS, VPN o proxy e inténtalo de nuevo.",
-    updateErrorConnectionTimeoutMsg: "La solicitud de actualización agotó el tiempo de espera antes de que respondiera el servicio.",
-    updateErrorConnectionTimeoutNext: "Revisa la conexión o el proxy e inténtalo de nuevo en unos instantes.",
-    updateErrorTlsOrProxyMsg: "Un certificado TLS o un proxy impidió establecer una conexión segura con el servicio de actualización.",
-    updateErrorTlsOrProxyNext: "Revisa la configuración del proxy y de los certificados e inténtalo de nuevo.",
+    updateErrorConnectionTimeoutMsg:
+      "La solicitud de actualización agotó el tiempo de espera antes de que respondiera el servicio.",
+    updateErrorConnectionTimeoutNext:
+      "Revisa la conexión o el proxy e inténtalo de nuevo en unos instantes.",
+    updateErrorTlsOrProxyMsg:
+      "Un certificado TLS o un proxy impidió establecer una conexión segura con el servicio de actualización.",
+    updateErrorTlsOrProxyNext:
+      "Revisa la configuración del proxy y de los certificados e inténtalo de nuevo.",
     updateErrorRateLimitMsg: "GitHub limitó temporalmente las solicitudes de actualización.",
     updateErrorRateLimitNext: "Espera unos minutos antes de volver a buscar actualizaciones.",
     updateErrorServiceMsg: "El servicio de actualización devolvió un error temporal del servidor.",
-    updateErrorServiceNext: "Inténtalo de nuevo más tarde o abre manualmente la página de releases.",
-    updateErrorDirtyWorktreeMsg: "Los archivos locales tienen cambios sin commit, por lo que el checkout del código no puede actualizarse de forma segura.",
-    updateErrorDirtyWorktreeNext: "Haz commit o guarda tus cambios en un stash y vuelve a intentar la actualización.",
+    updateErrorServiceNext:
+      "Inténtalo de nuevo más tarde o abre manualmente la página de releases.",
+    updateErrorDirtyWorktreeMsg:
+      "Los archivos locales tienen cambios sin commit, por lo que el checkout del código no puede actualizarse de forma segura.",
+    updateErrorDirtyWorktreeNext:
+      "Haz commit o guarda tus cambios en un stash y vuelve a intentar la actualización.",
     updateErrorGitFetchMsg: "Clawd no pudo obtener la revisión más reciente del código.",
     updateErrorGitFetchNext: "Revisa el remote de Git y la conexión de red e inténtalo de nuevo.",
     updateErrorGitRemoteMsg: "El remote o la branch de Git configurados no están disponibles.",
-    updateErrorGitRemoteNext: "Verifica la branch actual y su remote origin antes de volver a intentarlo.",
-    updateErrorGitUpdateMsg: "El checkout del código no pudo aplicar la actualización más reciente.",
+    updateErrorGitRemoteNext:
+      "Verifica la branch actual y su remote origin antes de volver a intentarlo.",
+    updateErrorGitUpdateMsg:
+      "El checkout del código no pudo aplicar la actualización más reciente.",
     updateErrorGitUpdateNext: "Resuelve el error de Git indicado y vuelve a intentarlo.",
-    updateErrorUpdaterUnavailableMsg: "El actualizador empaquetado no está disponible en esta instalación.",
-    updateErrorUpdaterUnavailableNext: "Reinicia Clawd o vuelve a instalarlo desde el paquete oficial más reciente.",
-    updateErrorNoAssetMsg: "Hay una release más reciente, pero no incluye un paquete compatible con esta plataforma y arquitectura.",
-    updateErrorNoAssetNext: "Abre la página de releases y comprueba si hay un instalador compatible.",
+    updateErrorUpdaterUnavailableMsg:
+      "El actualizador empaquetado no está disponible en esta instalación.",
+    updateErrorUpdaterUnavailableNext:
+      "Reinicia Clawd o vuelve a instalarlo desde el paquete oficial más reciente.",
+    updateErrorNoAssetMsg:
+      "Hay una release más reciente, pero no incluye un paquete compatible con esta plataforma y arquitectura.",
+    updateErrorNoAssetNext:
+      "Abre la página de releases y comprueba si hay un instalador compatible.",
     updateErrorDownloadMsg: "No se pudo descargar el paquete de actualización.",
     updateErrorDownloadNext: "Revisa la red y el espacio disponible en disco e inténtalo de nuevo.",
     updateErrorIntegrityMsg: "La actualización descargada no superó la comprobación de integridad.",
-    updateErrorIntegrityNext: "Vuelve a descargarla. Si el error se repite, instala la release manualmente.",
-    updateErrorDiskPermissionMsg: "Clawd no pudo escribir la actualización por falta de espacio en disco o por los permisos de los archivos.",
-    updateErrorDiskPermissionNext: "Libera espacio en disco o revisa los permisos de la carpeta de instalación y vuelve a intentarlo.",
+    updateErrorIntegrityNext:
+      "Vuelve a descargarla. Si el error se repite, instala la release manualmente.",
+    updateErrorDiskPermissionMsg:
+      "Clawd no pudo escribir la actualización por falta de espacio en disco o por los permisos de los archivos.",
+    updateErrorDiskPermissionNext:
+      "Libera espacio en disco o revisa los permisos de la carpeta de instalación y vuelve a intentarlo.",
     updateErrorDependencyMsg: "No se pudieron instalar las dependencias actualizadas.",
     updateErrorDependencyNext: "Ejecuta npm install en el repositorio de Clawd y reinicia Clawd.",
     updateErrorUnknownMsg: "Clawd encontró un error inesperado durante la actualización.",
     updateErrorUnknownNext: "Copia los detalles del error e inténtalo de nuevo más tarde.",
-    updateDirtyMsg: "Hay archivos locales modificados. Haz commit o un stash de tus cambios antes de actualizar.",
+    updateDirtyMsg:
+      "Hay archivos locales modificados. Haz commit o un stash de tus cambios antes de actualizar.",
     nativeArm64Available: "Compilación nativa ARM64 disponible",
-    nativeArm64AvailableMsg: "Clawd v{version} tiene un instalador nativo de Windows ARM64. ¿Instalarlo para mejorar el rendimiento y la batería?",
+    nativeArm64AvailableMsg:
+      "Clawd v{version} tiene un instalador nativo de Windows ARM64. ¿Instalarlo para mejorar el rendimiento y la batería?",
     nativeArm64DownloadOpened: "Se abrió la descarga del instalador ARM64 en tu navegador.",
     updateNow: "Actualizar ahora",
     updating: "Actualizando…",
@@ -3396,12 +3859,17 @@ const i18n = {
     permissionAutomationOff: "Preguntar siempre",
     permissionAutomationAutoTools: "Solo preguntas",
     permissionAutomationUnattended: "Aprobar automáticamente",
-    permissionAutomationAutoToolsConfirmTitle: "¿Aprobar automáticamente las solicitudes de herramientas?",
-    permissionAutomationAutoToolsConfirmDetail: "Cuando se activa, las solicitudes de herramientas compatibles —como comandos de terminal, escritura y eliminación de archivos— se aprueban sin preguntar cada vez. Las preguntas y revisiones de planes siguen esperando tu respuesta. Las preguntas y revisiones de planes de CodeBuddy vuelven a su flujo de aprobación nativo.",
+    permissionAutomationAutoToolsConfirmTitle:
+      "¿Aprobar automáticamente las solicitudes de herramientas?",
+    permissionAutomationAutoToolsConfirmDetail:
+      "Cuando se activa, las solicitudes de herramientas compatibles —como comandos de terminal, escritura y eliminación de archivos— se aprueban sin preguntar cada vez. Las preguntas y revisiones de planes siguen esperando tu respuesta. Las preguntas y revisiones de planes de CodeBuddy vuelven a su flujo de aprobación nativo.",
     permissionAutomationUnattendedConfirmTitle: "¿Automatizar herramientas y decisiones?",
-    permissionAutomationUnattendedConfirmDetail: "Cuando se activa, las solicitudes compatibles se gestionan automáticamente: se aprueban las herramientas, se responden las preguntas y se aprueban los planes. Las preguntas y planes de CodeBuddy siguen volviendo a su flujo nativo. Úsalo solo si aceptas que el agente decida por ti. Después de reiniciar Clawd, esta opción vuelve a Solo preguntas.",
-    permissionAutomationAutoToolsDontShowAgain: "Entiendo los riesgos. No volver a recordármelo al activar esta opción.",
-    permissionAutomationUnattendedDontShowAgain: "Entiendo los riesgos. No volver a recordármelo al activar esta opción.",
+    permissionAutomationUnattendedConfirmDetail:
+      "Cuando se activa, las solicitudes compatibles se gestionan automáticamente: se aprueban las herramientas, se responden las preguntas y se aprueban los planes. Las preguntas y planes de CodeBuddy siguen volviendo a su flujo nativo. Úsalo solo si aceptas que el agente decida por ti. Después de reiniciar Clawd, esta opción vuelve a Solo preguntas.",
+    permissionAutomationAutoToolsDontShowAgain:
+      "Entiendo los riesgos. No volver a recordármelo al activar esta opción.",
+    permissionAutomationUnattendedDontShowAgain:
+      "Entiendo los riesgos. No volver a recordármelo al activar esta opción.",
     permissionAutomationEnableAutoTools: "Aprobar herramientas automáticamente",
     permissionAutomationEnableUnattended: "Gestionar todo automáticamente",
     permissionAutomationCancel: "Cancelar",
@@ -3417,7 +3885,8 @@ const i18n = {
     dashboardHistoryResume: "Reanudar",
     dashboardHistoryResuming: "Reanudando…",
     dashboardHistoryResumeFailed: "No se pudo reanudar",
-    dashboardHistoryNotConfirmed: "Aún no se detectó la sesión. Revisa la terminal antes de reintentar.",
+    dashboardHistoryNotConfirmed:
+      "Aún no se detectó la sesión. Revisa la terminal antes de reintentar.",
     dashboardHistoryTranscriptMissing: "Transcripción ausente",
     dashboardHistoryProfileUnverified: "No se puede reanudar: perfil no verificado",
     dashboardEmpty: "No hay sesiones activas",
@@ -3425,7 +3894,8 @@ const i18n = {
     dashboardQuickSelectTitle: "Selección rápida de sesión",
     dashboardQuickSelectHint: "Pulsa 1–9 · Esc / Tab para cerrar",
     dashboardQuickSelectClose: "Cerrar selección rápida",
-    dashboardQuickSelectSubmitted: "Salto solicitado. Si el destino no se abre, pulsa Esc para cerrar.",
+    dashboardQuickSelectSubmitted:
+      "Salto solicitado. Si el destino no se abre, pulsa Esc para cerrar.",
     dashboardQuickSelectEmpty: "No hay sesiones enfocables.",
     dashboardQuickSelectUnavailable: "Esta sesión ya no está disponible.",
     dashboardQuickSelectAlreadyRequested: "Ya se solicitó el salto a esta sesión.",
@@ -3435,21 +3905,29 @@ const i18n = {
     dashboardOpenFolder: "Abrir carpeta",
     dashboardOpenInTerminal: "Abrir en una nueva terminal",
     dashboardOpenTerminalDirectory: "La carpeta de la sesión ya no está disponible.",
-    dashboardOpenTerminalOpencode: "No se encontró el ejecutable nativo de OpenCode v1. Comprueba la instalación y el PATH.",
+    dashboardOpenTerminalOpencode:
+      "No se encontró el ejecutable nativo de OpenCode v1. Comprueba la instalación y el PATH.",
     dashboardOpenTerminalUnavailable: "Esta sesión ya no se puede abrir con attach.",
-    dashboardOpenTerminalFailed: "No se pudo iniciar Windows Terminal. Comprueba la instalación e inténtalo de nuevo.",
+    dashboardOpenTerminalFailed:
+      "No se pudo iniciar Windows Terminal. Comprueba la instalación e inténtalo de nuevo.",
     sessionOpenFolderFailed: "No se pudo abrir la carpeta: {reason}",
     sessionOpenFolderUnavailable: "Esta carpeta ya no está disponible.",
-    sessionFocusUnavailableRemote: "Esta sesión es remota, por lo que su terminal no puede recibir el foco en esta computadora.",
-    sessionFocusUnavailableWebui: "Esta sesión de WebUI no tiene una ventana de terminal local que pueda recibir el foco.",
-    sessionFocusUnavailableMissingTerminalInfo: "Esta sesión no proporcionó información de la ventana de terminal.",
-    sessionFocusUnavailableCodexProfile: "Clawd no puede seleccionar la cuenta de Codex de esta sesión. Cambia primero a este perfil en Codex.",
-    sessionFocusUnavailableLinuxWayland: "Clawd no puede traer ventanas de terminal al frente en este escritorio Wayland.",
+    sessionFocusUnavailableRemote:
+      "Esta sesión es remota, por lo que su terminal no puede recibir el foco en esta computadora.",
+    sessionFocusUnavailableWebui:
+      "Esta sesión de WebUI no tiene una ventana de terminal local que pueda recibir el foco.",
+    sessionFocusUnavailableMissingTerminalInfo:
+      "Esta sesión no proporcionó información de la ventana de terminal.",
+    sessionFocusUnavailableCodexProfile:
+      "Clawd no puede seleccionar la cuenta de Codex de esta sesión. Cambia primero a este perfil en Codex.",
+    sessionFocusUnavailableLinuxWayland:
+      "Clawd no puede traer ventanas de terminal al frente en este escritorio Wayland.",
     dashboardOpenCodexSession: "Abrir sesión de Codex",
     dashboardOpenCodexApp: "Abrir Codex",
     dashboardOpenDshDesktop: "Abrir DeepSeek Harness",
     dashboardOpenCodeBuddy: "Abrir CodeBuddy",
     dashboardHideSessionTitle: "Ocultar de Clawd. Esto no cierra la terminal.",
+    dashboardRenameSessionLabel: "Renombrar sesión",
     dashboardMarkRead: "Marcar como leída",
     dashboardMarkReadTitle: "Confirma esta sesión remota y deja que envejezca con normalidad.",
     sessionAutomationLabel: "Esta sesión",
@@ -3457,20 +3935,27 @@ const i18n = {
     sessionAutomationAsk: "Preguntar siempre",
     sessionAutomationAutoTools: "Aprobar automáticamente las solicitudes de herramientas",
     sessionAutomationUnavailableValue: "No disponible",
-    sessionAutomationUnavailable: "Los ajustes de permisos por sesión no están disponibles para esta sesión.",
-    sessionAutomationUnavailableCodexDesktop: "Codex Desktop aún no admite ajustes de permisos por sesión.",
+    sessionAutomationUnavailable:
+      "Los ajustes de permisos por sesión no están disponibles para esta sesión.",
+    sessionAutomationUnavailableCodexDesktop:
+      "Codex Desktop aún no admite ajustes de permisos por sesión.",
     sessionAutomationOrphansTitle: "Excepciones de sesión sin una sesión visible",
-    sessionAutomationOrphansHint: "Estas excepciones siguen activas hasta que se revoquen, se desactive el agente, se reinicie Clawd o se detecte el final de la sesión.",
+    sessionAutomationOrphansHint:
+      "Estas excepciones siguen activas hasta que se revoquen, se desactive el agente, se reinicie Clawd o se detecte el final de la sesión.",
     sessionAutomationRevoke: "Revocar",
     sessionAutomationChangeFailed: "No se pudo cambiar este ajuste de la sesión.",
     sessionAutomationConfirmTitle: "¿Confiar en esta sesión?",
     sessionAutomationConfirmMessage: "¿Dejar de pedir permisos de herramientas en esta sesión?",
-    sessionAutomationConfirmDetail: "Las solicitudes de herramientas compatibles de esta sesión concreta se aprobarán automáticamente. Las preguntas y revisiones de planes seguirán esperando tu respuesta. Esto termina cuando finaliza la sesión, se desactiva el agente o se reinicia Clawd.",
+    sessionAutomationConfirmDetail:
+      "Las solicitudes de herramientas compatibles de esta sesión concreta se aprobarán automáticamente. Las preguntas y revisiones de planes seguirán esperando tu respuesta. Esto termina cuando finaliza la sesión, se desactiva el agente o se reinicia Clawd.",
     sessionAutomationConfirmEnable: "Confiar en esta sesión",
-    sessionAutomationRequestUnavailable: "La automatización de la sesión ya no está disponible para esta solicitud.",
+    sessionAutomationRequestUnavailable:
+      "La automatización de la sesión ya no está disponible para esta solicitud.",
     sessionAutomationRequestExpired: "Esta solicitud de permiso ya no está activa.",
-    sessionAutomationLimitReached: "Se alcanzó el límite de automatización de sesiones. Revoca una excepción antigua en el panel.",
-    sessionAutomationChangedRetry: "El ajuste de automatización de la sesión cambió. Inténtalo de nuevo.",
+    sessionAutomationLimitReached:
+      "Se alcanzó el límite de automatización de sesiones. Revoca una excepción antigua en el panel.",
+    sessionAutomationChangedRetry:
+      "El ajuste de automatización de la sesión cambió. Inténtalo de nuevo.",
     sessionAutomationFailedRetry: "Falló la automatización de la sesión. Inténtalo de nuevo.",
     dashboardLastEventPrefix: "Último",
     dashboardContextUsage: "Contexto",
@@ -3487,7 +3972,8 @@ const i18n = {
     dashboardKimiQuotaRefreshing: "Actualizando la cuota de Kimi…",
     dashboardKimiQuotaUpdated: "Cuota de Kimi actualizada.",
     dashboardKimiQuotaRefreshFailed: "No se pudo actualizar: {reason}",
-    dashboardKimiQuotaEmpty: "Todavía no hay datos de cuota. Haz clic en actualizar para obtenerlos.",
+    dashboardKimiQuotaEmpty:
+      "Todavía no hay datos de cuota. Haz clic en actualizar para obtenerlos.",
     dashboardKimiQuotaRefreshShort: "Actualizar",
     dashboardQuotaSourceLocal: "Local",
     dashboardQuotaAsOf: "de hace {time}",
@@ -3499,6 +3985,9 @@ const i18n = {
     dashboardQuotaResetMinutes: "{m} min",
     quotaRingRemainingWord: "restante",
     quotaRingReset: "restablece",
+    quotaSeverityWarning: "Advertencia",
+    quotaSeverityCritical: "Crítico",
+    quotaStateStale: "Desactualizado",
     dashboardHeadless: "Sin interfaz",
     codexPlanProgress: "Plan {completed}/{total} · {percent}%",
     dashboardNoPath: "Sin ruta",
@@ -3575,65 +4064,93 @@ const i18n = {
     shortcutLabelOpenDashboard: "Abrir panel de sesiones",
     shortcutBuiltinKeyTooltip: "Este atajo es integrado y no se puede cambiar.",
     tutorialWindowTitle: "Te damos la bienvenida a Clawd on Desk",
+    tutorialProgressLabel: "Progreso del tutorial",
     tutorialWelcomeTitle: "Te damos la bienvenida a Clawd on Desk",
-    tutorialWelcomeBody: "Clawd sigue las herramientas de IA que elijas y reacciona en tu escritorio cuando trabajan, esperan aprobación o terminan.",
+    tutorialWelcomeBody:
+      "Clawd sigue las herramientas de IA que elijas y reacciona en tu escritorio cuando trabajan, esperan aprobación o terminan.",
     tutorialWelcomeLangLabel: "Idioma",
     tutorialGetStarted: "Comenzar",
     tutorialBack: "Atrás",
     tutorialContinue: "Continuar",
     tutorialSkip: "Omitir configuración",
+    tutorialSkipForNow: "Omitir por ahora",
     tutorialFinish: "Finalizar",
     tutorialWorking: "Trabajando…",
     tutorialAgentsTitle: "Deja que Clawd siga tus herramientas de IA",
-    tutorialAgentsSub: "Esto solo cambia la conexión de Clawd. No instala ni elimina las herramientas en sí.",
-    tutorialAgentsEmpty: "Aún no se encontraron herramientas de IA. Puedes conectarlas cuando quieras en Ajustes → Herramientas de IA para código.",
+    tutorialAgentsSub:
+      "Esto solo cambia la conexión de Clawd. No instala ni elimina las herramientas en sí.",
+    tutorialAgentsEmpty:
+      "Aún no se encontraron herramientas de IA. Puedes conectarlas cuando quieras en Ajustes → Herramientas de IA para código.",
     tutorialAgentsOpenSettings: "Abrir Ajustes para gestionar agentes",
     tutorialAgentsActiveLabel: "Ya activas",
     tutorialAgentsActiveDesc: "Clawd está configurado para escuchar estas herramientas.",
     tutorialAgentsInstallLabel: "Recomendado activar",
-    tutorialAgentsInstallDesc: "Clawd encontró estas herramientas en esta computadora. Selecciona las que debe seguir.",
+    tutorialAgentsInstallDesc:
+      "Clawd encontró estas herramientas en esta computadora. Selecciona las que debe seguir y continúa.",
     tutorialAgentsCleanupLabel: "Limpieza recomendada",
-    tutorialAgentsCleanupDesc: "Estas conexiones de Clawd siguen existiendo, pero no se encontraron las herramientas. Desconecta las que ya no uses.",
+    tutorialAgentsCleanupDesc:
+      "Estas conexiones de Clawd siguen existiendo, pero no se encontraron las herramientas. Desconecta las que ya no uses.",
     tutorialAgentsActiveTag: "Activo",
     tutorialAgentsInstallTag: "Encontrado",
     tutorialAgentsCleanupTag: "Herramienta no encontrada",
-    tutorialAgentsInstallRowDesc: "Encontrado en esta computadora. Deja que Clawd siga su actividad.",
-    tutorialAgentsCleanupRowDesc: "Existe una conexión de Clawd, pero no se encontró la herramienta.",
+    tutorialAgentsInstallRowDesc:
+      "Encontrado en esta computadora. Deja que Clawd siga su actividad.",
+    tutorialAgentsCleanupRowDesc:
+      "Existe una conexión de Clawd, pero no se encontró la herramienta.",
     tutorialAgentsActiveRowDesc: "Clawd puede escuchar cuando esta herramienta envíe actividad.",
     tutorialAgentsInstallAction: "Activar seleccionados",
+    tutorialAgentsConnectOneAndContinue: "Conectar 1 herramienta y continuar",
+    tutorialAgentsConnectManyAndContinue: "Conectar {count} herramientas y continuar",
+    tutorialAgentsConnecting: "Conectando…",
     tutorialAgentsCleanupAction: "Desconectar seleccionados",
     tutorialAgentsInstallingSelected: "Activando…",
     tutorialAgentsDisconnectingSelected: "Desconectando…",
     tutorialAgentsSelectNone: "Primero selecciona al menos un elemento.",
     tutorialAgentsInstallDone: "Listo. Clawd está escuchando las herramientas seleccionadas.",
     tutorialAgentsCleanupDone: "Listo. Se desconectaron las conexiones de Clawd seleccionadas.",
-    tutorialAgentsActionFailed: "No se pudo actualizar todos los elementos seleccionados: {message}",
+    tutorialAgentsActionFailed:
+      "No se pudo actualizar todos los elementos seleccionados: {message}",
     tutorialShortcutsTitle: "Configura tus atajos",
-    tutorialShortcutsSub: "Cambia los atajos que de verdad vas a usar. Abajo se listan las teclas integradas como referencia.",
+    tutorialShortcutsSub:
+      "Cambia los atajos que de verdad vas a usar. Abajo se listan las teclas integradas como referencia.",
     tutorialShortcutsEditableTitle: "Se pueden cambiar ahora",
-    tutorialShortcutsEditableDesc: "Elige los atajos que quieras. Clawd revisa conflictos al guardar.",
+    tutorialShortcutsEditableDesc:
+      "Elige los atajos que quieras. Clawd revisa conflictos al guardar.",
     tutorialShortcutsFixedTitle: "Integrados",
-    tutorialShortcutsFixedDesc: "Estas teclas y gestos funcionan tal cual, así que no hay nada que configurar.",
+    tutorialShortcutsFixedDesc:
+      "Estas teclas y gestos funcionan tal cual, así que no hay nada que configurar.",
     tutorialShortcutRecordingHelp: "Presiona un nuevo atajo. Esc cancela.",
     tutorialShortcutChecking: "Revisando…",
     tutorialShortcutClickPet: "Clic en la mascota",
-    tutorialShortcutsHint: "Siempre puedes hacer clic en el globo con el mouse. Los atajos solo están ahí para cuando quieras quedarte en el teclado.",
+    tutorialShortcutsHint:
+      "Siempre puedes hacer clic en el globo con el mouse. Los atajos solo están ahí para cuando quieras quedarte en el teclado.",
     tutorialFeaturesTitle: "Cosas útiles para probar después",
-    tutorialFeaturesSub: "Nada de esto es necesario para la configuración. Son prácticas una vez que Clawd está en marcha.",
+    tutorialFeaturesSub:
+      "Nada de esto es necesario para la configuración. Son prácticas una vez que Clawd está en marcha.",
     tutorialFeatureDrag: "Suelta una carpeta de proyecto",
-    tutorialFeatureDragDesc: "Suelta una carpeta sobre Clawd para abrir una terminal en ese directorio.",
+    tutorialFeatureDragDesc:
+      "Suelta una carpeta sobre Clawd para abrir una terminal en ese directorio.",
     tutorialFeatureDragPlatform: "Windows / Linux",
     tutorialFeatureDashboard: "Panel de sesiones",
-    tutorialFeatureDashboardDesc: "Ve sesiones en vivo, alias y actividad reciente en un solo lugar.",
+    tutorialFeatureDashboardDesc:
+      "Ve sesiones en vivo, alias y actividad reciente en un solo lugar.",
     tutorialFeatureAuto: "Aprobar solicitudes automáticamente",
-    tutorialFeatureAutoDesc: "Actívalo solo cuando confíes por completo en el agente; cada solicitud se permite de forma automática.",
+    tutorialFeatureAutoDesc:
+      "Actívalo solo cuando confíes por completo en el agente; cada solicitud se permite de forma automática.",
     tutorialFeatureThemes: "Temas y Modo mini",
-    tutorialFeatureThemesDesc: "Cambia los temas del personaje o acomoda a Clawd contra el borde de la pantalla.",
+    tutorialFeatureThemesDesc:
+      "Cambia los temas del personaje o acomoda a Clawd contra el borde de la pantalla.",
     tutorialFeatureMobile: "Aprobación desde el teléfono / Telegram",
-    tutorialFeatureMobileDesc: "Atiende las solicitudes de permiso desde tu teléfono cuando estés lejos.",
+    tutorialFeatureMobileDesc:
+      "Atiende las solicitudes de permiso desde tu teléfono cuando estés lejos.",
     tutorialDoneTitle: "Todo listo",
-    tutorialDoneBody: "Inicia una herramienta de IA conectada y Clawd reaccionará en tu escritorio. Puedes volver a abrir esta guía desde Ajustes → General.",
+    tutorialDoneBody:
+      "Inicia una herramienta de IA conectada y Clawd reaccionará en tu escritorio. Puedes volver a abrir esta guía desde Ajustes → General.",
     tutorialDoneOpenSettings: "Abrir Ajustes",
+    tutorialDoneNoAgentsTitle: "Aún no hay herramientas de IA conectadas",
+    tutorialDoneNoAgentsBody:
+      "Clawd aún no sigue ninguna herramienta de IA. Puedes conectarlas cuando quieras en Ajustes → Herramientas de IA para código o volver a abrir esta guía desde Ajustes → General.",
+    tutorialDoneOpenAgentsSettings: "Abrir Ajustes → Herramientas de IA para código",
     shortcutRecordButton: "Cambiar",
     shortcutRecordingHint: "Presiona teclas (Esc)",
     shortcutClearButton: "Borrar",
@@ -3643,7 +4160,8 @@ const i18n = {
     shortcutToastSaved: "Guardado.",
     shortcutErrorConflict: "Conflicto con {other}. Prueba otra tecla.",
     shortcutErrorSystemConflict: "Ya lo usa el sistema u otra app.",
-    shortcutErrorRegistrationFailed: "Guardado, pero ahora no está activo por un conflicto del sistema. Reasígnalo o vuelve a intentarlo más tarde.",
+    shortcutErrorRegistrationFailed:
+      "Guardado, pero ahora no está activo por un conflicto del sistema. Reasígnalo o vuelve a intentarlo más tarde.",
     shortcutErrorReserved: "Ese atajo está reservado. Prueba otra tecla.",
     shortcutErrorInvalid: "Ese atajo no es válido.",
     shortcutErrorNeedsModifier: "Usa al menos una tecla modificadora.",
@@ -3659,11 +4177,13 @@ const i18n = {
     modeNormal: "Normal",
     modeDangerous: "Peligroso",
     dangerousConfirmTitle: "Confirmar Modo peligroso",
-    dangerousConfirmMessage: "El modo peligroso se salta TODAS las verificaciones de permisos. Úsalo solo en entornos aislados (sandbox).",
+    dangerousConfirmMessage:
+      "El modo peligroso se salta TODAS las verificaciones de permisos. Úsalo solo en entornos aislados (sandbox).",
     confirm: "Confirmar",
     cancel: "Cancelar",
     claudeStatuslineCoexistTitle: "¿Mantener la línea de estado de Claude y recopilar el uso?",
-    claudeStatuslineCoexistDetail: "Clawd conserva la configuración actual y le envía la misma entrada mientras recopila el uso de Claude localmente. La línea original sigue controlando la visualización. Desactivar la recopilación restaura la configuración original. Cancelar no cambia nada.",
+    claudeStatuslineCoexistDetail:
+      "Clawd conserva la configuración actual y le envía la misma entrada mientras recopila el uso de Claude localmente. La línea original sigue controlando la visualización. Desactivar la recopilación restaura la configuración original. Cancelar no cambia nada.",
     selectFolder: "Seleccionar carpeta del proyecto",
     launchFailed: "No se pudo iniciar Claude Code. No se encontró ninguna terminal compatible.",
     quit: "Salir",
@@ -3677,22 +4197,33 @@ const i18n = {
     approvalDetailReviewValue: "Aprobación automática pausada: revisión externa",
     approvalDetailIrreversibleValue: "Acción potencialmente destructiva: {reason}",
     approvalSummaryFallbackDetail: "Detalles: {detail}",
-    approvalSummaryUnavailable: "No hay una descripción disponible; revisa el globo de Clawd en el escritorio antes de decidir.",
+    approvalSummaryUnavailable:
+      "No hay una descripción disponible; revisa el globo de Clawd en el escritorio antes de decidir.",
     directSendEmptyText: "Envía texto como respuesta a una notificación de finalización de Clawd.",
-    directSendUnmapped: "Responde a una notificación de finalización de Clawd nueva, enviada después de activar las respuestas. Tras reiniciar Clawd o cambiar la configuración de Telegram, las notificaciones antiguas pueden dejar de seleccionar una sesión.",
+    directSendUnmapped:
+      "Responde a una notificación de finalización de Clawd nueva, enviada después de activar las respuestas. Tras reiniciar Clawd o cambiar la configuración de Telegram, las notificaciones antiguas pueden dejar de seleccionar una sesión.",
     directSendSessionNotLive: "Esa sesión ya no está activa en esta computadora.",
-    directSendPermissionPending: "Esa sesión parece estar esperando una decisión de permiso, por lo que la respuesta no se envió.",
+    directSendPermissionPending:
+      "Esa sesión parece estar esperando una decisión de permiso, por lo que la respuesta no se envió.",
     directSendNotFocusable: "Esa sesión no es una terminal local interactiva en esta computadora.",
-    directSendSessionChanged: "Esa sesión cambió después de la notificación de finalización, por lo que la respuesta no se envió.",
-    directSendFocusUnconfirmed: "No pude confirmar que la terminal estuviera en primer plano. El envío directo permaneció en el modo alternativo de solo foco; no se pegó ningún texto.",
+    directSendSessionChanged:
+      "Esa sesión cambió después de la notificación de finalización, por lo que la respuesta no se envió.",
+    directSendFocusUnconfirmed:
+      "No pude confirmar que la terminal estuviera en primer plano. El envío directo permaneció en el modo alternativo de solo foco; no se pegó ningún texto.",
     directSendAckSent: "Enviado a la terminal de la sesión {session}.",
     directSendAckQueued: "Encolado en la sesión de Codex {session}.",
-    directSendAckPastedRestored: "Texto pegado en la sesión {session}; presiona Enter localmente para enviarlo. Se restauró el texto anterior del portapapeles.",
-    directSendAckPastedManual: "Texto pegado en la sesión {session}; presiona Enter localmente para enviarlo. El texto sigue en el portapapeles de esta computadora para reintentarlo manualmente.",
-    directSendAckCopied: "Texto copiado al portapapeles de esta computadora para la sesión {session}. Pégalo y envíalo localmente cuando quieras.",
-    directSendAckFailed: "El envío directo no pudo confirmar la entrega completa por consola. No se pegó texto desde el portapapeles; revisa la terminal de destino antes de volver a intentarlo.",
-    directSendAckFocusOnlyDogfood: "La sesión {session} recibió el foco en tu computadora. El envío directo está en modo interno de prueba de solo foco; no se pegó ningún texto.",
-    directSendAckFocusOnly: "La sesión {session} recibió el foco en tu computadora. El envío directo no envió texto.",
+    directSendAckPastedRestored:
+      "Texto pegado en la sesión {session}; presiona Enter localmente para enviarlo. Se restauró el texto anterior del portapapeles.",
+    directSendAckPastedManual:
+      "Texto pegado en la sesión {session}; presiona Enter localmente para enviarlo. El texto sigue en el portapapeles de esta computadora para reintentarlo manualmente.",
+    directSendAckCopied:
+      "Texto copiado al portapapeles de esta computadora para la sesión {session}. Pégalo y envíalo localmente cuando quieras.",
+    directSendAckFailed:
+      "El envío directo no pudo confirmar la entrega completa por consola. No se pegó texto desde el portapapeles; revisa la terminal de destino antes de volver a intentarlo.",
+    directSendAckFocusOnlyDogfood:
+      "La sesión {session} recibió el foco en tu computadora. El envío directo está en modo interno de prueba de solo foco; no se pegó ningún texto.",
+    directSendAckFocusOnly:
+      "La sesión {session} recibió el foco en tu computadora. El envío directo no envió texto.",
     approvalRequestsTitle: "{agent} solicita {tool}",
     approvalUnknownTool: "Desconocida",
     approvalSuggestionAutoEdits: "Ediciones automáticas",
@@ -3717,15 +4248,20 @@ const i18n = {
     telegramSessionTrustButton: "Confiar en esta sesión",
     telegramSessionTrustConfirmButton: "Confirmar",
     telegramSessionTrustCancelButton: "Cancelar",
-    telegramSessionTrustConfirmText: "Confirma que las solicitudes de herramientas compatibles de esta sesión concreta se aprobarán automáticamente. Las preguntas y revisiones de planes seguirán esperando tu respuesta.",
+    telegramSessionTrustConfirmText:
+      "Confirma que las solicitudes de herramientas compatibles de esta sesión concreta se aprobarán automáticamente. Las preguntas y revisiones de planes seguirán esperando tu respuesta.",
     telegramSessionTrustConfirmToast: "Confirma la confianza en la sesión",
     telegramSessionTrustPreparingToast: "Activando la confianza en la sesión…",
     telegramSessionTrustRevokeButton: "Revocar la confianza en la sesión",
-    telegramSessionTrustPreparingStatus: "Activando la confianza en la sesión… Puedes revocarla desde esta tarjeta.",
-    telegramSessionTrustActiveStatus: "La confianza en la sesión está activa. Esta solicitud se aprobó automáticamente.",
-    telegramSessionTrustAlreadyActiveStatus: "La confianza en la sesión ya estaba activa. Esta solicitud se aprobó automáticamente.",
+    telegramSessionTrustPreparingStatus:
+      "Activando la confianza en la sesión… Puedes revocarla desde esta tarjeta.",
+    telegramSessionTrustActiveStatus:
+      "La confianza en la sesión está activa. Esta solicitud se aprobó automáticamente.",
+    telegramSessionTrustAlreadyActiveStatus:
+      "La confianza en la sesión ya estaba activa. Esta solicitud se aprobó automáticamente.",
     telegramSessionTrustResolvedStatus: "Esta solicitud se gestionó en otro lugar.",
-    telegramSessionTrustFailedStatus: "No se activó la confianza en la sesión. Usa los controles restantes de aprobación única si todavía están disponibles.",
+    telegramSessionTrustFailedStatus:
+      "No se activó la confianza en la sesión. Usa los controles restantes de aprobación única si todavía están disponibles.",
     telegramSessionTrustRevokedStatus: "Se revocó la confianza en la sesión.",
     telegramSessionTrustExpiredStatus: "La confianza en la sesión expiró.",
     telegramSessionTrustStaleStatus: "Esta tarjeta de confianza en la sesión ya no está vigente.",
@@ -3737,13 +4273,17 @@ const i18n = {
     telegramTestMessage: "Clawd: prueba del bot nativo de Telegram. Toca para confirmar.",
     telegramTestConfirmButton: "Confirmar",
     telegramSettingsTestTitle: "Prueba de aprobación de Clawd por Telegram",
-    telegramSettingsTestDetail: "Este es un mensaje de prueba de los ajustes. No está vinculado a ninguna solicitud de permiso de un agente.",
+    telegramSettingsTestDetail:
+      "Este es un mensaje de prueba de los ajustes. No está vinculado a ninguna solicitud de permiso de un agente.",
     telegramApprovalDisabledMessage: "La aprobación por Telegram está desactivada",
     telegramApprovalMissingTokenMessage: "El token del bot de Telegram no está configurado",
-    telegramApprovalIncompleteConfigMessage: "La configuración de aprobación por Telegram está incompleta",
+    telegramApprovalIncompleteConfigMessage:
+      "La configuración de aprobación por Telegram está incompleta",
     telegramApprovalNativeInactiveMessage: "La aprobación nativa por Telegram no está activa",
-    telegramApprovalNativeTestingMessage: "Ya hay una prueba de aprobación nativa por Telegram en curso",
-    telegramApprovalNoButtonResponseMessage: "La prueba de Telegram no recibió una respuesta del botón",
+    telegramApprovalNativeTestingMessage:
+      "Ya hay una prueba de aprobación nativa por Telegram en curso",
+    telegramApprovalNoButtonResponseMessage:
+      "La prueba de Telegram no recibió una respuesta del botón",
     telegramElicitationProgress: "Pregunta {current}/{total}",
     telegramElicitationOtherButton: "Otra",
     telegramElicitationCancelOtherButton: "Cancelar",
@@ -3770,13 +4310,17 @@ const i18n = {
     feishuCardButtonAllow: "Permitir una vez",
     feishuSessionTrustButton: "Confiar en esta sesión",
     feishuSessionTrustConfirmTitle: "¿Confiar en esta sesión?",
-    feishuSessionTrustConfirmDetail: "Las solicitudes de herramientas compatibles de esta sesión concreta se aprobarán automáticamente. Las preguntas y revisiones de planes seguirán esperando tu respuesta.",
+    feishuSessionTrustConfirmDetail:
+      "Las solicitudes de herramientas compatibles de esta sesión concreta se aprobarán automáticamente. Las preguntas y revisiones de planes seguirán esperando tu respuesta.",
     feishuSessionTrustConfirmButton: "Confirmar la confianza en la sesión",
     feishuSessionTrustCancelButton: "Cancelar",
     feishuSessionTrustRevokeButton: "Revocar la confianza en la sesión",
-    feishuSessionTrustPreparingStatus: "Activando la confianza en la sesión… Puedes revocarla desde esta tarjeta.",
-    feishuSessionTrustActiveStatus: "La confianza en la sesión está activa. Esta solicitud se aprobó automáticamente.",
-    feishuSessionTrustAlreadyActiveStatus: "La confianza en la sesión ya estaba activa. Esta solicitud se aprobó automáticamente.",
+    feishuSessionTrustPreparingStatus:
+      "Activando la confianza en la sesión… Puedes revocarla desde esta tarjeta.",
+    feishuSessionTrustActiveStatus:
+      "La confianza en la sesión está activa. Esta solicitud se aprobó automáticamente.",
+    feishuSessionTrustAlreadyActiveStatus:
+      "La confianza en la sesión ya estaba activa. Esta solicitud se aprobó automáticamente.",
     feishuSessionTrustResolvedStatus: "Esta solicitud se gestionó en otro lugar.",
     feishuSessionTrustFailedStatus: "No se activó la confianza en la sesión.",
     feishuSessionTrustRevokedStatus: "Se revocó la confianza en la sesión.",
@@ -3817,7 +4361,8 @@ const i18n = {
     feishuCardStatusSubmittedResult: "Respuestas enviadas",
     feishuCardStatusInputCancelledResult: "No se devolvió ninguna respuesta",
     feishuCardTestTitle: "Prueba de aprobación remota de Clawd",
-    feishuCardTestDetail: "Esta es una tarjeta de prueba de los ajustes. No está vinculada a ninguna solicitud de permiso de un agente.",
+    feishuCardTestDetail:
+      "Esta es una tarjeta de prueba de los ajustes. No está vinculada a ninguna solicitud de permiso de un agente.",
   },
 };
 

@@ -5,10 +5,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Clawd</title>
+  <link rel="stylesheet" href="a11y-base.css">
   <link rel="stylesheet" href="permission-automation-confirmation.css">
 </head>
 <body>
-  <main id="dialog" class="dialog" data-kind="confirm" role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="detail">
+  <div id="dialog" class="dialog" data-kind="confirm" role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="detail">
     <header class="titlebar">
       <span class="brand">
         <img class="brand-icon" src="../assets/icons/64x64.png" alt="" aria-hidden="true">
@@ -36,7 +37,7 @@
       <button id="cancel" type="button"></button>
       <button id="confirm" type="button"></button>
     </footer>
-  </main>
+  </div>
   <script src="permission-automation-confirmation-renderer.js"></script>
 </body>
 </html>

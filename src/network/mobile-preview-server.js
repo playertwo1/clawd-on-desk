@@ -32,10 +32,13 @@ const ROTATION_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const WS_MAX_PAYLOAD_BYTES = 4096;
 
 const PWA_DIR = path.resolve(__dirname, "../../pwa");
+const SRC_DIR = path.resolve(__dirname, "..");
 const CANONICAL_ICON_DIR = path.resolve(__dirname, "../../assets/icons");
-const PWA_ICON_ALIASES = new Map([
-  ["icons/icon-256.png", path.join(CANONICAL_ICON_DIR, "256x256.png")],
-  ["icons/icon-512.png", path.join(CANONICAL_ICON_DIR, "512x512.png")],
+const PWA_ASSET_ALIASES = new Map([
+  ["icons/icon-256.png", { root: CANONICAL_ICON_DIR, file: path.join(CANONICAL_ICON_DIR, "256x256.png") }],
+  ["icons/icon-512.png", { root: CANONICAL_ICON_DIR, file: path.join(CANONICAL_ICON_DIR, "512x512.png") }],
+  ["a11y-base.css", { root: SRC_DIR, file: path.join(SRC_DIR, "a11y-base.css") }],
+  ["live-announcer.js", { root: SRC_DIR, file: path.join(SRC_DIR, "live-announcer.js") }],
 ]);
 const TOKEN_PATH = path.join(os.homedir(), ".clawd", "mobile-token.json");
 
@@ -501,9 +504,9 @@ function initMobilePreviewServer(ctx) {
     if (urlPath === "/mobile/" || urlPath === "/mobile") urlPath = "/mobile/index.html";
     if (!urlPath.startsWith("/mobile/")) { res.writeHead(404); res.end(); return; }
     const rel = urlPath.slice("/mobile/".length);
-    const aliasedIcon = PWA_ICON_ALIASES.get(rel);
-    const assetRoot = aliasedIcon ? CANONICAL_ICON_DIR : PWA_DIR;
-    const filePath = aliasedIcon || path.join(PWA_DIR, rel);
+    const aliasedAsset = PWA_ASSET_ALIASES.get(rel);
+    const assetRoot = aliasedAsset ? aliasedAsset.root : PWA_DIR;
+    const filePath = aliasedAsset ? aliasedAsset.file : path.join(PWA_DIR, rel);
     if (!isPathInside(assetRoot, filePath)) { res.writeHead(403); res.end(); return; }
     const ext = path.extname(filePath).toLowerCase();
     fs.readFile(filePath, (err, data) => {
