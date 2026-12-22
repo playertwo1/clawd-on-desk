@@ -232,7 +232,82 @@ if (window.settingsAPI && typeof window.settingsAPI.getShortcutFailures === "fun
     });
 }
 
-if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") {
+const BOOTSTRAP_FALLBACK_STRINGS = {
+  settingsBootstrapLoading: "Loading settings…",
+  settingsBootstrapErrorTitle: "Couldn't load settings",
+  settingsBootstrapErrorDetail: "Something went wrong while loading your settings. Try again.",
+  settingsBootstrapRetry: "Retry",
+};
+
+function bootstrapText(key) {
+  const translated =
+    core && core.helpers && typeof core.helpers.t === "function" ? core.helpers.t(key) : key;
+  if (translated && translated !== key) return translated;
+  return BOOTSTRAP_FALLBACK_STRINGS[key] || key;
+}
+
+function renderBootstrapLoading() {
+  const content = document.getElementById("content");
+  if (!content) return;
+  content.innerHTML = "";
+  const container = document.createElement("div");
+  container.className = "settings-bootstrap-state settings-bootstrap-loading";
+  container.setAttribute("role", "status");
+  container.setAttribute("aria-live", "polite");
+
+  const spinner = document.createElement("span");
+  spinner.className = "settings-bootstrap-spinner";
+  spinner.setAttribute("aria-hidden", "true");
+
+  const message = document.createElement("span");
+  message.className = "settings-bootstrap-message";
+  message.textContent = bootstrapText("settingsBootstrapLoading");
+
+  container.appendChild(spinner);
+  container.appendChild(message);
+  content.appendChild(container);
+}
+
+function renderBootstrapError(err) {
+  const content = document.getElementById("content");
+  if (!content) return;
+  content.innerHTML = "";
+  const panel = document.createElement("div");
+  panel.className = "settings-bootstrap-state settings-bootstrap-error";
+  panel.setAttribute("role", "alert");
+
+  const title = document.createElement("h2");
+  title.className = "settings-bootstrap-error-title";
+  title.textContent = bootstrapText("settingsBootstrapErrorTitle");
+
+  const detail = document.createElement("p");
+  detail.className = "settings-bootstrap-error-detail";
+  detail.textContent = bootstrapText("settingsBootstrapErrorDetail");
+
+  const retryBtn = document.createElement("button");
+  retryBtn.type = "button";
+  retryBtn.className = "soft-btn accent settings-bootstrap-retry";
+  retryBtn.textContent = bootstrapText("settingsBootstrapRetry");
+  retryBtn.addEventListener("click", () => {
+    loadSettingsBootstrap();
+  });
+
+  panel.appendChild(title);
+  panel.appendChild(detail);
+  panel.appendChild(retryBtn);
+  content.appendChild(panel);
+  if (err) console.warn("settings: bootstrap failed", err);
+}
+
+let bootstrapRequestSeq = 0;
+
+function loadSettingsBootstrap() {
+  if (!window.settingsAPI || typeof window.settingsAPI.getSnapshot !== "function") {
+    return Promise.resolve(false);
+  }
+  const requestId = ++bootstrapRequestSeq;
+  renderBootstrapLoading();
+
   const tintOptionsPromise =
     typeof window.settingsAPI.getPetTintOptions === "function"
       ? window.settingsAPI.getPetTintOptions().catch((err) => {
@@ -254,21 +329,36 @@ if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") 
           return [];
         })
       : Promise.resolve([]);
-  Promise.all([
+
+  return Promise.all([
     window.settingsAPI.getSnapshot(),
     tintOptionsPromise,
     accessoryOptionsPromise,
     mouthAccessoryOptionsPromise,
-  ]).then(([snapshot, petTintOptions, petAccessoryOptions, petMouthAccessoryOptions]) => {
-    core.runtime.petTintOptions = Array.isArray(petTintOptions) ? petTintOptions : [];
-    core.runtime.petAccessoryOptions = Array.isArray(petAccessoryOptions)
-      ? petAccessoryOptions
-      : [];
-    core.runtime.petMouthAccessoryOptions = Array.isArray(petMouthAccessoryOptions)
-      ? petMouthAccessoryOptions
-      : [];
-    core.ops.applyBootstrap(snapshot);
-  });
+  ])
+    .then(([snapshot, petTintOptions, petAccessoryOptions, petMouthAccessoryOptions]) => {
+      if (requestId !== bootstrapRequestSeq) return false;
+      core.runtime.petTintOptions = Array.isArray(petTintOptions) ? petTintOptions : [];
+      core.runtime.petAccessoryOptions = Array.isArray(petAccessoryOptions)
+        ? petAccessoryOptions
+        : [];
+      core.runtime.petMouthAccessoryOptions = Array.isArray(petMouthAccessoryOptions)
+        ? petMouthAccessoryOptions
+        : [];
+      core.ops.applyBootstrap(snapshot);
+      return true;
+    })
+    .catch((err) => {
+      if (requestId !== bootstrapRequestSeq) return false;
+      renderBootstrapError(err);
+      return false;
+    });
+}
+
+core.ops.loadSettingsBootstrap = loadSettingsBootstrap;
+
+if (window.settingsAPI && typeof window.settingsAPI.getSnapshot === "function") {
+  loadSettingsBootstrap();
 }
 
 if (window.settingsAPI && typeof window.settingsAPI.listAgents === "function") {
