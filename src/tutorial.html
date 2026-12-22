@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="a11y-base.css">
 <link rel="stylesheet" href="focus-tokens.css">
 <link rel="stylesheet" href="language-picker.css">
+<link rel="stylesheet" href="bootstrap-shell.css">
 <style>
 * { box-sizing: border-box; }
 
@@ -494,14 +495,23 @@ body { user-select: none; }
 <body>
 <div class="app">
   <header class="steps" id="steps"></header>
-  <main class="body" id="body" data-language-picker-boundary>
+  <main class="body" id="body" data-language-picker-boundary aria-busy="true">
     <h1 class="sr-only">Getting started</h1>
+    <div class="bootstrap-skeleton bootstrap-skeleton-tutorial" role="status" aria-live="polite">
+      <span class="sr-only">Loading getting started…</span>
+      <div class="bootstrap-skeleton-circle bootstrap-skeleton-hero" aria-hidden="true"></div>
+      <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-heading" aria-hidden="true"></div>
+      <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-body" aria-hidden="true"></div>
+      <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-body-short" aria-hidden="true"></div>
+      <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-control" aria-hidden="true"></div>
+    </div>
   </main>
   <footer class="footer" id="footer"></footer>
 </div>
 <script src="live-announcer.js"></script>
 <script src="shortcut-actions.js"></script>
 <script src="language-picker.js"></script>
+<script src="bootstrap-shell.js"></script>
 <script src="tutorial-renderer.js"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="a11y-base.css">
 <link rel="stylesheet" href="focus-tokens.css">
 <link rel="stylesheet" href="language-picker.css">
+<link rel="stylesheet" href="bootstrap-shell.css">
 <style>
 * { box-sizing: border-box; }
 
@@ -1019,12 +1020,41 @@ button:disabled {
       <div id="quickBanner" class="quick-banner" role="status" aria-live="polite" hidden></div>
       <div id="quotaSummary" class="quota-summary" hidden></div>
     </header>
-    <main id="content" class="content" aria-live="polite" data-language-picker-boundary></main>
+    <main id="content" class="content" aria-live="polite" data-language-picker-boundary aria-busy="true">
+      <div class="bootstrap-skeleton bootstrap-skeleton-dashboard" role="status" aria-live="polite">
+        <span class="sr-only">Loading sessions…</span>
+        <div class="bootstrap-skeleton-card" aria-hidden="true">
+          <div class="bootstrap-skeleton-circle"></div>
+          <div class="bootstrap-skeleton-lines">
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-title"></div>
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-sub"></div>
+          </div>
+          <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-pill"></div>
+        </div>
+        <div class="bootstrap-skeleton-card" aria-hidden="true">
+          <div class="bootstrap-skeleton-circle"></div>
+          <div class="bootstrap-skeleton-lines">
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-title"></div>
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-sub"></div>
+          </div>
+          <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-pill"></div>
+        </div>
+        <div class="bootstrap-skeleton-card" aria-hidden="true">
+          <div class="bootstrap-skeleton-circle"></div>
+          <div class="bootstrap-skeleton-lines">
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-title"></div>
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-sub"></div>
+          </div>
+          <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-pill"></div>
+        </div>
+      </div>
+    </main>
   </div>
   <script src="./session-focus-unavailable.js"></script>
   <script src="./language-picker.js"></script>
   <script src="./quota-balance.js"></script>
   <script src="./status-indicator.js"></script>
+  <script src="./bootstrap-shell.js"></script>
   <script src="./dashboard-renderer.js"></script>
 </body>
 </html>

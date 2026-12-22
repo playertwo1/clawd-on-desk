@@ -2,6 +2,7 @@
 
 const { canOfferLocalFolder, focusUnavailableReasonKey } = globalThis.ClawdSessionFocusUnavailable;
 const { createLanguagePicker } = globalThis.ClawdLanguagePicker;
+const bootstrapShell = globalThis.ClawdBootstrapShell || null;
 
 const AGENT_LABELS = {
   "claude-code": "Claude Code",
@@ -2522,6 +2523,11 @@ function render(options = {}) {
   // Replacing an open picker closes its menu, but focus alone must not block an
   // authoritative snapshot that carries a newly created automation grant.
   if ((activeEdit || hasOpenSessionAutomationPicker()) && !options.force) return;
+  if (bootstrapShell && typeof bootstrapShell.clearLoading === "function") {
+    bootstrapShell.clearLoading(contentEl);
+  } else if (contentEl && typeof contentEl.removeAttribute === "function") {
+    contentEl.removeAttribute("aria-busy");
+  }
   const automationFocusKey = sessionAutomationFocusKey();
   disposeSessionAutomationPickers();
   elapsedTickTargets = [];
@@ -2624,46 +2630,132 @@ function handleElapsedTick() {
   }
 }
 
+let bootstrapListenersBound = false;
+let bootstrapReady = false;
+let bootstrapInFlight = false;
+let bootstrapError = null;
+let elapsedTickTimer = null;
+let quickModeInitialized = false;
+
+function renderBootstrapLoading() {
+  if (!contentEl) return;
+  if (bootstrapShell && typeof bootstrapShell.renderLoading === "function") {
+    bootstrapShell.renderLoading(contentEl, { variant: "dashboard", t });
+  } else if (typeof contentEl.setAttribute === "function") {
+    contentEl.setAttribute("aria-busy", "true");
+  }
+}
+
+function renderBootstrapError(err) {
+  if (!contentEl) return;
+  if (bootstrapShell && typeof bootstrapShell.renderError === "function") {
+    bootstrapShell.renderError(contentEl, {
+      variant: "dashboard",
+      t,
+      error: err,
+      onRetry: () => init(),
+    });
+  } else {
+    if (typeof contentEl.removeAttribute === "function") {
+      contentEl.removeAttribute("aria-busy");
+    }
+    contentEl.textContent = err && err.message ? err.message : String(err);
+  }
+}
+
+function bindBootstrapListenersOnce() {
+  if (bootstrapListenersBound || !window.dashboardAPI) return;
+  bootstrapListenersBound = true;
+  if (typeof window.dashboardAPI.onLangChange === "function") {
+    window.dashboardAPI.onLangChange((payload) => {
+      i18nPayload = payload || i18nPayload;
+      if (!bootstrapReady) {
+        if (bootstrapError) renderBootstrapError(bootstrapError);
+        return;
+      }
+      render();
+      syncKimiQuotaRefreshControl();
+    });
+  }
+  if (typeof window.dashboardAPI.onSessionSnapshot === "function") {
+    window.dashboardAPI.onSessionSnapshot((incomingSnapshot) => {
+      const hadKimiQuota = snapshotHasKimiQuota(snapshot);
+      const previousSessionKey = liveSessionKey(snapshot);
+      snapshot = incomingSnapshot || snapshot;
+      if (!bootstrapReady) return;
+      if (hadKimiQuota !== snapshotHasKimiQuota(snapshot)) {
+        void reloadKimiQuotaStatus();
+      }
+      if (previousSessionKey !== liveSessionKey(snapshot)) {
+        void reloadSessionHistory({ rerender: false });
+      }
+      if (activeEdit && !snapshotHasSession(snapshot, activeEdit.sessionId)) {
+        activeEdit = null;
+        render({ force: true });
+        return;
+      }
+      render();
+    });
+  }
+}
+
+async function fetchInitialKimiQuotaStatus() {
+  if (!window.dashboardAPI || typeof window.dashboardAPI.getKimiQuotaStatus !== "function") {
+    return null;
+  }
+  try {
+    return (await window.dashboardAPI.getKimiQuotaStatus()) || null;
+  } catch {
+    return null;
+  }
+}
+
 async function init() {
-  window.dashboardAPI.onLangChange((payload) => {
-    i18nPayload = payload || i18nPayload;
+  if (bootstrapInFlight) return;
+  bootstrapInFlight = true;
+  bootstrapError = null;
+  bindBootstrapListenersOnce();
+  renderBootstrapLoading();
+
+  try {
+    if (
+      !window.dashboardAPI ||
+      typeof window.dashboardAPI.getI18n !== "function" ||
+      typeof window.dashboardAPI.getSnapshot !== "function"
+    ) {
+      throw new Error("Dashboard bridge is unavailable.");
+    }
+
+    const i18nPromise = Promise.resolve(window.dashboardAPI.getI18n()).then((payload) => {
+      if (payload) i18nPayload = payload;
+      return payload;
+    });
+    const [nextI18n, nextSnapshot, nextKimiQuotaStatus] = await Promise.all([
+      i18nPromise,
+      window.dashboardAPI.getSnapshot(),
+      fetchInitialKimiQuotaStatus(),
+    ]);
+    i18nPayload = nextI18n || i18nPayload;
+    snapshot = nextSnapshot || snapshot;
+    kimiQuotaStatus = nextKimiQuotaStatus || null;
+    bootstrapReady = true;
+    bootstrapInFlight = false;
     render();
-    syncKimiQuotaRefreshControl();
-  });
-  window.dashboardAPI.onSessionSnapshot((incomingSnapshot) => {
-    const hadKimiQuota = snapshotHasKimiQuota(snapshot);
-    const previousSessionKey = liveSessionKey(snapshot);
-    snapshot = incomingSnapshot || snapshot;
-    if (hadKimiQuota !== snapshotHasKimiQuota(snapshot)) {
-      void reloadKimiQuotaStatus();
-    }
-    if (previousSessionKey !== liveSessionKey(snapshot)) {
-      void reloadSessionHistory({ rerender: false });
-    }
-    if (activeEdit && !snapshotHasSession(snapshot, activeEdit.sessionId)) {
-      activeEdit = null;
-      render({ force: true });
-      return;
-    }
-    render();
-  });
+    void reloadSessionHistory();
 
-  const [nextI18n, nextSnapshot, nextKimiQuotaStatus] = await Promise.all([
-    window.dashboardAPI.getI18n(),
-    window.dashboardAPI.getSnapshot(),
-    window.dashboardAPI && typeof window.dashboardAPI.getKimiQuotaStatus === "function"
-      ? window.dashboardAPI.getKimiQuotaStatus()
-      : Promise.resolve(null),
-  ]);
-  i18nPayload = nextI18n || i18nPayload;
-  snapshot = nextSnapshot || snapshot;
-  kimiQuotaStatus = nextKimiQuotaStatus || null;
-  render();
-  void reloadSessionHistory();
+    if (elapsedTickTimer === null) {
+      elapsedTickTimer = setInterval(handleElapsedTick, 1000);
+    }
 
-  setInterval(handleElapsedTick, 1000);
-
-  initQuickMode();
+    if (!quickModeInitialized) {
+      quickModeInitialized = true;
+      initQuickMode();
+    }
+  } catch (err) {
+    bootstrapInFlight = false;
+    bootstrapError = err;
+    renderBootstrapError(err);
+  }
 }
 
 function initQuickMode() {
@@ -2768,6 +2860,4 @@ function initQuickMode() {
   }
 }
 
-init().catch((err) => {
-  contentEl.textContent = err && err.message ? err.message : String(err);
-});
+void init();
