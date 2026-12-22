@@ -42,7 +42,9 @@ body { padding: 6px; }
   --primary-hover-bg: #c4684a;
   --danger-bg: #dc2626;
   --danger-hover-bg: #b91c1c;
-  /* Mirrored focus tokens from src/focus-tokens.css */
+  /* Mirrored focus and non-text contrast tokens from src/focus-tokens.css */
+  --control-border: #76767e;
+  --control-track: #76767e;
   --focus-ring-color: #c2410c;
   --focus-ring-inner: #ffffff;
   --focus-ring-width: 2px;
@@ -73,6 +75,8 @@ body { padding: 6px; }
     --primary-hover-bg: #c4684a;
     --danger-bg: #ef4444;
     --danger-hover-bg: #dc2626;
+    --control-border: #7e7e88;
+    --control-track: #7e7e88;
     --focus-ring-color: #f08c69;
     --focus-ring-inner: #18181b;
   }
@@ -80,6 +84,8 @@ body { padding: 6px; }
 
 @media (forced-colors: active) {
   :root {
+    --control-border: ButtonBorder;
+    --control-track: ButtonBorder;
     --focus-ring-color: Highlight;
     --focus-ring-inner: Canvas;
   }
@@ -237,7 +243,7 @@ body { padding: 6px; }
 .btn-secondary {
   background: var(--deny-bg);
   color: var(--deny-color);
-  border-color: var(--deny-border);
+  border-color: var(--control-border);
 }
 .btn-secondary:hover:not(:disabled) {
   background: var(--deny-hover-bg);

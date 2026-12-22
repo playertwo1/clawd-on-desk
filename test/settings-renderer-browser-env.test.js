@@ -271,8 +271,8 @@ describe("recap metadata refresh", () => {
       content: () => {
         renders += 1;
         maxScrollTop = 0;
-        const currentScrollTop = content.scrollTop;
-        content.scrollTop = currentScrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
         maxScrollTop = 2000;
       },
       modal: () => {},
@@ -316,8 +316,8 @@ describe("recap metadata refresh", () => {
     core.ops.installRenderHooks({
       content: () => {
         maxScrollTop = 0;
-        const currentScrollTop = content.scrollTop;
-        content.scrollTop = currentScrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
         maxScrollTop = 2000;
       },
     });
@@ -361,8 +361,8 @@ describe("recap metadata refresh", () => {
         sidebar: () => {},
         content: () => {
           maxScrollTop = 0;
-          const currentScrollTop = content.scrollTop;
-          content.scrollTop = currentScrollTop;
+          const prevScrollTop = content.scrollTop;
+          content.scrollTop = prevScrollTop;
           maxScrollTop = 2000;
         },
       });
@@ -587,7 +587,7 @@ class FakeElement {
     this._innerHTML = html;
     const stack = [this];
     const tagRe = /<\/?([a-zA-Z][\w-]*)([^>]*)>/g;
-    for (let match = tagRe.exec(html); match !== null; match = tagRe.exec(html)) {
+    for (const match of html.matchAll(tagRe)) {
       const full = match[0];
       const tagName = match[1];
       const attrSource = match[2] || "";
@@ -597,11 +597,7 @@ class FakeElement {
       }
       const child = new FakeElement(tagName);
       const attrRe = /([:\w-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-      for (
-        let attrMatch = attrRe.exec(attrSource);
-        attrMatch !== null;
-        attrMatch = attrRe.exec(attrSource)
-      ) {
+      for (const attrMatch of attrSource.matchAll(attrRe)) {
         const attrName = attrMatch[1];
         if (attrName === "/") continue;
         const attrValue = (attrMatch[2] ?? attrMatch[3] ?? attrMatch[4] ?? "")
@@ -4813,8 +4809,8 @@ describe("settings renderer browser environment", () => {
       modal: () => {},
       content: () => {
         maxScrollTop = core.state.activeTab === "theme" ? 398 : 2000;
-        const currentScrollTop = content.scrollTop;
-        content.scrollTop = currentScrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
       },
     });
 
@@ -13535,8 +13531,8 @@ describe("settings renderer browser environment", () => {
     core.ops.installRenderHooks({
       content() {
         maxScrollTop = 0;
-        const currentScrollTop = content.scrollTop;
-        content.scrollTop = currentScrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
         maxScrollTop = 2000;
       },
     });
@@ -23954,7 +23950,7 @@ describe("settings renderer browser environment", () => {
     );
     assert.match(
       css,
-      /\.anim-override-slider-row input\[type="range"\]::-webkit-slider-runnable-track\s*\{[\s\S]*var\(--row-border\) var\(--anim-override-fill\)/
+      /\.anim-override-slider-row input\[type="range"\]::-webkit-slider-runnable-track\s*\{[\s\S]*var\(--control-track\) var\(--anim-override-fill\)/
     );
     assert.match(
       css,
@@ -25801,7 +25797,7 @@ describe("settings renderer browser environment", () => {
 
   function findAgentCard(content, name) {
     const labels = content.querySelectorAll(".agent-summary-row .row-label");
-    const label = labels.find((labelNode) => labelNode._textContent === name);
+    const label = labels.find((entry) => entry._textContent === name);
     if (!label) return null;
     let node = label;
     while (node && !node.classList.contains("agent-subgroup")) node = node.parentNode;
@@ -27548,9 +27544,7 @@ describe("Settings tabs and segmented choice contracts", () => {
     assert.strictEqual(document.activeElement, modal, "a dialog keeps its focus");
     host.dispose();
     scroller.scrollTop = 20;
-    for (const frame of frames) {
-      frame();
-    }
+    for (const frame of frames) frame();
     assert.equal(scroller.scrollTop, 20);
     assert.equal(
       host.render(panel, () => {

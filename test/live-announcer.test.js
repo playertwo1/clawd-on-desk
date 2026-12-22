@@ -20,7 +20,10 @@ function createFakeDom({ withBody = true } = {}) {
   const byId = new Map();
 
   function makeClassList(el) {
-    const classes = () => String(el.className || "").split(/\s+/).filter(Boolean);
+    const classes = () =>
+      String(el.className || "")
+        .split(/\s+/)
+        .filter(Boolean);
     return {
       add(...names) {
         const set = new Set(classes());
@@ -161,8 +164,10 @@ function createFakeDom({ withBody = true } = {}) {
     }
     const dataActionMatch = selector.match(/^\[data-action-id="([^"]+)"\]$/);
     if (dataActionMatch) {
-      return node.dataset.actionId === dataActionMatch[1]
-        || node.getAttribute("data-action-id") === dataActionMatch[1];
+      return (
+        node.dataset.actionId === dataActionMatch[1] ||
+        node.getAttribute("data-action-id") === dataActionMatch[1]
+      );
     }
     if (selector === "button") return node.tagName === "BUTTON";
     if (selector.startsWith(".")) {
@@ -201,7 +206,12 @@ function createFakeDom({ withBody = true } = {}) {
       return makeElement(tag);
     },
     createTextNode(text) {
-      return { nodeType: 3, textContent: String(text == null ? "" : text), parentNode: null, isConnected: false };
+      return {
+        nodeType: 3,
+        textContent: String(text == null ? "" : text),
+        parentNode: null,
+        isConnected: false,
+      };
     },
     getElementById(id) {
       return byId.get(id) || null;
@@ -266,11 +276,13 @@ function httpGet(port, urlPath) {
     const req = http.get({ host: "127.0.0.1", port, path: urlPath }, (res) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
-      res.on("end", () => resolve({
-        status: res.statusCode,
-        headers: res.headers,
-        body: Buffer.concat(chunks).toString("utf8"),
-      }));
+      res.on("end", () =>
+        resolve({
+          status: res.statusCode,
+          headers: res.headers,
+          body: Buffer.concat(chunks).toString("utf8"),
+        })
+      );
     });
     req.on("error", reject);
   });
@@ -395,13 +407,17 @@ describe("shared live-region announcer utility", () => {
 describe("surface 1: mobile PWA live-region announcements", () => {
   it("serves /mobile/live-announcer.js and loads it in pwa/index.html before app.js", async () => {
     const html = fs.readFileSync(path.join(ROOT, "pwa", "index.html"), "utf8");
-    const announcerPos = html.indexOf('/mobile/live-announcer.js?v=__CLAWD_APP_VERSION__');
-    const appPos = html.indexOf('/mobile/app.js?v=__CLAWD_APP_VERSION__');
+    const announcerPos = html.indexOf("/mobile/live-announcer.js?v=__CLAWD_APP_VERSION__");
+    const appPos = html.indexOf("/mobile/app.js?v=__CLAWD_APP_VERSION__");
     assert.ok(announcerPos > 0, "pwa/index.html loads live-announcer.js");
     assert.ok(announcerPos < appPos, "live-announcer.js loads before app.js");
     // Preserve existing working live regions.
     assert.ok(html.includes('<p id="pair-hint" role="status"></p>'));
-    assert.ok(html.includes('<div id="permission-banner-container" class="hidden" aria-live="polite"></div>'));
+    assert.ok(
+      html.includes(
+        '<div id="permission-banner-container" class="hidden" aria-live="polite"></div>'
+      )
+    );
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-pwa-live-"));
     const server = initMobilePreviewServer({
@@ -426,7 +442,15 @@ describe("surface 1: mobile PWA live-region announcements", () => {
   it("announces all PWA connection transitions (including localized disconnected and assertive auth_failed) and toasts", () => {
     const { doc, makeElement } = createFakeDom();
     const scheduler = createManualScheduler();
-    for (const id of ["connection-dot", "connection-text", "toast-container", "pair-form", "pair-hint", "session-list", "permission-banner-container"]) {
+    for (const id of [
+      "connection-dot",
+      "connection-text",
+      "toast-container",
+      "pair-form",
+      "pair-hint",
+      "session-list",
+      "permission-banner-container",
+    ]) {
       doc.body.appendChild(makeElement("div", id));
     }
 
@@ -436,7 +460,13 @@ describe("surface 1: mobile PWA live-region announcements", () => {
       __CLAWD_MOBILE_TEST__: {},
       location: { search: "", pathname: "/mobile/", host: "127.0.0.1:23334", protocol: "http:" },
       navigator: {},
-      localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+      localStorage: {
+        getItem() {
+          return null;
+        },
+        setItem() {},
+        removeItem() {},
+      },
       requestAnimationFrame: scheduler.schedule,
       cancelAnimationFrame: scheduler.cancelSchedule,
       setTimeout: () => 1,
@@ -513,16 +543,31 @@ describe("surface 2: settings live-region announcements", () => {
     const sandbox = {
       document: doc,
       navigator: { platform: "Linux x86_64" },
-      localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+      localStorage: {
+        getItem() {
+          return null;
+        },
+        setItem() {},
+        removeItem() {},
+      },
       requestAnimationFrame: scheduler.schedule,
       cancelAnimationFrame: scheduler.cancelSchedule,
-      setTimeout(fn) { timers.push(fn); return timers.length; },
+      setTimeout(fn) {
+        timers.push(fn);
+        return timers.length;
+      },
       clearTimeout() {},
       addEventListener() {},
       ClawdSettingsSizeSlider: {
-        SIZE_UI_MIN: 0, SIZE_UI_MAX: 100, SIZE_TICK_VALUES: [], SIZE_SLIDER_THUMB_DIAMETER: 16,
-        prefsSizeToUi: (v) => v, clampSizeUi: (v) => v, sizeUiToPct: (v) => v,
-        getSizeSliderAnchorPx: () => 0, createSizeSliderController: () => ({}),
+        SIZE_UI_MIN: 0,
+        SIZE_UI_MAX: 100,
+        SIZE_TICK_VALUES: [],
+        SIZE_SLIDER_THUMB_DIAMETER: 16,
+        prefsSizeToUi: (v) => v,
+        clampSizeUi: (v) => v,
+        sizeUiToPct: (v) => v,
+        getSizeSliderAnchorPx: () => 0,
+        createSizeSliderController: () => ({}),
       },
       ClawdSettingsI18n: { STRINGS: { en: {} }, CONTRIBUTORS: [], MAINTAINERS: [] },
     };
@@ -599,22 +644,25 @@ describe("surface 3: tutorial live-region announcements", () => {
         }),
       },
       tutorialAPI: {
-        onState(cb) { pushState = cb; },
-        getState: () => Promise.resolve({
-          lang: "en",
-          langs: ["en"],
-          i18n: {
-            tutorialAgentsInstallDone: "Done. Clawd is listening to the selected tools.",
-            tutorialAgentsActionFailed: "Could not update every selected item: {message}",
-            tutorialAgentsSelectNone: "Select at least one item first.",
-          },
-          agents: {
-            install: [{ agentId: "codex", label: "Codex" }],
-            cleanup: [],
-            active: [],
-          },
-          shortcuts: [],
-        }),
+        onState(cb) {
+          pushState = cb;
+        },
+        getState: () =>
+          Promise.resolve({
+            lang: "en",
+            langs: ["en"],
+            i18n: {
+              tutorialAgentsInstallDone: "Done. Clawd is listening to the selected tools.",
+              tutorialAgentsActionFailed: "Could not update every selected item: {message}",
+              tutorialAgentsSelectNone: "Select at least one item first.",
+            },
+            agents: {
+              install: [{ agentId: "codex", label: "Codex" }],
+              cleanup: [],
+              active: [],
+            },
+            shortcuts: [],
+          }),
         installAgent: async () => installResult,
         uninstallAgent: async () => ({ status: "ok" }),
       },
@@ -625,8 +673,16 @@ describe("surface 3: tutorial live-region announcements", () => {
 
     vm.runInContext(ANNOUNCER_SOURCE, context, { filename: "src/live-announcer.js" });
     const { polite, assertive } = sandbox.ClawdLiveAnnouncer.getRegions();
-    assert.equal(polite.parentNode, doc.body, "polite region is mounted on document.body outside #body");
-    assert.equal(assertive.parentNode, doc.body, "assertive region is mounted on document.body outside #body");
+    assert.equal(
+      polite.parentNode,
+      doc.body,
+      "polite region is mounted on document.body outside #body"
+    );
+    assert.equal(
+      assertive.parentNode,
+      doc.body,
+      "assertive region is mounted on document.body outside #body"
+    );
     assert.notEqual(polite.parentNode, bodyEl);
 
     const rendererSource = fs.readFileSync(path.join(ROOT, "src", "tutorial-renderer.js"), "utf8");
@@ -638,24 +694,32 @@ describe("surface 3: tutorial live-region announcements", () => {
     assert.ok(nextBtn);
     nextBtn.click();
 
-    // Trigger install batch -> ok (polite).
-    const actionBtn = bodyEl.querySelector(".ag-panel-action");
-    assert.ok(actionBtn);
-    actionBtn.click();
-    await new Promise((r) => setImmediate(r));
+    // Install panel no longer renders an inline Enable selected button.
+    assert.equal(bodyEl.querySelector(".ag-panel-action"), null);
 
-    assert.equal(polite.textContent, "Done. Clawd is listening to the selected tools.");
-    assert.equal(assertive.textContent, "");
-    assert.equal(polite.parentNode, doc.body, "polite region survives render() clearing #body");
-
-    // Trigger failing install batch -> error (assertive).
+    // Trigger failing install batch via footer primary button -> error (assertive), stays on step 2.
     installResult = { status: "error", message: "permission denied" };
-    const retryBtn = bodyEl.querySelector(".ag-panel-action");
-    retryBtn.click();
+    const failBtn = footerEl.querySelector(".btn-primary");
+    assert.ok(failBtn);
+    failBtn.click();
     await new Promise((r) => setImmediate(r));
 
     assert.equal(assertive.textContent, "Could not update every selected item: permission denied");
-    assert.equal(assertive.parentNode, doc.body, "assertive region survives render() clearing #body");
+    assert.equal(
+      assertive.parentNode,
+      doc.body,
+      "assertive region survives render() clearing #body"
+    );
+
+    // Trigger succeeding install batch via footer primary button -> ok (polite).
+    installResult = { status: "ok" };
+    const okBtn = footerEl.querySelector(".btn-primary");
+    assert.ok(okBtn);
+    okBtn.click();
+    await new Promise((r) => setImmediate(r));
+
+    assert.equal(polite.textContent, "Done. Clawd is listening to the selected tools.");
+    assert.equal(polite.parentNode, doc.body, "polite region survives render() clearing #body");
 
     // External state push re-renders #body; live regions remain intact.
     pushState({
@@ -698,10 +762,16 @@ describe("surface 4: update bubble live-region announcements", () => {
       requestAnimationFrame: scheduler.schedule,
       cancelAnimationFrame: scheduler.cancelSchedule,
       updateBubbleAPI: {
-        onShow(cb) { onShowCb = cb; },
+        onShow(cb) {
+          onShowCb = cb;
+        },
         onHide() {},
-        onCopyResult(cb) { onCopyResultCb = cb; },
-        reportHeight(h) { reportedHeights.push(h); },
+        onCopyResult(cb) {
+          onCopyResultCb = cb;
+        },
+        reportHeight(h) {
+          reportedHeights.push(h);
+        },
         choose() {},
       },
     };
