@@ -24,6 +24,8 @@ const SETTINGS_I18N = path.join(SRC, "settings-i18n.js");
 const SETTINGS_SIZE_SLIDER = path.join(SRC, "settings-size-slider.js");
 const SETTINGS_UI_CORE = path.join(SRC, "settings-ui-core.js");
 const SETTINGS_DOCTOR_MODAL = path.join(SRC, "settings-doctor-modal.js");
+const SETTINGS_ANIM_OVERRIDES_MERGE = path.join(SRC, "settings-anim-overrides-merge.js");
+const SETTINGS_TAB_ANIM_OVERRIDES = path.join(SRC, "settings-tab-anim-overrides.js");
 
 // ── Lightweight DOM harness with HTML parsing for real innerHTML updates ────
 
@@ -109,7 +111,13 @@ class MiniElement {
     this.parentNode = null;
     this.attributes = new Map();
     this.listeners = new Map();
-    this.style = {};
+    this.style = {
+      setProperty(k, v) {
+        this[k] = v;
+      },
+    };
+    this.dataset = {};
+    this.scrollTop = 0;
     this._className = "";
     this.classList = new MiniClassList(this);
     this._textContent = "";
@@ -1136,5 +1144,274 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
 
     document.dispatchKeyDown("Escape");
     assert.strictEqual(document.activeElement, trigger);
+  });
+});
+
+// ── 4. Settings Asset Picker modal (settings-tab-anim-overrides.js) ─────────
+
+describe("settings-tab-anim-overrides asset picker modal shell and aria-pressed", () => {
+  function loadAssetPickerHarness({ assets: initialAssets = null } = {}) {
+    const { document, app, modalRoot } = createMiniDocument();
+    const intervals = new Map();
+    let nextTimerId = 1;
+    const card = {
+      id: "state:idle",
+      slotType: "state",
+      stateKey: "idle",
+      title: "Idle",
+      currentFile: "clawd-idle.svg",
+      defaultFile: "clawd-idle.svg",
+      overridden: false,
+      transition: { in: 120, out: 120 },
+      supportsAutoReturn: false,
+      supportsDuration: false,
+      previewImageUrl: "file:///a.svg",
+    };
+    const defaultAssets = [
+      {
+        name: "clawd-idle.svg",
+        fileUrl: "file:///a.svg",
+        previewImageUrl: "file:///a.svg",
+        cycleMs: 1000,
+        cycleStatus: "measured",
+      },
+      {
+        name: "clawd-work.svg",
+        fileUrl: "file:///b.svg",
+        previewImageUrl: "file:///b.svg",
+        cycleMs: 1200,
+        cycleStatus: "measured",
+      },
+    ];
+    let overridesData = {
+      theme: { id: "clawd", name: "Clawd" },
+      assets: initialAssets ? [...initialAssets] : [...defaultAssets],
+      sections: [{ id: "idle", cards: [card] }],
+      cards: [card],
+      sounds: [],
+    };
+    const context = {
+      console,
+      document,
+      navigator: { platform: "Linux x86_64" },
+      URL,
+      requestAnimationFrame: (cb) => {
+        cb();
+        return nextTimerId++;
+      },
+      setTimeout: () => nextTimerId++,
+      clearTimeout: () => {},
+      setInterval: (fn, ms) => {
+        const id = nextTimerId++;
+        intervals.set(id, { fn, ms });
+        return id;
+      },
+      clearInterval: (id) => {
+        intervals.delete(id);
+      },
+      matchMedia: () => ({ matches: false }),
+      settingsAPI: {
+        getAnimationOverridesData: () => Promise.resolve(overridesData),
+        openThemeAssetsDir: () => Promise.resolve({ status: "ok" }),
+        previewAnimationOverride: () => Promise.resolve({ status: "ok" }),
+        command: () => Promise.resolve({ status: "ok" }),
+      },
+    };
+    context.window = context;
+    context.globalThis = context;
+    vm.createContext(context);
+    for (const file of [
+      SETTINGS_I18N,
+      SETTINGS_SIZE_SLIDER,
+      SETTINGS_ANIM_OVERRIDES_MERGE,
+      SETTINGS_UI_CORE,
+      SETTINGS_TAB_ANIM_OVERRIDES,
+    ]) {
+      vm.runInContext(fs.readFileSync(file, "utf8"), context);
+    }
+    const core = context.ClawdSettingsCore;
+    core.state.snapshot = { prefs: { lang: "en" }, lang: "en", theme: "clawd", runtime: {} };
+    core.runtime.animationOverridesData = overridesData;
+    core.runtime.animOverridesSubtab = "animations";
+    context.ClawdSettingsTabAnimOverrides.init(core);
+
+    const panel = document.createElement("section");
+    app.appendChild(panel);
+    core.tabs.animOverrides.render(panel, core);
+    const trigger = panel.querySelector(".anim-override-summary-change");
+    assert.ok(trigger, "Change file trigger button should render inside .app");
+
+    return {
+      document,
+      app,
+      modalRoot,
+      core,
+      card,
+      trigger,
+      setAssets(nextAssets) {
+        overridesData = { ...overridesData, assets: [...nextAssets] };
+      },
+      async tickPoll() {
+        for (const entry of [...intervals.values()]) entry.fn();
+        await new Promise((r) => setImmediate(r));
+        await new Promise((r) => setImmediate(r));
+      },
+      activeIntervalCount() {
+        return intervals.size;
+      },
+    };
+  }
+
+  it("wires dialog ARIA, .app inert, aria-pressed synchronization, Tab wrapping, polling focus recovery, and Escape restoration", async () => {
+    const harness = loadAssetPickerHarness();
+    const { document, app, modalRoot, core, trigger } = harness;
+
+    trigger.focus();
+    assert.ok(document.activeElement === trigger);
+    trigger.click();
+
+    const modal = modalRoot.querySelector(".asset-picker-modal");
+    assert.ok(modal, "asset picker modal should mount");
+    assert.strictEqual(modal.getAttribute("role"), "dialog");
+    assert.strictEqual(modal.getAttribute("aria-modal"), "true");
+    const labelledBy = modal.getAttribute("aria-labelledby");
+    const describedBy = modal.getAttribute("aria-describedby");
+    assert.ok(labelledBy, "dialog should have aria-labelledby");
+    assert.ok(describedBy, "dialog should have aria-describedby");
+    const heading = modal.querySelector(`#${labelledBy}`);
+    const subtitle = modal.querySelector(`#${describedBy}`);
+    assert.ok(heading && heading.tagName === "H2");
+    assert.ok(subtitle && subtitle.tagName === "P");
+    assert.strictEqual(app.inert, true);
+    assert.strictEqual(app.hasAttribute("inert"), true);
+
+    // Initial selection sets aria-pressed and focuses the selected asset button
+    const initialItems = modal.querySelectorAll(".asset-picker-item");
+    assert.strictEqual(initialItems.length, 2);
+    assert.strictEqual(initialItems[0].getAttribute("aria-pressed"), "true");
+    assert.strictEqual(initialItems[1].getAttribute("aria-pressed"), "false");
+    assert.ok(
+      document.activeElement === initialItems[0],
+      "initial focus should land on selected asset item"
+    );
+
+    // Clicking another asset updates aria-pressed alongside .active
+    initialItems[1].click();
+    assert.strictEqual(initialItems[0].getAttribute("aria-pressed"), "false");
+    assert.strictEqual(initialItems[0].classList.contains("active"), false);
+    assert.strictEqual(initialItems[1].getAttribute("aria-pressed"), "true");
+    assert.strictEqual(initialItems[1].classList.contains("active"), true);
+
+    // Tab / Shift+Tab wrap inside the modal
+    const enabledButtons = modal.querySelectorAll("button").filter((btn) => !btn.disabled);
+    assert.ok(enabledButtons.length >= 4);
+    enabledButtons[enabledButtons.length - 1].focus();
+    document.dispatchKeyDown("Tab");
+    assert.ok(document.activeElement === enabledButtons[0]);
+    document.dispatchKeyDown("Tab", { shiftKey: true });
+    assert.ok(document.activeElement === enabledButtons[enabledButtons.length - 1]);
+
+    // Polling refresh keeps the dialog node mounted, preserves focus and scrollTop, and keeps aria-pressed synced
+    const list = modal.querySelector(".asset-picker-list");
+    list.scrollTop = 64;
+    initialItems[1].focus();
+    harness.setAssets([
+      {
+        name: "clawd-idle.svg",
+        fileUrl: "file:///a.svg",
+        previewImageUrl: "file:///a.svg",
+        cycleMs: 1000,
+        cycleStatus: "measured",
+      },
+      {
+        name: "clawd-work.svg",
+        fileUrl: "file:///b.svg",
+        previewImageUrl: "file:///b.svg",
+        cycleMs: 1200,
+        cycleStatus: "measured",
+      },
+      {
+        name: "clawd-new.svg",
+        fileUrl: "file:///c.svg",
+        previewImageUrl: "file:///c.svg",
+        cycleMs: 900,
+        cycleStatus: "measured",
+      },
+    ]);
+    await harness.tickPoll();
+
+    assert.ok(modalRoot.querySelector(".asset-picker-modal") === modal);
+    assert.strictEqual(list.scrollTop, 64);
+    const refreshedItems = modal.querySelectorAll(".asset-picker-item");
+    assert.strictEqual(refreshedItems.length, 3);
+    assert.strictEqual(refreshedItems[0].getAttribute("aria-pressed"), "false");
+    assert.strictEqual(refreshedItems[1].getAttribute("aria-pressed"), "true");
+    assert.strictEqual(refreshedItems[2].getAttribute("aria-pressed"), "false");
+    assert.strictEqual(document.activeElement.dataset.assetName, "clawd-work.svg");
+
+    // Removing the focused asset recovers focus to the surviving selected item
+    harness.setAssets([
+      {
+        name: "clawd-idle.svg",
+        fileUrl: "file:///a.svg",
+        previewImageUrl: "file:///a.svg",
+        cycleMs: 1000,
+        cycleStatus: "measured",
+      },
+    ]);
+    await harness.tickPoll();
+
+    assert.ok(modalRoot.querySelector(".asset-picker-modal") === modal);
+    assert.strictEqual(document.activeElement.dataset.assetName, "clawd-idle.svg");
+    assert.strictEqual(document.activeElement.getAttribute("aria-pressed"), "true");
+
+    // Focus Preview button, then empty the directory on poll -> Preview/Use disable and focus recovers to an enabled control
+    const previewBtn = modal.querySelector(".asset-picker-preview-btn");
+    const useBtn = modal.querySelector(".asset-picker-use-btn");
+    previewBtn.focus();
+    assert.ok(document.activeElement === previewBtn);
+    harness.setAssets([]);
+    await harness.tickPoll();
+
+    assert.ok(modalRoot.querySelector(".asset-picker-modal") === modal);
+    assert.strictEqual(previewBtn.disabled, true);
+    assert.strictEqual(useBtn.disabled, true);
+    assert.ok(modal.contains(document.activeElement));
+    assert.strictEqual(document.activeElement.disabled, false);
+
+    // Escape closes the dialog, stops polling, clears .app inert, and restores focus to trigger
+    const escEvent = document.dispatchKeyDown("Escape");
+    assert.strictEqual(escEvent.defaultPrevented, true);
+    assert.strictEqual(modalRoot.querySelector(".asset-picker-modal"), null);
+    assert.strictEqual(core.runtime.assetPicker.state, null);
+    assert.strictEqual(harness.activeIntervalCount(), 0);
+    assert.strictEqual(app.inert, false);
+    assert.strictEqual(app.hasAttribute("inert"), false);
+    assert.ok(document.activeElement === trigger);
+  });
+
+  it("focuses the first enabled toolbar button when opened on an empty asset directory and cleans up on tab exit", () => {
+    const harness = loadAssetPickerHarness({ assets: [] });
+    const { document, app, modalRoot, core, trigger } = harness;
+
+    trigger.focus();
+    trigger.click();
+
+    const modal = modalRoot.querySelector(".asset-picker-modal");
+    assert.ok(modal);
+    const previewBtn = modal.querySelector(".asset-picker-preview-btn");
+    const useBtn = modal.querySelector(".asset-picker-use-btn");
+    assert.strictEqual(previewBtn.disabled, true);
+    assert.strictEqual(useBtn.disabled, true);
+    assert.ok(modal.contains(document.activeElement));
+    assert.strictEqual(document.activeElement.disabled, false);
+    assert.strictEqual(app.inert, true);
+
+    core.tabs.animOverrides.onExit();
+    assert.strictEqual(modalRoot.querySelector(".asset-picker-modal"), null);
+    assert.strictEqual(core.runtime.assetPicker.state, null);
+    assert.strictEqual(harness.activeIntervalCount(), 0);
+    assert.strictEqual(app.inert, false);
+    assert.ok(document.activeElement === trigger);
   });
 });
