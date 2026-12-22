@@ -133,10 +133,10 @@ function startStaticFixtureServer() {
 
 function rectsOverlap(a, b) {
   return !(
-    a.right <= b.left + 0.5
-    || b.right <= a.left + 0.5
-    || a.bottom <= b.top + 0.5
-    || b.bottom <= a.top + 0.5
+    a.right <= b.left + 0.5 ||
+    b.right <= a.left + 0.5 ||
+    a.bottom <= b.top + 0.5 ||
+    b.bottom <= a.top + 0.5
   );
 }
 
@@ -166,14 +166,22 @@ describe("accessibility static contracts", () => {
       "quota-ring.html",
     ]) {
       const html = fs.readFileSync(path.join(SRC_DIR, file), "utf8");
-      assert.match(html, /style-src\s+'self'\s+'unsafe-inline'/, `${file} must allow style-src 'self'`);
+      assert.match(
+        html,
+        /style-src\s+'self'\s+'unsafe-inline'/,
+        `${file} must allow style-src 'self'`
+      );
       assert.ok(html.includes('href="a11y-base.css"'), `${file} must link a11y-base.css`);
     }
   });
 
   it("keeps distribution/apt/index.html self-contained with one <main> and one <h1>", () => {
     const html = fs.readFileSync(APT_HTML, "utf8");
-    assert.doesNotMatch(html, /<link\b[^>]*rel=["']stylesheet["']/i, "APT page must stay self-contained");
+    assert.doesNotMatch(
+      html,
+      /<link\b[^>]*rel=["']stylesheet["']/i,
+      "APT page must stay self-contained"
+    );
     assert.equal((html.match(/<main\b/gi) || []).length, 1, "APT page must have one <main>");
     assert.equal((html.match(/<h1\b/gi) || []).length, 1, "APT page must have one <h1>");
   });
@@ -244,10 +252,11 @@ describe("Playwright + axe-core accessibility audit", () => {
         if (file === "settings.html") {
           await page.addInitScript(() => {
             window.settingsAPI = {
-              getSnapshot: () => Promise.resolve({
-                prefs: { lang: "en", reducedMotion: false, textScale: 100 },
-                version: "1.8.0",
-              }),
+              getSnapshot: () =>
+                Promise.resolve({
+                  prefs: { lang: "en", reducedMotion: false, textScale: 100 },
+                  version: "1.8.0",
+                }),
             };
           });
         }
@@ -315,7 +324,10 @@ describe("Playwright + axe-core accessibility audit", () => {
 
   it("enforces >= 24x24px hit areas without overlap on compact icon buttons and checkbox", async (t) => {
     if (!browser) return t.skip("No Chromium/Chrome executable found");
-    const context = await browser.newContext({ bypassCSP: true, viewport: { width: 420, height: 320 } });
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 420, height: 320 },
+    });
     try {
       // 1. Session HUD: .pin-btn and .open-folder-button
       const hudPage = await context.newPage();
@@ -337,10 +349,24 @@ describe("Playwright + axe-core accessibility audit", () => {
         const chip = hud.querySelector(".state-chip").getBoundingClientRect();
         return { pin, folder, chip };
       });
-      assert.ok(hudMetrics.pin.width >= 24 && hudMetrics.pin.height >= 24, `pin-btn too small: ${JSON.stringify(hudMetrics.pin)}`);
-      assert.ok(hudMetrics.folder.width >= 24 && hudMetrics.folder.height >= 24, `open-folder-button too small: ${JSON.stringify(hudMetrics.folder)}`);
-      assert.equal(rectsOverlap(hudMetrics.pin, hudMetrics.folder), false, "pin-btn must not overlap open-folder-button");
-      assert.equal(rectsOverlap(hudMetrics.folder, hudMetrics.chip), false, "open-folder-button must not overlap state-chip");
+      assert.ok(
+        hudMetrics.pin.width >= 24 && hudMetrics.pin.height >= 24,
+        `pin-btn too small: ${JSON.stringify(hudMetrics.pin)}`
+      );
+      assert.ok(
+        hudMetrics.folder.width >= 24 && hudMetrics.folder.height >= 24,
+        `open-folder-button too small: ${JSON.stringify(hudMetrics.folder)}`
+      );
+      assert.equal(
+        rectsOverlap(hudMetrics.pin, hudMetrics.folder),
+        false,
+        "pin-btn must not overlap open-folder-button"
+      );
+      assert.equal(
+        rectsOverlap(hudMetrics.folder, hudMetrics.chip),
+        false,
+        "open-folder-button must not overlap state-chip"
+      );
       await hudPage.close();
 
       // 2. Dashboard: .quota-refresh-button and .hide-session-button
@@ -371,13 +397,21 @@ describe("Playwright + axe-core accessibility audit", () => {
           hide: content.querySelector(".hide-session-button").getBoundingClientRect(),
         };
       });
-      assert.ok(dashMetrics.refresh.width >= 24 && dashMetrics.refresh.height >= 24, `quota-refresh-button too small: ${JSON.stringify(dashMetrics.refresh)}`);
-      assert.ok(dashMetrics.hide.width >= 24 && dashMetrics.hide.height >= 24, `hide-session-button too small: ${JSON.stringify(dashMetrics.hide)}`);
+      assert.ok(
+        dashMetrics.refresh.width >= 24 && dashMetrics.refresh.height >= 24,
+        `quota-refresh-button too small: ${JSON.stringify(dashMetrics.refresh)}`
+      );
+      assert.ok(
+        dashMetrics.hide.width >= 24 && dashMetrics.hide.height >= 24,
+        `hide-session-button too small: ${JSON.stringify(dashMetrics.hide)}`
+      );
       await dashPage.close();
 
       // 3. Permission automation confirmation: #suppress
       const confPage = await context.newPage();
-      await confPage.goto(`${baseUrl}/src/permission-automation-confirmation.html`, { waitUntil: "domcontentloaded" });
+      await confPage.goto(`${baseUrl}/src/permission-automation-confirmation.html`, {
+        waitUntil: "domcontentloaded",
+      });
       const confMetrics = await confPage.evaluate(() => {
         document.getElementById("title").textContent = "Confirm automation";
         document.getElementById("detail").textContent = "Review risk details.";
@@ -387,8 +421,15 @@ describe("Playwright + axe-core accessibility audit", () => {
           labelText: document.getElementById("checkbox-label").getBoundingClientRect(),
         };
       });
-      assert.ok(confMetrics.checkbox.width >= 24 && confMetrics.checkbox.height >= 24, `#suppress too small: ${JSON.stringify(confMetrics.checkbox)}`);
-      assert.equal(rectsOverlap(confMetrics.checkbox, confMetrics.labelText), false, "#suppress must not overlap its label text");
+      assert.ok(
+        confMetrics.checkbox.width >= 24 && confMetrics.checkbox.height >= 24,
+        `#suppress too small: ${JSON.stringify(confMetrics.checkbox)}`
+      );
+      assert.equal(
+        rectsOverlap(confMetrics.checkbox, confMetrics.labelText),
+        false,
+        "#suppress must not overlap its label text"
+      );
       await confPage.close();
     } finally {
       await context.close();
@@ -412,8 +453,15 @@ describe("Playwright + axe-core accessibility audit", () => {
           vh: window.innerHeight,
           vw: window.innerWidth,
         }));
-        assert.equal(sessionsLayout.docOverflow, false, `PWA ${name} sessions overflowed horizontally`);
-        assert.ok(sessionsLayout.navRect.bottom <= sessionsLayout.vh + 1, `PWA ${name} bottom nav clipped`);
+        assert.equal(
+          sessionsLayout.docOverflow,
+          false,
+          `PWA ${name} sessions overflowed horizontally`
+        );
+        assert.ok(
+          sessionsLayout.navRect.bottom <= sessionsLayout.vh + 1,
+          `PWA ${name} bottom nav clipped`
+        );
         assert.ok(sessionsLayout.mainRect.height > 100, `PWA ${name} main region collapsed`);
 
         await page.click('.nav-tab[data-tab="settings"]');
@@ -432,7 +480,10 @@ describe("Playwright + axe-core accessibility audit", () => {
     if (!browser) return t.skip("No Chromium/Chrome executable found");
 
     async function assertMotionHalted(mode) {
-      const context = await browser.newContext({ bypassCSP: true, viewport: { width: 420, height: 420 } });
+      const context = await browser.newContext({
+        bypassCSP: true,
+        viewport: { width: 420, height: 420 },
+      });
       try {
         const prepare = async (page) => {
           if (mode === "media") {
@@ -460,7 +511,8 @@ describe("Playwright + axe-core accessibility audit", () => {
           const dot = document.getElementById("connection-dot");
           dot.className = "connection-dot reconnecting";
           const list = document.getElementById("session-list");
-          list.innerHTML = '<div class="empty-state"><div class="empty-icon"></div></div><div class="permission-card"></div>';
+          list.innerHTML =
+            '<div class="empty-state"><div class="empty-icon"></div></div><div class="permission-card"></div>';
           const toast = document.createElement("div");
           toast.className = "toast";
           document.getElementById("toast-container").appendChild(toast);
@@ -492,18 +544,28 @@ describe("Playwright + axe-core accessibility audit", () => {
             pillAnim: getComputedStyle(text).animationName,
           };
         });
-        assert.equal(bubbleMotion.cardTransition, "0s", `[${mode}] bubble .card slide transition must stop`);
+        assert.equal(
+          bubbleMotion.cardTransition,
+          "0s",
+          `[${mode}] bubble .card slide transition must stop`
+        );
         assert.equal(bubbleMotion.pillAnim, "none", `[${mode}] bubble pill-marquee must stop`);
         await bubblePage.close();
 
         // 3. Update bubble: card slide transition
         const updatePage = await context.newPage();
-        await updatePage.goto(`${baseUrl}/src/update-bubble.html`, { waitUntil: "domcontentloaded" });
+        await updatePage.goto(`${baseUrl}/src/update-bubble.html`, {
+          waitUntil: "domcontentloaded",
+        });
         await prepare(updatePage);
         const updateTransition = await updatePage.evaluate(
           () => getComputedStyle(document.getElementById("card")).transitionDuration
         );
-        assert.equal(updateTransition, "0s", `[${mode}] update-bubble .card slide transition must stop`);
+        assert.equal(
+          updateTransition,
+          "0s",
+          `[${mode}] update-bubble .card slide transition must stop`
+        );
         await updatePage.close();
 
         // 4. Session HUD: dot-pulse & bell-ring
@@ -512,7 +574,8 @@ describe("Playwright + axe-core accessibility audit", () => {
         await prepare(hudPage);
         const hudAnims = await hudPage.evaluate(() => {
           const hud = document.getElementById("hud");
-          hud.innerHTML = '<div class="row"><span class="dot dot-running"></span><span class="unread-bell"><svg></svg></span></div>';
+          hud.innerHTML =
+            '<div class="row"><span class="dot dot-running"></span><span class="unread-bell"><svg></svg></span></div>';
           return {
             dot: getComputedStyle(hud.querySelector(".dot-running")).animationName,
             bell: getComputedStyle(hud.querySelector(".unread-bell svg")).animationName,
@@ -529,7 +592,8 @@ describe("Playwright + axe-core accessibility audit", () => {
         const dashAnim = await dashPage.evaluate(() => {
           const quota = document.getElementById("quotaSummary");
           quota.hidden = false;
-          quota.innerHTML = '<button class="quota-refresh-button is-refreshing"><span class="quota-refresh-icon">↻</span></button>';
+          quota.innerHTML =
+            '<button class="quota-refresh-button is-refreshing"><span class="quota-refresh-icon">↻</span></button>';
           return getComputedStyle(quota.querySelector(".quota-refresh-icon")).animationName;
         });
         assert.equal(dashAnim, "none", `[${mode}] dashboard quota-refresh-spin must stop`);
@@ -541,5 +605,128 @@ describe("Playwright + axe-core accessibility audit", () => {
 
     await assertMotionHalted("media");
     await assertMotionHalted("toggle");
+  });
+
+  it("reports zero axe-core label violations on Settings slider tabs (General, Notifications, Pet, Animation Overrides)", async (t) => {
+    if (!browser) return t.skip("No Chromium/Chrome executable found");
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 1080, height: 820 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        const snapshot = {
+          lang: "en",
+          reducedMotion: false,
+          textScale: 100,
+          size: "P:9",
+          soundMuted: false,
+          soundVolume: 0.75,
+          theme: "clawd",
+          themeOverrides: {},
+        };
+        const animCard = {
+          id: "state:idle",
+          slotType: "state",
+          stateKey: "idle",
+          triggerKind: "idle",
+          label: "Idle",
+          currentFile: "clawd-idle.svg",
+          defaultFile: "clawd-idle.svg",
+          supportsAutoReturn: true,
+          supportsDuration: true,
+          autoReturnMs: 3000,
+          durationMs: 4000,
+          suggestedDurationMs: 3000,
+          transition: { in: 200, out: 150 },
+        };
+        window.settingsAPI = {
+          getSnapshot: () => Promise.resolve({ prefs: snapshot, version: "1.8.0" }),
+          getTextScaleContext: () => Promise.resolve({ percent: 100, min: 80, max: 200, step: 5 }),
+          getSizeContext: () => Promise.resolve({ ui: 30, synced: true, overMax: false }),
+          getPreviewSoundUrl: () => Promise.resolve(null),
+          getAnimationOverridesData: () =>
+            Promise.resolve({
+              theme: { id: "clawd", name: "Clawd" },
+              assets: [],
+              sections: [{ id: "idle", cards: [animCard] }],
+              cards: [animCard],
+              sounds: [],
+            }),
+          onTextScaleContextChanged: () => () => {},
+          onSizeContextChanged: () => () => {},
+          onChanged: () => () => {},
+          command: () => Promise.resolve({ status: "ok" }),
+          update: () => Promise.resolve({ status: "ok" }),
+        };
+      });
+
+      await page.goto(`${baseUrl}/src/settings.html`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#content h1", { timeout: 5000 });
+
+      const tabsToAudit = [
+        { id: "general", expectedSlider: ".text-scale-slider" },
+        { id: "notifications", expectedSlider: ".volume-slider" },
+        { id: "pet", expectedSlider: ".size-slider" },
+      ];
+
+      for (const tab of tabsToAudit) {
+        await page.evaluate((tabId) => {
+          window.ClawdSettingsCore.ops.selectTab(tabId);
+        }, tab.id);
+        await page.waitForSelector(tab.expectedSlider, { timeout: 5000 });
+        const results = await runAxeAudit(page, ["label"]);
+        assert.deepEqual(
+          results.violations.map((v) => ({
+            id: v.id,
+            nodes: v.nodes.map((n) => n.html),
+          })),
+          [],
+          `Settings tab "${tab.id}" had axe-core label violations: ${JSON.stringify(results.violations, null, 2)}`
+        );
+      }
+
+      // Animation Overrides tab: switch to animations subtab and expand the card drawer
+      await page.evaluate(() => {
+        const core = window.ClawdSettingsCore;
+        core.runtime.animOverridesSubtab = "animations";
+        core.runtime.expandedOverrideRowIds.add("state:idle");
+        core.ops.selectTab("animOverrides");
+      });
+      await page.waitForSelector('.anim-override-slider-row input[type="range"]', {
+        timeout: 5000,
+      });
+      const animRangeCount = await page
+        .locator('.anim-override-slider-row input[type="range"]')
+        .count();
+      const animNumberCount = await page
+        .locator('.anim-override-slider-row input[type="number"]')
+        .count();
+      assert.equal(
+        animRangeCount,
+        4,
+        "expected 4 timing range sliders in expanded Animation Overrides drawer"
+      );
+      assert.equal(
+        animNumberCount,
+        4,
+        "expected 4 paired timing number inputs in expanded Animation Overrides drawer"
+      );
+
+      const animResults = await runAxeAudit(page, ["label"]);
+      assert.deepEqual(
+        animResults.violations.map((v) => ({
+          id: v.id,
+          nodes: v.nodes.map((n) => n.html),
+        })),
+        [],
+        `Settings tab "animOverrides" had axe-core label violations: ${JSON.stringify(animResults.violations, null, 2)}`
+      );
+
+      await page.close();
+    } finally {
+      await context.close();
+    }
   });
 });

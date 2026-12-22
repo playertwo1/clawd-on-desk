@@ -369,8 +369,12 @@
       const value = getCardTimingValue(card, control.field);
       if (Number.isFinite(value)) control.setValue(value);
       const blocked = isTimingControlBlocked(control.cardId);
-      if (control.range) control.range.disabled = blocked;
-      if (control.number) control.number.disabled = blocked;
+      if (typeof control.setDisabled === "function") {
+        control.setDisabled(blocked);
+      } else {
+        if (control.range) control.range.disabled = blocked;
+        if (control.number) control.number.disabled = blocked;
+      }
     }
   }
 
@@ -2209,47 +2213,57 @@
 
     const lbl = document.createElement("span");
     lbl.className = "anim-override-slider-label";
+    lbl.id = helpers.createSettingsDomId("anim-override-slider-label");
     lbl.textContent = label;
     row.appendChild(lbl);
 
-    const range = document.createElement("input");
-    range.type = "range";
-    range.min = String(min);
-    range.max = String(max);
-    range.step = String(step);
-    range.value = String(clampNumber(value, min, max));
+    const unit = document.createElement("span");
+    unit.className = "anim-override-slider-unit";
+    unit.id = helpers.createSettingsDomId("anim-override-slider-unit");
+    unit.textContent = "ms";
+
+    const initialBlocked = isTimingControlBlocked(cardId);
+    const rangeControl = helpers.buildSlider({
+      min,
+      max,
+      step,
+      value: clampNumber(value, min, max),
+      disabled: initialBlocked,
+      ariaLabelledBy: lbl.id,
+      ariaDescribedBy: unit.id,
+      fillCssVar: "--anim-override-fill",
+      formatValueText: (v) => `${v} ms`,
+    });
+    const range = rangeControl.element;
     row.appendChild(range);
 
-    const number = document.createElement("input");
-    number.type = "number";
-    number.min = String(Number.isFinite(numberMin) ? numberMin : min);
-    number.max = String(Number.isFinite(numberMax) ? numberMax : max);
-    number.step = String(step);
-    number.value = String(value);
+    const numberControl = helpers.buildFormField({
+      type: "number",
+      size: "compact",
+      min: Number.isFinite(numberMin) ? numberMin : min,
+      max: Number.isFinite(numberMax) ? numberMax : max,
+      step,
+      value,
+      disabled: initialBlocked,
+      ariaLabelledBy: lbl.id,
+      ariaDescribedBy: unit.id,
+    });
+    const number = numberControl.element;
 
     const numberField = document.createElement("span");
     numberField.className = "anim-override-number-field";
     numberField.appendChild(number);
-    const unit = document.createElement("span");
-    unit.className = "anim-override-slider-unit";
-    unit.textContent = "ms";
     numberField.appendChild(unit);
     row.appendChild(numberField);
 
-    const syncRangeFill = () => {
-      const current = Number(range.value);
-      const normalized =
-        Number.isFinite(current) && max > min
-          ? Math.max(0, Math.min(1, (current - min) / (max - min)))
-          : 0;
-      range.style.setProperty("--anim-override-fill", `${Math.round(normalized * 10000) / 100}%`);
-    };
     const setValue = (nextValue) => {
-      range.value = String(clampNumber(nextValue, min, max));
-      number.value = String(nextValue);
-      syncRangeFill();
+      rangeControl.setValue(clampNumber(nextValue, min, max));
+      numberControl.setState({ value: nextValue });
     };
-    syncRangeFill();
+    const setDisabled = (blocked) => {
+      rangeControl.setState({ disabled: !!blocked });
+      numberControl.setState({ disabled: !!blocked });
+    };
 
     let pendingValue = null;
     let committedValue = Number.isFinite(Number(value)) ? Number(value) : null;
@@ -2281,16 +2295,13 @@
           committedValue = Number.isFinite(Number(nextValue)) ? Number(nextValue) : committedValue;
           setValue(nextValue);
         },
+        setDisabled,
       });
     }
 
     range.addEventListener("input", () => {
-      number.value = range.value;
-      syncRangeFill();
+      numberControl.setState({ value: range.value });
     });
-    const initialBlocked = isTimingControlBlocked(cardId);
-    range.disabled = initialBlocked;
-    number.disabled = initialBlocked;
 
     range.addEventListener("change", () => {
       const v = Number(range.value);
@@ -2299,8 +2310,7 @@
     number.addEventListener("input", () => {
       const v = Number(number.value);
       if (Number.isFinite(v)) {
-        range.value = String(clampNumber(v, min, max));
-        syncRangeFill();
+        rangeControl.setValue(clampNumber(v, min, max));
       }
     });
     const commitFromNumber = () => {

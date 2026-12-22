@@ -101,6 +101,7 @@
       settingsSelects: new Set(),
       segmentedRadios: new Set(),
       formFields: new Set(),
+      sliders: new Set(),
       disposableScopes: new Map(),
       quotaRingDisplayMode: null,
       permissionAutomationMode: null,
@@ -1073,6 +1074,398 @@
     });
     state.mountedControls.formFields.add(control);
     return control;
+  }
+
+  function buildSlider(config = {}) {
+    const ariaLabel = config.ariaLabel != null ? String(config.ariaLabel) : "";
+    const ariaLabelledBy = resolveCanonicalOrAlias(config, "ariaLabelledBy", "labelledBy");
+    if (!ariaLabel && !ariaLabelledBy) {
+      throw new Error("Settings sliders require ariaLabel or ariaLabelledBy");
+    }
+    const ariaDescribedBy = resolveCanonicalOrAlias(config, "ariaDescribedBy", "describedBy");
+
+    const element = document.createElement("input");
+    element.type = "range";
+    if (config.className) element.className = String(config.className);
+
+    let sliderMin = config.min != null ? Number(config.min) : 0;
+    let sliderMax = config.max != null ? Number(config.max) : 100;
+    let sliderStep = config.step != null ? Number(config.step) : 1;
+    const fillCssVar = config.fillCssVar ? String(config.fillCssVar) : "";
+    const formatFillPct = typeof config.formatFillPct === "function" ? config.formatFillPct : null;
+    let formatValueText =
+      typeof config.formatValueText === "function" ? config.formatValueText : null;
+
+    function applyBounds({ min, max, step } = {}) {
+      if (min != null && Number.isFinite(Number(min))) {
+        sliderMin = Number(min);
+        element.min = String(sliderMin);
+        if (typeof element.setAttribute === "function") {
+          element.setAttribute("min", String(sliderMin));
+        }
+      }
+      if (max != null && Number.isFinite(Number(max))) {
+        sliderMax = Number(max);
+        element.max = String(sliderMax);
+        if (typeof element.setAttribute === "function") {
+          element.setAttribute("max", String(sliderMax));
+        }
+      }
+      if (step != null && Number.isFinite(Number(step)) && Number(step) > 0) {
+        sliderStep = Number(step);
+        element.step = String(sliderStep);
+        if (typeof element.setAttribute === "function") {
+          element.setAttribute("step", String(sliderStep));
+        }
+      }
+    }
+
+    applyBounds({
+      min: config.min != null ? config.min : sliderMin,
+      max: config.max != null ? config.max : sliderMax,
+      step: config.step != null ? config.step : sliderStep,
+    });
+
+    let disposed = false;
+    const listeners = [];
+    const sliderState = {
+      disabled: false,
+      ariaLabel,
+      ariaLabelledBy: ariaLabelledBy ? String(ariaLabelledBy) : "",
+      ariaDescribedBy: ariaDescribedBy == null ? "" : String(ariaDescribedBy),
+      valueText: null,
+    };
+
+    function addListener(typeName, listener) {
+      if (typeof listener !== "function") return;
+      element.addEventListener(typeName, listener);
+      listeners.push([typeName, listener]);
+    }
+
+    function syncAccessibleDescription() {
+      const ids = String(sliderState.ariaDescribedBy || "")
+        .split(/\s+/)
+        .filter(Boolean);
+      const describedBy = [...new Set(ids)].join(" ");
+      if (describedBy) element.setAttribute("aria-describedby", describedBy);
+      else element.removeAttribute("aria-describedby");
+    }
+
+    function syncFill() {
+      if (!fillCssVar || !element.style || typeof element.style.setProperty !== "function") return;
+      const numericValue = Number(element.value);
+      let fillPct;
+      if (formatFillPct) {
+        fillPct = Number(formatFillPct(numericValue, { min: sliderMin, max: sliderMax }));
+      } else {
+        const span = sliderMax - sliderMin;
+        const normalized =
+          Number.isFinite(numericValue) && span > 0
+            ? Math.max(0, Math.min(1, (numericValue - sliderMin) / span))
+            : 0;
+        fillPct = Math.round(normalized * 10000) / 100;
+      }
+      if (!Number.isFinite(fillPct)) fillPct = 0;
+      element.style.setProperty(fillCssVar, `${fillPct}%`);
+    }
+
+    function syncValueText(explicitText) {
+      if (explicitText !== undefined) {
+        sliderState.valueText = explicitText == null ? null : String(explicitText);
+      }
+      let nextText = sliderState.valueText;
+      if (nextText == null && formatValueText) {
+        const numericValue = Number(element.value);
+        const formatted = formatValueText(
+          Number.isFinite(numericValue) ? numericValue : element.value,
+          { min: sliderMin, max: sliderMax, step: sliderStep }
+        );
+        nextText = formatted == null ? "" : String(formatted);
+      }
+      if (nextText) element.setAttribute("aria-valuetext", nextText);
+      else element.removeAttribute("aria-valuetext");
+    }
+
+    const control = {
+      element,
+      getValue() {
+        return Number(element.value);
+      },
+      setValue(nextValue, options = {}) {
+        if (disposed) return control;
+        if (nextValue != null) {
+          element.value = String(nextValue);
+        }
+        syncFill();
+        if (Object.prototype.hasOwnProperty.call(options, "valueText")) {
+          syncValueText(options.valueText);
+        } else {
+          syncValueText(null);
+        }
+        return control;
+      },
+      setBounds(bounds = {}) {
+        if (disposed) return control;
+        applyBounds(bounds);
+        syncFill();
+        syncValueText();
+        return control;
+      },
+      setState(patch = {}) {
+        if (disposed) return control;
+        if (
+          Object.prototype.hasOwnProperty.call(patch, "min") ||
+          Object.prototype.hasOwnProperty.call(patch, "max") ||
+          Object.prototype.hasOwnProperty.call(patch, "step")
+        ) {
+          applyBounds(patch);
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, "value") && patch.value != null) {
+          element.value = String(patch.value);
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, "disabled")) {
+          sliderState.disabled = patch.disabled === true;
+          element.disabled = sliderState.disabled;
+          element.setAttribute("aria-disabled", sliderState.disabled ? "true" : "false");
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, "tabIndex")) {
+          element.tabIndex = patch.tabIndex;
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, "formatValueText")) {
+          formatValueText =
+            typeof patch.formatValueText === "function" ? patch.formatValueText : null;
+        }
+        for (const key of ["ariaLabel", "ariaLabelledBy", "ariaDescribedBy"]) {
+          if (Object.prototype.hasOwnProperty.call(patch, key)) {
+            sliderState[key] = patch[key] == null ? "" : String(patch[key]);
+          }
+        }
+        if (sliderState.ariaLabel) element.setAttribute("aria-label", sliderState.ariaLabel);
+        else element.removeAttribute("aria-label");
+        if (sliderState.ariaLabelledBy) {
+          element.setAttribute("aria-labelledby", sliderState.ariaLabelledBy);
+        } else {
+          element.removeAttribute("aria-labelledby");
+        }
+        syncAccessibleDescription();
+        syncFill();
+        if (Object.prototype.hasOwnProperty.call(patch, "valueText")) {
+          syncValueText(patch.valueText);
+        } else if (Object.prototype.hasOwnProperty.call(patch, "value")) {
+          syncValueText(null);
+        } else {
+          syncValueText();
+        }
+        return control;
+      },
+      focus(options) {
+        if (!disposed && typeof element.focus === "function") element.focus(options);
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        for (const [typeName, listener] of listeners) {
+          element.removeEventListener(typeName, listener);
+        }
+        listeners.length = 0;
+        state.mountedControls.sliders.delete(control);
+      },
+    };
+
+    addListener("input", (event) => {
+      if (disposed) return;
+      syncFill();
+      syncValueText(null);
+      if (typeof config.onInput === "function") {
+        config.onInput({ value: Number(element.value), event, control });
+      }
+    });
+    addListener("change", (event) => {
+      if (disposed) return;
+      syncFill();
+      syncValueText(null);
+      if (typeof config.onChange === "function") {
+        config.onChange({ value: Number(element.value), event, control });
+      }
+    });
+    addListener("focus", (event) => {
+      if (!disposed && typeof config.onFocus === "function") {
+        config.onFocus({ value: Number(element.value), event, control });
+      }
+    });
+    addListener("blur", (event) => {
+      if (!disposed && typeof config.onBlur === "function") {
+        config.onBlur({ value: Number(element.value), event, control });
+      }
+    });
+
+    const initialPatch = {
+      ariaLabel,
+      ariaLabelledBy,
+      ariaDescribedBy,
+    };
+    if (Object.prototype.hasOwnProperty.call(config, "value")) initialPatch.value = config.value;
+    if (Object.prototype.hasOwnProperty.call(config, "disabled")) {
+      initialPatch.disabled = config.disabled === true;
+    }
+    if (Object.prototype.hasOwnProperty.call(config, "tabIndex")) {
+      initialPatch.tabIndex = config.tabIndex;
+    }
+    if (Object.prototype.hasOwnProperty.call(config, "valueText")) {
+      initialPatch.valueText = config.valueText;
+    }
+    control.setState(initialPatch);
+    state.mountedControls.sliders.add(control);
+    return control;
+  }
+
+  function buildSliderRow(config = {}) {
+    const rowParts = buildSettingRow({
+      label: config.label,
+      labelKey: config.labelKey,
+      description: config.description,
+      descriptionKey: config.descriptionKey,
+      className: config.className,
+      controlClassName: config.controlClassName,
+    });
+
+    const baseDescribedByIds = [];
+    if (rowParts.descriptionElement && rowParts.descriptionElement.id) {
+      baseDescribedByIds.push(rowParts.descriptionElement.id);
+    }
+    if (config.ariaDescribedBy || config.describedBy) {
+      const extra = String(config.ariaDescribedBy || config.describedBy)
+        .split(/\s+/)
+        .filter(Boolean);
+      baseDescribedByIds.push(...extra);
+    }
+
+    const sliderControl = buildSlider({
+      className: config.sliderClassName,
+      min: config.min,
+      max: config.max,
+      step: config.step,
+      value: config.value,
+      disabled: config.disabled,
+      tabIndex: config.tabIndex,
+      fillCssVar: config.fillCssVar,
+      formatFillPct: config.formatFillPct,
+      formatValueText: config.formatValueText,
+      ariaLabelledBy: rowParts.labelElement.id,
+      ariaDescribedBy: baseDescribedByIds.join(" "),
+      onInput: config.onInput,
+      onChange: config.onChange,
+      onFocus: config.onFocus,
+      onBlur: config.onBlur,
+    });
+    rowParts.controlElement.appendChild(sliderControl.element);
+
+    let readoutElement = null;
+    const readoutConfig = config.readout || null;
+    let readoutInteractive = false;
+    let formatReadoutText = null;
+    let formatReadoutAriaLabel = null;
+    let staticReadoutAriaLabel = "";
+    let readoutClickListener = null;
+
+    if (readoutConfig) {
+      readoutInteractive = readoutConfig.interactive === true;
+      formatReadoutText =
+        typeof readoutConfig.formatText === "function" ? readoutConfig.formatText : null;
+      formatReadoutAriaLabel =
+        typeof readoutConfig.formatAriaLabel === "function" ? readoutConfig.formatAriaLabel : null;
+      staticReadoutAriaLabel =
+        readoutConfig.ariaLabel != null ? String(readoutConfig.ariaLabel) : "";
+
+      if (readoutInteractive) {
+        if (!staticReadoutAriaLabel && !formatReadoutAriaLabel) {
+          sliderControl.dispose();
+          throw new Error(
+            "Interactive slider readout buttons require ariaLabel or formatAriaLabel"
+          );
+        }
+        readoutElement = document.createElement("button");
+        readoutElement.type = "button";
+        if (readoutConfig.title != null) readoutElement.title = String(readoutConfig.title);
+        if (typeof readoutConfig.onClick === "function") {
+          readoutClickListener = (event) => readoutConfig.onClick(event);
+          readoutElement.addEventListener("click", readoutClickListener);
+        }
+      } else {
+        readoutElement = document.createElement("span");
+        readoutElement.setAttribute("aria-hidden", "true");
+      }
+      if (readoutConfig.className) readoutElement.className = String(readoutConfig.className);
+      rowParts.controlElement.appendChild(readoutElement);
+    }
+
+    function syncReadout(value, options = {}) {
+      if (!readoutElement) return;
+      const text = Object.prototype.hasOwnProperty.call(options, "readoutText")
+        ? String(options.readoutText)
+        : formatReadoutText
+          ? String(formatReadoutText(value, options))
+          : String(value);
+      readoutElement.textContent = text;
+      if (readoutInteractive) {
+        const ariaLabel = Object.prototype.hasOwnProperty.call(options, "readoutAriaLabel")
+          ? String(options.readoutAriaLabel)
+          : formatReadoutAriaLabel
+            ? String(formatReadoutAriaLabel(value, { ...options, text }))
+            : staticReadoutAriaLabel;
+        if (ariaLabel) readoutElement.setAttribute("aria-label", ariaLabel);
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(config, "value") && config.value != null) {
+      syncReadout(config.value);
+    }
+
+    const rowControl = {
+      ...rowParts,
+      slider: sliderControl,
+      sliderElement: sliderControl.element,
+      readoutElement,
+      setValue(nextValue, options = {}) {
+        sliderControl.setValue(nextValue, options);
+        syncReadout(nextValue, options);
+        return rowControl;
+      },
+      setBounds(bounds = {}) {
+        sliderControl.setBounds(bounds);
+        return rowControl;
+      },
+      setDisabled(disabled, { tabIndex } = {}) {
+        const isDisabled = !!disabled;
+        rowParts.controlElement.classList.toggle("disabled", isDisabled);
+        const patch = { disabled: isDisabled };
+        if (tabIndex !== undefined) patch.tabIndex = tabIndex;
+        sliderControl.setState(patch);
+        return rowControl;
+      },
+      setDescribedBy(extraIds = []) {
+        const extraList = Array.isArray(extraIds)
+          ? extraIds
+          : String(extraIds || "")
+              .split(/\s+/)
+              .filter(Boolean);
+        const ids = [...baseDescribedByIds, ...extraList].filter(Boolean);
+        sliderControl.setState({ ariaDescribedBy: [...new Set(ids)].join(" ") });
+        return rowControl;
+      },
+      setReadout(value, options = {}) {
+        syncReadout(value, options);
+        return rowControl;
+      },
+      dispose() {
+        if (readoutElement && readoutClickListener) {
+          readoutElement.removeEventListener("click", readoutClickListener);
+          readoutClickListener = null;
+        }
+        sliderControl.dispose();
+      },
+    };
+    return rowControl;
   }
 
   function setTextInputState(input, nextState = {}) {
@@ -2278,6 +2671,10 @@
       if (control && typeof control.dispose === "function") control.dispose();
     }
     state.mountedControls.formFields.clear();
+    for (const control of [...state.mountedControls.sliders]) {
+      if (control && typeof control.dispose === "function") control.dispose();
+    }
+    state.mountedControls.sliders.clear();
     disposeMountedDisposables();
     state.mountedControls.generalSwitches.clear();
     state.mountedControls.bubblePolicyControls.clear();
@@ -3772,6 +4169,9 @@
     buildStatusLine,
     buildDetailGroup,
     buildFormField,
+    buildSlider,
+    buildSliderRow,
+    createSettingsDomId,
     buildTextInput,
     setTextInputState,
     setButtonState,
