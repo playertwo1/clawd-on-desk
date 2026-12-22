@@ -53,14 +53,17 @@
     return definitions.map((definition) => helpers.buildSwitchRow(definition));
   }
 
-
   function requestStartupRenderState() {
     if (startupRenderStateRequested) return;
-    if (!window.settingsAPI || typeof window.settingsAPI.getStartupRenderState !== "function") return;
+    if (!window.settingsAPI || typeof window.settingsAPI.getStartupRenderState !== "function")
+      return;
     startupRenderStateRequested = true;
-    window.settingsAPI.getStartupRenderState()
+    window.settingsAPI
+      .getStartupRenderState()
       .then((result) => {
-        hardwareAccelerationDisabledAtStartup = !!(result && result.hardwareAccelerationDisabled === true);
+        hardwareAccelerationDisabledAtStartup = !!(
+          result && result.hardwareAccelerationDisabled === true
+        );
         if (state.activeTab === "general") ops.requestRender({ content: true });
       })
       .catch(() => {});
@@ -68,8 +71,10 @@
 
   function isHardwareAccelerationRestartPending() {
     const saved = !!(state.snapshot && state.snapshot.disableHardwareAcceleration);
-    return hardwareAccelerationDisabledAtStartup !== null
-      && saved !== hardwareAccelerationDisabledAtStartup;
+    return (
+      hardwareAccelerationDisabledAtStartup !== null &&
+      saved !== hardwareAccelerationDisabledAtStartup
+    );
   }
 
   function buildHardwareAccelerationRow() {
@@ -83,9 +88,9 @@
       descExtraKey: restartPending ? "rowDisableHardwareAccelerationRestartPending" : null,
       actionButton: restartPending
         ? {
-          labelKey: "doctorRestartButton",
-          invoke: () => window.settingsAPI.command("restartClawd", { confirmed: true }),
-        }
+            labelKey: "doctorRestartButton",
+            invoke: () => window.settingsAPI.command("restartClawd", { confirmed: true }),
+          }
         : null,
     });
   }
@@ -101,14 +106,16 @@
     button.addEventListener("click", () => {
       if (!window.settingsAPI || typeof window.settingsAPI.showTutorial !== "function") return;
       button.disabled = true;
-      window.settingsAPI.showTutorial()
+      window.settingsAPI
+        .showTutorial()
         .then((result) => {
           if (!result || result.status !== "ok") {
             throw new Error((result && result.message) || t("settingsTutorialReplayFailed"));
           }
         })
         .catch((err) => {
-          const message = t("settingsTutorialReplayFailed") + (err && err.message ? ": " + err.message : "");
+          const message =
+            t("settingsTutorialReplayFailed") + (err && err.message ? ": " + err.message : "");
           ops.showToast(message, { ttl: 5000 });
         })
         .finally(() => {
@@ -121,13 +128,13 @@
   }
 
   const LANGUAGE_LABEL_KEYS = {
-    "en": "langEnglish",
-    "zh": "langChinese",
+    en: "langEnglish",
+    zh: "langChinese",
     "zh-TW": "langTraditionalChinese",
-    "ko": "langKorean",
-    "ja": "langJapanese",
+    ko: "langKorean",
+    ja: "langJapanese",
     "pt-BR": "langPortugueseBrazil",
-    "es": "langSpanish",
+    es: "langSpanish",
   };
 
   function buildLanguageRow() {
@@ -135,8 +142,8 @@
     row.className = "row";
     row.innerHTML =
       `<div class="row-text">` +
-        `<span class="row-label"></span>` +
-        `<span class="row-desc"></span>` +
+      `<span class="row-label"></span>` +
+      `<span class="row-desc"></span>` +
       `</div>` +
       `<div class="row-control">` +
       `</div>`;
@@ -160,23 +167,24 @@
           ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
           return false;
         }
-        return Promise.resolve(updatePromise).then((result) => {
-          if (!result || result.status !== "ok") {
-            const msg = (result && result.message) || "unknown error";
-            ops.showToast(t("toastSaveFailed") + msg, { error: true });
+        return Promise.resolve(updatePromise)
+          .then((result) => {
+            if (!result || result.status !== "ok") {
+              const msg = (result && result.message) || "unknown error";
+              ops.showToast(t("toastSaveFailed") + msg, { error: true });
+              return false;
+            }
+            return true;
+          })
+          .catch((err) => {
+            ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
             return false;
-          }
-          return true;
-        }).catch((err) => {
-          ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-          return false;
-        });
+          });
       },
     });
     row.querySelector(".row-control").appendChild(pickerControl.element);
     return row;
   }
-
 
   // Mirrors TEXT_SCALE_MIN/MAX/STEP in src/text-scale.js (×100). The renderer
   // can't require that module, so keep the two in sync by hand.
@@ -190,13 +198,13 @@
     row.className = "row";
     row.innerHTML =
       `<div class="row-text">` +
-        `<span class="row-label"></span>` +
-        `<span class="row-desc"></span>` +
+      `<span class="row-label"></span>` +
+      `<span class="row-desc"></span>` +
       `</div>` +
       `<div class="row-control volume-control text-scale-control">` +
-        `<input type="range" class="volume-slider text-scale-slider"` +
-          ` min="${TEXT_SCALE_UI_MIN}" max="${TEXT_SCALE_UI_MAX}" step="${TEXT_SCALE_UI_STEP}" />` +
-        `<button type="button" class="volume-readout text-scale-readout"></button>` +
+      `<input type="range" class="volume-slider text-scale-slider"` +
+      ` min="${TEXT_SCALE_UI_MIN}" max="${TEXT_SCALE_UI_MAX}" step="${TEXT_SCALE_UI_STEP}" />` +
+      `<button type="button" class="volume-readout text-scale-readout"></button>` +
       `</div>`;
     row.querySelector(".row-label").textContent = t("rowTextScale");
     row.querySelector(".row-desc").textContent = t("rowTextScaleDesc");
@@ -210,13 +218,15 @@
     // window sits on lives main-side, so sync is an IPC round-trip rather
     // than a snapshot read.
     function syncFromContext() {
-      if (!window.settingsAPI || typeof window.settingsAPI.getTextScaleContext !== "function") return;
-      Promise.resolve(window.settingsAPI.getTextScaleContext()).then((context) => {
-        const pct = context && Number.isFinite(Number(context.percent))
-          ? Number(context.percent)
-          : 100;
-        paint(Math.min(TEXT_SCALE_UI_MAX, Math.max(TEXT_SCALE_UI_MIN, Math.round(pct))));
-      }).catch(() => {});
+      if (!window.settingsAPI || typeof window.settingsAPI.getTextScaleContext !== "function")
+        return;
+      Promise.resolve(window.settingsAPI.getTextScaleContext())
+        .then((context) => {
+          const pct =
+            context && Number.isFinite(Number(context.percent)) ? Number(context.percent) : 100;
+          paint(Math.min(TEXT_SCALE_UI_MAX, Math.max(TEXT_SCALE_UI_MIN, Math.round(pct))));
+        })
+        .catch(() => {});
     }
 
     function paint(pct) {
@@ -229,8 +239,9 @@
     function snapTextScalePct(raw) {
       const n = Number(raw);
       const base = Number.isFinite(n) ? n : TEXT_SCALE_UI_DEFAULT;
-      const stepped = TEXT_SCALE_UI_MIN
-        + Math.round((base - TEXT_SCALE_UI_MIN) / TEXT_SCALE_UI_STEP) * TEXT_SCALE_UI_STEP;
+      const stepped =
+        TEXT_SCALE_UI_MIN +
+        Math.round((base - TEXT_SCALE_UI_MIN) / TEXT_SCALE_UI_STEP) * TEXT_SCALE_UI_STEP;
       return Math.min(TEXT_SCALE_UI_MAX, Math.max(TEXT_SCALE_UI_MIN, stepped));
     }
 
@@ -268,17 +279,20 @@
     }
 
     function commit(pct) {
-      window.settingsAPI.command("setTextScaleForDisplay", { value: pct / 100 }).then((result) => {
-        if (!result || result.status !== "ok") {
-          const msg = (result && result.message) || "unknown error";
+      window.settingsAPI
+        .command("setTextScaleForDisplay", { value: pct / 100 })
+        .then((result) => {
+          if (!result || result.status !== "ok") {
+            const msg = (result && result.message) || "unknown error";
+            rollbackPreview();
+            syncFromContext();
+            ops.showToast(t("toastSaveFailed") + msg, { error: true });
+          }
+        })
+        .catch(() => {
           rollbackPreview();
           syncFromContext();
-          ops.showToast(t("toastSaveFailed") + msg, { error: true });
-        }
-      }).catch(() => {
-        rollbackPreview();
-        syncFromContext();
-      });
+        });
     }
 
     let pointerDrag = null;
@@ -291,18 +305,19 @@
     }
 
     function capturePointerDrag(ev) {
-      const rect = typeof slider.getBoundingClientRect === "function"
-        ? slider.getBoundingClientRect()
-        : null;
-      const width = rect && Number.isFinite(Number(rect.width)) && Number(rect.width) > 0
-        ? Number(rect.width)
-        : 240;
+      const rect =
+        typeof slider.getBoundingClientRect === "function" ? slider.getBoundingClientRect() : null;
+      const width =
+        rect && Number.isFinite(Number(rect.width)) && Number(rect.width) > 0
+          ? Number(rect.width)
+          : 240;
       const rectLeft = rect && Number.isFinite(Number(rect.left)) ? Number(rect.left) : 0;
       const screenX = Number(ev && ev.screenX);
       const clientX = Number(ev && ev.clientX);
-      const left = Number.isFinite(screenX) && Number.isFinite(clientX)
-        ? screenX - (clientX - rectLeft)
-        : rectLeft;
+      const left =
+        Number.isFinite(screenX) && Number.isFinite(clientX)
+          ? screenX - (clientX - rectLeft)
+          : rectLeft;
       return {
         pointerId: ev && ev.pointerId,
         left,
@@ -325,9 +340,13 @@
       }
       const x = Number.isFinite(screenX)
         ? screenX
-        : (Number.isFinite(clientX) ? clientX : pointerDrag.left);
+        : Number.isFinite(clientX)
+          ? clientX
+          : pointerDrag.left;
       const normalized = Math.max(0, Math.min(1, (x - pointerDrag.left) / pointerDrag.width));
-      return snapTextScalePct(TEXT_SCALE_UI_MIN + normalized * (TEXT_SCALE_UI_MAX - TEXT_SCALE_UI_MIN));
+      return snapTextScalePct(
+        TEXT_SCALE_UI_MIN + normalized * (TEXT_SCALE_UI_MAX - TEXT_SCALE_UI_MIN)
+      );
     }
 
     function previewPointerPct(pct) {
@@ -383,7 +402,10 @@
       stopNativePointer(ev);
       const finalPct = previewPointerPct(textScalePctFromPointer(ev));
       try {
-        if (typeof slider.releasePointerCapture === "function" && pointerDrag.pointerId !== undefined) {
+        if (
+          typeof slider.releasePointerCapture === "function" &&
+          pointerDrag.pointerId !== undefined
+        ) {
           slider.releasePointerCapture(pointerDrag.pointerId);
         }
       } catch {}
@@ -479,10 +501,11 @@
     if (!tray || !dock) return false;
     const showTray = !!(state.snapshot && state.snapshot.showTray);
     const showDock = !!(state.snapshot && state.snapshot.showDock);
-    return setGeneralSwitchDisabled("showTray", showTray && !showDock)
-      && setGeneralSwitchDisabled("showDock", showDock && !showTray);
+    return (
+      setGeneralSwitchDisabled("showTray", showTray && !showDock) &&
+      setGeneralSwitchDisabled("showDock", showDock && !showTray)
+    );
   }
-
 
   function render(parent) {
     const h1 = document.createElement("h1");
@@ -495,37 +518,41 @@
     parent.appendChild(subtitle);
     parent.appendChild(buildTutorialReplayHint());
 
-    parent.appendChild(helpers.buildSection(t("sectionInterface"), [
-      buildLanguageRow(),
-      buildTextScaleRow(),
-      helpers.buildSwitchRow({
-        key: "reducedMotion",
-        labelKey: "rowReducedMotion",
-        descKey: "rowReducedMotionDesc",
-      }),
-    ]));
+    parent.appendChild(
+      helpers.buildSection(t("sectionInterface"), [
+        buildLanguageRow(),
+        buildTextScaleRow(),
+        helpers.buildSwitchRow({
+          key: "reducedMotion",
+          labelKey: "rowReducedMotion",
+          descKey: "rowReducedMotionDesc",
+        }),
+      ])
+    );
 
-    parent.appendChild(helpers.buildSection(t("sectionStartupSystem"), [
-      helpers.buildSwitchRow({
-        key: "openAtLogin",
-        labelKey: "rowOpenAtLogin",
-        descKey: "rowOpenAtLoginDesc",
-      }),
-      ...buildMacAppPresenceRows(),
-      helpers.buildSwitchRow({
-        key: "lowPowerIdleMode",
-        labelKey: "rowLowPowerIdleMode",
-        descKey: "rowLowPowerIdleModeDesc",
-      }),
-      helpers.buildSwitchRow({
-        key: "keepAwakeWhileWorking",
-        labelKey: "rowKeepAwakeWhileWorking",
-        descKey: "rowKeepAwakeWhileWorkingDesc",
-      }),
-      // #1183: Windows-only, like the switch it backs (main.js reads it at
-      // startup only on win32).
-      ...(i18n && i18n.IS_WIN ? [buildHardwareAccelerationRow()] : []),
-    ]));
+    parent.appendChild(
+      helpers.buildSection(t("sectionStartupSystem"), [
+        helpers.buildSwitchRow({
+          key: "openAtLogin",
+          labelKey: "rowOpenAtLogin",
+          descKey: "rowOpenAtLoginDesc",
+        }),
+        ...buildMacAppPresenceRows(),
+        helpers.buildSwitchRow({
+          key: "lowPowerIdleMode",
+          labelKey: "rowLowPowerIdleMode",
+          descKey: "rowLowPowerIdleModeDesc",
+        }),
+        helpers.buildSwitchRow({
+          key: "keepAwakeWhileWorking",
+          labelKey: "rowKeepAwakeWhileWorking",
+          descKey: "rowKeepAwakeWhileWorkingDesc",
+        }),
+        // #1183: Windows-only, like the switch it backs (main.js reads it at
+        // startup only on win32).
+        ...(i18n && i18n.IS_WIN ? [buildHardwareAccelerationRow()] : []),
+      ])
+    );
   }
 
   function patchInPlace(changes) {
@@ -538,14 +565,19 @@
     }
     // The restart button and note live inside the row; adding or removing
     // them needs a re-render.
-    if (keys.includes("disableHardwareAcceleration")
-      && isHardwareAccelerationRestartPending() !== mountedHardwareAccelerationRestartPending) {
+    if (
+      keys.includes("disableHardwareAcceleration") &&
+      isHardwareAccelerationRestartPending() !== mountedHardwareAccelerationRestartPending
+    ) {
       return false;
     }
-    if (keys.some((key) => key === "showTray" || key === "showDock")
-      && (!i18n || !i18n.IS_MAC
-        || !getMountedGeneralSwitch("showTray")
-        || !getMountedGeneralSwitch("showDock"))) {
+    if (
+      keys.some((key) => key === "showTray" || key === "showDock") &&
+      (!i18n ||
+        !i18n.IS_MAC ||
+        !getMountedGeneralSwitch("showTray") ||
+        !getMountedGeneralSwitch("showDock"))
+    ) {
       return false;
     }
     for (const key of keys) {
@@ -565,8 +597,11 @@
         pending: false,
       });
     }
-    if (keys.some((key) => key === "showTray" || key === "showDock")
-      && !syncMacAppPresenceSwitchesDisabled()) return false;
+    if (
+      keys.some((key) => key === "showTray" || key === "showDock") &&
+      !syncMacAppPresenceSwitchesDisabled()
+    )
+      return false;
     return true;
   }
 

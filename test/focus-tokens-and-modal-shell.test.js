@@ -25,7 +25,22 @@ const SETTINGS_DOCTOR_MODAL = path.join(SRC, "settings-doctor-modal.js");
 
 // ── Lightweight DOM harness with HTML parsing for real innerHTML updates ────
 
-const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+const VOID_TAGS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+]);
 
 function decodeEntities(text) {
   return String(text || "")
@@ -39,8 +54,7 @@ function decodeEntities(text) {
 function parseAttributes(raw) {
   const attrs = new Map();
   const re = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-  let match;
-  while ((match = re.exec(raw)) !== null) {
+  for (const match of raw.matchAll(re)) {
     const name = match[1].toLowerCase();
     const val = match[2] ?? match[3] ?? match[4] ?? "";
     attrs.set(name, decodeEntities(val));
@@ -53,7 +67,11 @@ class MiniClassList {
     this.el = el;
   }
   _set() {
-    return new Set(String(this.el._className || "").split(/\s+/).filter(Boolean));
+    return new Set(
+      String(this.el._className || "")
+        .split(/\s+/)
+        .filter(Boolean)
+    );
   }
   _write(set) {
     this.el._className = Array.from(set).join(" ");
@@ -229,8 +247,12 @@ class MiniElement {
       currentTarget: this,
       defaultPrevented: false,
       propagationStopped: false,
-      preventDefault() { this.defaultPrevented = true; },
-      stopPropagation() { this.propagationStopped = true; },
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      stopPropagation() {
+        this.propagationStopped = true;
+      },
       ...ev,
     };
     const list = this.listeners.get(event.type) || [];
@@ -259,8 +281,7 @@ class MiniElement {
     }
     // Attribute / class / id tokens
     const tokenRe = /(\.[a-zA-Z0-9_-]+|#[a-zA-Z0-9_-]+|\[[^[\]]+\])/g;
-    let match;
-    while ((match = tokenRe.exec(rest)) !== null) {
+    for (const match of rest.matchAll(tokenRe)) {
       const token = match[1];
       if (token.startsWith(".")) {
         if (!this.classList.contains(token.slice(1))) return false;
@@ -273,7 +294,10 @@ class MiniElement {
           if (!this.hasAttribute(inner)) return false;
         } else {
           const attrName = inner.slice(0, eqIdx).trim();
-          const expected = inner.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, "");
+          const expected = inner
+            .slice(eqIdx + 1)
+            .trim()
+            .replace(/^["']|["']$/g, "");
           if (this.getAttribute(attrName) !== expected) return false;
         }
       }
@@ -305,8 +329,7 @@ class MiniElement {
 function parseHtmlInto(html, parent, doc) {
   const stack = [parent];
   const tokenRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>|([^<]+)/g;
-  let match;
-  while ((match = tokenRe.exec(html)) !== null) {
+  for (const match of html.matchAll(tokenRe)) {
     const current = stack[stack.length - 1];
     if (match[4] !== undefined) {
       current._textContent += decodeEntities(match[4]);
@@ -372,8 +395,12 @@ function createMiniDocument() {
         shiftKey: false,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
         ...extra,
       };
       const list = doc.listeners.get("keydown") || [];
@@ -418,7 +445,12 @@ function loadSettingsCoreAndDoctor({ doctorApi = {}, commandImpl = null } = {}) 
   context.window = context;
   context.globalThis = context;
   vm.createContext(context);
-  for (const file of [SETTINGS_I18N, SETTINGS_SIZE_SLIDER, SETTINGS_UI_CORE, SETTINGS_DOCTOR_MODAL]) {
+  for (const file of [
+    SETTINGS_I18N,
+    SETTINGS_SIZE_SLIDER,
+    SETTINGS_UI_CORE,
+    SETTINGS_DOCTOR_MODAL,
+  ]) {
     vm.runInContext(fs.readFileSync(file, "utf8"), context);
   }
   const core = context.ClawdSettingsCore;
@@ -458,8 +490,14 @@ describe("shared focus tokens and :focus-visible contracts", () => {
     assert.match(css, /--focus-ring-inner:\s*#ffffff;/);
     assert.match(css, /--focus-ring-width:\s*2px;/);
     assert.match(css, /--focus-ring-offset:\s*2px;/);
-    assert.match(css, /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*--focus-ring-color:\s*#f08c69;[\s\S]*--focus-ring-inner:\s*#18181b;/);
-    assert.match(css, /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;[\s\S]*--focus-ring-inner:\s*Canvas;/);
+    assert.match(
+      css,
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*--focus-ring-color:\s*#f08c69;[\s\S]*--focus-ring-inner:\s*#18181b;/
+    );
+    assert.match(
+      css,
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;[\s\S]*--focus-ring-inner:\s*Canvas;/
+    );
   });
 
   it("links focus-tokens.css from settings.html, bubble.html, and dashboard.html", () => {
@@ -495,20 +533,32 @@ describe("shared focus tokens and :focus-visible contracts", () => {
     ]) {
       assert.ok(bubbleCss.includes(sel), `src/bubble.css missing ${sel}`);
     }
-    assert.match(bubbleCss, /outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/);
-    assert.match(bubbleCss, /box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/);
+    assert.match(
+      bubbleCss,
+      /outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/
+    );
+    assert.match(
+      bubbleCss,
+      /box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/
+    );
 
     // pwa/style.css mirrors dark tokens + forced-colors and styles .input-group input:focus-visible
     assert.match(pwaCss, /--focus-ring-color:\s*#f08c69;/);
     assert.match(pwaCss, /--focus-ring-inner:\s*#18181b;/);
-    assert.match(pwaCss, /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;/);
+    assert.match(
+      pwaCss,
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;/
+    );
     assert.ok(pwaCss.includes(".input-group input:focus-visible"));
 
     // update-bubble.html keeps inline CSP (plus 'self' for a11y-base.css), aligns tokens, and styles .btn:focus-visible
     assert.match(updateBubbleHtml, /style-src (?:'self' )?'unsafe-inline'/);
     assert.match(updateBubbleHtml, /--focus-ring-color:\s*#c2410c;/);
     assert.match(updateBubbleHtml, /--focus-ring-color:\s*#f08c69;/);
-    assert.match(updateBubbleHtml, /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;/);
+    assert.match(
+      updateBubbleHtml,
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;/
+    );
     assert.ok(updateBubbleHtml.includes(".btn:focus-visible"));
 
     // dashboard.html styles .session-title-input:focus-visible
@@ -676,7 +726,11 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
     testBtn.click();
 
     assert.strictEqual(testBtn.disabled, true);
-    assert.strictEqual(document.activeElement, rerunBtn, "disabling focused test-connection button moves focus safely to an enabled control");
+    assert.strictEqual(
+      document.activeElement,
+      rerunBtn,
+      "disabling focused test-connection button moves focus safely to an enabled control"
+    );
 
     // Move focus to Copy Report and simulate 3 one-second countdown ticks
     copyBtn.focus();
@@ -686,9 +740,21 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
     assert.ok(panelBefore.textContent.includes("10s"));
 
     harness.tickIntervals();
-    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), dialog, "1s tick must NOT replace the dialog root");
-    assert.strictEqual(dialog.querySelector(".doctor-connection-panel"), panelBefore, "1s tick updates connection panel in place");
-    assert.strictEqual(document.activeElement, copyBtn, "1s tick must NOT move focus off active control");
+    assert.strictEqual(
+      modalRoot.querySelector(".doctor-modal"),
+      dialog,
+      "1s tick must NOT replace the dialog root"
+    );
+    assert.strictEqual(
+      dialog.querySelector(".doctor-connection-panel"),
+      panelBefore,
+      "1s tick updates connection panel in place"
+    );
+    assert.strictEqual(
+      document.activeElement,
+      copyBtn,
+      "1s tick must NOT move focus off active control"
+    );
     assert.ok(panelBefore.textContent.includes("9s"));
     assert.ok(panelBefore.innerHTML.includes("width: 10%"));
 
@@ -749,13 +815,20 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
 
     const confirmBtn = dialog.querySelector('[data-action="confirm-fix"]');
     assert.ok(confirmBtn, "confirmation action should render in place");
-    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), dialog, "showing confirm must not replace dialog root");
+    assert.strictEqual(
+      modalRoot.querySelector(".doctor-modal"),
+      dialog,
+      "showing confirm must not replace dialog root"
+    );
     assert.strictEqual(document.activeElement, confirmBtn, "focus moves to confirmation action");
 
     // Clicking confirm starts repair (confirm slot hides, fix buttons become disabled) -> focus stays safely inside modal
     confirmBtn.click();
     assert.strictEqual(dialog.querySelector('[data-action="confirm-fix"]'), null);
-    assert.ok(dialog.contains(document.activeElement), "focus remains safely inside the dialog while repairing");
+    assert.ok(
+      dialog.contains(document.activeElement),
+      "focus remains safely inside the dialog while repairing"
+    );
     assert.strictEqual(document.activeElement.disabled, false);
 
     repairDeferred.resolve({ status: "ok", message: "Repaired" });

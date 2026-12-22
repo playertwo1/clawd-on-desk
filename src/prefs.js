@@ -46,14 +46,8 @@ const {
   cloneDefaultFeishuApproval,
   normalizeFeishuApproval,
 } = require("./feishu-approval-settings");
-const {
-  cloneDefaultSlackNotify,
-  normalizeSlackNotify,
-} = require("./slack-notify-settings");
-const {
-  cloneDefaultNtfyNotify,
-  normalizeNtfyNotify,
-} = require("./ntfy-notify-settings");
+const { cloneDefaultSlackNotify, normalizeSlackNotify } = require("./slack-notify-settings");
+const { cloneDefaultNtfyNotify, normalizeNtfyNotify } = require("./ntfy-notify-settings");
 const {
   NOTIFICATION_DEFAULT_SECONDS,
   UPDATE_DEFAULT_SECONDS,
@@ -143,8 +137,7 @@ const SCHEMA = {
     default: "P:9",
     // Accept "S"/"M"/"L" (legacy) or "P:<num>" — full migration happens elsewhere.
     validate: (v) =>
-      typeof v === "string" &&
-      (v === "S" || v === "M" || v === "L" || /^P:\d+(?:\.\d+)?$/.test(v)),
+      typeof v === "string" && (v === "S" || v === "M" || v === "L" || /^P:\d+(?:\.\d+)?$/.test(v)),
   },
   // Mini mode runtime state (persisted so Mini Mode survives restart)
   miniMode: { type: "boolean", default: false },
@@ -215,7 +208,11 @@ const SCHEMA = {
   // remaining is a display-only choice and never changes stored quota data.
   quotaRingDisplayMode: { type: "string", default: "used", enum: ["used", "remaining"] },
   quotaAlertsEnabled: { type: "boolean", default: false },
-  quotaAlertThresholds: { type: "array", defaultFactory: () => [20, 10], normalize: normalizeQuotaAlertThresholds },
+  quotaAlertThresholds: {
+    type: "array",
+    defaultFactory: () => [20, 10],
+    normalize: normalizeQuotaAlertThresholds,
+  },
   quotaRecoveryAlertsEnabled: { type: "boolean", default: true },
   // Once the user chooses, only those providers appear: a newly connected
   // provider must not silently replace a vacancy in their explicit selection.
@@ -251,8 +248,7 @@ const SCHEMA = {
   sessionStaleMs: {
     type: "number",
     default: 600000,
-    validate: (v) =>
-      Number.isInteger(v) && (v === 0 || (v >= 60_000 && v <= 86_400_000)),
+    validate: (v) => Number.isInteger(v) && (v === 0 || (v >= 60_000 && v <= 86_400_000)),
   },
   workingStaleMs: {
     type: "number",
@@ -266,8 +262,7 @@ const SCHEMA = {
   codexWorkingStaleMs: {
     type: "number",
     default: 1_200_000,
-    validate: (v) =>
-      Number.isInteger(v) && (v === 0 || (v >= 30_000 && v <= 86_400_000)),
+    validate: (v) => Number.isInteger(v) && (v === 0 || (v >= 30_000 && v <= 86_400_000)),
   },
   detachedIdleStaleMs: {
     type: "number",
@@ -311,9 +306,10 @@ const SCHEMA = {
   permissionReviewTimeoutMs: {
     type: "number",
     default: PERMISSION_REVIEW_DEFAULT_TIMEOUT_MS,
-    validate: (v) => Number.isInteger(v)
-      && v >= PERMISSION_REVIEW_MIN_TIMEOUT_MS
-      && v <= PERMISSION_REVIEW_MAX_TIMEOUT_MS,
+    validate: (v) =>
+      Number.isInteger(v) &&
+      v >= PERMISSION_REVIEW_MIN_TIMEOUT_MS &&
+      v <= PERMISSION_REVIEW_MAX_TIMEOUT_MS,
   },
   // One-release tombstone for old files/tests. It can never become the current
   // automation source: validation forces ephemeral fields to defaults, save()
@@ -505,18 +501,57 @@ const SCHEMA = {
       // subagentPermissionsEnabled (#451): bubbles for PermissionRequests
       // fired inside a Task subagent. Only claude-code carries the flag —
       // normalizeAgents drops it for agents whose default entry lacks it.
-      "claude-code": { integrationInstalled: true, enabled: true, permissionsEnabled: true, subagentPermissionsEnabled: true, notificationHookEnabled: true },
-      "deepseek-harness": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
-      "codex": { integrationInstalled: true, enabled: true, permissionsEnabled: true, notificationHookEnabled: true, permissionMode: "auto", nativeNotificationSoundEnabled: false },
-      "copilot-cli": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
-      "cursor-agent": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
-      "gemini-cli": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
+      "claude-code": {
+        integrationInstalled: true,
+        enabled: true,
+        permissionsEnabled: true,
+        subagentPermissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
+      "deepseek-harness": {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
+      codex: {
+        integrationInstalled: true,
+        enabled: true,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+        permissionMode: "auto",
+        nativeNotificationSoundEnabled: false,
+      },
+      "copilot-cli": {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
+      "cursor-agent": {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
+      "gemini-cli": {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
       // Antigravity is state-only post-D2 — Clawd never surfaces a permission
       // bubble for agy regardless of this flag (see server-route-permission.js
       // antigravity branch). Default kept as false so legacy reads don't see a
       // stale "true" implying bubbles are enabled.
       "antigravity-cli": { integrationInstalled: false, enabled: false, permissionsEnabled: false },
-      "codebuddy": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true, customPermissionUrl: "" },
+      codebuddy: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+        customPermissionUrl: "",
+      },
       // WorkBuddy shares CodeBuddy's Claude-Code-compatible hook protocol but
       // uses a distinct data dir (~/.workbuddy-ai; legacy: ~/.workbuddy). Opt-in like every other
       // non-default agent — agent-gate.js fail-opens missing entries, so this
@@ -524,49 +559,149 @@ const SCHEMA = {
       // merely has a WorkBuddy data directory. State + Notification only: the
       // desktop app owns its permission loop natively, so permission bubbles
       // default off (like qoderwork).
-      "workbuddy": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
+      workbuddy: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
       // TraeCode is state-only: hook protocol is Claude Code-compatible but it
       // has no PermissionRequest event, so permission bubbles default off.
-      "traecode": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
+      traecode: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
       // MiniMax Code is state-only via a Clawd-owned local plugin under
       // ~/.minimax/plugins/clawd-state. PermissionRequest is not registered
       // (the plugin-hook runner's 1–10s timeout budget makes blocking approval
       // impossible) and there is no Notification event, so both flags default
       // off.
-      "minimax": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: false },
-      "kiro-cli": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
-      "kimi-cli": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
-      "qwen-code": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
+      minimax: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: false,
+      },
+      "kiro-cli": {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
+      "kimi-cli": {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
+      "qwen-code": {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
       // ZCode (智谱/Z.ai desktop ADE) supports blocking PermissionRequest
       // hooks since Phase 2, so permission bubbles default on like qwen. Its
       // ~/.zcode/cli/config.json schema is distinct: config-file hooks live
       // under hooks.events.* and use timeoutMs.
-      "zcode": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
-      "codewhale": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
-      "opencode": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
-      "mimocode": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
-      "pi": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
-      "omp": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
-      "openclaw": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
-      "hermes": { integrationInstalled: false, enabled: false, permissionsEnabled: true, notificationHookEnabled: true },
+      zcode: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
+      codewhale: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
+      opencode: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
+      mimocode: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
+      pi: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
+      omp: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
+      openclaw: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
+      hermes: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: true,
+        notificationHookEnabled: true,
+      },
       // Qoder is state-only (Phase 1) — permission bubbles default off.
-      "qoder": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
-      "reasonix": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
+      qoder: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
+      reasonix: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
       // QoderWork is state-only (Phase 1) — permission bubbles default off.
-      "qoderwork": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
+      qoderwork: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
       // QwenWork (千问办公) is state-only (Phase 1) — permission bubbles default off.
-      "qwenwork": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
+      qwenwork: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
       // Grok Build is state + Notification only: it has no PermissionRequest
       // hook, so permission bubbles default off. Opt-in like other non-default
       // agents — agent-gate fail-opens missing entries.
-      "grok-build": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
+      "grok-build": {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: true,
+      },
       // KiroCrew is a state-only bridge over the gateway's chat lifecycle
       // hooks. It has no PermissionRequest and no Notification hook event, so
       // both flags default off (like minimax). Opt-in like every other
       // non-default agent — agent-gate.js fail-opens a MISSING entry, so this
       // default MUST exist or startup sync would write the hooks for any user
       // who merely has a ~/.kiro/crew directory.
-      "kirocrew": { integrationInstalled: false, enabled: false, permissionsEnabled: false, notificationHookEnabled: false },
+      kirocrew: {
+        integrationInstalled: false,
+        enabled: false,
+        permissionsEnabled: false,
+        notificationHookEnabled: false,
+      },
       // permissionsEnabled intentionally defaults on for read-only reminder cards.
       "kiro-desktop": { integrationInstalled: false, enabled: false, permissionsEnabled: true },
     }),
@@ -666,18 +801,31 @@ const SCHEMA = {
     }),
     normalize: (value) => {
       if (!value || typeof value !== "object") {
-        return { transport: null, nativeVerifiedAt: null, legacyEnabled: null, migration: { importedAt: null, importError: null } };
+        return {
+          transport: null,
+          nativeVerifiedAt: null,
+          legacyEnabled: null,
+          migration: { importedAt: null, importError: null },
+        };
       }
       return {
         transport: ["legacy", "native", "off"].includes(value.transport) ? value.transport : null,
-        nativeVerifiedAt: typeof value.nativeVerifiedAt === "number" ? value.nativeVerifiedAt : null,
+        nativeVerifiedAt:
+          typeof value.nativeVerifiedAt === "number" ? value.nativeVerifiedAt : null,
         legacyEnabled: typeof value.legacyEnabled === "boolean" ? value.legacyEnabled : null,
-        migration: value.migration && typeof value.migration === "object"
-          ? {
-              importedAt: typeof value.migration.importedAt === "number" ? value.migration.importedAt : null,
-              importError: typeof value.migration.importError === "string" ? value.migration.importError : null,
-            }
-          : { importedAt: null, importError: null },
+        migration:
+          value.migration && typeof value.migration === "object"
+            ? {
+                importedAt:
+                  typeof value.migration.importedAt === "number"
+                    ? value.migration.importedAt
+                    : null,
+                importError:
+                  typeof value.migration.importError === "string"
+                    ? value.migration.importError
+                    : null,
+              }
+            : { importedAt: null, importError: null },
       };
     },
   },
@@ -751,7 +899,10 @@ function validate(raw) {
     // they always reset to their default on load.
     if (field.ephemeral) continue;
     let value = raw[key];
-    if ((field.type === "object" || field.type === "array") && typeof field.normalize === "function") {
+    if (
+      (field.type === "object" || field.type === "array") &&
+      typeof field.normalize === "function"
+    ) {
       value = field.normalize(value, out[key]);
     }
     if (isValidValue(field, value)) {
@@ -819,7 +970,7 @@ function migrateLegacyControlShortcuts(value) {
     if (typeof accelerator !== "string") continue;
     migrated[actionId] = accelerator
       .split("+")
-      .map((token) => token.trim().toLowerCase() === "control" ? "CommandOrControl" : token)
+      .map((token) => (token.trim().toLowerCase() === "control" ? "CommandOrControl" : token))
       .join("+");
   }
   return migrated;
@@ -827,9 +978,10 @@ function migrateLegacyControlShortcuts(value) {
 
 function migrate(raw) {
   if (!raw || typeof raw !== "object") return raw;
-  const originalAgentIds = raw.agents && typeof raw.agents === "object" && !Array.isArray(raw.agents)
-    ? new Set(Object.keys(raw.agents))
-    : new Set();
+  const originalAgentIds =
+    raw.agents && typeof raw.agents === "object" && !Array.isArray(raw.agents)
+      ? new Set(Object.keys(raw.agents))
+      : new Set();
   const out = { ...raw };
   if (out.version === undefined || out.version === null) {
     out.version = 1;
@@ -844,8 +996,7 @@ function migrate(raw) {
   // Existing users who have non-default x/y clearly had a saved position.
   if (out.positionSaved === undefined) {
     out.positionSaved =
-      (typeof out.x === "number" && out.x !== 0) ||
-      (typeof out.y === "number" && out.y !== 0);
+      (typeof out.x === "number" && out.x !== 0) || (typeof out.y === "number" && out.y !== 0);
   }
   // Backfill the split bubble settings from the old aggregate switch. This is
   // intentionally field-level so users who already have the new keys keep them.
@@ -868,12 +1019,12 @@ function migrate(raw) {
     out.agents.pi = {
       ...currentPi,
       enabled: typeof currentPi.enabled === "boolean" ? currentPi.enabled : true,
-      permissionsEnabled: typeof currentPi.permissionsEnabled === "boolean"
-        ? currentPi.permissionsEnabled
-        : true,
-      notificationHookEnabled: typeof currentPi.notificationHookEnabled === "boolean"
-        ? currentPi.notificationHookEnabled
-        : true,
+      permissionsEnabled:
+        typeof currentPi.permissionsEnabled === "boolean" ? currentPi.permissionsEnabled : true,
+      notificationHookEnabled:
+        typeof currentPi.notificationHookEnabled === "boolean"
+          ? currentPi.notificationHookEnabled
+          : true,
     };
     out.version = 2;
   }
@@ -890,9 +1041,10 @@ function migrate(raw) {
       ...currentPi,
       enabled: typeof currentPi.enabled === "boolean" ? currentPi.enabled : true,
       permissionsEnabled: false,
-      notificationHookEnabled: typeof currentPi.notificationHookEnabled === "boolean"
-        ? currentPi.notificationHookEnabled
-        : true,
+      notificationHookEnabled:
+        typeof currentPi.notificationHookEnabled === "boolean"
+          ? currentPi.notificationHookEnabled
+          : true,
     };
     out.version = 4;
   }
@@ -1003,11 +1155,11 @@ function migrate(raw) {
   // v15 or later is a real user choice and never migrates again.
   if (out.version < 15) {
     if (
-      out.agents
-      && typeof out.agents === "object"
-      && out.agents.zcode
-      && typeof out.agents.zcode === "object"
-      && out.agents.zcode.permissionsEnabled === false
+      out.agents &&
+      typeof out.agents === "object" &&
+      out.agents.zcode &&
+      typeof out.agents.zcode === "object" &&
+      out.agents.zcode.permissionsEnabled === false
     ) {
       out.agents.zcode.permissionsEnabled = true;
     }
@@ -1026,9 +1178,9 @@ function migrate(raw) {
   // preserve it instead of erasing that selection during the version split.
   if (out.version < 17) {
     if (
-      !out.petMouthAccessory
-      || typeof out.petMouthAccessory !== "object"
-      || Array.isArray(out.petMouthAccessory)
+      !out.petMouthAccessory ||
+      typeof out.petMouthAccessory !== "object" ||
+      Array.isArray(out.petMouthAccessory)
     ) {
       out.petMouthAccessory = {};
     }
@@ -1060,9 +1212,11 @@ function migrate(raw) {
   if (!Object.prototype.hasOwnProperty.call(out, "codexWorkingStaleMs")) {
     const legacy = normalizeStaleTriple({
       workingStaleMs: isValidValue(SCHEMA.workingStaleMs, out.workingStaleMs)
-        ? out.workingStaleMs : SCHEMA.workingStaleMs.default,
+        ? out.workingStaleMs
+        : SCHEMA.workingStaleMs.default,
       sessionStaleMs: isValidValue(SCHEMA.sessionStaleMs, out.sessionStaleMs)
-        ? out.sessionStaleMs : SCHEMA.sessionStaleMs.default,
+        ? out.sessionStaleMs
+        : SCHEMA.sessionStaleMs.default,
     });
     out.codexWorkingStaleMs = Math.max(SCHEMA.codexWorkingStaleMs.default, legacy.workingStaleMs);
   }
@@ -1086,10 +1240,14 @@ function migrate(raw) {
   // Fresh installs never run migrate() and already use the Auto default.
   if (out.version < 21) {
     const agents = out.agents;
-    const codex = agents && typeof agents === "object" && !Array.isArray(agents)
-      ? agents.codex : null;
-    if (codex && typeof codex === "object" && !Array.isArray(codex)
-      && (codex.permissionMode === "intercept" || codex.permissionMode === "native")) {
+    const codex =
+      agents && typeof agents === "object" && !Array.isArray(agents) ? agents.codex : null;
+    if (
+      codex &&
+      typeof codex === "object" &&
+      !Array.isArray(codex) &&
+      (codex.permissionMode === "intercept" || codex.permissionMode === "native")
+    ) {
       out.agents = { ...agents, codex: { ...codex, permissionMode: "auto" } };
     }
     out.version = 21;
@@ -1148,13 +1306,12 @@ function normalizeQuotaRingShownProviders(value) {
 }
 
 function normalizePathList(value, options = {}) {
-  const raw = Array.isArray(value)
-    ? value
-    : (typeof value === "string" ? value.split(/[;\n]/g) : []);
+  const raw = Array.isArray(value) ? value : typeof value === "string" ? value.split(/[;\n]/g) : [];
   const platform = typeof options.platform === "string" ? options.platform : process.platform;
-  const maxEntries = Number.isInteger(options.maxEntries) && options.maxEntries >= 0
-    ? options.maxEntries
-    : MAX_CUSTOM_DISCOVERY_PATHS;
+  const maxEntries =
+    Number.isInteger(options.maxEntries) && options.maxEntries >= 0
+      ? options.maxEntries
+      : MAX_CUSTOM_DISCOVERY_PATHS;
   const out = [];
   const seen = new Set();
   for (const entry of raw) {
@@ -1209,24 +1366,26 @@ function normalizeSavedPixelWorkArea(value) {
 }
 
 function isValidSettingsWindowBounds(value) {
-  return !!value
-    && typeof value === "object"
-    && !Array.isArray(value)
-    && Number.isSafeInteger(value.x)
-    && Number.isSafeInteger(value.y)
-    && Number.isSafeInteger(value.width)
-    && Number.isSafeInteger(value.height)
-    && value.width > 0
-    && value.height > 0;
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Number.isSafeInteger(value.x) &&
+    Number.isSafeInteger(value.y) &&
+    Number.isSafeInteger(value.width) &&
+    Number.isSafeInteger(value.height) &&
+    value.width > 0 &&
+    value.height > 0
+  );
 }
 
 function normalizeSettingsWindowBounds(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   if (
-    !Number.isFinite(value.x)
-    || !Number.isFinite(value.y)
-    || !Number.isFinite(value.width)
-    || !Number.isFinite(value.height)
+    !Number.isFinite(value.x) ||
+    !Number.isFinite(value.y) ||
+    !Number.isFinite(value.width) ||
+    !Number.isFinite(value.height)
   ) {
     return null;
   }
@@ -1246,9 +1405,14 @@ function normalizePositionDisplay(value) {
     bounds: { x: b.x, y: b.y, width: b.width, height: b.height },
   };
   const wa = value.workArea;
-  if (wa && typeof wa === "object"
-    && Number.isFinite(wa.x) && Number.isFinite(wa.y)
-    && Number.isFinite(wa.width) && Number.isFinite(wa.height)) {
+  if (
+    wa &&
+    typeof wa === "object" &&
+    Number.isFinite(wa.x) &&
+    Number.isFinite(wa.y) &&
+    Number.isFinite(wa.width) &&
+    Number.isFinite(wa.height)
+  ) {
     out.workArea = { x: wa.x, y: wa.y, width: wa.width, height: wa.height };
   }
   if (typeof value.id === "number" && Number.isFinite(value.id)) out.id = value.id;
@@ -1267,16 +1431,17 @@ function normalizeAgents(value, defaultsValue) {
     if (id === "custom") continue;
     const entry = value[id];
     if (!entry || typeof entry !== "object") continue;
-    const base = (defaultsValue && defaultsValue[id])
-      || {
-        integrationInstalled: isDefaultIntegrationInstalled(id),
-        enabled: true,
-        permissionsEnabled: true,
-        notificationHookEnabled: true,
-      };
+    const base = (defaultsValue && defaultsValue[id]) || {
+      integrationInstalled: isDefaultIntegrationInstalled(id),
+      enabled: true,
+      permissionsEnabled: true,
+      notificationHookEnabled: true,
+    };
     const merged = { ...base };
     let touched = false;
-    const allowedFlags = AGENT_FLAGS.filter((flag) => Object.prototype.hasOwnProperty.call(base, flag));
+    const allowedFlags = AGENT_FLAGS.filter((flag) =>
+      Object.prototype.hasOwnProperty.call(base, flag)
+    );
     for (const flag of allowedFlags) {
       if (typeof entry[flag] === "boolean") {
         merged[flag] = entry[flag];
@@ -1295,11 +1460,14 @@ function normalizeAgents(value, defaultsValue) {
       }
     }
     if (
-      Object.prototype.hasOwnProperty.call(base, "customDiscoveryPaths")
-      || Object.prototype.hasOwnProperty.call(entry, "customDiscoveryPaths")
+      Object.prototype.hasOwnProperty.call(base, "customDiscoveryPaths") ||
+      Object.prototype.hasOwnProperty.call(entry, "customDiscoveryPaths")
     ) {
       const customDiscoveryPaths = normalizePathList(entry.customDiscoveryPaths);
-      if (customDiscoveryPaths.length > 0 || Object.prototype.hasOwnProperty.call(entry, "customDiscoveryPaths")) {
+      if (
+        customDiscoveryPaths.length > 0 ||
+        Object.prototype.hasOwnProperty.call(entry, "customDiscoveryPaths")
+      ) {
         merged.customDiscoveryPaths = customDiscoveryPaths;
         touched = true;
       }
@@ -1329,9 +1497,10 @@ function normalizeCustomAgentGates(out) {
       integrationInstalled: false,
       enabled: current && typeof current.enabled === "boolean" ? current.enabled : true,
       permissionsEnabled: false,
-      notificationHookEnabled: current && typeof current.notificationHookEnabled === "boolean"
-        ? current.notificationHookEnabled
-        : true,
+      notificationHookEnabled:
+        current && typeof current.notificationHookEnabled === "boolean"
+          ? current.notificationHookEnabled
+          : true,
     };
   }
   out.agents = agents;
@@ -1351,8 +1520,10 @@ function normalizeSlotOverride(entry, { allowDisabled = true } = {}) {
   const out = {};
   if (allowDisabled && entry.disabled === true) out.disabled = true;
   if (typeof entry.file === "string" && entry.file) out.file = entry.file;
-  if (typeof entry.sourceThemeId === "string" && entry.sourceThemeId) out.sourceThemeId = entry.sourceThemeId;
-  if (typeof entry.durationMs === "number" && Number.isFinite(entry.durationMs)) out.durationMs = entry.durationMs;
+  if (typeof entry.sourceThemeId === "string" && entry.sourceThemeId)
+    out.sourceThemeId = entry.sourceThemeId;
+  if (typeof entry.durationMs === "number" && Number.isFinite(entry.durationMs))
+    out.durationMs = entry.durationMs;
   const transition = normalizeTransitionOverride(entry.transition);
   if (transition) out.transition = transition;
   return Object.keys(out).length > 0 ? out : null;
@@ -1480,7 +1651,16 @@ function normalizeThemeOverrides(value, defaultsValue) {
     // Back-compat: older prefs wrote state entries directly under themeId.
     const legacyStates = {};
     for (const [key, entry] of Object.entries(themeMap)) {
-      if (key === "states" || key === "tiers" || key === "timings" || key === "idleAnimations" || key === "reactions" || key === "hitbox" || key === "sounds") continue;
+      if (
+        key === "states" ||
+        key === "tiers" ||
+        key === "timings" ||
+        key === "idleAnimations" ||
+        key === "reactions" ||
+        key === "hitbox" ||
+        key === "sounds"
+      )
+        continue;
       const cleanEntry = normalizeSlotOverride(entry, { allowDisabled: true });
       if (cleanEntry) legacyStates[key] = cleanEntry;
     }
@@ -1669,7 +1849,7 @@ function load(prefsPath) {
     // unreadable file, so it could only fail and emit a second warning.
     console.warn(
       "Clawd: prefs file could not be read — keeping defaults in memory and refusing to overwrite it:",
-      err.message,
+      err.message
     );
     return { snapshot: getDefaults(), locked: true, recovered: true };
   }
@@ -1711,11 +1891,9 @@ function load(prefsPath) {
       if (!isObjectRecord(raw.agents.codex)) {
         codexAutoStartAuthoritative = false;
       } else if (
-        (hasOwn(raw.agents.codex, "enabled") && typeof raw.agents.codex.enabled !== "boolean")
-        || (
-          hasOwn(raw.agents.codex, "integrationInstalled")
-          && typeof raw.agents.codex.integrationInstalled !== "boolean"
-        )
+        (hasOwn(raw.agents.codex, "enabled") && typeof raw.agents.codex.enabled !== "boolean") ||
+        (hasOwn(raw.agents.codex, "integrationInstalled") &&
+          typeof raw.agents.codex.integrationInstalled !== "boolean")
       ) {
         codexAutoStartAuthoritative = false;
       }
@@ -1729,7 +1907,7 @@ function load(prefsPath) {
   if (incomingVersion > CURRENT_VERSION) {
     console.warn(
       `Clawd: prefs file version ${incomingVersion} is newer than supported (${CURRENT_VERSION}). ` +
-      `Settings will be readable but not saved to avoid data loss.`
+        `Settings will be readable but not saved to avoid data loss.`
     );
     return { snapshot: validate(raw), locked: true, ...codexAuthorityMeta };
   }

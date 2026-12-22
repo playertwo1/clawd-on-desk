@@ -59,10 +59,12 @@ const STRINGS = {
     pairInvalid: "The pairing code is invalid, expired, or already used",
     pairStorageFail: "Cannot save the pairing — this browser cannot store pairing data right now",
     credentialsInvalid: "Credentials are invalid or were revoked — please pair again",
-    storageError: "This browser cannot store pairing data right now (private browsing, or website data disabled)",
+    storageError:
+      "This browser cannot store pairing data right now (private browsing, or website data disabled)",
 
     toastConnected: "Connected to the desktop",
-    toastReconnecting: "Still reconnecting… check the address, the port, or whether the desktop is running",
+    toastReconnecting:
+      "Still reconnecting… check the address, the port, or whether the desktop is running",
     toastDismiss: "Dismiss notification",
 
     permUnsupported: "The desktop does not support permission preview",
@@ -324,12 +326,15 @@ const STRINGS = {
     pairEmpty: "페어링 코드를 입력하세요",
     pairDeviceLimit: "데스크톱에 페어링된 기기가 가득 찼습니다. 먼저 데스크톱에서 정리해 주세요",
     pairInvalid: "페어링 코드가 무효이거나 만료되었거나 이미 사용되었습니다",
-    pairStorageFail: "페어링을 저장할 수 없습니다. 이 브라우저는 지금 페어링 정보를 저장할 수 없습니다",
+    pairStorageFail:
+      "페어링을 저장할 수 없습니다. 이 브라우저는 지금 페어링 정보를 저장할 수 없습니다",
     credentialsInvalid: "자격 증명이 무효이거나 취소되었습니다. 다시 페어링해 주세요",
-    storageError: "이 브라우저는 지금 페어링 정보를 저장할 수 없습니다(시크릿 모드이거나 사이트 데이터가 차단되었을 수 있습니다)",
+    storageError:
+      "이 브라우저는 지금 페어링 정보를 저장할 수 없습니다(시크릿 모드이거나 사이트 데이터가 차단되었을 수 있습니다)",
 
     toastConnected: "데스크톱에 연결되었습니다",
-    toastReconnecting: "아직 다시 연결 중입니다… 주소, 포트 또는 데스크톱이 실행 중인지 확인해 주세요",
+    toastReconnecting:
+      "아직 다시 연결 중입니다… 주소, 포트 또는 데스크톱이 실행 중인지 확인해 주세요",
     toastDismiss: "알림 닫기",
 
     permUnsupported: "데스크톱이 권한 미리보기를 지원하지 않습니다",
@@ -411,14 +416,17 @@ const STRINGS = {
 
     pairPrompt: "デスクトップの設定ページに表示されるペアリングコードを入力してください",
     pairEmpty: "ペアリングコードを入力してください",
-    pairDeviceLimit: "デスクトップでペアリング済みのデバイスがいっぱいです。先にデスクトップで整理してください",
+    pairDeviceLimit:
+      "デスクトップでペアリング済みのデバイスがいっぱいです。先にデスクトップで整理してください",
     pairInvalid: "ペアリングコードが無効、期限切れ、または使用済みです",
     pairStorageFail: "ペアリングを保存できません。このブラウザは今ペアリング情報を保存できません",
     credentialsInvalid: "認証情報が無効か取り消されました。再ペアリングしてください",
-    storageError: "このブラウザは今ペアリング情報を保存できません（シークレットモードか、ウェブサイトデータが無効の可能性があります）",
+    storageError:
+      "このブラウザは今ペアリング情報を保存できません（シークレットモードか、ウェブサイトデータが無効の可能性があります）",
 
     toastConnected: "デスクトップに接続しました",
-    toastReconnecting: "再接続中です…アドレス、ポート、デスクトップが起動しているか確認してください",
+    toastReconnecting:
+      "再接続中です…アドレス、ポート、デスクトップが起動しているか確認してください",
     toastDismiss: "通知を閉じる",
 
     permUnsupported: "デスクトップは権限プレビューに対応していません",
@@ -500,14 +508,18 @@ const STRINGS = {
 
     pairPrompt: "Digite o código de pareamento mostrado nas configurações do desktop",
     pairEmpty: "Digite o código de pareamento",
-    pairDeviceLimit: "Os dispositivos pareados no desktop estão cheios — limpe-os no desktop primeiro",
+    pairDeviceLimit:
+      "Os dispositivos pareados no desktop estão cheios — limpe-os no desktop primeiro",
     pairInvalid: "O código de pareamento é inválido, expirou ou já foi usado",
-    pairStorageFail: "Não foi possível salvar o pareamento — este navegador não pode armazenar dados de pareamento agora",
+    pairStorageFail:
+      "Não foi possível salvar o pareamento — este navegador não pode armazenar dados de pareamento agora",
     credentialsInvalid: "Credenciais inválidas ou revogadas — pareie novamente",
-    storageError: "Este navegador não pode armazenar dados de pareamento agora (modo privado, ou dados do site desativados)",
+    storageError:
+      "Este navegador não pode armazenar dados de pareamento agora (modo privado, ou dados do site desativados)",
 
     toastConnected: "Conectado ao desktop",
-    toastReconnecting: "Ainda reconectando… verifique o endereço, a porta ou se o desktop está aberto",
+    toastReconnecting:
+      "Ainda reconectando… verifique o endereço, a porta ou se o desktop está aberto",
     toastDismiss: "Dispensar notificação",
 
     permUnsupported: "O desktop não suporta pré-visualização de permissões",
@@ -589,14 +601,18 @@ const STRINGS = {
 
     pairPrompt: "Escribe el código de emparejamiento mostrado en los ajustes del escritorio",
     pairEmpty: "Escribe el código de emparejamiento",
-    pairDeviceLimit: "Los dispositivos emparejados del escritorio están llenos: límpialos primero desde el escritorio",
+    pairDeviceLimit:
+      "Los dispositivos emparejados del escritorio están llenos: límpialos primero desde el escritorio",
     pairInvalid: "El código de emparejamiento no es válido, caducó o ya se usó",
-    pairStorageFail: "No se pudo guardar el emparejamiento: este navegador no puede almacenar datos de emparejamiento ahora",
+    pairStorageFail:
+      "No se pudo guardar el emparejamiento: este navegador no puede almacenar datos de emparejamiento ahora",
     credentialsInvalid: "Las credenciales no son válidas o fueron revocadas: empareja de nuevo",
-    storageError: "Este navegador no puede almacenar datos de emparejamiento ahora (modo privado, o datos del sitio desactivados)",
+    storageError:
+      "Este navegador no puede almacenar datos de emparejamiento ahora (modo privado, o datos del sitio desactivados)",
 
     toastConnected: "Conectado al escritorio",
-    toastReconnecting: "Sigue reconectando… comprueba la dirección, el puerto o si el escritorio está abierto",
+    toastReconnecting:
+      "Sigue reconectando… comprueba la dirección, el puerto o si el escritorio está abierto",
     toastDismiss: "Descartar notificación",
 
     permUnsupported: "El escritorio no admite la vista previa de permisos",

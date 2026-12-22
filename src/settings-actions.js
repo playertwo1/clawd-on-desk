@@ -59,10 +59,7 @@ const {
   MIN_TIMEOUT_MS: PERMISSION_REVIEW_MIN_TIMEOUT_MS,
   MAX_TIMEOUT_MS: PERMISSION_REVIEW_MAX_TIMEOUT_MS,
 } = require("./permission-review-command");
-const {
-  MAX_CUSTOM_APPLICATIONS,
-  normalizeCustomApplications,
-} = require("./custom-applications");
+const { MAX_CUSTOM_APPLICATIONS, normalizeCustomApplications } = require("./custom-applications");
 const {
   TEXT_SCALE_MIN,
   TEXT_SCALE_MAX,
@@ -159,7 +156,6 @@ const {
   sanitizeManagedDeployTarget,
   remoteAccountKey,
   isValidInstallId,
-  isValidRoutingNonce,
   sanitizeIsolatedRuntime,
   sanitizeRuntimeModeTxn,
   REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT,
@@ -186,12 +182,8 @@ const {
   evaluateFeishuApprovalConfiguration,
   planFeishuCredentialWrite,
 } = require("./feishu-approval-settings");
-const {
-  validateSlackNotify,
-} = require("./slack-notify-settings");
-const {
-  validateNtfyNotify,
-} = require("./ntfy-notify-settings");
+const { validateSlackNotify } = require("./slack-notify-settings");
+const { validateNtfyNotify } = require("./ntfy-notify-settings");
 const { classifyFeishuApprovalRecipient } = require("./feishu-approval-recipient");
 const { EVENTS: TELEGRAM_MIGRATION_EVENTS } = require("./telegram-migration-state");
 
@@ -240,9 +232,7 @@ const MANAGED_CLEANUP_AGENT_IDS = Object.freeze([
 // Maps prefs field name → validator. Controller looks up by key and runs.
 
 function validateFeishuApprovalUpdate(value, deps = {}) {
-  const current = normalizeFeishuApproval(
-    deps.snapshot && deps.snapshot.feishuApproval
-  );
+  const current = normalizeFeishuApproval(deps.snapshot && deps.snapshot.feishuApproval);
   for (const key of [
     "idType",
     "approverId",
@@ -294,14 +284,16 @@ const updateRegistry = {
     if (value === null || isValidSettingsWindowBounds(value)) return { status: "ok" };
     return {
       status: "error",
-      message: "settingsWindowBounds must be null or integer { x, y, width, height } with positive dimensions",
+      message:
+        "settingsWindowBounds must be null or integer { x, y, width, height } with positive dimensions",
     };
   },
   dashboardWindowBounds: (value) => {
     if (value === null || isValidSettingsWindowBounds(value)) return { status: "ok" };
     return {
       status: "error",
-      message: "dashboardWindowBounds must be null or integer { x, y, width, height } with positive dimensions",
+      message:
+        "dashboardWindowBounds must be null or integer { x, y, width, height } with positive dimensions",
     };
   },
   // #408: frozen-origin work area for keepSizeAcrossDisplays. null = unknown
@@ -314,7 +306,10 @@ const updateRegistry = {
     const w = Number(value.width);
     const h = Number(value.height);
     if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(h) || h <= 0) {
-      return { status: "error", message: "savedPixelWorkArea.width/height must be positive finite numbers" };
+      return {
+        status: "error",
+        message: "savedPixelWorkArea.width/height must be positive finite numbers",
+      };
     }
     return { status: "ok" };
   },
@@ -353,8 +348,12 @@ const updateRegistry = {
   testReactionsEnabled: requireBoolean("testReactionsEnabled"),
   codexHookHealthNotifyEnabled: requireBoolean("codexHookHealthNotifyEnabled"),
   codexHookHealthLastNotified: requireString("codexHookHealthLastNotified", { allowEmpty: true }),
-  telegramMigrationLastNotified: requireString("telegramMigrationLastNotified", { allowEmpty: true }),
-  feishuApprovalMigrationLastNotified: requireString("feishuApprovalMigrationLastNotified", { allowEmpty: true }),
+  telegramMigrationLastNotified: requireString("telegramMigrationLastNotified", {
+    allowEmpty: true,
+  }),
+  feishuApprovalMigrationLastNotified: requireString("feishuApprovalMigrationLastNotified", {
+    allowEmpty: true,
+  }),
   lowPowerIdleMode: requireBoolean("lowPowerIdleMode"),
   reducedMotion: requireBoolean("reducedMotion"),
   keepAwakeWhileWorking: requireBoolean("keepAwakeWhileWorking"),
@@ -364,9 +363,9 @@ const updateRegistry = {
     }
     for (const [themeId, tintId] of Object.entries(value)) {
       if (
-        !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(themeId)
-        || !isPetTintId(tintId)
-        || tintId === "none"
+        !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(themeId) ||
+        !isPetTintId(tintId) ||
+        tintId === "none"
       ) {
         return {
           status: "error",
@@ -382,8 +381,8 @@ const updateRegistry = {
     }
     for (const [themeId, appearance] of Object.entries(value)) {
       if (
-        !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(themeId)
-        || (appearance !== "light" && appearance !== "dark")
+        !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(themeId) ||
+        (appearance !== "light" && appearance !== "dark")
       ) {
         return {
           status: "error",
@@ -399,9 +398,9 @@ const updateRegistry = {
     }
     for (const [themeId, accessoryId] of Object.entries(value)) {
       if (
-        !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(themeId)
-        || !isPetAccessoryId(accessoryId)
-        || accessoryId === "none"
+        !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(themeId) ||
+        !isPetAccessoryId(accessoryId) ||
+        accessoryId === "none"
       ) {
         return {
           status: "error",
@@ -417,9 +416,9 @@ const updateRegistry = {
     }
     for (const [themeId, accessoryId] of Object.entries(value)) {
       if (
-        !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(themeId)
-        || !isPetMouthAccessoryId(accessoryId)
-        || accessoryId === "none"
+        !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(themeId) ||
+        !isPetMouthAccessoryId(accessoryId) ||
+        accessoryId === "none"
       ) {
         return {
           status: "error",
@@ -431,13 +430,13 @@ const updateRegistry = {
   },
   holidayAccessoryEnabled(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
-      return { status: "error", message: "holidayAccessoryEnabled must be a theme-to-boolean object" };
+      return {
+        status: "error",
+        message: "holidayAccessoryEnabled must be a theme-to-boolean object",
+      };
     }
     for (const [themeId, enabled] of Object.entries(value)) {
-      if (
-        !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(themeId)
-        || enabled !== true
-      ) {
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(themeId) || enabled !== true) {
         return {
           status: "error",
           message: `holidayAccessoryEnabled entry "${themeId}" must map a safe theme id to true`,
@@ -466,9 +465,11 @@ const updateRegistry = {
   quotaAlertsEnabled: requireBoolean("quotaAlertsEnabled"),
   quotaRecoveryAlertsEnabled: requireBoolean("quotaRecoveryAlertsEnabled"),
   quotaAlertThresholds(value) {
-    return Array.isArray(value) && value.length > 0 && value.length <= 5
-      && new Set(value).size === value.length
-      && value.every((n) => Number.isInteger(n) && n >= 1 && n <= 99)
+    return Array.isArray(value) &&
+      value.length > 0 &&
+      value.length <= 5 &&
+      new Set(value).size === value.length &&
+      value.every((n) => Number.isInteger(n) && n >= 1 && n <= 99)
       ? { status: "ok" }
       : { status: "error", message: "Choose 1–5 different remaining-percent thresholds (1–99)." };
   },
@@ -486,7 +487,10 @@ const updateRegistry = {
       };
     }
     if (value.some((entry) => typeof entry !== "string" || !entry.trim())) {
-      return { status: "error", message: "quotaRingHiddenProviders must contain non-empty strings" };
+      return {
+        status: "error",
+        message: "quotaRingHiddenProviders must contain non-empty strings",
+      };
     }
     return { status: "ok" };
   },
@@ -495,8 +499,10 @@ const updateRegistry = {
     validate(value) {
       // Matches prefs.normalizeQuotaRingShownProviders and geometry.RING_MAX_COINS;
       // the command limits provider choices, while geometry limits actual coins.
-      return value === null || (Array.isArray(value) && value.length <= 3
-        && value.every((key) => typeof key === "string" && key.trim()))
+      return value === null ||
+        (Array.isArray(value) &&
+          value.length <= 3 &&
+          value.every((key) => typeof key === "string" && key.trim()))
         ? { status: "ok" }
         : { status: "error", message: "Choose at most 3 quota providers" };
     },
@@ -548,11 +554,7 @@ const updateRegistry = {
   // the validators available for defensive command validation, but reject
   // generic applyUpdate/applyBulk/hydrate callers at the controller boundary.
   permissionAutomationMode: {
-    validate: requireEnum("permissionAutomationMode", [
-      "off",
-      "auto-tools",
-      "unattended",
-    ]),
+    validate: requireEnum("permissionAutomationMode", ["off", "auto-tools", "unattended"]),
     commandOnly: true,
   },
   permissionAutomationAutoToolsWarningDismissed: {
@@ -631,7 +633,11 @@ const updateRegistry = {
     const base = requireBoolean("freeRoam")(value);
     if (base.status !== "ok") return base;
     if (value && deps.snapshot && deps.snapshot.idleActivities === true) {
-      return { status: "error", message: "freeRoam and idleActivities are mutually exclusive; use setIdleBehavior to switch." };
+      return {
+        status: "error",
+        message:
+          "freeRoam and idleActivities are mutually exclusive; use setIdleBehavior to switch.",
+      };
     }
     return { status: "ok" };
   },
@@ -640,7 +646,11 @@ const updateRegistry = {
     const base = requireBoolean("idleActivities")(value);
     if (base.status !== "ok") return base;
     if (value && deps.snapshot && deps.snapshot.freeRoam === true) {
-      return { status: "error", message: "freeRoam and idleActivities are mutually exclusive; use setIdleBehavior to switch." };
+      return {
+        status: "error",
+        message:
+          "freeRoam and idleActivities are mutually exclusive; use setIdleBehavior to switch.",
+      };
     }
     return { status: "ok" };
   },
@@ -745,10 +755,16 @@ const updateRegistry = {
     }
     for (const key of Object.keys(value)) {
       if (typeof key !== "string" || !key) {
-        return { status: "error", message: "dismissedUpdateVersions keys must be non-empty strings" };
+        return {
+          status: "error",
+          message: "dismissedUpdateVersions keys must be non-empty strings",
+        };
       }
       if (value[key] !== true) {
-        return { status: "error", message: `dismissedUpdateVersions["${key}"] must be the literal true` };
+        return {
+          status: "error",
+          message: `dismissedUpdateVersions["${key}"] must be the literal true`,
+        };
       }
     }
     return { status: "ok" };
@@ -759,10 +775,16 @@ const updateRegistry = {
     }
     for (const key of Object.keys(value)) {
       if (typeof key !== "string" || !key) {
-        return { status: "error", message: "dismissedAgentInstallHints keys must be non-empty strings" };
+        return {
+          status: "error",
+          message: "dismissedAgentInstallHints keys must be non-empty strings",
+        };
       }
       if (value[key] !== true) {
-        return { status: "error", message: `dismissedAgentInstallHints["${key}"] must be the literal true` };
+        return {
+          status: "error",
+          message: `dismissedAgentInstallHints["${key}"] must be the literal true`,
+        };
       }
     }
     return { status: "ok" };
@@ -773,10 +795,16 @@ const updateRegistry = {
     }
     for (const key of Object.keys(value)) {
       if (typeof key !== "string" || !key) {
-        return { status: "error", message: "dismissedAgentCleanupHints keys must be non-empty strings" };
+        return {
+          status: "error",
+          message: "dismissedAgentCleanupHints keys must be non-empty strings",
+        };
       }
       if (value[key] !== true) {
-        return { status: "error", message: `dismissedAgentCleanupHints["${key}"] must be the literal true` };
+        return {
+          status: "error",
+          message: `dismissedAgentCleanupHints["${key}"] must be the literal true`,
+        };
       }
     }
     return { status: "ok" };
@@ -791,9 +819,9 @@ const updateRegistry = {
     }
     const normalized = normalizePathList(value, { maxEntries: MAX_CUSTOM_DISCOVERY_PATHS + 1 });
     if (
-      normalized.length !== value.length
-      || normalized.length > MAX_CUSTOM_DISCOVERY_PATHS
-      || normalized.some((entry, index) => entry !== value[index])
+      normalized.length !== value.length ||
+      normalized.length > MAX_CUSTOM_DISCOVERY_PATHS ||
+      normalized.some((entry, index) => entry !== value[index])
     ) {
       return {
         status: "error",
@@ -810,18 +838,32 @@ const updateRegistry = {
       };
     }
     const normalized = normalizeCustomApplications(value);
-    const allowedKeys = new Set(["id", "name", "sourcePath", "executablePath", "processName", "category"]);
-    const isNormalized = normalized.length === value.length && normalized.every((entry, index) => {
-      const original = value[index];
-      return original
-        && typeof original === "object"
-        && !Array.isArray(original)
-        && Object.keys(original).every((key) => allowedKeys.has(key))
-        && Object.keys(entry).every((key) => entry[key] === original[key]);
-    });
+    const allowedKeys = new Set([
+      "id",
+      "name",
+      "sourcePath",
+      "executablePath",
+      "processName",
+      "category",
+    ]);
+    const isNormalized =
+      normalized.length === value.length &&
+      normalized.every((entry, index) => {
+        const original = value[index];
+        return (
+          original &&
+          typeof original === "object" &&
+          !Array.isArray(original) &&
+          Object.keys(original).every((key) => allowedKeys.has(key)) &&
+          Object.keys(entry).every((key) => entry[key] === original[key])
+        );
+      });
     return isNormalized
       ? { status: "ok" }
-      : { status: "error", message: "customApplications must contain normalized unique custom application entries" };
+      : {
+          status: "error",
+          message: "customApplications must contain normalized unique custom application entries",
+        };
   },
 
   // ── Phase 2/3 placeholders — schema reserves these so applyUpdate accepts them ──
@@ -903,7 +945,10 @@ const updateRegistry = {
     if (value.transport != null && !["legacy", "native", "off"].includes(value.transport)) {
       return { status: "error", message: "tgMigration.transport must be legacy|native|off" };
     }
-    if (value.nativeVerifiedAt != null && (typeof value.nativeVerifiedAt !== "number" || !Number.isFinite(value.nativeVerifiedAt))) {
+    if (
+      value.nativeVerifiedAt != null &&
+      (typeof value.nativeVerifiedAt !== "number" || !Number.isFinite(value.nativeVerifiedAt))
+    ) {
       return { status: "error", message: "tgMigration.nativeVerifiedAt must be a finite number" };
     }
     if (value.legacyEnabled != null && typeof value.legacyEnabled !== "boolean") {
@@ -988,26 +1033,28 @@ function setPermissionAutomationMode(payload, deps) {
     };
   }
   if (
-    Object.prototype.hasOwnProperty.call(payload, "suppressFutureConfirmation")
-    && typeof payload.suppressFutureConfirmation !== "boolean"
+    Object.prototype.hasOwnProperty.call(payload, "suppressFutureConfirmation") &&
+    typeof payload.suppressFutureConfirmation !== "boolean"
   ) {
     return {
       status: "error",
       message: "setPermissionAutomationMode.suppressFutureConfirmation must be a boolean",
     };
   }
-  const warningKey = mode === "auto-tools"
-    ? "permissionAutomationAutoToolsWarningDismissed"
-    : (mode === "unattended"
-      ? "permissionAutomationUnattendedWarningDismissed"
-      : null);
+  const warningKey =
+    mode === "auto-tools"
+      ? "permissionAutomationAutoToolsWarningDismissed"
+      : mode === "unattended"
+        ? "permissionAutomationUnattendedWarningDismissed"
+        : null;
   const snapshot = (deps && deps.snapshot) || {};
   const confirmedNow = payload.confirmed === true;
   const confirmedPreviously = warningKey && snapshot[warningKey] === true;
   if (mode !== "off" && !confirmedNow && !confirmedPreviously) {
     return {
       status: "error",
-      message: "setPermissionAutomationMode: automatic modes require current or remembered confirmation",
+      message:
+        "setPermissionAutomationMode: automatic modes require current or remembered confirmation",
     };
   }
   if (mode === "off" && payload.suppressFutureConfirmation === true) {
@@ -1072,8 +1119,9 @@ function setMobilePermissionPreviewEnabled(payload, deps = {}) {
     // Reset is deliberately before the Settings commit: a reset failure must
     // leave disclosure disabled. The controller preserves these phase fields
     // if the later preference persistence fails.
-    try { deps.resetMobileAccess(); }
-    catch (err) {
+    try {
+      deps.resetMobileAccess();
+    } catch (err) {
       return { status: "error", message: err.message, partialReset: err.legacyRevoked === true };
     }
     return {
@@ -1102,20 +1150,33 @@ function refreshMobilePairCode(_payload, deps = {}) {
   if (typeof deps.refreshMobilePairCode !== "function") {
     return { status: "error", message: "mobile pairing is unavailable" };
   }
-  try { deps.refreshMobilePairCode(); return { status: "ok" }; }
-  catch (err) { return { status: "error", message: err.message }; }
+  try {
+    deps.refreshMobilePairCode();
+    return { status: "ok" };
+  } catch (err) {
+    return { status: "error", message: err.message };
+  }
 }
 
 function resetMobileAccess(_payload, deps = {}) {
   if (typeof deps.resetMobileAccess !== "function") {
     return { status: "error", message: "mobile access reset is unavailable" };
   }
-  try { deps.resetMobileAccess(); return { status: "ok" }; }
-  catch (err) { return { status: "error", message: err.message, partialReset: err.legacyRevoked === true }; }
+  try {
+    deps.resetMobileAccess();
+    return { status: "ok" };
+  } catch (err) {
+    return { status: "error", message: err.message, partialReset: err.legacyRevoked === true };
+  }
 }
 
 function revokeMobileDevice(payload, deps = {}) {
-  if (!payload || typeof payload.id !== "string" || payload.id.length !== 18 || !/^d_[a-f0-9]{16}$/.test(payload.id)) {
+  if (
+    !payload ||
+    typeof payload.id !== "string" ||
+    payload.id.length !== 18 ||
+    !/^d_[a-f0-9]{16}$/.test(payload.id)
+  ) {
     return { status: "error", message: "Invalid mobile device ID" };
   }
   if (typeof deps.revokeMobileDevice !== "function") {
@@ -1211,7 +1272,12 @@ function setSessionCleanupTriple(payload, deps) {
   if (!(workingStaleMs >= 30_000 && workingStaleMs <= 86_400_000)) {
     return { status: "error", message: `workingStaleMs out of range: ${workingStaleMs}` };
   }
-  if (!(codexWorkingStaleMs === 0 || (codexWorkingStaleMs >= 30_000 && codexWorkingStaleMs <= 86_400_000))) {
+  if (
+    !(
+      codexWorkingStaleMs === 0 ||
+      (codexWorkingStaleMs >= 30_000 && codexWorkingStaleMs <= 86_400_000)
+    )
+  ) {
     return { status: "error", message: `codexWorkingStaleMs out of range: ${codexWorkingStaleMs}` };
   }
   if (!(detachedIdleStaleMs >= 5_000 && detachedIdleStaleMs <= 300_000)) {
@@ -1267,9 +1333,8 @@ function setSessionAlias(payload, deps) {
   // sessionId is the canonical action id for remote sessions. Alias storage
   // is keyed by the trusted profile scope plus the separately transported raw
   // id so the opaque action id never leaks into visible/legacy alias keys.
-  const aliasSessionId = typeof rawSessionId === "string" && rawSessionId.trim()
-    ? rawSessionId
-    : sessionId;
+  const aliasSessionId =
+    typeof rawSessionId === "string" && rawSessionId.trim() ? rawSessionId : sessionId;
   const key = sessionAliasKey(host, agentId, aliasSessionId, { cwd, profileId, codexProfileId });
   if (!key) {
     return { status: "error", message: "setSessionAlias.sessionId must be a non-empty string" };
@@ -1288,8 +1353,7 @@ function setSessionAlias(payload, deps) {
     if (!existing || existing.title !== cleanAlias) {
       nextAliases[key] = { title: cleanAlias, updatedAt: now };
     }
-  }
-  else delete nextAliases[key];
+  } else delete nextAliases[key];
 
   const prunedAliases = pruneExpiredSessionAliases(nextAliases, {
     now,
@@ -1353,11 +1417,15 @@ function buildThemeScopedPrefsCommit(themeId, snapshot) {
 
 const _validateRemoveThemeId = requireString("removeTheme.themeId");
 async function removeTheme(payload, deps) {
-  const themeId = typeof payload === "string" ? payload : (payload && payload.themeId);
+  const themeId = typeof payload === "string" ? payload : payload && payload.themeId;
   const idCheck = _validateRemoveThemeId(themeId);
   if (idCheck.status !== "ok") return idCheck;
 
-  if (!deps || typeof deps.getThemeInfo !== "function" || typeof deps.removeThemeDir !== "function") {
+  if (
+    !deps ||
+    typeof deps.getThemeInfo !== "function" ||
+    typeof deps.removeThemeDir !== "function"
+  ) {
     return {
       status: "error",
       message: "removeTheme effect requires getThemeInfo and removeThemeDir deps",
@@ -1388,9 +1456,12 @@ async function removeTheme(payload, deps) {
       message: `removeTheme: cannot delete managed Codex Pet theme "${themeId}" — remove it from Petdex instead`,
     };
   }
-  if (info.managedOfficialTheme
-    || (deps.officialThemeManager && typeof deps.officialThemeManager.isManagedTheme === "function"
-      && deps.officialThemeManager.isManagedTheme(themeId))) {
+  if (
+    info.managedOfficialTheme ||
+    (deps.officialThemeManager &&
+      typeof deps.officialThemeManager.isManagedTheme === "function" &&
+      deps.officialThemeManager.isManagedTheme(themeId))
+  ) {
     return {
       status: "error",
       message: `removeTheme: cannot delete managed official theme "${themeId}" — use Uninstall in the official themes section`,
@@ -1420,7 +1491,8 @@ function applyThemeSelection(themeId, variantIdInput, overrideMap, deps) {
   if (!deps || typeof deps.activateTheme !== "function") {
     return { status: "error", message: "theme selection requires activateTheme dep" };
   }
-  const targetVariant = (typeof variantIdInput === "string" && variantIdInput) ? variantIdInput : "default";
+  const targetVariant =
+    typeof variantIdInput === "string" && variantIdInput ? variantIdInput : "default";
   const targetOverrideMap = overrideMap === undefined ? null : overrideMap;
 
   let resolved;
@@ -1429,24 +1501,24 @@ function applyThemeSelection(themeId, variantIdInput, overrideMap, deps) {
   } catch (err) {
     return { status: "error", message: `setThemeSelection: ${err && err.message}` };
   }
-  const resolvedVariant = (resolved && typeof resolved === "object" && typeof resolved.variantId === "string")
-    ? resolved.variantId
-    : targetVariant;
+  const resolvedVariant =
+    resolved && typeof resolved === "object" && typeof resolved.variantId === "string"
+      ? resolved.variantId
+      : targetVariant;
   const activeTheme = typeof deps.getActiveTheme === "function" ? deps.getActiveTheme() : null;
-  const customizationCapabilities = (
-    activeTheme
-    && activeTheme._id === themeId
-    && activeTheme._capabilities
-    && typeof activeTheme._capabilities === "object"
-    && !Array.isArray(activeTheme._capabilities)
-  )
-    ? {
-        petTint: activeTheme._capabilities.petTint === true,
-        accessories: activeTheme._capabilities.accessories === true,
-        mouthAccessories: activeTheme._capabilities.mouthAccessories === true,
-        darkAppearance: activeTheme._capabilities.darkAppearance === true,
-      }
-    : null;
+  const customizationCapabilities =
+    activeTheme &&
+    activeTheme._id === themeId &&
+    activeTheme._capabilities &&
+    typeof activeTheme._capabilities === "object" &&
+    !Array.isArray(activeTheme._capabilities)
+      ? {
+          petTint: activeTheme._capabilities.petTint === true,
+          accessories: activeTheme._capabilities.accessories === true,
+          mouthAccessories: activeTheme._capabilities.mouthAccessories === true,
+          darkAppearance: activeTheme._capabilities.darkAppearance === true,
+        }
+      : null;
 
   return {
     status: "ok",
@@ -1466,12 +1538,15 @@ function applyThemeSelection(themeId, variantIdInput, overrideMap, deps) {
 // See docs/plans/plan-settings-panel-3b-swap.md §6.2 "Runtime 切换路径".
 const _validateSetThemeSelectionThemeId = requireString("setThemeSelection.themeId");
 function setThemeSelection(payload, deps) {
-  const themeId = typeof payload === "string" ? payload : (payload && payload.themeId);
-  const variantIdInput = (payload && typeof payload === "object") ? payload.variantId : null;
+  const themeId = typeof payload === "string" ? payload : payload && payload.themeId;
+  const variantIdInput = payload && typeof payload === "object" ? payload.variantId : null;
   const idCheck = _validateSetThemeSelectionThemeId(themeId);
   if (idCheck.status !== "ok") return idCheck;
   if (variantIdInput != null && (typeof variantIdInput !== "string" || !variantIdInput)) {
-    return { status: "error", message: "setThemeSelection.variantId must be a non-empty string when provided" };
+    return {
+      status: "error",
+      message: "setThemeSelection.variantId must be a non-empty string when provided",
+    };
   }
 
   const snapshot = deps && deps.snapshot ? deps.snapshot : {};
@@ -1524,14 +1599,20 @@ function setIdleVisual(payload, deps) {
   }
   const activeTheme = deps.getActiveTheme();
   if (!activeTheme || activeTheme._id !== themeId) {
-    return { status: "error", message: `setIdleVisual: theme "${themeId}" is not the active theme` };
+    return {
+      status: "error",
+      message: `setIdleVisual: theme "${themeId}" is not the active theme`,
+    };
   }
 
   let nextFile = file;
   if (nextFile !== null) {
     const match = listIdleVisualOptions(activeTheme).find((option) => option.file === nextFile);
     if (!match) {
-      return { status: "error", message: `setIdleVisual: "${nextFile}" is not an idle visual of theme "${themeId}"` };
+      return {
+        status: "error",
+        message: `setIdleVisual: "${nextFile}" is not an idle visual of theme "${themeId}"`,
+      };
     }
     // Theme default is represented by the absence of an entry.
     if (match.isThemeDefault) nextFile = null;
@@ -1564,7 +1645,10 @@ async function officialThemeCommitInstall(payload, deps) {
   if (idCheck.status !== "ok") return idCheck;
   const manager = deps && deps.officialThemeManager;
   if (!manager || typeof manager.commitStagedInstall !== "function") {
-    return { status: "error", message: "officialTheme.commitInstall requires officialThemeManager" };
+    return {
+      status: "error",
+      message: "officialTheme.commitInstall requires officialThemeManager",
+    };
   }
   return manager.commitStagedInstall(payload);
 }
@@ -1659,7 +1743,10 @@ const REMOTE_SSH_DEPLOYMENT_METADATA_FIELDS = Object.freeze([
 ]);
 
 function stripTrustedRemoteProfileFields(profile) {
-  for (const field of [...REMOTE_SSH_TRUSTED_PROFILE_FIELDS, ...REMOTE_SSH_DEPLOYMENT_METADATA_FIELDS]) {
+  for (const field of [
+    ...REMOTE_SSH_TRUSTED_PROFILE_FIELDS,
+    ...REMOTE_SSH_DEPLOYMENT_METADATA_FIELDS,
+  ]) {
     delete profile[field];
   }
 }
@@ -1670,7 +1757,11 @@ function preserveTrustedRemoteProfileFields(target, source) {
   }
 }
 
-function normalizeRemoteNodeDetection(input, detectedAtFallback = Date.now(), remotePlatform = "posix") {
+function normalizeRemoteNodeDetection(
+  input,
+  detectedAtFallback = Date.now(),
+  remotePlatform = "posix"
+) {
   if (!input || typeof input !== "object") return null;
   const nodeBin = input.nodeBin || input.detectedRemoteNodeBin;
   if (!isValidDetectedRemoteNodeBin(nodeBin, remotePlatform)) return null;
@@ -1688,7 +1779,9 @@ function normalizeRemoteNodeDetection(input, detectedAtFallback = Date.now(), re
   }
   const detectedAt = Number.isFinite(input.detectedAt)
     ? input.detectedAt
-    : (Number.isFinite(input.detectedRemoteNodeAt) ? input.detectedRemoteNodeAt : detectedAtFallback);
+    : Number.isFinite(input.detectedRemoteNodeAt)
+      ? input.detectedRemoteNodeAt
+      : detectedAtFallback;
   if (Number.isFinite(detectedAt) && detectedAt > 0) {
     out.detectedRemoteNodeAt = detectedAt;
   }
@@ -1696,7 +1789,12 @@ function normalizeRemoteNodeDetection(input, detectedAtFallback = Date.now(), re
 }
 
 function copyRemoteNodeDetection(target, source) {
-  if (!target || !source || !isValidDetectedRemoteNodeBin(source.detectedRemoteNodeBin, target.remotePlatform || "posix")) return;
+  if (
+    !target ||
+    !source ||
+    !isValidDetectedRemoteNodeBin(source.detectedRemoteNodeBin, target.remotePlatform || "posix")
+  )
+    return;
   target.detectedRemoteNodeBin = source.detectedRemoteNodeBin;
   if (isValidDetectedRemoteNodeVersion(source.detectedRemoteNodeVersion)) {
     target.detectedRemoteNodeVersion = source.detectedRemoteNodeVersion;
@@ -1710,8 +1808,12 @@ function copyRemoteNodeDetection(target, source) {
 }
 
 function remoteSshAddProfile(payload, deps) {
-  if (payload && payload.tunnelMode !== undefined
-    && payload.tunnelMode !== "reverse" && payload.tunnelMode !== "stdio") {
+  if (
+    payload &&
+    payload.tunnelMode !== undefined &&
+    payload.tunnelMode !== "reverse" &&
+    payload.tunnelMode !== "stdio"
+  ) {
     return { status: "error", message: "profile.tunnelMode must be reverse or stdio" };
   }
   const profile = sanitizeRemoteSshProfile(payload);
@@ -1737,8 +1839,12 @@ function remoteSshUpdateProfile(payload, deps) {
   if (!payload || typeof payload !== "object") {
     return { status: "error", message: "remoteSsh.update: payload must be an object" };
   }
-  if (payload && payload.tunnelMode !== undefined
-    && payload.tunnelMode !== "reverse" && payload.tunnelMode !== "stdio") {
+  if (
+    payload &&
+    payload.tunnelMode !== undefined &&
+    payload.tunnelMode !== "reverse" &&
+    payload.tunnelMode !== "stdio"
+  ) {
     return { status: "error", message: "profile.tunnelMode must be reverse or stdio" };
   }
   const profile = sanitizeRemoteSshProfile(payload);
@@ -1770,9 +1876,10 @@ function remoteSshUpdateProfile(payload, deps) {
   // forged settings command must not bypass the dedicated, confirmation-gated
   // runtime-mode transaction.
   profile.runtimeMode = prev.runtimeMode || REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT;
-  profile.runtimeKey = profile.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
-    ? prev.runtimeKey
-    : ACCOUNT_DEFAULT_RUNTIME_KEY;
+  profile.runtimeKey =
+    profile.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
+      ? prev.runtimeKey
+      : ACCOUNT_DEFAULT_RUNTIME_KEY;
   profile.layoutVersion = Number.isInteger(prev.layoutVersion)
     ? prev.layoutVersion
     : REMOTE_LAYOUT_VERSION;
@@ -1785,11 +1892,13 @@ function remoteSshUpdateProfile(payload, deps) {
   // false-flag "port drift" when prev had port:22 and the UI saveBtn omitted
   // the default 22 from the payload.
   const drift = deployTargetDrift(deployTargetFingerprint(prev), deployTargetFingerprint(profile));
-  const transportModeChanged = (prev.sshTransportMode || "auto")
-    !== (profile.sshTransportMode || "auto");
-  if ((drift || transportModeChanged)
-    && typeof deps.isRemoteSshTransportBusy === "function"
-    && deps.isRemoteSshTransportBusy(profile.id)) {
+  const transportModeChanged =
+    (prev.sshTransportMode || "auto") !== (profile.sshTransportMode || "auto");
+  if (
+    (drift || transportModeChanged) &&
+    typeof deps.isRemoteSshTransportBusy === "function" &&
+    deps.isRemoteSshTransportBusy(profile.id)
+  ) {
     return {
       status: "error",
       reason: "serialized_transport_busy",
@@ -1843,31 +1952,52 @@ function remoteSshBeginIdentityRotation(payload, deps) {
   const id = payload && payload.id;
   const next = _remoteSshSnapshot(deps);
   const idx = next.profiles.findIndex((profile) => profile.id === id);
-  if (idx === -1) return { status: "error", message: "remoteSsh.beginIdentityRotation: profile not found" };
+  if (idx === -1)
+    return { status: "error", message: "remoteSsh.beginIdentityRotation: profile not found" };
   const current = next.profiles[idx];
   const remotePlatform = payload.remotePlatform || "posix";
-  if (payload.expectedTarget && (
-    deployTargetDrift(deployTargetFingerprint(current), deployTargetFingerprint(payload.expectedTarget))
-    || (current.sshTransportMode || "auto") !== (payload.expectedTarget.sshTransportMode || "auto")
-  )) {
-    return { status: "error", reason: "profile_changed", message: "SSH target changed during platform discovery; retry deployment." };
+  if (
+    payload.expectedTarget &&
+    (deployTargetDrift(
+      deployTargetFingerprint(current),
+      deployTargetFingerprint(payload.expectedTarget)
+    ) ||
+      (current.sshTransportMode || "auto") !== (payload.expectedTarget.sshTransportMode || "auto"))
+  ) {
+    return {
+      status: "error",
+      reason: "profile_changed",
+      message: "SSH target changed during platform discovery; retry deployment.",
+    };
   }
   if (remotePlatform !== "posix" && remotePlatform !== "win32") {
     return { status: "error", message: "remoteSsh.beginIdentityRotation: invalid remote platform" };
   }
   if (current.identityTxn && current.identityTxn.phase !== "committed") {
     if ((current.identityTxn.remotePlatform || "posix") !== remotePlatform) {
-      if (Object.values(current.identityTxn.steps || {}).some((step) => step.status === "done" || step.status === "failed")) {
-        return { status: "error", reason: "identity_txn_platform_mismatch", message: "The pending identity transaction belongs to another remote platform; resolve it before deploying." };
+      if (
+        Object.values(current.identityTxn.steps || {}).some(
+          (step) => step.status === "done" || step.status === "failed"
+        )
+      ) {
+        return {
+          status: "error",
+          reason: "identity_txn_platform_mismatch",
+          message:
+            "The pending identity transaction belongs to another remote platform; resolve it before deploying.",
+        };
       }
       const previousTxn = current.identityTxn;
       // A platform retry continues the original rotation and its grace period.
       // A null source stays revoked; the 1ms expiry is only a schema placeholder.
-      const txn = createIdentityTxn({ ...current, identityTxn: null, routingNonce: previousTxn.fromNonce }, {
-        remotePlatform,
-        now: () => previousTxn.startedAt,
-        previousNonceTtlMs: 1,
-      });
+      const txn = createIdentityTxn(
+        { ...current, identityTxn: null, routingNonce: previousTxn.fromNonce },
+        {
+          remotePlatform,
+          now: () => previousTxn.startedAt,
+          previousNonceTtlMs: 1,
+        }
+      );
       if (previousTxn.fromNonce) txn.previousExpiresAt = previousTxn.previousExpiresAt;
       next.profiles[idx] = { ...current, identityTxn: txn };
       return { status: "ok", commit: { remoteSsh: next }, identityTxn: txn };
@@ -1886,9 +2016,11 @@ function remoteSshUpdateIdentityStep(payload, deps) {
   const { id, step, value } = payload || {};
   const next = _remoteSshSnapshot(deps);
   const idx = next.profiles.findIndex((profile) => profile.id === id);
-  if (idx === -1) return { status: "error", message: "remoteSsh.updateIdentityStep: profile not found" };
+  if (idx === -1)
+    return { status: "error", message: "remoteSsh.updateIdentityStep: profile not found" };
   const current = next.profiles[idx];
-  if (!current.identityTxn) return { status: "error", message: "remoteSsh.updateIdentityStep: no active transaction" };
+  if (!current.identityTxn)
+    return { status: "error", message: "remoteSsh.updateIdentityStep: no active transaction" };
   const txn = updateIdentityTxnStep(current.identityTxn, step, value, current);
   next.profiles[idx] = { ...current, identityTxn: txn };
   return { status: "ok", commit: { remoteSsh: next }, identityTxn: txn };
@@ -1898,9 +2030,11 @@ function remoteSshCommitIdentityRotation(payload, deps) {
   const id = payload && payload.id;
   const next = _remoteSshSnapshot(deps);
   const idx = next.profiles.findIndex((profile) => profile.id === id);
-  if (idx === -1) return { status: "error", message: "remoteSsh.commitIdentityRotation: profile not found" };
+  if (idx === -1)
+    return { status: "error", message: "remoteSsh.commitIdentityRotation: profile not found" };
   const current = next.profiles[idx];
-  if (!current.identityTxn) return { status: "error", message: "remoteSsh.commitIdentityRotation: no active transaction" };
+  if (!current.identityTxn)
+    return { status: "error", message: "remoteSsh.commitIdentityRotation: no active transaction" };
   const committed = commitIdentityTxn(current, current.identityTxn);
   next.profiles[idx] = committed;
   return { status: "ok", commit: { remoteSsh: next }, routingNonce: committed.routingNonce };
@@ -1919,9 +2053,8 @@ function remoteSshForceRevoke(payload, deps) {
   if (mode !== "old" && mode !== "all") {
     return { status: "error", message: "remoteSsh.forceRevoke.mode must be old or all" };
   }
-  const updated = mode === "old"
-    ? forceRevokeOldIdentity(current)
-    : abortIdentityTxnToEmergencyNonce(current);
+  const updated =
+    mode === "old" ? forceRevokeOldIdentity(current) : abortIdentityTxnToEmergencyNonce(current);
   next.profiles[idx] = updated;
   return {
     status: "ok",
@@ -1934,9 +2067,12 @@ function remoteSshBeginRuntimeModeSwitch(payload, deps) {
   const { id, runtimeMode } = payload || {};
   const next = _remoteSshSnapshot(deps);
   const idx = next.profiles.findIndex((profile) => profile.id === id);
-  if (idx === -1) return { status: "error", message: "remoteSsh.beginRuntimeModeSwitch: profile not found" };
-  if (runtimeMode !== REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT
-    && runtimeMode !== REMOTE_RUNTIME_MODE_PROFILE_ISOLATED) {
+  if (idx === -1)
+    return { status: "error", message: "remoteSsh.beginRuntimeModeSwitch: profile not found" };
+  if (
+    runtimeMode !== REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT &&
+    runtimeMode !== REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
+  ) {
     return { status: "error", message: "remoteSsh.beginRuntimeModeSwitch.runtimeMode is invalid" };
   }
   const current = next.profiles[idx];
@@ -1963,9 +2099,10 @@ function remoteSshBeginRuntimeModeSwitch(payload, deps) {
   if (currentMode === runtimeMode) {
     return { status: "ok", noop: true };
   }
-  const runtimeKey = runtimeMode === REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT
-    ? ACCOUNT_DEFAULT_RUNTIME_KEY
-    : payload.runtimeKey;
+  const runtimeKey =
+    runtimeMode === REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT
+      ? ACCOUNT_DEFAULT_RUNTIME_KEY
+      : payload.runtimeKey;
   const txn = sanitizeRuntimeModeTxn({
     fromMode: currentMode,
     fromKey: currentKey,
@@ -1978,11 +2115,15 @@ function remoteSshBeginRuntimeModeSwitch(payload, deps) {
   if (!txn) {
     return { status: "error", message: "remoteSsh.beginRuntimeModeSwitch target is invalid" };
   }
-  if (txn.toMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
-    && next.profiles.some((profile, profileIndex) =>
-      profileIndex !== idx
-      && profile.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
-      && profile.runtimeKey === txn.toKey)) {
+  if (
+    txn.toMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED &&
+    next.profiles.some(
+      (profile, profileIndex) =>
+        profileIndex !== idx &&
+        profile.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED &&
+        profile.runtimeKey === txn.toKey
+    )
+  ) {
     return {
       status: "error",
       message: "remoteSsh.beginRuntimeModeSwitch runtime key is already owned by another profile",
@@ -1996,16 +2137,18 @@ function remoteSshAdvanceRuntimeModeSwitch(payload, deps) {
   const { id, phase } = payload || {};
   const next = _remoteSshSnapshot(deps);
   const idx = next.profiles.findIndex((profile) => profile.id === id);
-  if (idx === -1) return { status: "error", message: "remoteSsh.advanceRuntimeModeSwitch: profile not found" };
+  if (idx === -1)
+    return { status: "error", message: "remoteSsh.advanceRuntimeModeSwitch: profile not found" };
   const current = next.profiles[idx];
   const txn = sanitizeRuntimeModeTxn(current.runtimeModeTxn);
   if (!txn) {
     return { status: "error", message: "remoteSsh.advanceRuntimeModeSwitch: no valid transaction" };
   }
-  const allowed = (txn.phase === "prepared" && phase === "cleanup-done")
-    || (txn.phase === "cleanup-done"
-      && txn.toMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
-      && phase === "bootstrap-done");
+  const allowed =
+    (txn.phase === "prepared" && phase === "cleanup-done") ||
+    (txn.phase === "cleanup-done" &&
+      txn.toMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED &&
+      phase === "bootstrap-done");
   if (!allowed) {
     if (txn.phase === phase) return { status: "ok", noop: true, runtimeModeTxn: txn };
     return {
@@ -2022,13 +2165,16 @@ function remoteSshSwitchRuntimeMode(payload, deps) {
   const { id } = payload || {};
   const next = _remoteSshSnapshot(deps);
   const idx = next.profiles.findIndex((profile) => profile.id === id);
-  if (idx === -1) return { status: "error", message: "remoteSsh.switchRuntimeMode: profile not found" };
+  if (idx === -1)
+    return { status: "error", message: "remoteSsh.switchRuntimeMode: profile not found" };
   const current = next.profiles[idx];
   const txn = sanitizeRuntimeModeTxn(current.runtimeModeTxn);
-  if (!txn) return { status: "error", message: "remoteSsh.switchRuntimeMode: no valid transaction" };
-  const ready = txn.toMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
-    ? txn.phase === "bootstrap-done"
-    : txn.phase === "cleanup-done";
+  if (!txn)
+    return { status: "error", message: "remoteSsh.switchRuntimeMode: no valid transaction" };
+  const ready =
+    txn.toMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
+      ? txn.phase === "bootstrap-done"
+      : txn.phase === "cleanup-done";
   if (!ready) {
     return {
       status: "error",
@@ -2057,12 +2203,17 @@ function remoteSshSwitchRuntimeMode(payload, deps) {
     delete rawCandidate[field];
   }
   const candidate = sanitizeRemoteSshProfile(rawCandidate);
-  if (!candidate) return { status: "error", message: "remoteSsh.switchRuntimeMode target is invalid" };
-  if (candidate.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
-    && next.profiles.some((profile, profileIndex) =>
-      profileIndex !== idx
-      && profile.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
-      && profile.runtimeKey === candidate.runtimeKey)) {
+  if (!candidate)
+    return { status: "error", message: "remoteSsh.switchRuntimeMode target is invalid" };
+  if (
+    candidate.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED &&
+    next.profiles.some(
+      (profile, profileIndex) =>
+        profileIndex !== idx &&
+        profile.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED &&
+        profile.runtimeKey === candidate.runtimeKey
+    )
+  ) {
     return {
       status: "error",
       message: "remoteSsh.switchRuntimeMode runtime key is already owned by another profile",
@@ -2093,7 +2244,10 @@ function remoteSshMarkDeployed(payload, deps) {
     return { status: "error", message: "remoteSsh.markDeployed.id must be a non-empty string" };
   }
   if (!Number.isFinite(deployedAt) || deployedAt <= 0) {
-    return { status: "error", message: "remoteSsh.markDeployed.deployedAt must be a positive finite number" };
+    return {
+      status: "error",
+      message: "remoteSsh.markDeployed.deployedAt must be a positive finite number",
+    };
   }
   const next = _remoteSshSnapshot(deps);
   const idx = next.profiles.findIndex((p) => p.id === id);
@@ -2106,10 +2260,13 @@ function remoteSshMarkDeployed(payload, deps) {
   if (remotePlatform !== "posix" && remotePlatform !== "win32") {
     return { status: "error", message: "remoteSsh.markDeployed: invalid remote platform" };
   }
-  const remoteNode = normalizeRemoteNodeDetection(payload.remoteNode || payload, deployedAt, remotePlatform);
-  const targetAtDeployStart = expectedTarget && typeof expectedTarget === "object"
-    ? expectedTarget
-    : current;
+  const remoteNode = normalizeRemoteNodeDetection(
+    payload.remoteNode || payload,
+    deployedAt,
+    remotePlatform
+  );
+  const targetAtDeployStart =
+    expectedTarget && typeof expectedTarget === "object" ? expectedTarget : current;
   const ownedTarget = sanitizeManagedDeployTarget({
     ...deployTargetFingerprint(targetAtDeployStart),
     ...(payload.remotePlatform !== undefined ? { remotePlatform } : {}),
@@ -2125,7 +2282,10 @@ function remoteSshMarkDeployed(payload, deps) {
     deployedAt,
   });
   if (!ownedTarget) {
-    return { status: "error", message: "remoteSsh.markDeployed: invalid deployment ownership target" };
+    return {
+      status: "error",
+      message: "remoteSsh.markDeployed: invalid deployment ownership target",
+    };
   }
   const ownedTargets = normalizeManagedDeployTargets([
     ...(current.managedDeployTargets || []).filter(
@@ -2173,12 +2333,18 @@ function remoteSshMarkDeployed(payload, deps) {
       verifiedAt: deployedAt,
     });
     if (!isolatedRuntime) {
-      return { status: "error", message: "remoteSsh.markDeployed: invalid isolated runtime evidence" };
+      return {
+        status: "error",
+        message: "remoteSsh.markDeployed: invalid isolated runtime evidence",
+      };
     }
     updatedProfile.isolatedRuntime = isolatedRuntime;
     const normalizedProfile = sanitizeRemoteSshProfile(updatedProfile);
     if (!normalizedProfile) {
-      return { status: "error", message: "remoteSsh.markDeployed: isolation evidence does not match the profile layout" };
+      return {
+        status: "error",
+        message: "remoteSsh.markDeployed: isolation evidence does not match the profile layout",
+      };
     }
     updatedProfile.isolatedActive = normalizedProfile.isolatedActive === true;
   } else if (current.runtimeMode !== "profile-isolated") {
@@ -2204,9 +2370,16 @@ function remoteSshMarkRemoteNode(payload, deps) {
   const next = _remoteSshSnapshot(deps);
   const idx = next.profiles.findIndex((p) => p.id === id);
   const current = idx === -1 ? null : next.profiles[idx];
-  const remoteNode = normalizeRemoteNodeDetection(payload, Date.now(), (current && current.remotePlatform) || "posix");
+  const remoteNode = normalizeRemoteNodeDetection(
+    payload,
+    Date.now(),
+    (current && current.remotePlatform) || "posix"
+  );
   if (!remoteNode) {
-    return { status: "error", message: `remoteSsh.markRemoteNode.nodeBin must be an absolute ${current && current.remotePlatform === "win32" ? "Windows" : "POSIX"} path` };
+    return {
+      status: "error",
+      message: `remoteSsh.markRemoteNode.nodeBin must be an absolute ${current && current.remotePlatform === "win32" ? "Windows" : "POSIX"} path`,
+    };
   }
   if (idx === -1) {
     return { status: "ok", noop: true, reason: "profile_deleted" };
@@ -2237,9 +2410,12 @@ function remoteSshMarkRemoteNode(payload, deps) {
 }
 
 function remoteSshDeleteProfile(payload, deps) {
-  const id = typeof payload === "string"
-    ? payload
-    : (payload && typeof payload === "object" ? payload.id : null);
+  const id =
+    typeof payload === "string"
+      ? payload
+      : payload && typeof payload === "object"
+        ? payload.id
+        : null;
   if (typeof id !== "string" || !id) {
     return { status: "error", message: "remoteSsh.delete: id must be a non-empty string" };
   }
@@ -2255,11 +2431,11 @@ function remoteSshDeleteProfile(payload, deps) {
       message: "remoteSsh.delete: finish the runtime mode transaction before deleting this profile",
     };
   }
-  if (next.profiles[idx].identityTxn
-    && next.profiles[idx].identityTxn.phase !== "committed") {
+  if (next.profiles[idx].identityTxn && next.profiles[idx].identityTxn.phase !== "committed") {
     return {
       status: "error",
-      message: "remoteSsh.delete: finish or force-revoke the identity transaction before deleting this profile",
+      message:
+        "remoteSsh.delete: finish or force-revoke the identity transaction before deleting this profile",
     };
   }
   next.profiles.splice(idx, 1);
@@ -2267,13 +2443,19 @@ function remoteSshDeleteProfile(payload, deps) {
 }
 
 async function telegramApprovalSetToken(payload, deps = {}) {
-  const token = typeof payload === "string"
-    ? payload
-    : (payload && typeof payload === "object" ? payload.token : "");
+  const token =
+    typeof payload === "string"
+      ? payload
+      : payload && typeof payload === "object"
+        ? payload.token
+        : "";
   const valid = validateTelegramBotToken(token);
   if (valid.status !== "ok") return valid;
   if (!deps || typeof deps.writeTelegramApprovalToken !== "function") {
-    return { status: "error", message: "telegramApproval.setToken requires writeTelegramApprovalToken dep" };
+    return {
+      status: "error",
+      message: "telegramApproval.setToken requires writeTelegramApprovalToken dep",
+    };
   }
   const result = await deps.writeTelegramApprovalToken(valid.token);
   if (!result || result.status !== "ok") {
@@ -2284,7 +2466,10 @@ async function telegramApprovalSetToken(payload, deps = {}) {
 
 function telegramApprovalStatus(_payload, deps = {}) {
   if (!deps || typeof deps.getTelegramApprovalStatus !== "function") {
-    return { status: "error", message: "telegramApproval.status requires getTelegramApprovalStatus dep" };
+    return {
+      status: "error",
+      message: "telegramApproval.status requires getTelegramApprovalStatus dep",
+    };
   }
   const status = deps.getTelegramApprovalStatus();
   return { status: "ok", state: status || { status: "stopped" } };
@@ -2292,7 +2477,10 @@ function telegramApprovalStatus(_payload, deps = {}) {
 
 function telegramApprovalTokenInfo(_payload, deps = {}) {
   if (!deps || typeof deps.getTelegramApprovalTokenInfo !== "function") {
-    return { status: "error", message: "telegramApproval.tokenInfo requires getTelegramApprovalTokenInfo dep" };
+    return {
+      status: "error",
+      message: "telegramApproval.tokenInfo requires getTelegramApprovalTokenInfo dep",
+    };
   }
   const info = deps.getTelegramApprovalTokenInfo() || { configured: false, masked: "" };
   return {
@@ -2342,7 +2530,10 @@ telegramMigrationDispatch.lockKey = "tgApproval";
 
 async function telegramApprovalSendTest(_payload, deps = {}) {
   if (!deps || typeof deps.sendTelegramApprovalTest !== "function") {
-    return { status: "error", message: "telegramApproval.test requires sendTelegramApprovalTest dep" };
+    return {
+      status: "error",
+      message: "telegramApproval.test requires sendTelegramApprovalTest dep",
+    };
   }
   const result = await deps.sendTelegramApprovalTest();
   return result || { status: "error", message: "Telegram approval test returned no result" };
@@ -2350,10 +2541,16 @@ async function telegramApprovalSendTest(_payload, deps = {}) {
 
 async function feishuApprovalSetSecrets(payload, deps = {}) {
   if (!deps || typeof deps.writeFeishuApprovalSecrets !== "function") {
-    return { status: "error", message: "feishuApproval.setSecrets requires writeFeishuApprovalSecrets dep" };
+    return {
+      status: "error",
+      message: "feishuApproval.setSecrets requires writeFeishuApprovalSecrets dep",
+    };
   }
   if (typeof deps.getFeishuApprovalSecrets !== "function") {
-    return { status: "error", message: "feishuApproval.setSecrets requires getFeishuApprovalSecrets dep" };
+    return {
+      status: "error",
+      message: "feishuApproval.setSecrets requires getFeishuApprovalSecrets dep",
+    };
   }
   const config = normalizeFeishuApproval(deps.snapshot && deps.snapshot.feishuApproval);
   let current;
@@ -2371,7 +2568,13 @@ async function feishuApprovalSetSecrets(payload, deps = {}) {
   // settings page localizes and the English detail naming the real cause.
   const result = await deps.writeFeishuApprovalSecrets(planned.nextBundle);
   if (!result || result.status !== "ok") {
-    return result || { status: "error", code: "write-failed", message: "Secrets write returned no result" };
+    return (
+      result || {
+        status: "error",
+        code: "write-failed",
+        message: "Secrets write returned no result",
+      }
+    );
   }
   return { status: "ok", secretsStored: true };
 }
@@ -2424,9 +2627,7 @@ function feishuApprovalSaveManualApprover(payload, deps = {}) {
 }
 
 function feishuApprovalUpdateConfig(payload, deps = {}) {
-  const patch = payload && typeof payload === "object" && !Array.isArray(payload)
-    ? payload
-    : null;
+  const patch = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : null;
   const allowed = new Set(["enabled", "platform", "connectionTimeoutSeconds"]);
   if (!patch || Object.keys(patch).length === 0) {
     return { status: "error", code: "invalid-config-patch" };
@@ -2448,10 +2649,12 @@ function feishuApprovalUpdateConfig(payload, deps = {}) {
 }
 
 function isFeishuLookupSignal(signal) {
-  return !!signal
-    && typeof signal === "object"
-    && typeof signal.aborted === "boolean"
-    && typeof signal.addEventListener === "function";
+  return (
+    !!signal &&
+    typeof signal === "object" &&
+    typeof signal.aborted === "boolean" &&
+    typeof signal.addEventListener === "function"
+  );
 }
 
 function feishuLookupResult(result) {
@@ -2475,22 +2678,23 @@ async function saveFeishuApproverByEmail(payload, deps = {}) {
   let secrets;
   let secretsRevision;
   try {
-    rawConfig = typeof deps.getFeishuApprovalPrefs === "function"
-      ? deps.getFeishuApprovalPrefs()
-      : deps.snapshot && deps.snapshot.feishuApproval;
-    secrets = typeof deps.getFeishuApprovalSecrets === "function"
-      ? deps.getFeishuApprovalSecrets()
-      : null;
-    secretsRevision = typeof deps.getFeishuApprovalSecretsRevision === "function"
-      ? deps.getFeishuApprovalSecretsRevision()
-      : 0;
+    rawConfig =
+      typeof deps.getFeishuApprovalPrefs === "function"
+        ? deps.getFeishuApprovalPrefs()
+        : deps.snapshot && deps.snapshot.feishuApproval;
+    secrets =
+      typeof deps.getFeishuApprovalSecrets === "function" ? deps.getFeishuApprovalSecrets() : null;
+    secretsRevision =
+      typeof deps.getFeishuApprovalSecretsRevision === "function"
+        ? deps.getFeishuApprovalSecretsRevision()
+        : 0;
   } catch {
     return { status: "error", code: "lookup-failed" };
   }
   if (
-    rawConfig && typeof rawConfig.then === "function"
-    || secrets && typeof secrets.then === "function"
-    || secretsRevision && typeof secretsRevision.then === "function"
+    (rawConfig && typeof rawConfig.then === "function") ||
+    (secrets && typeof secrets.then === "function") ||
+    (secretsRevision && typeof secretsRevision.then === "function")
   ) {
     return { status: "error", code: "lookup-failed" };
   }
@@ -2502,8 +2706,8 @@ async function saveFeishuApproverByEmail(payload, deps = {}) {
   if (!saved.ok) return { status: "error", code: saved.code };
   if (input.signal.aborted) return { status: "error", code: "lookup-cancelled" };
   if (
-    typeof deps.lookupFeishuApproverByEmail !== "function"
-    || typeof deps.commitResolvedApprover !== "function"
+    typeof deps.lookupFeishuApproverByEmail !== "function" ||
+    typeof deps.commitResolvedApprover !== "function"
   ) {
     return { status: "error", code: "lookup-failed" };
   }
@@ -2558,18 +2762,18 @@ function feishuApprovalCommitResolvedApprover(payload, deps = {}) {
   let secrets;
   let secretsRevision;
   try {
-    secrets = typeof deps.getFeishuApprovalSecrets === "function"
-      ? deps.getFeishuApprovalSecrets()
-      : null;
-    secretsRevision = typeof deps.getFeishuApprovalSecretsRevision === "function"
-      ? deps.getFeishuApprovalSecretsRevision()
-      : 0;
+    secrets =
+      typeof deps.getFeishuApprovalSecrets === "function" ? deps.getFeishuApprovalSecrets() : null;
+    secretsRevision =
+      typeof deps.getFeishuApprovalSecretsRevision === "function"
+        ? deps.getFeishuApprovalSecretsRevision()
+        : 0;
   } catch {
     return { status: "error", code: "credentials-read-failed" };
   }
   if (
-    secrets && typeof secrets.then === "function"
-    || secretsRevision && typeof secretsRevision.then === "function"
+    (secrets && typeof secrets.then === "function") ||
+    (secretsRevision && typeof secretsRevision.then === "function")
   ) {
     return { status: "error", code: "credentials-read-failed" };
   }
@@ -2579,9 +2783,9 @@ function feishuApprovalCommitResolvedApprover(payload, deps = {}) {
   });
   if (!saved.ok) return { status: "error", code: saved.code };
   if (
-    saved.identity.platform !== platform
-    || saved.identity.appId !== appId
-    || secretsRevision !== input.secretsRevision
+    saved.identity.platform !== platform ||
+    saved.identity.appId !== appId ||
+    secretsRevision !== input.secretsRevision
   ) {
     return { status: "error", code: "lookup-credentials-changed" };
   }
@@ -2603,7 +2807,10 @@ function feishuApprovalCommitResolvedApprover(payload, deps = {}) {
 
 function feishuApprovalStatus(_payload, deps = {}) {
   if (!deps || typeof deps.getFeishuApprovalStatus !== "function") {
-    return { status: "error", message: "feishuApproval.status requires getFeishuApprovalStatus dep" };
+    return {
+      status: "error",
+      message: "feishuApproval.status requires getFeishuApprovalStatus dep",
+    };
   }
   const status = deps.getFeishuApprovalStatus();
   return { status: "ok", state: status || { status: "stopped" } };
@@ -2611,7 +2818,10 @@ function feishuApprovalStatus(_payload, deps = {}) {
 
 function feishuApprovalSecretInfo(_payload, deps = {}) {
   if (!deps || typeof deps.getFeishuApprovalSecretInfo !== "function") {
-    return { status: "error", message: "feishuApproval.secretInfo requires getFeishuApprovalSecretInfo dep" };
+    return {
+      status: "error",
+      message: "feishuApproval.secretInfo requires getFeishuApprovalSecretInfo dep",
+    };
   }
   const info = deps.getFeishuApprovalSecretInfo() || { configured: false };
   return { status: "ok", ...info };
@@ -2624,18 +2834,18 @@ async function feishuApprovalSendTest(_payload, deps = {}) {
   let secrets;
   let secretsRevision;
   try {
-    secrets = typeof deps.getFeishuApprovalSecrets === "function"
-      ? deps.getFeishuApprovalSecrets()
-      : null;
-    secretsRevision = typeof deps.getFeishuApprovalSecretsRevision === "function"
-      ? deps.getFeishuApprovalSecretsRevision()
-      : 0;
+    secrets =
+      typeof deps.getFeishuApprovalSecrets === "function" ? deps.getFeishuApprovalSecrets() : null;
+    secretsRevision =
+      typeof deps.getFeishuApprovalSecretsRevision === "function"
+        ? deps.getFeishuApprovalSecretsRevision()
+        : 0;
   } catch {
     return { status: "error", code: "credentials-read-failed" };
   }
   const evaluated = evaluateFeishuApprovalConfiguration(
     deps.snapshot && deps.snapshot.feishuApproval,
-    secrets,
+    secrets
   );
   if (!evaluated.ok) return { status: "error", code: evaluated.code };
   const result = await deps.sendFeishuApprovalTest({
@@ -2651,13 +2861,22 @@ async function feishuApprovalSendTest(_payload, deps = {}) {
 async function slackNotifySetSecrets(payload, deps = {}) {
   const secrets = payload && typeof payload === "object" ? payload : {};
   if (!deps || typeof deps.writeSlackNotifySecrets !== "function") {
-    return { status: "error", message: "slackNotify.setSecrets requires writeSlackNotifySecrets dep" };
+    return {
+      status: "error",
+      message: "slackNotify.setSecrets requires writeSlackNotifySecrets dep",
+    };
   }
   // Pass the writer's result through untouched: it carries the `code` the
   // settings page localizes and the English detail naming the real cause.
   const result = await deps.writeSlackNotifySecrets(secrets);
   if (!result || result.status !== "ok") {
-    return result || { status: "error", code: "write-failed", message: "Secrets write returned no result" };
+    return (
+      result || {
+        status: "error",
+        code: "write-failed",
+        message: "Secrets write returned no result",
+      }
+    );
   }
   return { status: "ok", secretsStored: true };
 }
@@ -2672,7 +2891,10 @@ function slackNotifyStatus(_payload, deps = {}) {
 
 function slackNotifySecretInfo(_payload, deps = {}) {
   if (!deps || typeof deps.getSlackNotifySecretInfo !== "function") {
-    return { status: "error", message: "slackNotify.secretInfo requires getSlackNotifySecretInfo dep" };
+    return {
+      status: "error",
+      message: "slackNotify.secretInfo requires getSlackNotifySecretInfo dep",
+    };
   }
   const info = deps.getSlackNotifySecretInfo() || { configured: false };
   return { status: "ok", ...info };
@@ -2693,7 +2915,9 @@ async function ntfyNotifySetToken(payload, deps = {}) {
   }
   const result = await deps.writeNtfyNotifyToken(token);
   if (!result || result.status !== "ok") {
-    return result || { status: "error", code: "write-failed", message: "Token write returned no result" };
+    return (
+      result || { status: "error", code: "write-failed", message: "Token write returned no result" }
+    );
   }
   return { status: "ok", configured: !!result.configured, masked: result.masked || "" };
 }
@@ -2795,26 +3019,31 @@ async function cleanupIntegrationsCommand(_payload, deps = {}) {
   // Never mark an agent uninstalled before its actual registration was removed.
   const diskAgents = cleanup && Array.isArray(cleanup.agents) ? cleanup.agents : null;
   const failedCount = cleanup && cleanup.summary ? Number(cleanup.summary.failed || 0) : 0;
-  const cleanupErrored = !!(cleanup && cleanup.status === "error") || (!diskAgents && failedCount > 0);
+  const cleanupErrored =
+    !!(cleanup && cleanup.status === "error") || (!diskAgents && failedCount > 0);
   const summaryWarnings = [];
   if (cleanup && typeof cleanup.summary === "object" && cleanup.summary) {
     if (Array.isArray(cleanup.summary.warnings)) summaryWarnings.push(...cleanup.summary.warnings);
   }
 
   for (const agentId of MANAGED_CLEANUP_AGENT_IDS) {
-    const currentEntry = agents[agentId] && typeof agents[agentId] === "object"
-      ? agents[agentId]
-      : {};
+    const currentEntry =
+      agents[agentId] && typeof agents[agentId] === "object" ? agents[agentId] : {};
     let shouldUninstall;
     if (diskAgents) {
       const diskAgent = diskAgents.find((entry) => entry && entry.agentId === agentId);
       if (!diskAgent) {
         // Conservative: a missing result is not proof of success.
         shouldUninstall = false;
-        summaryWarnings.push(`cleanup result did not include ${agentId}; keeping its install intent`);
+        summaryWarnings.push(
+          `cleanup result did not include ${agentId}; keeping its install intent`
+        );
       } else if (diskAgent.status === "failed") {
         shouldUninstall = false;
-      } else if (diskAgent.registrationRemoved === false || diskAgent.registrationRemoved === null) {
+      } else if (
+        diskAgent.registrationRemoved === false ||
+        diskAgent.registrationRemoved === null
+      ) {
         shouldUninstall = false;
       } else if (diskAgent.activeEntryRemaining === true) {
         shouldUninstall = false;
@@ -2848,8 +3077,14 @@ async function cleanupIntegrationsCommand(_payload, deps = {}) {
     cleanup,
     message: cleanup.status === "error" ? cleanup.message : cleanupMessage(cleanup),
     commit: {
-      dismissedAgentInstallHints: markDismissedAgentInstallHints(snapshot, MANAGED_CLEANUP_AGENT_IDS),
-      dismissedAgentCleanupHints: clearDismissedAgentCleanupHints(snapshot, MANAGED_CLEANUP_AGENT_IDS),
+      dismissedAgentInstallHints: markDismissedAgentInstallHints(
+        snapshot,
+        MANAGED_CLEANUP_AGENT_IDS
+      ),
+      dismissedAgentCleanupHints: clearDismissedAgentCleanupHints(
+        snapshot,
+        MANAGED_CLEANUP_AGENT_IDS
+      ),
     },
   };
   if (agentsChanged) response.commit.agents = agents;
@@ -2925,9 +3160,10 @@ function setTextScaleForDisplay(payload, deps) {
       message: `textScale must be a number between ${TEXT_SCALE_MIN} and ${TEXT_SCALE_MAX}`,
     };
   }
-  const key = deps && typeof deps.resolveTextScaleDisplayKey === "function"
-    ? deps.resolveTextScaleDisplayKey()
-    : null;
+  const key =
+    deps && typeof deps.resolveTextScaleDisplayKey === "function"
+      ? deps.resolveTextScaleDisplayKey()
+      : null;
   if (typeof key !== "string" || !key) {
     return { status: "ok", commit: { textScale: value } };
   }
@@ -2941,8 +3177,12 @@ function setTextScaleForDisplay(payload, deps) {
 }
 
 function setQuotaRingProviderShown(payload, deps = {}) {
-  if (!payload || typeof payload.key !== "string" || !payload.key.trim()
-    || typeof payload.shown !== "boolean") {
+  if (
+    !payload ||
+    typeof payload.key !== "string" ||
+    !payload.key.trim() ||
+    typeof payload.shown !== "boolean"
+  ) {
     return { status: "error", message: "A provider key and shown flag are required" };
   }
   const snapshot = deps.snapshot || {};
@@ -2951,10 +3191,17 @@ function setQuotaRingProviderShown(payload, deps = {}) {
   // Keep this provider-choice cap in sync with the validator above, prefs'
   // normalization and quota-ring-geometry.RING_MAX_COINS.
   const current = Array.isArray(snapshot.quotaRingShownProviders)
-    ? snapshot.quotaRingShownProviders : payload.currentShownProviders;
-  if (!Array.isArray(current) || current.length > 3
-    || current.some((key) => typeof key !== "string" || !key.trim())) {
-    return { status: "error", message: "Current quota selection must contain at most 3 provider keys" };
+    ? snapshot.quotaRingShownProviders
+    : payload.currentShownProviders;
+  if (
+    !Array.isArray(current) ||
+    current.length > 3 ||
+    current.some((entry) => typeof entry !== "string" || !entry.trim())
+  ) {
+    return {
+      status: "error",
+      message: "Current quota selection must contain at most 3 provider keys",
+    };
   }
   const key = payload.key.replace(/\0/g, "").trim().slice(0, 64);
   const next = [...new Set(current)].filter((entry) => entry !== key);

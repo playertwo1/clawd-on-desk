@@ -36,37 +36,73 @@ function fakeElement(tag = "div") {
     attributes,
     listeners,
     queryResults: [],
-    appendChild(child) { this.children.push(child); return child; },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
     remove() {},
-    addEventListener(type, fn) { listeners[type] = fn; },
-    setAttribute(name, value) { attributes[name] = String(value); },
-    getAttribute(name) { return Object.prototype.hasOwnProperty.call(attributes, name) ? attributes[name] : null; },
-    querySelectorAll() { return this.queryResults; },
-    querySelector() { return null; },
+    addEventListener(type, fn) {
+      listeners[type] = fn;
+    },
+    setAttribute(name, value) {
+      attributes[name] = String(value);
+    },
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(attributes, name) ? attributes[name] : null;
+    },
+    querySelectorAll() {
+      return this.queryResults;
+    },
+    querySelector() {
+      return null;
+    },
     classList: {
-      add(name) { classes.add(name); },
-      remove(name) { classes.delete(name); },
-      contains(name) { return classes.has(name); },
+      add(name) {
+        classes.add(name);
+      },
+      remove(name) {
+        classes.delete(name);
+      },
+      contains(name) {
+        return classes.has(name);
+      },
       toggle(name, force) {
         const enabled = force === undefined ? !classes.has(name) : !!force;
-        if (enabled) classes.add(name); else classes.delete(name);
+        if (enabled) classes.add(name);
+        else classes.delete(name);
         return enabled;
       },
     },
   };
   Object.defineProperty(el, "innerHTML", {
-    get() { return html; },
-    set(value) { html = String(value); },
+    get() {
+      return html;
+    },
+    set(value) {
+      html = String(value);
+    },
   });
   Object.defineProperty(el, "textContent", {
-    get() { return text; },
-    set(value) { text = String(value); html = escapeHtml(text); },
+    get() {
+      return text;
+    },
+    set(value) {
+      text = String(value);
+      html = escapeHtml(text);
+    },
   });
   Object.defineProperty(el, "className", {
-    get() { return Array.from(classes).join(" "); },
+    get() {
+      return Array.from(classes).join(" ");
+    },
     set(value) {
       classes.clear();
-      String(value || "").split(/\s+/).filter(Boolean).forEach((name) => classes.add(name));
+      String(value || "")
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((name) => {
+          classes.add(name);
+        });
     },
   });
   return el;
@@ -88,9 +124,15 @@ function loadPwa(options = {}) {
       if (!byId.has(id)) byId.set(id, fakeElement());
       return byId.get(id);
     },
-    querySelectorAll() { return []; },
-    addEventListener(type, fn) { documentListeners[type] = fn; },
-    dispatch(type) { if (documentListeners[type]) documentListeners[type](); },
+    querySelectorAll() {
+      return [];
+    },
+    addEventListener(type, fn) {
+      documentListeners[type] = fn;
+    },
+    dispatch(type) {
+      if (documentListeners[type]) documentListeners[type]();
+    },
   };
 
   class FakeNotification {
@@ -100,8 +142,12 @@ function loadPwa(options = {}) {
       this.closed = false;
       FakeNotification.instances.push(this);
     }
-    close() { this.closed = true; }
-    static requestPermission() { return Promise.resolve(FakeNotification.permission); }
+    close() {
+      this.closed = true;
+    }
+    static requestPermission() {
+      return Promise.resolve(FakeNotification.permission);
+    }
   }
   FakeNotification.permission = "granted";
   FakeNotification.instances = [];
@@ -118,7 +164,11 @@ function loadPwa(options = {}) {
   };
 
   class FakeWebSocket {
-    constructor(url) { this.url = url; this.readyState = 0; FakeWebSocket.instances.push(this); }
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      FakeWebSocket.instances.push(this);
+    }
     close() {}
     send() {}
   }
@@ -133,12 +183,28 @@ function loadPwa(options = {}) {
     WebSocket: FakeWebSocket,
     URLSearchParams,
     history: { replaceState() {} },
-    localStorage: { getItem() { return null; }, setItem() {} },
-    performance: { now() { return monotonic; } },
-    requestAnimationFrame(fn) { fn(); return 1; },
+    localStorage: {
+      getItem() {
+        return null;
+      },
+      setItem() {},
+    },
+    performance: {
+      now() {
+        return monotonic;
+      },
+    },
+    requestAnimationFrame(fn) {
+      fn();
+      return 1;
+    },
     setTimeout,
     clearTimeout,
-    setInterval(fn, delay) { intervalCount++; intervalDelays.push(delay); return intervalCount; },
+    setInterval(fn, delay) {
+      intervalCount++;
+      intervalDelays.push(delay);
+      return intervalCount;
+    },
     clearInterval() {},
     console,
     Map,
@@ -156,7 +222,9 @@ function loadPwa(options = {}) {
     FakeWebSocket,
     intervalCount: () => intervalCount,
     intervalDelays,
-    setMonotonic(value) { monotonic = value; },
+    setMonotonic(value) {
+      monotonic = value;
+    },
   };
 }
 
@@ -180,7 +248,9 @@ function fakeNotifier() {
     cleared: 0,
     syncPermissionIds(ids) {
       const next = new Set(ids);
-      this.active.forEach((id) => { if (!next.has(id)) this.dismissed.push(id); });
+      this.active.forEach((id) => {
+        if (!next.has(id)) this.dismissed.push(id);
+      });
       this.active = next;
     },
     notifyPermission(id) {
@@ -189,13 +259,25 @@ function fakeNotifier() {
       this.notified.push(id);
       return true;
     },
-    dismissPermission(id) { this.active.delete(id); this.dismissed.push(id); },
-    clearPermissionNotifications() { this.active.clear(); this.cleared++; },
+    dismissPermission(id) {
+      this.active.delete(id);
+      this.dismissed.push(id);
+    },
+    clearPermissionNotifications() {
+      this.active.clear();
+      this.cleared++;
+    },
   };
 }
 
 function fakeTicker() {
-  return { callbacks: [], register(fn) { this.callbacks.push(fn); return function() {}; } };
+  return {
+    callbacks: [],
+    register(fn) {
+      this.callbacks.push(fn);
+      return function () {};
+    },
+  };
 }
 
 describe("PWA read-only permission banners", () => {
@@ -280,7 +362,10 @@ describe("PWA read-only permission banners", () => {
     const notifier = fakeNotifier();
     const banner = new h.classes.PermissionBanner(container, notifier, fakeTicker());
     banner.replace({ supported: true, enabled: true }, [], 1000);
-    assert.strictEqual(banner.upsert(permission({ requestId: '\" onfocus=\"alert(1)' }), 1000), false);
+    assert.strictEqual(
+      banner.upsert(permission({ requestId: '\" onfocus=\"alert(1)' }), 1000),
+      false
+    );
     assert.strictEqual(banner.records.size, 0);
     assert.deepStrictEqual(notifier.notified, []);
   });
@@ -343,7 +428,9 @@ describe("PWA permission notifications and access reset", () => {
   it("does not resurrect a notification after service-worker readiness settles late", async () => {
     let resolveReady;
     let shown = 0;
-    const ready = new Promise((resolve) => { resolveReady = resolve; });
+    const ready = new Promise((resolve) => {
+      resolveReady = resolve;
+    });
     const navigator = { serviceWorker: { controller: {}, ready } };
     const h = loadPwa({ visibilityState: "hidden", navigator });
     const notifier = new h.classes.NotificationManager();
@@ -351,8 +438,13 @@ describe("PWA permission notifications and access reset", () => {
     notifier.notifyPermission("late");
     notifier.dismissPermission("late");
     resolveReady({
-      showNotification() { shown++; return Promise.resolve(); },
-      getNotifications() { return Promise.resolve([]); },
+      showNotification() {
+        shown++;
+        return Promise.resolve();
+      },
+      getNotifications() {
+        return Promise.resolve([]);
+      },
     });
     await ready;
     await Promise.resolve();
@@ -364,11 +456,25 @@ describe("PWA permission notifications and access reset", () => {
     let resolveShow;
     let landed = false;
     let closed = 0;
-    const showPromise = new Promise((resolve) => { resolveShow = resolve; });
+    const showPromise = new Promise((resolve) => {
+      resolveShow = resolve;
+    });
     const registration = {
-      showNotification() { return showPromise; },
+      showNotification() {
+        return showPromise;
+      },
       getNotifications() {
-        return Promise.resolve(landed ? [{ close() { closed++; } }] : []);
+        return Promise.resolve(
+          landed
+            ? [
+                {
+                  close() {
+                    closed++;
+                  },
+                },
+              ]
+            : []
+        );
       },
     };
     const navigator = { serviceWorker: { controller: {}, ready: Promise.resolve(registration) } };
@@ -393,8 +499,19 @@ describe("PWA permission notifications and access reset", () => {
     const shown = [];
     let closed = 0;
     const registration = {
-      showNotification(title, options) { shown.push({ title, options }); return Promise.resolve(); },
-      getNotifications() { return Promise.resolve([{ close() { closed++; } }]); },
+      showNotification(title, options) {
+        shown.push({ title, options });
+        return Promise.resolve();
+      },
+      getNotifications() {
+        return Promise.resolve([
+          {
+            close() {
+              closed++;
+            },
+          },
+        ]);
+      },
     };
     const navigator = { serviceWorker: { controller: {}, ready: Promise.resolve(registration) } };
     const h = loadPwa({ visibilityState: "hidden", navigator });
@@ -419,8 +536,18 @@ describe("PWA permission notifications and access reset", () => {
     const registration = {
       getNotifications() {
         return Promise.resolve([
-          { tag: "clawd-perm-orphan", close() { permissionClosed++; } },
-          { tag: "clawd-working", close() { sessionClosed++; } },
+          {
+            tag: "clawd-perm-orphan",
+            close() {
+              permissionClosed++;
+            },
+          },
+          {
+            tag: "clawd-working",
+            close() {
+              sessionClosed++;
+            },
+          },
         ]);
       },
     };
@@ -437,7 +564,9 @@ describe("PWA permission notifications and access reset", () => {
     let resolveReady;
     let closed = 0;
     let shown = 0;
-    const ready = new Promise((resolve) => { resolveReady = resolve; });
+    const ready = new Promise((resolve) => {
+      resolveReady = resolve;
+    });
     const navigator = { serviceWorker: { controller: {}, ready } };
     const h = loadPwa({ visibilityState: "hidden", navigator });
     const notifier = new h.classes.NotificationManager();
@@ -446,9 +575,19 @@ describe("PWA permission notifications and access reset", () => {
     notifier.notifyPermission("new-live");
     resolveReady({
       getNotifications() {
-        return Promise.resolve([{ tag: "clawd-perm-new-live", close() { closed++; } }]);
+        return Promise.resolve([
+          {
+            tag: "clawd-perm-new-live",
+            close() {
+              closed++;
+            },
+          },
+        ]);
       },
-      showNotification() { shown++; return Promise.resolve(); },
+      showNotification() {
+        shown++;
+        return Promise.resolve();
+      },
     });
     await ready;
     await new Promise((resolve) => setImmediate(resolve));
@@ -462,8 +601,12 @@ describe("PWA permission notifications and access reset", () => {
     connection.config = { host: "127.0.0.1", port: 23333, token: "x" };
     let reset = 0;
     let disconnected = 0;
-    connection.onAccessReset = function() { reset++; };
-    connection.onDisconnected = function() { disconnected++; };
+    connection.onAccessReset = function () {
+      reset++;
+    };
+    connection.onDisconnected = function () {
+      disconnected++;
+    };
     connection._doConnect();
     const socket = h.FakeWebSocket.instances[0];
     socket.onclose({ code: 1008, reason: "mobile access reset" });
@@ -476,7 +619,11 @@ describe("PWA permission notifications and access reset", () => {
     h.document.dispatch("visibilitychange");
     h.document.visibilityState = "visible";
     h.document.dispatch("visibilitychange");
-    assert.strictEqual(h.FakeWebSocket.instances.length, 1, "visibility must not revive the rejected token");
+    assert.strictEqual(
+      h.FakeWebSocket.instances.length,
+      1,
+      "visibility must not revive the rejected token"
+    );
 
     connection.connect({ host: "127.0.0.1", port: 23333, token: "new-token" });
     assert.strictEqual(connection.authBlocked, false);
@@ -490,9 +637,16 @@ describe("PWA permission notifications and access reset", () => {
     let reset = 0;
     let disconnected = 0;
     let reconnect = 0;
-    connection.onAccessReset = function() { reset++; };
-    connection.onDisconnected = function() { disconnected++; };
-    connection._scheduleReconnect = function() { reconnect++; this._setState("reconnecting"); };
+    connection.onAccessReset = function () {
+      reset++;
+    };
+    connection.onDisconnected = function () {
+      disconnected++;
+    };
+    connection._scheduleReconnect = function () {
+      reconnect++;
+      this._setState("reconnecting");
+    };
     connection._doConnect();
     const socket = h.FakeWebSocket.instances[0];
     socket.onclose({ code: 4001, reason: "Permission preview consent changed" });
@@ -505,7 +659,10 @@ describe("PWA permission notifications and access reset", () => {
 
 describe("PWA static and protocol contracts", () => {
   it("styles executing and working badges with the same green rule", () => {
-    assert.match(CSS_SOURCE, /\.state-badge\.working,\s*\.state-badge\.executing,\s*\.state-badge\.juggling\s*\{\s*color:\s*var\(--green\);\s*background:\s*var\(--green-dim\);\s*border-color:\s*var\(--green-border\);\s*\}/);
+    assert.match(
+      CSS_SOURCE,
+      /\.state-badge\.working,\s*\.state-badge\.executing,\s*\.state-badge\.juggling\s*\{\s*color:\s*var\(--green\);\s*background:\s*var\(--green-dim\);\s*border-color:\s*var\(--green-border\);\s*\}/
+    );
   });
 
   it("contains reduced-motion permission styling and cache v10", () => {
@@ -517,10 +674,21 @@ describe("PWA static and protocol contracts", () => {
 
   it("documents the read-only additive protocol and its security limits", () => {
     for (const term of [
-      "permission_snapshot", "permission_request", "permission_dismissed",
-      "token_rotate", "token_rotate_ack", "permission_response",
-      "plaintext WebSocket", "0.0.0.0", "best-effort", "no per-device permission entitlement", "proto=2", "pair-rejected", "partialReset",
-    ]) assert.ok(PROTOCOL_SOURCE.includes(term), `missing protocol term: ${term}`);
+      "permission_snapshot",
+      "permission_request",
+      "permission_dismissed",
+      "token_rotate",
+      "token_rotate_ack",
+      "permission_response",
+      "plaintext WebSocket",
+      "0.0.0.0",
+      "best-effort",
+      "no per-device permission entitlement",
+      "proto=2",
+      "pair-rejected",
+      "partialReset",
+    ])
+      assert.ok(PROTOCOL_SOURCE.includes(term), `missing protocol term: ${term}`);
     assert.ok(!PROTOCOL_SOURCE.includes("polls the desktop session cache every 2 seconds"));
   });
 });
