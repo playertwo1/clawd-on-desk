@@ -44,7 +44,7 @@ function openReadOnlyDatabase(filePath) {
 }
 
 function workBuddyHomeOwnsTranscript(dir, transcriptPath) {
-  if (!transcriptPath) return false;
+  if (typeof transcriptPath !== "string" || !transcriptPath) return false;
   const relative = path.relative(path.join(dir, "projects"), transcriptPath);
   return !relative.startsWith("..") && !path.isAbsolute(relative);
 }
@@ -226,6 +226,7 @@ function queryHomeSessionsBatch(db, rawSessionIds) {
         return null;
       }
     }
+    if (!Array.isArray(rows)) return null;
     for (const row of rows) {
       if (row && typeof row.id === "string") rowsById.set(row.id, row);
     }
@@ -246,6 +247,7 @@ function queryHomeUsageBatch(db, rawSessionIds) {
             ")"
         )
         .all(...chunk);
+      if (!Array.isArray(rows)) return null;
       for (const row of rows) {
         if (row && typeof row.session_id === "string") usageById.set(row.session_id, row);
       }
@@ -258,7 +260,7 @@ function queryHomeUsageBatch(db, rawSessionIds) {
 
 function readWorkBuddyDatabaseSessionsBatch(batchEntries, options = {}) {
   const results = new Map();
-  if (!batchEntries.length) return results;
+  if (!Array.isArray(batchEntries) || !batchEntries.length) return results;
   const baseDirs = [...(options.dataDirs || workBuddyDataDirs(options))];
   const openDatabase = options.openDatabase || openReadOnlyDatabase;
   const handles = new Map();
@@ -266,52 +268,73 @@ function readWorkBuddyDatabaseSessionsBatch(batchEntries, options = {}) {
   const states = [];
   const owningGroups = new Map();
   for (const entry of batchEntries) {
-    if (typeof entry.rawSessionId !== "string" || !entry.rawSessionId.trim()) {
-      results.set(entry, null);
-      continue;
-    }
-    const lifecycleHome =
-      typeof entry.lifecycleHome === "string" && entry.lifecycleHome
-        ? entry.lifecycleHome
-        : baseDirs.find((dir) => workBuddyHomeOwnsTranscript(dir, entry.transcriptPath)) || null;
-    const state = { entry, lifecycleHome, reads: new Map(), title: null };
-    states.push(state);
-    if (lifecycleHome && baseDirs.includes(lifecycleHome)) {
-      let group = owningGroups.get(lifecycleHome);
-      if (!group) {
-        group = [];
-        owningGroups.set(lifecycleHome, group);
+    try {
+      if (!entry || typeof entry.rawSessionId !== "string" || !entry.rawSessionId.trim()) {
+        results.set(entry, null);
+        continue;
       }
-      group.push(state);
+      const lifecycleHome =
+        typeof entry.lifecycleHome === "string" && entry.lifecycleHome
+          ? entry.lifecycleHome
+          : baseDirs.find((dir) => workBuddyHomeOwnsTranscript(dir, entry.transcriptPath)) || null;
+      const state = { entry, lifecycleHome, reads: new Map(), title: null };
+      states.push(state);
+      if (lifecycleHome && baseDirs.includes(lifecycleHome)) {
+        let group = owningGroups.get(lifecycleHome);
+        if (!group) {
+          group = [];
+          owningGroups.set(lifecycleHome, group);
+        }
+        group.push(state);
+      }
+    } catch {
+      results.set(entry, null);
     }
   }
 
   try {
     // Phase 1: Query owning homes first (sessions + context usage).
     for (const [owningDir, group] of owningGroups) {
-      const db = openHomeDatabase(owningDir, openDatabase, handles);
-      const queried = db
-        ? queryHomeSessionsBatch(db, [...new Set(group.map((s) => s.entry.rawSessionId))])
-        : null;
+      let db = null;
+      let queried = null;
+      try {
+        db = openHomeDatabase(owningDir, openDatabase, handles);
+        queried = db
+          ? queryHomeSessionsBatch(db, [...new Set(group.map((s) => s.entry.rawSessionId))])
+          : null;
+      } catch {
+        queried = null;
+      }
       const usageEligible = [];
       for (const state of group) {
-        const row = queried ? queried.rowsById.get(state.entry.rawSessionId) : null;
-        if (!row || !sameCwd(state.entry.cwd, row.cwd)) {
+        try {
+          const row = queried ? queried.rowsById.get(state.entry.rawSessionId) : null;
+          if (!row || !sameCwd(state.entry.cwd, row.cwd)) {
+            state.reads.set(owningDir, null);
+            continue;
+          }
+          const { title, archived, deleted } = parseWorkBuddySessionRow(row, queried.hasLifecycle);
+          const homeResult = { title, archived };
+          state.reads.set(owningDir, homeResult);
+          if (state.title === null && title) state.title = title;
+          if (!deleted && archived !== true) usageEligible.push({ state, homeResult });
+        } catch {
           state.reads.set(owningDir, null);
-          continue;
         }
-        const { title, archived, deleted } = parseWorkBuddySessionRow(row, queried.hasLifecycle);
-        const homeResult = { title, archived };
-        state.reads.set(owningDir, homeResult);
-        if (state.title === null && title) state.title = title;
-        if (!deleted && archived !== true) usageEligible.push({ state, homeResult });
       }
       if (db && usageEligible.length) {
-        const usageIds = [...new Set(usageEligible.map((item) => item.state.entry.rawSessionId))];
-        const usageById = queryHomeUsageBatch(db, usageIds);
+        let usageById = null;
+        try {
+          const usageIds = [...new Set(usageEligible.map((item) => item.state.entry.rawSessionId))];
+          usageById = queryHomeUsageBatch(db, usageIds);
+        } catch {
+          usageById = null;
+        }
         if (usageById) {
           for (const { state, homeResult } of usageEligible) {
-            applyWorkBuddyContextUsage(homeResult, usageById.get(state.entry.rawSessionId));
+            try {
+              applyWorkBuddyContextUsage(homeResult, usageById.get(state.entry.rawSessionId));
+            } catch {}
           }
         }
       }
@@ -326,19 +349,28 @@ function readWorkBuddyDatabaseSessionsBatch(batchEntries, options = {}) {
         return !state.reads.has(dir);
       });
       if (!unresolved.length) continue;
-      const db = openHomeDatabase(dir, openDatabase, handles);
-      const queried = db
-        ? queryHomeSessionsBatch(db, [...new Set(unresolved.map((s) => s.entry.rawSessionId))])
-        : null;
+      let queried = null;
+      try {
+        const db = openHomeDatabase(dir, openDatabase, handles);
+        queried = db
+          ? queryHomeSessionsBatch(db, [...new Set(unresolved.map((s) => s.entry.rawSessionId))])
+          : null;
+      } catch {
+        queried = null;
+      }
       for (const state of unresolved) {
-        const row = queried ? queried.rowsById.get(state.entry.rawSessionId) : null;
-        if (!row || !sameCwd(state.entry.cwd, row.cwd)) {
+        try {
+          const row = queried ? queried.rowsById.get(state.entry.rawSessionId) : null;
+          if (!row || !sameCwd(state.entry.cwd, row.cwd)) {
+            state.reads.set(dir, null);
+            continue;
+          }
+          const { title, archived } = parseWorkBuddySessionRow(row, queried.hasLifecycle);
+          state.reads.set(dir, { title, archived });
+          if (state.title === null && title) state.title = title;
+        } catch {
           state.reads.set(dir, null);
-          continue;
         }
-        const { title, archived } = parseWorkBuddySessionRow(row, queried.hasLifecycle);
-        state.reads.set(dir, { title, archived });
-        if (state.title === null && title) state.title = title;
       }
     }
   } finally {
@@ -419,13 +451,16 @@ function createWorkBuddySessionTitleTracker(options = {}) {
   // deleted. The observer stops watching it and the runtime retires the card;
   // this is a lifecycle end, not a completion.
   const onRetired = typeof options.onRetired === "function" ? options.onRetired : () => {};
-  const pollMs = options.pollMs || TITLE_POLL_MS;
+  const pollMs =
+    typeof options.pollMs === "number" && Number.isFinite(options.pollMs) && options.pollMs > 0
+      ? options.pollMs
+      : TITLE_POLL_MS;
   const idlePollMs =
-    typeof options.idlePollMs === "number"
+    typeof options.idlePollMs === "number" &&
+    Number.isFinite(options.idlePollMs) &&
+    options.idlePollMs >= 0
       ? options.idlePollMs
-      : typeof options.pollMs === "number"
-        ? Math.round(options.pollMs * (IDLE_POLL_MS / TITLE_POLL_MS))
-        : IDLE_POLL_MS;
+      : Math.round(pollMs * (IDLE_POLL_MS / TITLE_POLL_MS));
   const now = typeof options.now === "function" ? options.now : Date.now;
   // Seams for tests that need to control file reads / identity; production uses
   // the real fs.
@@ -598,14 +633,20 @@ function createWorkBuddySessionTitleTracker(options = {}) {
       if (hasCustomReadTitle) {
         for (const { entry } of due) pendingTasks.push(refresh(entry));
       } else {
-        const batchResults = readWorkBuddyDatabaseSessionsBatch(
-          due.map(({ entry }) => entry),
-          options
-        );
+        let batchResults = null;
+        try {
+          batchResults = readWorkBuddyDatabaseSessionsBatch(
+            due.map(({ entry }) => entry),
+            options
+          );
+        } catch {
+          batchResults = null;
+        }
         for (const { entry, live } of due) {
           if (entries.get(entry.sessionId) !== entry || getSession(entry.sessionId) !== live)
             continue;
-          pendingTasks.push(refresh(entry, { live, dbRow: batchResults.get(entry) ?? null }));
+          const dbRow = batchResults ? (batchResults.get(entry) ?? null) : null;
+          pendingTasks.push(refresh(entry, { live, dbRow }));
         }
       }
     }

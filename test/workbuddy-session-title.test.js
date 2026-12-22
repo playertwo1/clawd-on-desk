@@ -1419,14 +1419,30 @@ describe("WorkBuddy title observer", () => {
       const titles = new Map();
       const usages = [];
       const retired = [];
+      const openedFiles = [];
+      const batchQueries = [];
       const tracker = createWorkBuddySessionTitleTracker({
         homeDir: home,
         env: {},
         pollMs: 60_000,
+        now: () => 0,
         getSession: (id) => sessions.get(id) || null,
         updateTitle: (id, title) => titles.set(id, title),
         updateContextUsage: (id, usage) => usages.push([id, usage]),
         onRetired: (info) => retired.push(info),
+        openDatabase(filePath) {
+          openedFiles.push(filePath);
+          const conn = new DatabaseSync(filePath, { readOnly: true });
+          return {
+            prepare(sql) {
+              if (sql.includes("IN (")) batchQueries.push({ filePath, sql });
+              return conn.prepare(sql);
+            },
+            close() {
+              conn.close();
+            },
+          };
+        },
       });
       try {
         tracker.track({
@@ -1447,7 +1463,10 @@ describe("WorkBuddy title observer", () => {
           cwd: "/project",
           transcriptPath: path.join(modernHome, "projects", "p", "s-archived.jsonl"),
         });
+        assert.equal(openedFiles.length, 0, "track() must not bypass batching when now() < pollMs");
         await tracker.poll();
+        assert.equal(openedFiles.length, 2, "batch poll should open each home once");
+        assert.ok(batchQueries.length >= 2, "batch poll must execute IN (...) queries");
         assert.equal(titles.get("s-legacy"), "Legacy batch title");
         assert.equal(titles.get("s-modern"), "Modern title");
         assert.deepEqual(
@@ -1460,6 +1479,94 @@ describe("WorkBuddy title observer", () => {
         ]);
       } finally {
         tracker.clear();
+      }
+    });
+  });
+
+  it("isolates malformed rows and failing queries in batch mode and poll()", {
+    skip: !DatabaseSync,
+  }, async () => {
+    await fixture(async (home) => {
+      const dir = path.join(home, ".workbuddy-ai");
+      createDatabase(dir, [
+        ["s-good", "Good title", null, "/project", null, "Pending"],
+        // SQLite preserves BLOB values as Uint8Array even in TEXT columns,
+        // which causes path.normalize inside sameCwd() to throw TypeError.
+        ["s-bad-cwd", "Bad cwd title", null, Buffer.from("bad"), null, "Pending"],
+      ]);
+      const db = new DatabaseSync(path.join(dir, "workbuddy.db"));
+      db.exec(
+        "CREATE TABLE session_usage (session_id TEXT PRIMARY KEY, used INTEGER, size INTEGER)"
+      );
+      db.prepare("INSERT INTO session_usage VALUES ('s-good', 400, 1000)").run();
+      db.close();
+
+      const sessions = new Map([
+        ["s-good", { state: "working" }],
+        ["s-bad-cwd", { state: "working" }],
+      ]);
+      const titles = new Map();
+      const usages = new Map();
+      const tracker = createWorkBuddySessionTitleTracker({
+        dataDirs: [dir],
+        pollMs: 60_000,
+        now: () => 0,
+        getSession: (id) => sessions.get(id) || null,
+        updateTitle: (id, title) => titles.set(id, title),
+        updateContextUsage: (id, usage) => usages.set(id, usage),
+      });
+      try {
+        tracker.track({
+          sessionId: "s-bad-cwd",
+          rawSessionId: "s-bad-cwd",
+          cwd: "/project",
+          transcriptPath: path.join(dir, "projects", "p", "s-bad-cwd.jsonl"),
+        });
+        tracker.track({
+          sessionId: "s-good",
+          rawSessionId: "s-good",
+          cwd: "/project",
+          transcriptPath: path.join(dir, "projects", "p", "s-good.jsonl"),
+        });
+        await tracker.poll();
+        assert.equal(titles.get("s-bad-cwd"), undefined, "malformed row must be isolated");
+        assert.equal(titles.get("s-good"), "Good title", "sibling session must still resolve");
+        assert.equal(usages.get("s-good").percent, 40);
+      } finally {
+        tracker.clear();
+      }
+
+      // If batch reading throws unexpectedly (e.g. non-iterable dataDirs), poll() must
+      // not reject and JSONL fallback must still resolve.
+      const transcriptPath = path.join(home, "fallback.jsonl");
+      fs.writeFileSync(
+        transcriptPath,
+        `${JSON.stringify({ type: "ai-title", sessionId: "s-fallback", aiTitle: "JSONL survived" })}\n`
+      );
+      const fallbackTitles = new Map();
+      const fallbackSession = { state: "working" };
+      const resilientTracker = createWorkBuddySessionTitleTracker({
+        dataDirs: {
+          [Symbol.iterator]() {
+            throw new Error("corrupt dataDirs");
+          },
+        },
+        pollMs: 0,
+        idlePollMs: Number.NaN,
+        now: () => 0,
+        getSession: () => fallbackSession,
+        updateTitle: (id, title) => fallbackTitles.set(id, title),
+      });
+      try {
+        resilientTracker.track({
+          sessionId: "s-fallback",
+          rawSessionId: "s-fallback",
+          transcriptPath,
+        });
+        await resilientTracker.poll();
+        assert.equal(fallbackTitles.get("s-fallback"), "JSONL survived");
+      } finally {
+        resilientTracker.clear();
       }
     });
   });
