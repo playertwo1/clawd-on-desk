@@ -20,6 +20,9 @@
     "postinstall": "node scripts/verify-electron-install.js --context postinstall",
     "test": "node test/run-tests.js",
     "test:a11y": "node --test test/a11y-audit.test.js",
+    "lint": "biome lint .",
+    "lint:changed": "node scripts/lint-changed.js",
+    "format:check": "biome format .",
     "audit:assets": "node scripts/audit-repository-assets.js",
     "audit:pr-history-assets": "node scripts/audit-pr-history-assets.js",
     "audit:native-package": "node scripts/audit-packaged-native.js",
@@ -215,6 +218,7 @@
     "node": ">=22.12.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@electron/asar": "^3.4.1",
     "axe-core": "^4.14.1",
     "electron": "^41.10.4",

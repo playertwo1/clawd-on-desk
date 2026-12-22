@@ -29,6 +29,18 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --radius: 14px;
   --radius-sm: 5px;
+  /* Mirrored dark-theme focus tokens from src/focus-tokens.css */
+  --focus-ring-color: #f08c69;
+  --focus-ring-inner: #18181b;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :root {
+    --focus-ring-color: Highlight;
+    --focus-ring-inner: Canvas;
+  }
 }
 
 html, body {
@@ -365,6 +377,18 @@ a:focus-visible,
   border-radius: 8px; color: var(--text); font-size: 15px;
 }
 .input-group input:focus { border-color: var(--accent); }
+.input-group input:focus-visible,
+.primary-btn:focus-visible,
+.secondary-btn:focus-visible,
+.history-connect:focus-visible,
+.history-delete:focus-visible,
+.log-toggle:focus-visible,
+#pair-form input:focus-visible,
+#pair-form button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
+}
 .btn-group { display: flex; gap: 10px; margin-top: 16px; }
 .primary-btn, .secondary-btn {
   flex: 1; padding: 10px; border: none; border-radius: 8px; font-size: 14px;

@@ -1,0 +1,24 @@
+/* Shared WCAG 2.2 :focus-visible ring tokens (SC 2.4.7, C40, C45).
+ * Two-color indicator: inner halo + high-contrast outer ring (>= 3:1 across
+ * light and dark surfaces), with Highlight/Canvas fallback in forced-colors.
+ * Keep inline mirrors in src/update-bubble.html and pwa/style.css in sync. */
+:root {
+  --focus-ring-color: #c2410c;
+  --focus-ring-inner: #ffffff;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --focus-ring-color: #f08c69;
+    --focus-ring-inner: #18181b;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --focus-ring-color: Highlight;
+    --focus-ring-inner: Canvas;
+  }
+}

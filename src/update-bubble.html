@@ -42,6 +42,11 @@ body { padding: 6px; }
   --primary-hover-bg: #c4684a;
   --danger-bg: #dc2626;
   --danger-hover-bg: #b91c1c;
+  /* Mirrored focus tokens from src/focus-tokens.css */
+  --focus-ring-color: #c2410c;
+  --focus-ring-inner: #ffffff;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -68,6 +73,15 @@ body { padding: 6px; }
     --primary-hover-bg: #c4684a;
     --danger-bg: #ef4444;
     --danger-hover-bg: #dc2626;
+    --focus-ring-color: #f08c69;
+    --focus-ring-inner: #18181b;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --focus-ring-color: Highlight;
+    --focus-ring-inner: Canvas;
   }
 }
 
@@ -205,7 +219,11 @@ body { padding: 6px; }
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s var(--ease-spring);
-  outline: none;
+}
+.btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 .btn:active:not(:disabled) { transform: scale(0.96); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -259,6 +277,7 @@ body { padding: 6px; }
   <div class="detail" id="detail"></div>
   <div class="actions" id="actions"></div>
 </main>
+<script src="live-announcer.js"></script>
 <script>
 const card = document.getElementById("card");
 const titleEl = document.getElementById("title");
@@ -345,8 +364,27 @@ function enableButtons() {
   for (const btn of actionsEl.querySelectorAll("button")) btn.disabled = false;
 }
 
+function buildAnnouncement(pillText, messageText, titleText) {
+  const parts = [];
+  const pill = String(pillText || "").trim();
+  const primary = String(messageText || titleText || "").trim();
+  if (pill) parts.push(pill);
+  if (primary && primary.toLowerCase() !== pill.toLowerCase()) {
+    parts.push(primary);
+  }
+  return parts.join(": ");
+}
+
+function announceStatus(text, priority) {
+  const announcer = window.ClawdLiveAnnouncer;
+  if (announcer && typeof announcer.announce === "function") {
+    announcer.announce(text, { priority: priority === "assertive" ? "assertive" : "polite" });
+  }
+}
+
 function show(payload) {
   const mode = payload.mode || "checking";
+  const pillText = modeLabel(mode, payload.lang || "en");
 
   titleEl.textContent = payload.title || "Software Update";
   messageEl.textContent = payload.message || "";
@@ -355,7 +393,7 @@ function show(payload) {
   detailEl.textContent = payload.detail || "";
   detailEl.style.display = payload.detail ? "block" : "none";
 
-  modePillEl.textContent = modeLabel(mode, payload.lang || "en");
+  modePillEl.textContent = pillText;
   modePillEl.dataset.mode = mode;
   card.dataset.mode = mode;
 
@@ -375,6 +413,10 @@ function show(payload) {
 
   card.classList.remove("hiding");
   card.classList.add("visible");
+  announceStatus(
+    buildAnnouncement(pillText, payload.message, payload.title),
+    mode === "error" ? "assertive" : "polite"
+  );
   reportHeight();
 }
 
@@ -388,6 +430,9 @@ window.updateBubbleAPI.onHide(hide);
 window.updateBubbleAPI.onCopyResult((result) => {
   const copyButton = actionsEl.querySelector('[data-action-id="copy-error"]');
   if (copyButton && result && result.label) copyButton.textContent = result.label;
+  if (result && result.label) {
+    announceStatus(result.label, result.status === "error" ? "assertive" : "polite");
+  }
   enableButtons();
   reportHeight();
 });

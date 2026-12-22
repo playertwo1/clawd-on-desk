@@ -157,8 +157,16 @@
     }
   }
 
+  function announceStatus(message, priority) {
+    var announcer = window.ClawdLiveAnnouncer;
+    if (announcer && typeof announcer.announce === "function") {
+      announcer.announce(message, { priority: priority === "assertive" ? "assertive" : "polite" });
+    }
+  }
+
   function showToast(message, type, persist) {
     type = type || "info";
+    announceStatus(message, type === "error" ? "assertive" : "polite");
     var container = document.getElementById("toast-container");
     var toast = document.createElement("div");
     toast.className = "toast " + type + (persist ? " toast-persist" : "");
@@ -1378,9 +1386,13 @@
       var config = CONNECTION_STATES[state] || CONNECTION_STATES.disconnected;
       var dot = document.getElementById("connection-dot");
       var text = document.getElementById("connection-text");
+      var label = config.textKey ? t(config.textKey) : "";
       dot.className = "connection-dot" + (config.dot ? " " + config.dot : "");
-      text.textContent = t(config.textKey);
+      text.textContent = label;
       text.className = "connection-text" + (state === "connected" ? " connected" : "");
+      if (label) {
+        announceStatus(label, state === "auth_failed" ? "assertive" : "polite");
+      }
     }
 
   }
