@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { createSpawnedHookHarness } = require("./helpers/spawned-hook");
 
 const {
   SESSION_TITLE_CONTROL_RE,
@@ -43,7 +44,13 @@ describe("hooks/session-title.js contract", () => {
     const source = fs.readFileSync(path.join(ROOT_DIR, "hooks", "session-title.js"), "utf8");
     assert.doesNotMatch(source, /\brequire\s*\(/);
     assert.ok(HOOK_FILES.includes("session-title.js"));
-    assert.deepEqual(findMissingHookDependencies(["session-title.js"]), []);
+    const migratedHookFiles = [
+      "session-title.js",
+      ...MIGRATED_CJS_FILES.filter((relPath) => relPath.startsWith("hooks/")).map((relPath) =>
+        relPath.slice("hooks/".length)
+      ),
+    ];
+    assert.deepEqual(findMissingHookDependencies(migratedHookFiles), []);
   });
 
   it("removes duplicated title sanitization helpers from all 13 migrated CommonJS files", () => {
@@ -160,6 +167,10 @@ describe("hooks/session-title.js unit behavior", () => {
       }),
       { title: `${longPrompt.trim().slice(0, 59)}\u2026`, fromPrompt: true }
     );
+    assert.deepEqual(resolveSessionTitle({ prompt: "fallback prompt" }, "UserPromptSubmit", null), {
+      title: "fallback prompt",
+      fromPrompt: true,
+    });
   });
 });
 
@@ -212,6 +223,35 @@ describe("cross-boundary ESM parity tests", () => {
         canonical,
         `opencode-family-plugin mismatch for input ${JSON.stringify(input)}`
       );
+    }
+  });
+});
+
+describe("hooks/workbuddy-hook.js session_title_from_prompt provenance", () => {
+  it("sets session_title_from_prompt to true when a control/bidi-only native title falls back to prompt", () => {
+    const harness = createSpawnedHookHarness({ prefix: "session-title-wb-" });
+    try {
+      const result = harness.run({
+        script: path.join(ROOT_DIR, "hooks", "workbuddy-hook.js"),
+        httpContract: "expect-attempt",
+        env: { CLAWD_POST_RECORDER_SUCCEED: "1", CLAWD_REMOTE: "1" },
+        payload: {
+          hook_event_name: "UserPromptSubmit",
+          session_id: "wb-bidi-fallback",
+          session_title: "\u0000\u202E",
+          prompt: "Fallback prompt title",
+        },
+      });
+      assert.equal(result.status, 0, result.stderr);
+      const post = result.attempts.find(
+        (attempt) => attempt.path === "/state" && attempt.method === "POST"
+      );
+      assert.ok(post, "expected workbuddy-hook.js to POST /state");
+      const body = JSON.parse(post.body);
+      assert.equal(body.session_title, "Fallback prompt title");
+      assert.equal(body.session_title_from_prompt, true);
+    } finally {
+      harness.cleanup();
     }
   });
 });

@@ -269,13 +269,14 @@ function run() {
       // idle and the HUD would read "idle" until the next event.
       if (hookName === "SessionStart") body.preserve_state = true;
 
-      const sessionTitle = deriveSessionTitle(hookName, payload);
+      const { title: sessionTitle, fromPrompt } = resolveSessionTitle(payload, hookName, {
+        titleMaxLength: SESSION_TITLE_MAX,
+        promptMaxLength: SESSION_TITLE_MAX,
+      });
       if (sessionTitle) {
         body.session_title = sessionTitle;
         // A later prompt must not overwrite a native or explicitly named chat.
-        body.session_title_from_prompt = !(
-          typeof payload.session_title === "string" && payload.session_title.trim()
-        );
+        body.session_title_from_prompt = fromPrompt;
       }
       if (typeof payload.transcript_path === "string" && payload.transcript_path.trim()) {
         body.transcript_path = payload.transcript_path.trim();

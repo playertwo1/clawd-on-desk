@@ -103,10 +103,10 @@ function extractPromptTitle(prompt, options) {
 
 function resolveSessionTitle(payload, event, options = {}) {
   if (!payload || typeof payload !== "object") return { title: null, fromPrompt: false };
-  const titleMaxLength = resolveMaxLength(options.titleMaxLength, SESSION_TITLE_MAX);
-  const promptMaxLength = resolveMaxLength(options.promptMaxLength, PROMPT_TITLE_MAX);
-  const promptEvent =
-    typeof options.promptEvent === "string" ? options.promptEvent : "UserPromptSubmit";
+  const opts = options && typeof options === "object" ? options : {};
+  const titleMaxLength = resolveMaxLength(opts.titleMaxLength, SESSION_TITLE_MAX);
+  const promptMaxLength = resolveMaxLength(opts.promptMaxLength, PROMPT_TITLE_MAX);
+  const promptEvent = typeof opts.promptEvent === "string" ? opts.promptEvent : "UserPromptSubmit";
 
   const sessionTitle = normalizeTitle(payload.session_title, titleMaxLength);
   if (sessionTitle) return { title: sessionTitle, fromPrompt: false };
