@@ -143,7 +143,10 @@
 
   function parseAccelerator(value) {
     if (typeof value !== "string") return null;
-    const parts = value.split("+").map((part) => part.trim()).filter(Boolean);
+    const parts = value
+      .split("+")
+      .map((part) => part.trim())
+      .filter(Boolean);
     if (!parts.length) return null;
 
     const modifiers = [];
@@ -199,8 +202,7 @@
   }
 
   function getSupportedShortcutActionIds(platform) {
-    return SHORTCUT_ACTION_IDS.filter((actionId) =>
-      isShortcutActionSupported(actionId, platform));
+    return SHORTCUT_ACTION_IDS.filter((actionId) => isShortcutActionSupported(actionId, platform));
   }
 
   function resolveIsMac(options) {
@@ -215,9 +217,7 @@
     const normalized = [];
     const seen = new Set();
     for (const modifier of modifiers) {
-      const platformModifier = !isMac && modifier === "Control"
-        ? "CommandOrControl"
-        : modifier;
+      const platformModifier = !isMac && modifier === "Control" ? "CommandOrControl" : modifier;
       if (seen.has(platformModifier)) continue;
       seen.add(platformModifier);
       normalized.push(platformModifier);
@@ -250,9 +250,8 @@
     const base = isPlainObject(defaultsValue) ? defaultsValue : null;
     for (const actionId of SHORTCUT_ACTION_IDS) {
       const fallback = SHORTCUT_ACTIONS[actionId].defaultAccelerator;
-      const candidate = base && typeof base[actionId] === "string"
-        ? parseAccelerator(base[actionId])
-        : null;
+      const candidate =
+        base && typeof base[actionId] === "string" ? parseAccelerator(base[actionId]) : null;
       out[actionId] = candidate ? candidate.accelerator : fallback;
     }
     return out;
@@ -347,20 +346,20 @@
     const loweredCode = rawCode.trim().toLowerCase();
 
     if (
-      loweredKey === "control"
-      || loweredKey === "shift"
-      || loweredKey === "alt"
-      || loweredKey === "meta"
-      || loweredKey === "os"
-      || loweredKey === "super"
-      || loweredCode === "controlleft"
-      || loweredCode === "controlright"
-      || loweredCode === "shiftleft"
-      || loweredCode === "shiftright"
-      || loweredCode === "altleft"
-      || loweredCode === "altright"
-      || loweredCode === "metaleft"
-      || loweredCode === "metaright"
+      loweredKey === "control" ||
+      loweredKey === "shift" ||
+      loweredKey === "alt" ||
+      loweredKey === "meta" ||
+      loweredKey === "os" ||
+      loweredKey === "super" ||
+      loweredCode === "controlleft" ||
+      loweredCode === "controlright" ||
+      loweredCode === "shiftleft" ||
+      loweredCode === "shiftright" ||
+      loweredCode === "altleft" ||
+      loweredCode === "altright" ||
+      loweredCode === "metaleft" ||
+      loweredCode === "metaright"
     ) {
       return null;
     }
@@ -384,13 +383,7 @@
     const altKey = !!(input && input.altKey);
     const shiftKey = !!(input && input.shiftKey);
 
-    if (
-      key === "Escape"
-      && !ctrlKey
-      && !metaKey
-      && !altKey
-      && !shiftKey
-    ) {
+    if (key === "Escape" && !ctrlKey && !metaKey && !altKey && !shiftKey) {
       return { action: "cancel" };
     }
 
@@ -458,6 +451,14 @@
     return isMac ? displayParts.join("") : displayParts.join("+");
   }
 
+  function formatShortcutButtonAriaLabel(buttonLabel, actionLabel) {
+    const buttonText = typeof buttonLabel === "string" ? buttonLabel.trim() : "";
+    const actionText = typeof actionLabel === "string" ? actionLabel.trim() : "";
+    if (!buttonText) return actionText;
+    if (!actionText) return buttonText;
+    return `${buttonText}: ${actionText}`;
+  }
+
   function validateShortcutMapShape(value) {
     if (!isPlainObject(value)) {
       return { status: "error", message: "shortcuts must be a plain object" };
@@ -490,6 +491,7 @@
     buildAcceleratorFromEvent,
     formatAcceleratorLabel,
     formatAcceleratorPartial,
+    formatShortcutButtonAriaLabel,
     normalizeShortcuts,
     isDangerousAccelerator,
     acceleratorConflictKey,

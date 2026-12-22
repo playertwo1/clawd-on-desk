@@ -18,7 +18,8 @@ function computeOverall(checks) {
   const levels = checks.map(normalizeCheckLevel);
   const critical = levels.filter((level) => level === "critical").length;
   const warning = levels.filter((level) => level === "warning").length;
-  if (critical > 0) return { status: "critical", level: "critical", issueCount: critical + warning };
+  if (critical > 0)
+    return { status: "critical", level: "critical", issueCount: critical + warning };
   if (warning > 0) return { status: "warning", level: "warning", issueCount: warning };
   return { status: "pass", level: null, issueCount: 0 };
 }
@@ -34,28 +35,40 @@ function checkRemoteSshIngress(statuses) {
     status: rejectedCount > 0 ? "warning" : "pass",
     level: rejectedCount > 0 ? "warning" : null,
     rejectedCount,
-    detail: rejectedCount > 0
-      ? `Rejected remote events: ${rejectedCount}. Remote hooks may be outdated or owned by another deployment.`
-      : "Rejected remote events: 0",
+    detail:
+      rejectedCount > 0
+        ? `Rejected remote events: ${rejectedCount}. Remote hooks may be outdated or owned by another deployment.`
+        : "Rejected remote events: 0",
+    detailKey:
+      rejectedCount > 0 ? "doctorDetailRemoteSshIngressRejected" : "doctorDetailRemoteSshIngressOk",
+    ...(rejectedCount > 0
+      ? {
+          detailParams: { count: String(rejectedCount) },
+          textHint: "Re-deploy Remote SSH hooks for affected hosts in Settings -> SSH Hosts.",
+          hintKey: "doctorHintRemoteSshIngressRejected",
+        }
+      : {}),
   };
 }
 
 function checkRemoteSshIsolation(prefs) {
-  const profiles = prefs
-    && prefs.remoteSsh
-    && Array.isArray(prefs.remoteSsh.profiles)
-    ? prefs.remoteSsh.profiles
-    : [];
+  const profiles =
+    prefs && prefs.remoteSsh && Array.isArray(prefs.remoteSsh.profiles)
+      ? prefs.remoteSsh.profiles
+      : [];
   const isolated = profiles.filter((profile) => profile.runtimeMode === "profile-isolated");
   const pendingSwitchCount = profiles.filter((profile) => profile.runtimeModeTxn).length;
-  const activeCount = isolated.filter((profile) =>
-    profile.isolatedActive === true
-    && profile.isolatedRuntime
-    && profile.isolatedRuntime.active === true).length;
+  const activeCount = isolated.filter(
+    (profile) =>
+      profile.isolatedActive === true &&
+      profile.isolatedRuntime &&
+      profile.isolatedRuntime.active === true
+  ).length;
   const inactiveCount = isolated.length - activeCount;
   const needsAttention = pendingSwitchCount > 0 || inactiveCount > 0;
+  const hasIsolatedOrPending = isolated.length > 0 || pendingSwitchCount > 0;
   let detail = "No profile-isolated Remote SSH runtimes are configured.";
-  if (isolated.length > 0 || pendingSwitchCount > 0) {
+  if (hasIsolatedOrPending) {
     detail = [
       `Experimental isolated runtimes: ${activeCount} active, ${inactiveCount} awaiting verified wrapper use; pending mode switches: ${pendingSwitchCount}.`,
       "This separates managed CLI config, sessions, and Clawd routing only.",
@@ -64,13 +77,25 @@ function checkRemoteSshIsolation(prefs) {
   }
   return {
     id: "remote-ssh-isolation",
-    status: needsAttention ? "warning" : (isolated.length > 0 ? "info" : "pass"),
-    level: needsAttention ? "warning" : (isolated.length > 0 ? "info" : null),
+    status: needsAttention ? "warning" : isolated.length > 0 ? "info" : "pass",
+    level: needsAttention ? "warning" : isolated.length > 0 ? "info" : null,
     profileCount: isolated.length,
     activeCount,
     inactiveCount,
     pendingSwitchCount,
     detail,
+    detailKey: hasIsolatedOrPending
+      ? "doctorDetailRemoteSshIsolationActive"
+      : "doctorDetailRemoteSshIsolationNone",
+    ...(hasIsolatedOrPending
+      ? {
+          detailParams: {
+            active: String(activeCount),
+            inactive: String(inactiveCount),
+            pending: String(pendingSwitchCount),
+          },
+        }
+      : {}),
   };
 }
 

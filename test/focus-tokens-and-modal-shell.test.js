@@ -14,18 +14,37 @@ const FOCUS_TOKENS_CSS = path.join(SRC, "focus-tokens.css");
 const SETTINGS_HTML = path.join(SRC, "settings.html");
 const BUBBLE_HTML = path.join(SRC, "bubble.html");
 const DASHBOARD_HTML = path.join(SRC, "dashboard.html");
+const TUTORIAL_HTML = path.join(SRC, "tutorial.html");
 const UPDATE_BUBBLE_HTML = path.join(SRC, "update-bubble.html");
 const BUBBLE_CSS = path.join(SRC, "bubble.css");
 const SETTINGS_CSS = path.join(SRC, "settings.css");
+const LANGUAGE_PICKER_CSS = path.join(SRC, "language-picker.css");
 const PWA_STYLE_CSS = path.join(PWA, "style.css");
 const SETTINGS_I18N = path.join(SRC, "settings-i18n.js");
 const SETTINGS_SIZE_SLIDER = path.join(SRC, "settings-size-slider.js");
 const SETTINGS_UI_CORE = path.join(SRC, "settings-ui-core.js");
 const SETTINGS_DOCTOR_MODAL = path.join(SRC, "settings-doctor-modal.js");
+const SETTINGS_ANIM_OVERRIDES_MERGE = path.join(SRC, "settings-anim-overrides-merge.js");
+const SETTINGS_TAB_ANIM_OVERRIDES = path.join(SRC, "settings-tab-anim-overrides.js");
 
 // ── Lightweight DOM harness with HTML parsing for real innerHTML updates ────
 
-const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+const VOID_TAGS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+]);
 
 function decodeEntities(text) {
   return String(text || "")
@@ -39,8 +58,7 @@ function decodeEntities(text) {
 function parseAttributes(raw) {
   const attrs = new Map();
   const re = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-  let match;
-  while ((match = re.exec(raw)) !== null) {
+  for (const match of raw.matchAll(re)) {
     const name = match[1].toLowerCase();
     const val = match[2] ?? match[3] ?? match[4] ?? "";
     attrs.set(name, decodeEntities(val));
@@ -53,7 +71,11 @@ class MiniClassList {
     this.el = el;
   }
   _set() {
-    return new Set(String(this.el._className || "").split(/\s+/).filter(Boolean));
+    return new Set(
+      String(this.el._className || "")
+        .split(/\s+/)
+        .filter(Boolean)
+    );
   }
   _write(set) {
     this.el._className = Array.from(set).join(" ");
@@ -89,7 +111,13 @@ class MiniElement {
     this.parentNode = null;
     this.attributes = new Map();
     this.listeners = new Map();
-    this.style = {};
+    this.style = {
+      setProperty(k, v) {
+        this[k] = v;
+      },
+    };
+    this.dataset = {};
+    this.scrollTop = 0;
     this._className = "";
     this.classList = new MiniClassList(this);
     this._textContent = "";
@@ -229,8 +257,12 @@ class MiniElement {
       currentTarget: this,
       defaultPrevented: false,
       propagationStopped: false,
-      preventDefault() { this.defaultPrevented = true; },
-      stopPropagation() { this.propagationStopped = true; },
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      stopPropagation() {
+        this.propagationStopped = true;
+      },
       ...ev,
     };
     const list = this.listeners.get(event.type) || [];
@@ -259,8 +291,7 @@ class MiniElement {
     }
     // Attribute / class / id tokens
     const tokenRe = /(\.[a-zA-Z0-9_-]+|#[a-zA-Z0-9_-]+|\[[^[\]]+\])/g;
-    let match;
-    while ((match = tokenRe.exec(rest)) !== null) {
+    for (const match of rest.matchAll(tokenRe)) {
       const token = match[1];
       if (token.startsWith(".")) {
         if (!this.classList.contains(token.slice(1))) return false;
@@ -273,7 +304,10 @@ class MiniElement {
           if (!this.hasAttribute(inner)) return false;
         } else {
           const attrName = inner.slice(0, eqIdx).trim();
-          const expected = inner.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, "");
+          const expected = inner
+            .slice(eqIdx + 1)
+            .trim()
+            .replace(/^["']|["']$/g, "");
           if (this.getAttribute(attrName) !== expected) return false;
         }
       }
@@ -305,8 +339,7 @@ class MiniElement {
 function parseHtmlInto(html, parent, doc) {
   const stack = [parent];
   const tokenRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>|([^<]+)/g;
-  let match;
-  while ((match = tokenRe.exec(html)) !== null) {
+  for (const match of html.matchAll(tokenRe)) {
     const current = stack[stack.length - 1];
     if (match[4] !== undefined) {
       current._textContent += decodeEntities(match[4]);
@@ -372,8 +405,12 @@ function createMiniDocument() {
         shiftKey: false,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
         ...extra,
       };
       const list = doc.listeners.get("keydown") || [];
@@ -418,7 +455,12 @@ function loadSettingsCoreAndDoctor({ doctorApi = {}, commandImpl = null } = {}) 
   context.window = context;
   context.globalThis = context;
   vm.createContext(context);
-  for (const file of [SETTINGS_I18N, SETTINGS_SIZE_SLIDER, SETTINGS_UI_CORE, SETTINGS_DOCTOR_MODAL]) {
+  for (const file of [
+    SETTINGS_I18N,
+    SETTINGS_SIZE_SLIDER,
+    SETTINGS_UI_CORE,
+    SETTINGS_DOCTOR_MODAL,
+  ]) {
     vm.runInContext(fs.readFileSync(file, "utf8"), context);
   }
   const core = context.ClawdSettingsCore;
@@ -454,16 +496,24 @@ function createDeferred() {
 describe("shared focus tokens and :focus-visible contracts", () => {
   it("defines light, dark, and forced-colors tokens in src/focus-tokens.css", () => {
     const css = fs.readFileSync(FOCUS_TOKENS_CSS, "utf8");
+    assert.match(css, /--control-border:\s*#76767e;/);
+    assert.match(css, /--control-track:\s*#76767e;/);
     assert.match(css, /--focus-ring-color:\s*#c2410c;/);
     assert.match(css, /--focus-ring-inner:\s*#ffffff;/);
     assert.match(css, /--focus-ring-width:\s*2px;/);
     assert.match(css, /--focus-ring-offset:\s*2px;/);
-    assert.match(css, /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*--focus-ring-color:\s*#f08c69;[\s\S]*--focus-ring-inner:\s*#18181b;/);
-    assert.match(css, /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;[\s\S]*--focus-ring-inner:\s*Canvas;/);
+    assert.match(
+      css,
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*--control-border:\s*#7e7e88;[\s\S]*--control-track:\s*#7e7e88;[\s\S]*--focus-ring-color:\s*#f08c69;[\s\S]*--focus-ring-inner:\s*#18181b;/
+    );
+    assert.match(
+      css,
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--control-border:\s*ButtonBorder;[\s\S]*--control-track:\s*ButtonBorder;[\s\S]*--focus-ring-color:\s*Highlight;[\s\S]*--focus-ring-inner:\s*Canvas;/
+    );
   });
 
-  it("links focus-tokens.css from settings.html, bubble.html, and dashboard.html", () => {
-    for (const file of [SETTINGS_HTML, BUBBLE_HTML, DASHBOARD_HTML]) {
+  it("links focus-tokens.css from settings.html, bubble.html, dashboard.html, and tutorial.html", () => {
+    for (const file of [SETTINGS_HTML, BUBBLE_HTML, DASHBOARD_HTML, TUTORIAL_HTML]) {
       const html = fs.readFileSync(file, "utf8");
       assert.ok(
         html.includes('<link rel="stylesheet" href="focus-tokens.css">'),
@@ -495,20 +545,32 @@ describe("shared focus tokens and :focus-visible contracts", () => {
     ]) {
       assert.ok(bubbleCss.includes(sel), `src/bubble.css missing ${sel}`);
     }
-    assert.match(bubbleCss, /outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/);
-    assert.match(bubbleCss, /box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/);
+    assert.match(
+      bubbleCss,
+      /outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/
+    );
+    assert.match(
+      bubbleCss,
+      /box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/
+    );
 
     // pwa/style.css mirrors dark tokens + forced-colors and styles .input-group input:focus-visible
     assert.match(pwaCss, /--focus-ring-color:\s*#f08c69;/);
     assert.match(pwaCss, /--focus-ring-inner:\s*#18181b;/);
-    assert.match(pwaCss, /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;/);
+    assert.match(
+      pwaCss,
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;/
+    );
     assert.ok(pwaCss.includes(".input-group input:focus-visible"));
 
-    // update-bubble.html keeps inline CSP, aligns tokens, and styles .btn:focus-visible
-    assert.match(updateBubbleHtml, /style-src 'unsafe-inline'/);
+    // update-bubble.html keeps inline CSP (plus 'self' for a11y-base.css), aligns tokens, and styles .btn:focus-visible
+    assert.match(updateBubbleHtml, /style-src (?:'self' )?'unsafe-inline'/);
     assert.match(updateBubbleHtml, /--focus-ring-color:\s*#c2410c;/);
     assert.match(updateBubbleHtml, /--focus-ring-color:\s*#f08c69;/);
-    assert.match(updateBubbleHtml, /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;/);
+    assert.match(
+      updateBubbleHtml,
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--focus-ring-color:\s*Highlight;/
+    );
     assert.ok(updateBubbleHtml.includes(".btn:focus-visible"));
 
     // dashboard.html styles .session-title-input:focus-visible
@@ -520,6 +582,300 @@ describe("shared focus tokens and :focus-visible contracts", () => {
       /\.theme-detail-back:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/
     );
     assert.doesNotMatch(settingsCss, /\.theme-detail-back:focus-visible\s*\{[^}]*outline:\s*none/);
+  });
+});
+
+// ── 1b. Non-text contrast token parity & WCAG 2.2 luminance ratio tests ─────
+
+function parseCssCustomProps(block) {
+  const props = new Map();
+  const re = /(--[a-z0-9-]+)\s*:\s*([^;]+);/gi;
+  for (const match of block.matchAll(re)) {
+    props.set(match[1], match[2].trim());
+  }
+  return props;
+}
+
+function extractRootTokenScopes(source) {
+  const darkMatch = source.match(
+    /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\}\s*\}/
+  );
+  const forcedMatch = source.match(
+    /@media\s*\(forced-colors:\s*active\)\s*\{\s*:root\s*\{([\s\S]*?)\}\s*\}/
+  );
+  const stripped = source
+    .replace(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{[\s\S]*?\}\s*\}/g, "")
+    .replace(/@media\s*\(forced-colors:\s*active\)\s*\{\s*:root\s*\{[\s\S]*?\}\s*\}/g, "");
+  const baseMatch = stripped.match(/:root\s*\{([\s\S]*?)\}/);
+  return {
+    base: parseCssCustomProps(baseMatch ? baseMatch[1] : ""),
+    dark: parseCssCustomProps(darkMatch ? darkMatch[1] : ""),
+    forced: parseCssCustomProps(forcedMatch ? forcedMatch[1] : ""),
+  };
+}
+
+function hexToRgb(hex) {
+  const clean = String(hex || "")
+    .trim()
+    .replace(/^#/, "");
+  assert.match(clean, /^[0-9a-f]{6}$/i, `Expected 6-digit hex color, got: ${hex}`);
+  return [
+    Number.parseInt(clean.slice(0, 2), 16),
+    Number.parseInt(clean.slice(2, 4), 16),
+    Number.parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function relativeLuminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map((channel) => {
+    const srgb = channel / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(hexA, hexB) {
+  const lumA = relativeLuminance(hexA);
+  const lumB = relativeLuminance(hexB);
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios", () => {
+  it("keeps src/update-bubble.html and pwa/style.css mirrors in exact parity with src/focus-tokens.css", () => {
+    const canonical = extractRootTokenScopes(fs.readFileSync(FOCUS_TOKENS_CSS, "utf8"));
+    const updateBubble = extractRootTokenScopes(fs.readFileSync(UPDATE_BUBBLE_HTML, "utf8"));
+    const pwa = extractRootTokenScopes(fs.readFileSync(PWA_STYLE_CSS, "utf8"));
+
+    const allBaseTokens = [
+      "--control-border",
+      "--control-track",
+      "--focus-ring-color",
+      "--focus-ring-inner",
+      "--focus-ring-width",
+      "--focus-ring-offset",
+    ];
+    const themedTokens = [
+      "--control-border",
+      "--control-track",
+      "--focus-ring-color",
+      "--focus-ring-inner",
+    ];
+
+    for (const token of allBaseTokens) {
+      assert.strictEqual(
+        updateBubble.base.get(token),
+        canonical.base.get(token),
+        `update-bubble.html light ${token} must mirror focus-tokens.css`
+      );
+    }
+    for (const token of themedTokens) {
+      assert.strictEqual(
+        updateBubble.dark.get(token),
+        canonical.dark.get(token),
+        `update-bubble.html dark ${token} must mirror focus-tokens.css`
+      );
+      assert.strictEqual(
+        updateBubble.forced.get(token),
+        canonical.forced.get(token),
+        `update-bubble.html forced-colors ${token} must mirror focus-tokens.css`
+      );
+      assert.strictEqual(
+        pwa.base.get(token),
+        canonical.dark.get(token),
+        `pwa/style.css dark ${token} must mirror focus-tokens.css dark`
+      );
+      assert.strictEqual(
+        pwa.forced.get(token),
+        canonical.forced.get(token),
+        `pwa/style.css forced-colors ${token} must mirror focus-tokens.css forced-colors`
+      );
+    }
+    for (const token of ["--focus-ring-width", "--focus-ring-offset"]) {
+      assert.strictEqual(
+        pwa.base.get(token),
+        canonical.base.get(token),
+        `pwa/style.css ${token} must mirror focus-tokens.css`
+      );
+    }
+  });
+
+  it("achieves >= 3.0:1 WCAG 2.2 contrast for --control-border, --control-track, and --focus-ring-color against all surfaces and switch knobs", () => {
+    const tokens = extractRootTokenScopes(fs.readFileSync(FOCUS_TOKENS_CSS, "utf8"));
+    const settings = extractRootTokenScopes(fs.readFileSync(SETTINGS_CSS, "utf8"));
+    const bubble = extractRootTokenScopes(fs.readFileSync(BUBBLE_CSS, "utf8"));
+    const updateBubble = extractRootTokenScopes(fs.readFileSync(UPDATE_BUBBLE_HTML, "utf8"));
+    const pwa = extractRootTokenScopes(fs.readFileSync(PWA_STYLE_CSS, "utf8"));
+
+    const lightSurfaces = [
+      ["settings --panel-bg", settings.base.get("--panel-bg")],
+      ["settings --bg", settings.base.get("--bg")],
+      ["bubble --card-bg", bubble.base.get("--card-bg")],
+      ["bubble --cmd-bg", bubble.base.get("--cmd-bg")],
+      ["update-bubble --card-bg", updateBubble.base.get("--card-bg")],
+    ];
+    const darkSurfaces = [
+      ["settings --panel-bg", settings.dark.get("--panel-bg")],
+      ["settings --bg", settings.dark.get("--bg")],
+      ["bubble --card-bg", bubble.dark.get("--card-bg")],
+      ["bubble --cmd-bg", bubble.dark.get("--cmd-bg")],
+      ["update-bubble --card-bg", updateBubble.dark.get("--card-bg")],
+      ["pwa --card", pwa.base.get("--card")],
+      ["pwa --bg", pwa.base.get("--bg")],
+    ];
+
+    for (const token of ["--control-border", "--control-track", "--focus-ring-color"]) {
+      const lightHex = tokens.base.get(token);
+      for (const [surfaceName, surfaceHex] of lightSurfaces) {
+        const ratio = contrastRatio(lightHex, surfaceHex);
+        assert.ok(
+          ratio >= 3.0,
+          `Light ${token} (${lightHex}) vs ${surfaceName} (${surfaceHex}) = ${ratio.toFixed(2)}:1 < 3.0:1`
+        );
+      }
+
+      const darkHex = tokens.dark.get(token);
+      for (const [surfaceName, surfaceHex] of darkSurfaces) {
+        const ratio = contrastRatio(darkHex, surfaceHex);
+        assert.ok(
+          ratio >= 3.0,
+          `Dark ${token} (${darkHex}) vs ${surfaceName} (${surfaceHex}) = ${ratio.toFixed(2)}:1 < 3.0:1`
+        );
+      }
+    }
+
+    // Off-state switch track vs switch knob contrast
+    const lightKnobRatio = contrastRatio(
+      tokens.base.get("--control-track"),
+      settings.base.get("--switch-knob")
+    );
+    const darkKnobRatio = contrastRatio(
+      tokens.dark.get("--control-track"),
+      settings.dark.get("--switch-knob")
+    );
+    assert.ok(
+      lightKnobRatio >= 3.0,
+      `Light --control-track vs --switch-knob = ${lightKnobRatio.toFixed(2)}:1 < 3.0:1`
+    );
+    assert.ok(
+      darkKnobRatio >= 3.0,
+      `Dark --control-track vs --switch-knob = ${darkKnobRatio.toFixed(2)}:1 < 3.0:1`
+    );
+
+    // Two-color focus ring outer vs inner halo contrast
+    const lightRingRatio = contrastRatio(
+      tokens.base.get("--focus-ring-color"),
+      tokens.base.get("--focus-ring-inner")
+    );
+    const darkRingRatio = contrastRatio(
+      tokens.dark.get("--focus-ring-color"),
+      tokens.dark.get("--focus-ring-inner")
+    );
+    assert.ok(
+      lightRingRatio >= 3.0,
+      `Light focus ring vs inner halo = ${lightRingRatio.toFixed(2)}:1 < 3.0:1`
+    );
+    assert.ok(
+      darkRingRatio >= 3.0,
+      `Dark focus ring vs inner halo = ${darkRingRatio.toFixed(2)}:1 < 3.0:1`
+    );
+  });
+
+  it("removes outline: none from settings sliders and binds all audited controls to shared contrast tokens", () => {
+    const settingsCss = fs.readFileSync(SETTINGS_CSS, "utf8");
+    const languagePickerCss = fs.readFileSync(LANGUAGE_PICKER_CSS, "utf8");
+    const pwaCss = fs.readFileSync(PWA_STYLE_CSS, "utf8");
+    const bubbleCss = fs.readFileSync(BUBBLE_CSS, "utf8");
+    const updateBubbleHtml = fs.readFileSync(UPDATE_BUBBLE_HTML, "utf8");
+
+    // Settings sliders: no outline: none, no translucent thumb halo, shared two-color focus ring
+    assert.doesNotMatch(settingsCss, /\.volume-slider:focus-visible\s*\{[^}]*outline\s*:\s*none/);
+    assert.doesNotMatch(
+      settingsCss,
+      /\.anim-override-slider-row input\[type="range"\]:focus-visible\s*\{[^}]*outline\s*:\s*none/
+    );
+    assert.doesNotMatch(settingsCss, /\.volume-slider:focus-visible::-webkit-slider-thumb/);
+    assert.doesNotMatch(
+      settingsCss,
+      /\.anim-override-slider-row input\[type="range"\]:focus-visible::-webkit-slider-thumb/
+    );
+    assert.match(
+      settingsCss,
+      /\.volume-slider:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*outline-offset:\s*var\(--focus-ring-offset\);[^}]*box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-slider-row input\[type="range"\]:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*outline-offset:\s*var\(--focus-ring-offset\);[^}]*box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/
+    );
+
+    // Settings controls: switch off-state, tracks, buttons, inputs, selects
+    assert.match(settingsCss, /\.switch\s*\{[^}]*background:\s*var\(--control-track\);/);
+    assert.match(
+      settingsCss,
+      /\.volume-slider::-webkit-slider-runnable-track\s*\{[^}]*var\(--control-track\) var\(--volume-fill\),\s*var\(--control-track\) 100%/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-slider-row input\[type="range"\]::-webkit-slider-runnable-track\s*\{[^}]*var\(--control-track\) var\(--anim-override-fill\),\s*var\(--control-track\) 100%/
+    );
+    assert.match(settingsCss, /\.soft-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+    assert.match(
+      settingsCss,
+      /\.settings-text-input\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-slider-row input\[type="number"\]\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.remote-ssh-field select\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+
+    // Language Picker: trigger border + shared two-color focus ring
+    assert.match(
+      languagePickerCss,
+      /\.language-picker-trigger\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      languagePickerCss,
+      /\.language-picker-trigger:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*outline-offset:\s*var\(--focus-ring-offset\);[^}]*box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/
+    );
+
+    // Mobile PWA: inputs, secondary buttons, log toggle
+    assert.match(
+      pwaCss,
+      /\.input-group input\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(pwaCss, /\.secondary-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+    assert.match(pwaCss, /\.log-toggle\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+
+    // Permission Bubble: interactive borders and focus card outline
+    for (const selector of [
+      "\\.btn-deny",
+      "\\.btn-suggestion",
+      "\\.btn-expand",
+      "\\.question-summary",
+      "\\.option-item-textarea",
+      "\\.plan-feedback-textarea",
+    ]) {
+      assert.match(
+        bubbleCss,
+        new RegExp(`${selector}\\s*\\{[^}]*border:\\s*1px solid var\\(--control-border\\);`),
+        `src/bubble.css ${selector} must use var(--control-border)`
+      );
+    }
+    assert.match(
+      bubbleCss,
+      /\.card\.codex-user-input-focus-card:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*outline-offset:\s*-2px;/
+    );
+
+    // Update Bubble: secondary button border
+    assert.match(
+      updateBubbleHtml,
+      /\.btn-secondary\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
   });
 });
 
@@ -676,7 +1032,11 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
     testBtn.click();
 
     assert.strictEqual(testBtn.disabled, true);
-    assert.strictEqual(document.activeElement, rerunBtn, "disabling focused test-connection button moves focus safely to an enabled control");
+    assert.strictEqual(
+      document.activeElement,
+      rerunBtn,
+      "disabling focused test-connection button moves focus safely to an enabled control"
+    );
 
     // Move focus to Copy Report and simulate 3 one-second countdown ticks
     copyBtn.focus();
@@ -686,9 +1046,21 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
     assert.ok(panelBefore.textContent.includes("10s"));
 
     harness.tickIntervals();
-    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), dialog, "1s tick must NOT replace the dialog root");
-    assert.strictEqual(dialog.querySelector(".doctor-connection-panel"), panelBefore, "1s tick updates connection panel in place");
-    assert.strictEqual(document.activeElement, copyBtn, "1s tick must NOT move focus off active control");
+    assert.strictEqual(
+      modalRoot.querySelector(".doctor-modal"),
+      dialog,
+      "1s tick must NOT replace the dialog root"
+    );
+    assert.strictEqual(
+      dialog.querySelector(".doctor-connection-panel"),
+      panelBefore,
+      "1s tick updates connection panel in place"
+    );
+    assert.strictEqual(
+      document.activeElement,
+      copyBtn,
+      "1s tick must NOT move focus off active control"
+    );
     assert.ok(panelBefore.textContent.includes("9s"));
     assert.ok(panelBefore.innerHTML.includes("width: 10%"));
 
@@ -749,13 +1121,20 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
 
     const confirmBtn = dialog.querySelector('[data-action="confirm-fix"]');
     assert.ok(confirmBtn, "confirmation action should render in place");
-    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), dialog, "showing confirm must not replace dialog root");
+    assert.strictEqual(
+      modalRoot.querySelector(".doctor-modal"),
+      dialog,
+      "showing confirm must not replace dialog root"
+    );
     assert.strictEqual(document.activeElement, confirmBtn, "focus moves to confirmation action");
 
     // Clicking confirm starts repair (confirm slot hides, fix buttons become disabled) -> focus stays safely inside modal
     confirmBtn.click();
     assert.strictEqual(dialog.querySelector('[data-action="confirm-fix"]'), null);
-    assert.ok(dialog.contains(document.activeElement), "focus remains safely inside the dialog while repairing");
+    assert.ok(
+      dialog.contains(document.activeElement),
+      "focus remains safely inside the dialog while repairing"
+    );
     assert.strictEqual(document.activeElement.disabled, false);
 
     repairDeferred.resolve({ status: "ok", message: "Repaired" });
@@ -765,5 +1144,274 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
 
     document.dispatchKeyDown("Escape");
     assert.strictEqual(document.activeElement, trigger);
+  });
+});
+
+// ── 4. Settings Asset Picker modal (settings-tab-anim-overrides.js) ─────────
+
+describe("settings-tab-anim-overrides asset picker modal shell and aria-pressed", () => {
+  function loadAssetPickerHarness({ assets: initialAssets = null } = {}) {
+    const { document, app, modalRoot } = createMiniDocument();
+    const intervals = new Map();
+    let nextTimerId = 1;
+    const card = {
+      id: "state:idle",
+      slotType: "state",
+      stateKey: "idle",
+      title: "Idle",
+      currentFile: "clawd-idle.svg",
+      defaultFile: "clawd-idle.svg",
+      overridden: false,
+      transition: { in: 120, out: 120 },
+      supportsAutoReturn: false,
+      supportsDuration: false,
+      previewImageUrl: "file:///a.svg",
+    };
+    const defaultAssets = [
+      {
+        name: "clawd-idle.svg",
+        fileUrl: "file:///a.svg",
+        previewImageUrl: "file:///a.svg",
+        cycleMs: 1000,
+        cycleStatus: "measured",
+      },
+      {
+        name: "clawd-work.svg",
+        fileUrl: "file:///b.svg",
+        previewImageUrl: "file:///b.svg",
+        cycleMs: 1200,
+        cycleStatus: "measured",
+      },
+    ];
+    let overridesData = {
+      theme: { id: "clawd", name: "Clawd" },
+      assets: initialAssets ? [...initialAssets] : [...defaultAssets],
+      sections: [{ id: "idle", cards: [card] }],
+      cards: [card],
+      sounds: [],
+    };
+    const context = {
+      console,
+      document,
+      navigator: { platform: "Linux x86_64" },
+      URL,
+      requestAnimationFrame: (cb) => {
+        cb();
+        return nextTimerId++;
+      },
+      setTimeout: () => nextTimerId++,
+      clearTimeout: () => {},
+      setInterval: (fn, ms) => {
+        const id = nextTimerId++;
+        intervals.set(id, { fn, ms });
+        return id;
+      },
+      clearInterval: (id) => {
+        intervals.delete(id);
+      },
+      matchMedia: () => ({ matches: false }),
+      settingsAPI: {
+        getAnimationOverridesData: () => Promise.resolve(overridesData),
+        openThemeAssetsDir: () => Promise.resolve({ status: "ok" }),
+        previewAnimationOverride: () => Promise.resolve({ status: "ok" }),
+        command: () => Promise.resolve({ status: "ok" }),
+      },
+    };
+    context.window = context;
+    context.globalThis = context;
+    vm.createContext(context);
+    for (const file of [
+      SETTINGS_I18N,
+      SETTINGS_SIZE_SLIDER,
+      SETTINGS_ANIM_OVERRIDES_MERGE,
+      SETTINGS_UI_CORE,
+      SETTINGS_TAB_ANIM_OVERRIDES,
+    ]) {
+      vm.runInContext(fs.readFileSync(file, "utf8"), context);
+    }
+    const core = context.ClawdSettingsCore;
+    core.state.snapshot = { prefs: { lang: "en" }, lang: "en", theme: "clawd", runtime: {} };
+    core.runtime.animationOverridesData = overridesData;
+    core.runtime.animOverridesSubtab = "animations";
+    context.ClawdSettingsTabAnimOverrides.init(core);
+
+    const panel = document.createElement("section");
+    app.appendChild(panel);
+    core.tabs.animOverrides.render(panel, core);
+    const trigger = panel.querySelector(".anim-override-summary-change");
+    assert.ok(trigger, "Change file trigger button should render inside .app");
+
+    return {
+      document,
+      app,
+      modalRoot,
+      core,
+      card,
+      trigger,
+      setAssets(nextAssets) {
+        overridesData = { ...overridesData, assets: [...nextAssets] };
+      },
+      async tickPoll() {
+        for (const entry of [...intervals.values()]) entry.fn();
+        await new Promise((r) => setImmediate(r));
+        await new Promise((r) => setImmediate(r));
+      },
+      activeIntervalCount() {
+        return intervals.size;
+      },
+    };
+  }
+
+  it("wires dialog ARIA, .app inert, aria-pressed synchronization, Tab wrapping, polling focus recovery, and Escape restoration", async () => {
+    const harness = loadAssetPickerHarness();
+    const { document, app, modalRoot, core, trigger } = harness;
+
+    trigger.focus();
+    assert.ok(document.activeElement === trigger);
+    trigger.click();
+
+    const modal = modalRoot.querySelector(".asset-picker-modal");
+    assert.ok(modal, "asset picker modal should mount");
+    assert.strictEqual(modal.getAttribute("role"), "dialog");
+    assert.strictEqual(modal.getAttribute("aria-modal"), "true");
+    const labelledBy = modal.getAttribute("aria-labelledby");
+    const describedBy = modal.getAttribute("aria-describedby");
+    assert.ok(labelledBy, "dialog should have aria-labelledby");
+    assert.ok(describedBy, "dialog should have aria-describedby");
+    const heading = modal.querySelector(`#${labelledBy}`);
+    const subtitle = modal.querySelector(`#${describedBy}`);
+    assert.ok(heading && heading.tagName === "H2");
+    assert.ok(subtitle && subtitle.tagName === "P");
+    assert.strictEqual(app.inert, true);
+    assert.strictEqual(app.hasAttribute("inert"), true);
+
+    // Initial selection sets aria-pressed and focuses the selected asset button
+    const initialItems = modal.querySelectorAll(".asset-picker-item");
+    assert.strictEqual(initialItems.length, 2);
+    assert.strictEqual(initialItems[0].getAttribute("aria-pressed"), "true");
+    assert.strictEqual(initialItems[1].getAttribute("aria-pressed"), "false");
+    assert.ok(
+      document.activeElement === initialItems[0],
+      "initial focus should land on selected asset item"
+    );
+
+    // Clicking another asset updates aria-pressed alongside .active
+    initialItems[1].click();
+    assert.strictEqual(initialItems[0].getAttribute("aria-pressed"), "false");
+    assert.strictEqual(initialItems[0].classList.contains("active"), false);
+    assert.strictEqual(initialItems[1].getAttribute("aria-pressed"), "true");
+    assert.strictEqual(initialItems[1].classList.contains("active"), true);
+
+    // Tab / Shift+Tab wrap inside the modal
+    const enabledButtons = modal.querySelectorAll("button").filter((btn) => !btn.disabled);
+    assert.ok(enabledButtons.length >= 4);
+    enabledButtons[enabledButtons.length - 1].focus();
+    document.dispatchKeyDown("Tab");
+    assert.ok(document.activeElement === enabledButtons[0]);
+    document.dispatchKeyDown("Tab", { shiftKey: true });
+    assert.ok(document.activeElement === enabledButtons[enabledButtons.length - 1]);
+
+    // Polling refresh keeps the dialog node mounted, preserves focus and scrollTop, and keeps aria-pressed synced
+    const list = modal.querySelector(".asset-picker-list");
+    list.scrollTop = 64;
+    initialItems[1].focus();
+    harness.setAssets([
+      {
+        name: "clawd-idle.svg",
+        fileUrl: "file:///a.svg",
+        previewImageUrl: "file:///a.svg",
+        cycleMs: 1000,
+        cycleStatus: "measured",
+      },
+      {
+        name: "clawd-work.svg",
+        fileUrl: "file:///b.svg",
+        previewImageUrl: "file:///b.svg",
+        cycleMs: 1200,
+        cycleStatus: "measured",
+      },
+      {
+        name: "clawd-new.svg",
+        fileUrl: "file:///c.svg",
+        previewImageUrl: "file:///c.svg",
+        cycleMs: 900,
+        cycleStatus: "measured",
+      },
+    ]);
+    await harness.tickPoll();
+
+    assert.ok(modalRoot.querySelector(".asset-picker-modal") === modal);
+    assert.strictEqual(list.scrollTop, 64);
+    const refreshedItems = modal.querySelectorAll(".asset-picker-item");
+    assert.strictEqual(refreshedItems.length, 3);
+    assert.strictEqual(refreshedItems[0].getAttribute("aria-pressed"), "false");
+    assert.strictEqual(refreshedItems[1].getAttribute("aria-pressed"), "true");
+    assert.strictEqual(refreshedItems[2].getAttribute("aria-pressed"), "false");
+    assert.strictEqual(document.activeElement.dataset.assetName, "clawd-work.svg");
+
+    // Removing the focused asset recovers focus to the surviving selected item
+    harness.setAssets([
+      {
+        name: "clawd-idle.svg",
+        fileUrl: "file:///a.svg",
+        previewImageUrl: "file:///a.svg",
+        cycleMs: 1000,
+        cycleStatus: "measured",
+      },
+    ]);
+    await harness.tickPoll();
+
+    assert.ok(modalRoot.querySelector(".asset-picker-modal") === modal);
+    assert.strictEqual(document.activeElement.dataset.assetName, "clawd-idle.svg");
+    assert.strictEqual(document.activeElement.getAttribute("aria-pressed"), "true");
+
+    // Focus Preview button, then empty the directory on poll -> Preview/Use disable and focus recovers to an enabled control
+    const previewBtn = modal.querySelector(".asset-picker-preview-btn");
+    const useBtn = modal.querySelector(".asset-picker-use-btn");
+    previewBtn.focus();
+    assert.ok(document.activeElement === previewBtn);
+    harness.setAssets([]);
+    await harness.tickPoll();
+
+    assert.ok(modalRoot.querySelector(".asset-picker-modal") === modal);
+    assert.strictEqual(previewBtn.disabled, true);
+    assert.strictEqual(useBtn.disabled, true);
+    assert.ok(modal.contains(document.activeElement));
+    assert.strictEqual(document.activeElement.disabled, false);
+
+    // Escape closes the dialog, stops polling, clears .app inert, and restores focus to trigger
+    const escEvent = document.dispatchKeyDown("Escape");
+    assert.strictEqual(escEvent.defaultPrevented, true);
+    assert.strictEqual(modalRoot.querySelector(".asset-picker-modal"), null);
+    assert.strictEqual(core.runtime.assetPicker.state, null);
+    assert.strictEqual(harness.activeIntervalCount(), 0);
+    assert.strictEqual(app.inert, false);
+    assert.strictEqual(app.hasAttribute("inert"), false);
+    assert.ok(document.activeElement === trigger);
+  });
+
+  it("focuses the first enabled toolbar button when opened on an empty asset directory and cleans up on tab exit", () => {
+    const harness = loadAssetPickerHarness({ assets: [] });
+    const { document, app, modalRoot, core, trigger } = harness;
+
+    trigger.focus();
+    trigger.click();
+
+    const modal = modalRoot.querySelector(".asset-picker-modal");
+    assert.ok(modal);
+    const previewBtn = modal.querySelector(".asset-picker-preview-btn");
+    const useBtn = modal.querySelector(".asset-picker-use-btn");
+    assert.strictEqual(previewBtn.disabled, true);
+    assert.strictEqual(useBtn.disabled, true);
+    assert.ok(modal.contains(document.activeElement));
+    assert.strictEqual(document.activeElement.disabled, false);
+    assert.strictEqual(app.inert, true);
+
+    core.tabs.animOverrides.onExit();
+    assert.strictEqual(modalRoot.querySelector(".asset-picker-modal"), null);
+    assert.strictEqual(core.runtime.assetPicker.state, null);
+    assert.strictEqual(harness.activeIntervalCount(), 0);
+    assert.strictEqual(app.inert, false);
+    assert.ok(document.activeElement === trigger);
   });
 });

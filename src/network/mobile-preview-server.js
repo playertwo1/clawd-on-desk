@@ -37,6 +37,7 @@ const CANONICAL_ICON_DIR = path.resolve(__dirname, "../../assets/icons");
 const PWA_ASSET_ALIASES = new Map([
   ["icons/icon-256.png", { root: CANONICAL_ICON_DIR, file: path.join(CANONICAL_ICON_DIR, "256x256.png") }],
   ["icons/icon-512.png", { root: CANONICAL_ICON_DIR, file: path.join(CANONICAL_ICON_DIR, "512x512.png") }],
+  ["a11y-base.css", { root: SRC_DIR, file: path.join(SRC_DIR, "a11y-base.css") }],
   ["live-announcer.js", { root: SRC_DIR, file: path.join(SRC_DIR, "live-announcer.js") }],
 ]);
 const TOKEN_PATH = path.join(os.homedir(), ".clawd", "mobile-token.json");

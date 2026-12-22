@@ -21,14 +21,16 @@ const {
 
 describe("text-scale clamp and validation", () => {
   it("accepts the full supported range", () => {
+    assert.strictEqual(TEXT_SCALE_MAX, 2.0);
     assert.strictEqual(isValidTextScale(0.8), true);
     assert.strictEqual(isValidTextScale(1), true);
     assert.strictEqual(isValidTextScale(1.6), true);
+    assert.strictEqual(isValidTextScale(2.0), true);
   });
 
   it("rejects out-of-range and non-numeric values", () => {
     assert.strictEqual(isValidTextScale(0.79), false);
-    assert.strictEqual(isValidTextScale(1.61), false);
+    assert.strictEqual(isValidTextScale(2.01), false);
     assert.strictEqual(isValidTextScale(NaN), false);
     assert.strictEqual(isValidTextScale("1.2"), false);
     assert.strictEqual(isValidTextScale(null), false);
@@ -36,6 +38,7 @@ describe("text-scale clamp and validation", () => {
 
   it("clamps to bounds and falls back to default on garbage", () => {
     assert.strictEqual(clampTextScale(0.5), TEXT_SCALE_MIN);
+    assert.strictEqual(clampTextScale(2.5), 2.0);
     assert.strictEqual(clampTextScale(3), TEXT_SCALE_MAX);
     assert.strictEqual(clampTextScale(1.25), 1.25);
     assert.strictEqual(clampTextScale(NaN), TEXT_SCALE_DEFAULT);
@@ -53,14 +56,14 @@ describe("text-scale DIP conversion", () => {
   it("keeps the 340 bubble base width integral at every 5% step", () => {
     // CSS viewport width must stay exactly 340 at every slider stop so cached
     // renderer-side measurements survive scale changes without re-measuring.
-    for (let pct = 80; pct <= 160; pct += 5) {
+    for (let pct = 80; pct <= 200; pct += 5) {
       const scale = pct / 100;
       const exact = (340 * pct) / 100;
       // 340 × pct is divisible by 100 at every 5% stop, so the rounded DIP
       // width is mathematically exact (IEEE754 noise stays far below 1e-6).
       assert.ok(
         Math.abs(340 * scale - exact) < 1e-6,
-        `340 × ${pct}% must be integral up to float noise`,
+        `340 × ${pct}% must be integral up to float noise`
       );
       assert.strictEqual(scaleWidth(340, scale), exact);
     }
@@ -79,9 +82,10 @@ describe("text-scale DIP conversion", () => {
 
 describe("text-scale slider mapping", () => {
   it("round-trips every slider stop", () => {
-    for (let pct = 80; pct <= 160; pct += 5) {
+    for (let pct = 80; pct <= 200; pct += 5) {
       assert.strictEqual(textScaleToUiPercent(uiPercentToTextScale(pct)), pct);
     }
+    assert.strictEqual(textScaleToUiPercent(2.0), 200);
   });
 
   it("normalizes invalid percent input to the default", () => {
@@ -96,7 +100,7 @@ describe("text-scale slider mapping", () => {
 
 describe("per-display resolution", () => {
   it("prefers the display entry and falls back to the legacy global", () => {
-    const map = { "1": 1.35, "2": 0.9 };
+    const map = { 1: 1.35, 2: 0.9 };
     assert.strictEqual(resolveTextScaleForKey(map, 1.1, "1"), 1.35);
     assert.strictEqual(resolveTextScaleForKey(map, 1.1, "2"), 0.9);
     assert.strictEqual(resolveTextScaleForKey(map, 1.1, "3"), 1.1);
@@ -105,25 +109,25 @@ describe("per-display resolution", () => {
   });
 
   it("clamps both entry and fallback values", () => {
-    assert.strictEqual(resolveTextScaleForKey({ "1": 99 }, 1, "1"), TEXT_SCALE_MAX);
+    assert.strictEqual(resolveTextScaleForKey({ 1: 99 }, 1, "1"), TEXT_SCALE_MAX);
     assert.strictEqual(resolveTextScaleForKey({}, NaN, "1"), TEXT_SCALE_DEFAULT);
   });
 
   it("normalizes the map: drops invalid keys/values and caps entries", () => {
     const normalized = normalizeTextScaleByDisplay({
-      "1": 1.35,
+      1: 1.35,
       "": 1.2,
-      "2": 99,
-      "3": "1.2",
-      "4": 0.8,
+      2: 99,
+      3: "1.2",
+      4: 0.8,
     });
-    assert.deepStrictEqual(normalized, { "1": 1.35, "4": 0.8 });
+    assert.deepStrictEqual(normalized, { 1: 1.35, 4: 0.8 });
 
     const oversized = {};
     for (let i = 0; i < TEXT_SCALE_MAX_DISPLAY_ENTRIES + 5; i++) oversized[`d${i}`] = 1.2;
     assert.strictEqual(
       Object.keys(normalizeTextScaleByDisplay(oversized)).length,
-      TEXT_SCALE_MAX_DISPLAY_ENTRIES,
+      TEXT_SCALE_MAX_DISPLAY_ENTRIES
     );
 
     assert.deepStrictEqual(normalizeTextScaleByDisplay(null), {});
@@ -177,7 +181,9 @@ describe("applyZoomToWindow", () => {
     assert.strictEqual(applyZoomToWindow(win, 1.25), true);
     await settle();
     assert.deepStrictEqual(win.factorCalls, [1]);
-    assert.deepStrictEqual(win.cssCalls, [":root { zoom: 1.25 !important; --clawd-text-zoom: 1.25; }"]);
+    assert.deepStrictEqual(win.cssCalls, [
+      ":root { zoom: 1.25 !important; --clawd-text-zoom: 1.25; }",
+    ]);
   });
 
   it("memoizes per webContents and swaps the stylesheet on a changed value", async () => {

@@ -70,6 +70,7 @@ const FROZEN_KEYS = [
   "fullscreenAutoHide",
   "petAlwaysOnTop",
   "openAtLogin",
+  "reducedMotion",
   "disableHardwareAcceleration",
   "hideBubbles",
   "bubbleFollowPet",
@@ -91,6 +92,7 @@ const EXPECTED_KEYS = {
   general: [
     "textScale",
     "textScaleByDisplay",
+    "reducedMotion",
     "lowPowerIdleMode",
     "keepAwakeWhileWorking",
     "showTray",
@@ -165,7 +167,11 @@ class FakeClassList {
   }
 
   _values() {
-    return new Set(String(this.el.className || "").split(/\s+/).filter(Boolean));
+    return new Set(
+      String(this.el.className || "")
+        .split(/\s+/)
+        .filter(Boolean)
+    );
   }
 
   _set(values) {
@@ -340,8 +346,7 @@ class FakeElement {
     this._innerHTML = html;
     const stack = [this];
     const tagRe = /<\/?([a-zA-Z][\w-]*)([^>]*)>/g;
-    let match;
-    while ((match = tagRe.exec(html)) !== null) {
+    for (const match of html.matchAll(tagRe)) {
       const full = match[0];
       const tagName = match[1];
       const attrSource = match[2] || "";
@@ -351,8 +356,7 @@ class FakeElement {
       }
       const child = new FakeElement(tagName);
       const attrRe = /([:\w-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-      let attrMatch;
-      while ((attrMatch = attrRe.exec(attrSource)) !== null) {
+      for (const attrMatch of attrSource.matchAll(attrRe)) {
         const attrName = attrMatch[1];
         if (attrName === "/") continue;
         const attrValue = (attrMatch[2] ?? attrMatch[3] ?? attrMatch[4] ?? "")
@@ -364,7 +368,8 @@ class FakeElement {
         child.setAttribute(attrName, attrValue);
       }
       stack[stack.length - 1].appendChild(child);
-      const voidTag = /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i.test(tagName);
+      const voidTag =
+        /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i.test(tagName);
       if (!full.endsWith("/>") && !voidTag) stack.push(child);
     }
   }
@@ -377,14 +382,19 @@ class FakeElement {
     if (selector.startsWith(".")) return this.classList.contains(selector.slice(1));
     const tagAttribute = /^([a-zA-Z][\w-]*)\[([:\w-]+)\]$/.exec(selector);
     if (tagAttribute) {
-      return this.tagName.toLowerCase() === tagAttribute[1].toLowerCase()
-        && Object.prototype.hasOwnProperty.call(this.attributes, tagAttribute[2]);
+      return (
+        this.tagName.toLowerCase() === tagAttribute[1].toLowerCase() &&
+        Object.prototype.hasOwnProperty.call(this.attributes, tagAttribute[2])
+      );
     }
     return this.tagName.toLowerCase() === selector.toLowerCase();
   }
 
   querySelectorAll(selector) {
-    const parts = String(selector || "").trim().split(/\s+/).filter(Boolean);
+    const parts = String(selector || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
     if (parts.length === 0) return [];
     const matches = [];
     const visit = (node) => {
@@ -559,7 +569,10 @@ function createHarness({
         return Promise.resolve({ status: "ok", configured: false, masked: "" });
       }
       if (action === "feishuApproval.status") {
-        return Promise.resolve({ status: "ok", state: { status: "stopped", secretsStored: false } });
+        return Promise.resolve({
+          status: "ok",
+          state: { status: "stopped", secretsStored: false },
+        });
       }
       if (action === "feishuApproval.secretInfo") {
         return Promise.resolve({ status: "ok", configured: false });
@@ -579,9 +592,14 @@ function createHarness({
       return Promise.resolve({ status: "ok" });
     },
     getPreviewSoundUrl: () => Promise.resolve(null),
-    getMobileConnectionInfo: () => Promise.resolve({
-      status: "ok", port: 23334, pairCode: "ABCD1234", pairExpiresAt: 123456, lanIp: "127.0.0.1",
-    }),
+    getMobileConnectionInfo: () =>
+      Promise.resolve({
+        status: "ok",
+        port: 23334,
+        pairCode: "ABCD1234",
+        pairExpiresAt: 123456,
+        lanIp: "127.0.0.1",
+      }),
     getTextScaleContext: () => Promise.resolve({ percent: 100 }),
     getSizeContext: () => Promise.resolve({ ui: 50, synced: true, overMax: false }),
     getQuotaSourceCount: () => Promise.resolve(1),
@@ -692,7 +710,7 @@ function sectionTitles(harness) {
 }
 
 function sectionRowLabels(harness) {
-  return harness.content.querySelectorAll(".section").map((section) => (
+  return harness.content.querySelectorAll(".section").map((section) =>
     section.querySelectorAll(".row-label").map((node) => {
       const toggle = node.querySelector(".row-desc-toggle");
       const suffix = toggle ? toggle.textContent : "";
@@ -700,17 +718,19 @@ function sectionRowLabels(harness) {
         ? node.textContent.slice(0, -suffix.length)
         : node.textContent;
     })
-  ));
+  );
 }
 
 function activeValue(element) {
-  const active = element.querySelectorAll("button")
+  const active = element
+    .querySelectorAll("button")
     .find((button) => button.classList.contains("active"));
   return active ? active.dataset.value : null;
 }
 
 function getSelectedPickerValue(picker) {
-  const selected = picker.querySelectorAll(".language-picker-option")
+  const selected = picker
+    .querySelectorAll(".language-picker-option")
     .find((option) => option.classList.contains("selected"));
   return selected ? selected.dataset.lang : null;
 }
@@ -727,11 +747,12 @@ function createDeferred() {
 
 function findRow(harness, labelKey) {
   const label = harness.core.helpers.t(labelKey);
-  return harness.content.querySelectorAll(".row")
-    .find((row) => {
+  return (
+    harness.content.querySelectorAll(".row").find((row) => {
       const node = row.querySelector(".row-label");
       return !!node && node.textContent === label;
-    }) || null;
+    }) || null
+  );
 }
 
 function findRowInput(harness, labelKey) {
@@ -758,7 +779,10 @@ describe("settings tab split", () => {
         seen.set(key, moduleName);
       }
       for (const match of source.matchAll(/\bkey:\s*"([^"]+)"/g)) {
-        assert.ok(keys.includes(match[1]), `${moduleName} renders ${match[1]} but does not patch it`);
+        assert.ok(
+          keys.includes(match[1]),
+          `${moduleName} renders ${match[1]} but does not patch it`
+        );
       }
     }
     assert.deepStrictEqual([...seen.keys()].sort(), [...FROZEN_KEYS].sort());
@@ -766,10 +790,25 @@ describe("settings tab split", () => {
 
   it("renders the five pages in the planned section and row order", () => {
     const pet = createHarness({ tab: "pet", snapshot: makeSnapshot({ lang: "zh" }) });
-    assert.deepStrictEqual(sectionTitles(pet), ["大小", "走动与位置", "窗口置顶", "眼睛跟随", "反应"]);
+    assert.deepStrictEqual(sectionTitles(pet), [
+      "大小",
+      "走动与位置",
+      "窗口置顶",
+      "眼睛跟随",
+      "反应",
+    ]);
     assert.deepStrictEqual(sectionRowLabels(pet), [
       ["大小", "跨显示器保持大小"],
-      ["空闲时", "移动方式", "活动范围", "出现频率", "重力", "允许贴靠屏幕边缘", "拖到侧边时自动收起", "全屏时自动隐藏"],
+      [
+        "空闲时",
+        "移动方式",
+        "活动范围",
+        "出现频率",
+        "重力",
+        "允许贴靠屏幕边缘",
+        "拖到侧边时自动收起",
+        "全屏时自动隐藏",
+      ],
       ["桌宠保持在最前"],
       ["跟随鼠标光标"],
       ["测试结果动画"],
@@ -783,16 +822,48 @@ describe("settings tab split", () => {
     assert.deepStrictEqual(sectionRowLabels(notifications), [
       ["启用音效", "音量"],
       ["任务完成时闪烁系统托盘图标", "在托盘显示等待中的智能体数量", "闪烁间隔", "闪烁时长"],
-      ["隐藏气泡", "权限 / 交互气泡", "通知气泡", "任务完成时弹出卡片", "提醒未回复的 Claude 提问", "提醒等待时间", "更新气泡", "气泡位置", "优先方向", "固定角落"],
+      [
+        "隐藏气泡",
+        "权限 / 交互气泡",
+        "通知气泡",
+        "任务完成时弹出卡片",
+        "提醒未回复的 Claude 提问",
+        "提醒等待时间",
+        "更新气泡",
+        "气泡位置",
+        "优先方向",
+        "固定角落",
+      ],
     ]);
 
     const sessions = createHarness({ tab: "sessions", snapshot: makeSnapshot({ lang: "zh" }) });
-    assert.strictEqual(sessions.content.querySelectorAll(".section")[0].querySelector(".section-title"), null);
+    assert.strictEqual(
+      sessions.content.querySelectorAll(".section")[0].querySelector(".section-title"),
+      null
+    );
     assert.deepStrictEqual(sectionTitles(sessions), ["会话 HUD", "额度环与提醒", "高级"]);
     assert.deepStrictEqual(sectionRowLabels(sessions), [
       ["会话面板"],
-      ["启用", "显示状态标签", "显示 HUD 时间", "显示当前状态持续时间", "显示上下文用量", "自动清理已分离会话", "收起已完成的 Codex 临时会话", "收起活动中的 Codex 临时会话"],
-      ["显示额度环", "额度显示方式", "在桌宠旁显示", "合并多机额度", "额度快用完时提醒", "提醒时机", "额度恢复时也提醒", "测试通知"],
+      [
+        "启用",
+        "显示状态标签",
+        "显示 HUD 时间",
+        "显示当前状态持续时间",
+        "显示上下文用量",
+        "自动清理已分离会话",
+        "收起已完成的 Codex 临时会话",
+        "收起活动中的 Codex 临时会话",
+      ],
+      [
+        "显示额度环",
+        "额度显示方式",
+        "在桌宠旁显示",
+        "合并多机额度",
+        "额度快用完时提醒",
+        "提醒时机",
+        "额度恢复时也提醒",
+        "测试通知",
+      ],
       ["超时清理", "会话超时（空闲）", "工作超时", "Codex 活跃任务超时", "终端关闭后清理延迟"],
     ]);
 
@@ -805,10 +876,13 @@ describe("settings tab split", () => {
       ["权限请求处理", "自动放行前，危险命令先问我"],
       ["Codex 的审批归谁"],
     ]);
-    const permissionPills = permissions.content.querySelector(".settings-tabs").querySelectorAll("button");
-    assert.deepStrictEqual(permissionPills.map((button) => button.textContent), [
-      "本机处理", "IM 渠道", "局域网审批",
-    ]);
+    const permissionPills = permissions.content
+      .querySelector(".settings-tabs")
+      .querySelectorAll("button");
+    assert.deepStrictEqual(
+      permissionPills.map((button) => button.textContent),
+      ["本机处理", "IM 渠道", "局域网预览"]
+    );
 
     const general = createHarness({
       tab: "general",
@@ -817,7 +891,7 @@ describe("settings tab split", () => {
     });
     assert.deepStrictEqual(sectionTitles(general), ["界面", "启动与系统"]);
     assert.deepStrictEqual(sectionRowLabels(general), [
-      ["语言", "文字大小"],
+      ["语言", "文字大小", "减少动态效果"],
       ["开机自启", "在菜单栏显示", "在 Dock 显示", "低功耗 idle", "工作时阻止休眠"],
     ]);
   });
@@ -832,24 +906,31 @@ describe("settings tab split", () => {
       },
     });
     await general.settle();
-    const row = () => general.core.state.mountedControls.generalSwitches
-      .get("disableHardwareAcceleration").row;
-    const restartButton = () => row().querySelectorAll("button")
-      .find((button) => button.textContent === "Restart Clawd") || null;
+    const row = () =>
+      general.core.state.mountedControls.generalSwitches.get("disableHardwareAcceleration").row;
+    const restartButton = () =>
+      row()
+        .querySelectorAll("button")
+        .find((button) => button.textContent === "Restart Clawd") || null;
     assert.ok(general.getSwitch("disableHardwareAcceleration"));
     assert.strictEqual(restartButton(), null);
 
     general.apply("disableHardwareAcceleration", true);
     await general.settle();
     assert.ok(restartButton(), "a pending GPU change shows the restart button");
-    assert.ok(row().querySelectorAll(".row-desc-extra")
-      .some((node) => node.textContent === "Not applied yet. Restart Clawd to switch."));
+    assert.ok(
+      row()
+        .querySelectorAll(".row-desc-extra")
+        .some((node) => node.textContent === "Not applied yet. Restart Clawd to switch.")
+    );
 
     restartButton().click();
     await general.settle();
     assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(general.commandCalls.filter((call) => call.action === "restartClawd"))),
-      [{ action: "restartClawd", payload: { confirmed: true } }],
+      JSON.parse(
+        JSON.stringify(general.commandCalls.filter((call) => call.action === "restartClawd"))
+      ),
+      [{ action: "restartClawd", payload: { confirmed: true } }]
     );
 
     general.apply("disableHardwareAcceleration", false);
@@ -914,17 +995,23 @@ describe("settings tab split", () => {
     const volume = notifications.core.state.mountedControls.soundVolume;
     const volumeSlider = volume.row.querySelector(".volume-slider");
     const soundSwitch = notifications.getSwitch("soundMuted");
-    const flashInterval = notifications.core.state.mountedControls.sessionCleanupControls.get("flashIntervalMs");
-    const flashDuration = notifications.core.state.mountedControls.sessionCleanupControls.get("flashDurationMs");
-    const reminderMinutes = notifications.core.state.mountedControls.sessionCleanupControls.get("claudeTurnAskReminderMinutes");
+    const flashInterval =
+      notifications.core.state.mountedControls.sessionCleanupControls.get("flashIntervalMs");
+    const flashDuration =
+      notifications.core.state.mountedControls.sessionCleanupControls.get("flashDurationMs");
+    const reminderMinutes = notifications.core.state.mountedControls.sessionCleanupControls.get(
+      "claudeTurnAskReminderMinutes"
+    );
     const flashIntervalInput = flashInterval.row.querySelector("input");
     const flashDurationInput = flashDuration.row.querySelector("input");
     const reminderMinutesInput = reminderMinutes.row.querySelector("input");
-    const notificationSeconds = notifications.core.state.mountedControls.bubblePolicyControls
-      .get("notificationBubbleAutoCloseSeconds");
+    const notificationSeconds = notifications.core.state.mountedControls.bubblePolicyControls.get(
+      "notificationBubbleAutoCloseSeconds"
+    );
     const notificationSecondsInput = notificationSeconds.row.querySelector("input");
-    const permissionPolicy = notifications.core.state.mountedControls.bubblePolicyControls
-      .get("permissionBubblesEnabled");
+    const permissionPolicy = notifications.core.state.mountedControls.bubblePolicyControls.get(
+      "permissionBubblesEnabled"
+    );
     const permissionSwitch = permissionPolicy.row.querySelector(".switch");
     const placement = notifications.core.state.mountedControls.bubblePlacement;
     const placementModeElement = placement.modeControl.element;
@@ -950,7 +1037,10 @@ describe("settings tab split", () => {
     assert.ok(notifications.content.contains(flashDurationInput));
     assert.strictEqual(flashDurationInput.value, "4000");
     notifications.apply("claudeTurnAskReminderMinutes", 12);
-    const currentReminderMinutesInput = findRowInput(notifications, "rowClaudeTurnAskReminderMinutes");
+    const currentReminderMinutesInput = findRowInput(
+      notifications,
+      "rowClaudeTurnAskReminderMinutes"
+    );
     assert.strictEqual(currentReminderMinutesInput, reminderMinutesInput);
     assert.ok(notifications.content.contains(reminderMinutesInput));
     assert.strictEqual(reminderMinutesInput.value, "12");
@@ -960,12 +1050,16 @@ describe("settings tab split", () => {
     assert.ok(notifications.content.contains(notificationSecondsInput));
     assert.strictEqual(notificationSecondsInput.value, "5");
     notifications.apply("permissionBubblesEnabled", false);
-    const currentPermissionSwitch = findRow(notifications, "bubblePermissionLabel").querySelector(".switch");
+    const currentPermissionSwitch = findRow(notifications, "bubblePermissionLabel").querySelector(
+      ".switch"
+    );
     assert.strictEqual(currentPermissionSwitch, permissionSwitch);
     assert.ok(notifications.content.contains(permissionSwitch));
     assert.strictEqual(permissionSwitch.classList.contains("on"), false);
     notifications.apply("bubbleFollowPet", false);
-    const currentPlacementModeElement = notifications.content.querySelector(".bubble-placement-mode-segmented");
+    const currentPlacementModeElement = notifications.content.querySelector(
+      ".bubble-placement-mode-segmented"
+    );
     assert.strictEqual(currentPlacementModeElement, placementModeElement);
     assert.ok(notifications.content.contains(placementModeElement));
     assert.strictEqual(activeValue(currentPlacementModeElement), "fixed");
@@ -983,7 +1077,8 @@ describe("settings tab split", () => {
     const thresholds = sessions.core.state.mountedControls.quotaAlertThresholds;
     const thresholdsRow = thresholds.row;
     const alertsSwitch = sessions.getSwitch("quotaAlertsEnabled");
-    const staleInput = sessions.core.state.mountedControls.sessionCleanupControls.get("sessionStaleMs");
+    const staleInput =
+      sessions.core.state.mountedControls.sessionCleanupControls.get("sessionStaleMs");
     const staleInputElement = staleInput.row.querySelector("input");
     const labelsSwitch = sessions.getSwitch("sessionHudShowStateLabels");
     before = sessions.renderCount();
@@ -992,7 +1087,9 @@ describe("settings tab split", () => {
     assert.ok(sessions.content.contains(hudSwitch));
     assert.strictEqual(hudSwitch.classList.contains("on"), false);
     sessions.apply("quotaRingDisplayMode", "remaining");
-    const currentDisplayModeElement = sessions.content.querySelector(".quota-ring-display-mode-choice");
+    const currentDisplayModeElement = sessions.content.querySelector(
+      ".quota-ring-display-mode-choice"
+    );
     assert.strictEqual(currentDisplayModeElement, displayModeElement);
     assert.ok(sessions.content.contains(displayModeElement));
     assert.strictEqual(activeValue(currentDisplayModeElement), "remaining");
@@ -1023,7 +1120,9 @@ describe("settings tab split", () => {
     const destructive = permissions.getSwitch("destructiveActionReminder");
     before = permissions.renderCount();
     permissions.apply("permissionAutomationMode", "auto-tools");
-    const currentAutomationElement = permissions.content.querySelector(".permission-automation-segmented");
+    const currentAutomationElement = permissions.content.querySelector(
+      ".permission-automation-segmented"
+    );
     assert.strictEqual(currentAutomationElement, automationElement);
     assert.ok(permissions.content.contains(automationElement));
     assert.strictEqual(activeValue(currentAutomationElement), "auto-tools");
@@ -1047,8 +1146,9 @@ describe("settings tab split", () => {
 
   it("rounds a fractional reminder-minutes entry before committing", async () => {
     const harness = createHarness({ tab: "notifications", snapshot: makeSnapshot() });
-    const meta = harness.core.state.mountedControls.sessionCleanupControls
-      .get("claudeTurnAskReminderMinutes");
+    const meta = harness.core.state.mountedControls.sessionCleanupControls.get(
+      "claudeTurnAskReminderMinutes"
+    );
     const input = meta.row.querySelector("input");
     input.focus();
     input.value = "1.9";
@@ -1108,7 +1208,7 @@ describe("settings tab split", () => {
     await singleSource.settle();
     assert.strictEqual(
       singleSource.getSwitch("quotaMergeSources").parentNode.parentNode.style.display,
-      "none",
+      "none"
     );
 
     const enabledMerge = createHarness({
@@ -1119,14 +1219,15 @@ describe("settings tab split", () => {
     await enabledMerge.settle();
     assert.strictEqual(
       enabledMerge.getSwitch("quotaMergeSources").parentNode.parentNode.style.display,
-      "",
+      ""
     );
 
     const notifications = createHarness({
       tab: "notifications",
       snapshot: makeSnapshot({ soundMuted: true }),
     });
-    const volumeSlider = notifications.core.state.mountedControls.soundVolume.row.querySelector(".volume-slider");
+    const volumeSlider =
+      notifications.core.state.mountedControls.soundVolume.row.querySelector(".volume-slider");
     assert.strictEqual(volumeSlider.disabled, true);
     notifications.apply("soundMuted", false);
     assert.strictEqual(volumeSlider.disabled, false);
@@ -1137,7 +1238,11 @@ describe("settings tab split", () => {
     assert.strictEqual(placement.followRow.hidden, true);
     assert.strictEqual(placement.cornerRow.hidden, false);
     notifications.apply("hideBubbles", true);
-    for (const control of [placement.modeControl, placement.followControl, placement.cornerControl]) {
+    for (const control of [
+      placement.modeControl,
+      placement.followControl,
+      placement.cornerControl,
+    ]) {
       assert.ok(control.element.querySelectorAll("button").every((button) => button.disabled));
     }
 
@@ -1160,17 +1265,20 @@ describe("settings tab split", () => {
       tab: "permissions",
       snapshot: makeSnapshot({ lang: "zh" }),
     });
-    const visiblePanel = () => harness.content.children.find((child) => (
-      child.getAttribute("role") === "tabpanel" && !child.hidden
-    ));
+    const visiblePanel = () =>
+      harness.content.children.find(
+        (child) => child.getAttribute("role") === "tabpanel" && !child.hidden
+      );
     const pills = () => harness.content.querySelector(".settings-tabs").querySelectorAll("button");
 
-    assert.deepStrictEqual(pills().map((button) => button.textContent), [
-      "本机处理", "IM 渠道", "局域网审批",
-    ]);
-    assert.deepStrictEqual(pills().map((button) => button.getAttribute("aria-selected")), [
-      "true", "false", "false",
-    ]);
+    assert.deepStrictEqual(
+      pills().map((button) => button.textContent),
+      ["本机处理", "IM 渠道", "局域网预览"]
+    );
+    assert.deepStrictEqual(
+      pills().map((button) => button.getAttribute("aria-selected")),
+      ["true", "false", "false"]
+    );
     assert.deepStrictEqual(sectionTitles(harness), ["本机怎么处理", "按工具"]);
 
     pills()[1].click();
@@ -1179,19 +1287,24 @@ describe("settings tab split", () => {
     const tabs = harness.content.querySelector(".settings-tabs");
     const channelsPanel = visiblePanel();
     assert.strictEqual(channelsPanel.children[0].className, "subtitle");
-    assert.strictEqual(channelsPanel.children[0].textContent,
-      "本机的权限气泡照常弹；接好渠道后，同一条请求也会发过去，哪边先点算哪边。密钥存在本机，不进 prefs。");
-    assert.deepStrictEqual(channelsPanel.children.slice(1).map((child) => [
-      child.classList.contains("tg-approval-channel-card"),
-      child.classList.contains("feishu-approval-channel-card"),
-      child.classList.contains("slack-notify-channel-card"),
-      child.classList.contains("ntfy-notify-channel-card"),
-    ]), [
-      [true, false, false, false],
-      [false, true, false, false],
-      [false, false, true, false],
-      [false, false, false, true],
-    ]);
+    assert.strictEqual(
+      channelsPanel.children[0].textContent,
+      "双向审批渠道（Telegram 与飞书 / Lark）。本机的权限气泡照常弹；接好渠道后，同一条请求也会发过去，哪边先点算哪边。密钥存在本机，不进 prefs。"
+    );
+    assert.deepStrictEqual(
+      channelsPanel.children
+        .slice(1)
+        .map((child) => [
+          child.classList.contains("tg-approval-channel-card"),
+          child.classList.contains("feishu-approval-channel-card"),
+        ]),
+      [
+        [true, false],
+        [false, true],
+      ]
+    );
+    assert.strictEqual(channelsPanel.querySelector(".slack-notify-channel-card"), null);
+    assert.strictEqual(channelsPanel.querySelector(".ntfy-notify-channel-card"), null);
     assert.strictEqual(harness.core.runtime.permissionsSubtab, "channels");
 
     pills()[2].click();
@@ -1200,9 +1313,12 @@ describe("settings tab split", () => {
     assert.strictEqual(lanPanel.children.length, 1);
     const mobileCard = lanPanel.querySelector(".mobile-channel-card");
     assert.ok(mobileCard, "the LAN sub-page renders the mobile card");
-    assert.ok(mobileCard.querySelectorAll(".row-label")
-      .some((row) => row.textContent.startsWith(harness.core.helpers.t("mobileChannelName"))),
-    "the LAN card contains the header drawn by settings-tab-mobile.js");
+    assert.ok(
+      mobileCard
+        .querySelectorAll(".row-label")
+        .some((row) => row.textContent.startsWith(harness.core.helpers.t("mobileChannelName"))),
+      "the LAN card contains the header drawn by settings-tab-mobile.js"
+    );
     assert.strictEqual(harness.core.runtime.permissionsSubtab, "lan");
 
     pills()[0].click();
@@ -1225,22 +1341,33 @@ describe("settings tab split", () => {
         return Promise.resolve({ status: "ok", configured: false, masked: "" });
       }
       if (action === "feishuApproval.status") {
-        return Promise.resolve({ status: "ok", state: {
-          status: "stopped", secretsStored: true, secretsConfigured: true,
-          credentialReady: true, credentialReason: "",
-          configurationReady: false, setupReason: "missing-approver",
-        } });
+        return Promise.resolve({
+          status: "ok",
+          state: {
+            status: "stopped",
+            secretsStored: true,
+            secretsConfigured: true,
+            credentialReady: true,
+            credentialReason: "",
+            configurationReady: false,
+            setupReason: "missing-approver",
+          },
+        });
       }
       if (action === "feishuApproval.secretInfo") {
         return Promise.resolve({
-          status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......saved",
+          status: "ok",
+          configured: true,
+          credentialPlatform: "feishu",
+          appId: "cli_......saved",
         });
       }
       if (action === "feishuApproval.saveApproverByEmail") {
         lookup = createDeferred();
         return lookup.promise;
       }
-      if (action === "feishuApproval.cancelApproverLookup") return Promise.resolve({ status: "ok" });
+      if (action === "feishuApproval.cancelApproverLookup")
+        return Promise.resolve({ status: "ok" });
       if (action === "slackNotify.status") {
         return Promise.resolve({ status: "ok", state: { status: "stopped" } });
       }
@@ -1270,16 +1397,22 @@ describe("settings tab split", () => {
       }),
       settingsAPI: { command },
     });
-    const cancelCount = () => calls.filter((call) => call.action === "feishuApproval.cancelApproverLookup").length;
-    const pill = (labelKey) => harness.content.querySelectorAll("button")
-      .find((button) => button.textContent === harness.core.helpers.t(labelKey));
+    const cancelCount = () =>
+      calls.filter((call) => call.action === "feishuApproval.cancelApproverLookup").length;
+    const pill = (labelKey) =>
+      harness.content
+        .querySelectorAll("button")
+        .find((button) => button.textContent === harness.core.helpers.t(labelKey));
     const startLookup = () => {
       const card = harness.content.querySelector(".feishu-approval-channel-card");
       const input = card.querySelectorAll("input").at(-1);
       input.value = "leave@example.com";
       input.dispatchEvent({ type: "input" });
-      card.querySelectorAll("button")
-        .find((button) => button.textContent === harness.core.helpers.t("feishuApprovalSaveApprover"))
+      card
+        .querySelectorAll("button")
+        .find(
+          (button) => button.textContent === harness.core.helpers.t("feishuApprovalSaveApprover")
+        )
         .click();
     };
 
@@ -1313,9 +1446,9 @@ describe("settings tab split", () => {
     assert.strictEqual(cancelCount(), 3, "leaving the tab also cancels the lookup");
   });
 
-  it("keeps the IM channels scroll position and switch focus when a switch saves", async () => {
+  it("keeps the Push channels scroll position and switch focus when a switch saves or runtime status updates", async () => {
     const harness = createHarness({
-      tab: "permissions",
+      tab: "notifications",
       modelBrowserScroll: true,
       snapshot: makeSnapshot({
         slackNotify: {
@@ -1326,38 +1459,479 @@ describe("settings tab split", () => {
           notifyOnPermission: true,
           outputMode: "off",
         },
+        ntfyNotify: {
+          enabled: false,
+          serverUrl: "https://ntfy.sh",
+          topic: "clawd-topic",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
       }),
     });
     const pills = () => harness.content.querySelector(".settings-tabs").querySelectorAll("button");
+    assert.deepStrictEqual(
+      pills().map((button) => button.textContent),
+      ["Desktop alerts", "Push channels"]
+    );
     pills()[1].click();
     await harness.settle();
 
+    assert.ok(
+      harness.content.querySelector(".slack-notify-channel-card"),
+      "Push channels renders the Slack card"
+    );
+    assert.ok(
+      harness.content.querySelector(".ntfy-notify-channel-card"),
+      "Push channels renders the ntfy card"
+    );
+
     harness.content.scrollTop = 640;
-    const switchFor = (labelKey) => harness.content.querySelectorAll(".switch")
-      .find((element) => element.getAttribute("aria-labelledby") === `settings-slack-${labelKey}-label`);
+    const switchFor = (labelKey) =>
+      harness.content
+        .querySelectorAll(".switch")
+        .find(
+          (element) =>
+            element.getAttribute("aria-labelledby") === `settings-slack-${labelKey}-label`
+        );
     const doneSwitch = switchFor("slackNotifyEventDone");
     assert.ok(doneSwitch, "the Slack notification switches render once the channel is enabled");
     doneSwitch.focus();
     assert.strictEqual(harness.document.activeElement, doneSwitch);
     doneSwitch.click();
     await harness.settle();
-    assert.ok(harness.updateCalls.some((call) => call.key === "slackNotify"),
-      "toggling the switch still persists through settingsAPI.update");
+    assert.ok(
+      harness.updateCalls.some((call) => call.key === "slackNotify"),
+      "toggling the switch still persists through settingsAPI.update"
+    );
 
-    // Main answers with a settings-changed broadcast; that generic repaint used
-    // to drop the pane back to the top and lose the switch beneath the user.
+    // Main answers with a settings-changed broadcast; claiming slackNotify in
+    // Notifications preserves scroll and switch focus.
     harness.apply("slackNotify", {
       ...harness.core.state.snapshot.slackNotify,
       notifyOnDone: false,
     });
     await harness.settle();
 
-    assert.strictEqual(harness.content.scrollTop, 640,
-      "repainting the channel cards must not move the settings pane");
+    assert.strictEqual(
+      harness.content.scrollTop,
+      640,
+      "repainting the push channel cards must not move the settings pane"
+    );
     const focused = harness.document.activeElement;
     assert.ok(harness.content.contains(focused), "focus returns to the rebuilt switch");
-    assert.strictEqual(focused.getAttribute("data-settings-focus-key"),
-      "remote-approval-slack-slackNotifyEventDone");
+    assert.strictEqual(
+      focused.getAttribute("data-settings-focus-key"),
+      "remote-approval-slack-slackNotifyEventDone"
+    );
+
+    // Receiving a runtime status event while viewing Push channels updates in
+    // place without jumping scroll position.
+    const beforeStatus = harness.renderCount();
+    assert.strictEqual(
+      harness.core.tabs.notifications.refreshRuntimeStatus({ channel: "slack" }),
+      true
+    );
+    await harness.settle();
+    assert.ok(harness.renderCount() >= beforeStatus + 1);
+    assert.strictEqual(harness.content.scrollTop, 640);
+
+    // Switching back to Desktop alerts suppresses Push channels repaints on status events.
+    pills()[0].click();
+    await harness.settle();
+    const baselineDesktop = harness.renderCount();
+    harness.core.tabs.notifications.refreshRuntimeStatus({ channel: "slack" });
+    harness.core.tabs.notifications.refreshRuntimeStatus({ channel: "ntfy" });
+    await harness.settle();
+    assert.strictEqual(
+      harness.renderCount(),
+      baselineDesktop,
+      "Desktop alerts subtab does not repaint on Slack/ntfy status events"
+    );
+  });
+
+  it("renders ntfy status tones across missing-topic, ready, and running states with aria-describedby", async () => {
+    const harness = createHarness({
+      tab: "notifications",
+      snapshot: makeSnapshot({
+        ntfyNotify: {
+          enabled: false,
+          serverUrl: "https://ntfy.sh",
+          topic: "",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
+      }),
+    });
+    const openPushChannels = async () => {
+      harness.content.querySelector(".settings-tabs").querySelectorAll("button")[1].click();
+      await harness.settle();
+    };
+    await openPushChannels();
+
+    const readStatus = () => {
+      const card = harness.content.querySelector(".ntfy-notify-channel-card");
+      assert.ok(card, "ntfy card renders");
+      const statusEl = card.querySelector(".settings-status");
+      const textEl = card.querySelector(".settings-status-text");
+      const toggle =
+        card
+          .querySelectorAll(".switch")
+          .find(
+            (el) => el.getAttribute("data-settings-focus-key") === "remote-approval-ntfy-toggle"
+          ) || null;
+      return { card, statusEl, textEl, toggle };
+    };
+
+    const t = harness.core.helpers.t;
+
+    // 1. Missing topic -> off
+    let state = readStatus();
+    assert.ok(state.statusEl.classList.contains("off"), "missing topic uses .off tone");
+    assert.strictEqual(state.textEl.textContent, t("ntfyNotifyCardMissingTopic"));
+    assert.strictEqual(state.toggle, null, "enable switch stays hidden without a topic");
+
+    // 2. Topic configured, not enabled -> warn
+    harness.apply("ntfyNotify", {
+      ...harness.core.state.snapshot.ntfyNotify,
+      topic: "clawd-topic",
+      enabled: false,
+    });
+    await harness.settle();
+    state = readStatus();
+    assert.ok(state.statusEl.classList.contains("warn"), "configured but disabled uses .warn tone");
+    assert.strictEqual(state.textEl.textContent, t("ntfyNotifyCardReady"));
+    assert.ok(state.textEl.id, "status text element has a non-empty id");
+    assert.ok(state.toggle, "enable switch renders once topic is configured");
+    assert.strictEqual(
+      state.toggle.getAttribute("aria-describedby"),
+      state.textEl.id,
+      "enable switch aria-describedby points to the ntfy status text"
+    );
+
+    // 3. Enabled -> ok
+    harness.apply("ntfyNotify", {
+      ...harness.core.state.snapshot.ntfyNotify,
+      topic: "clawd-topic",
+      enabled: true,
+    });
+    await harness.settle();
+    state = readStatus();
+    assert.ok(state.statusEl.classList.contains("ok"), "enabled ntfy card uses .ok tone");
+    assert.strictEqual(state.textEl.textContent, t("ntfyNotifyCardRunning"));
+    assert.strictEqual(state.toggle.getAttribute("aria-describedby"), state.textEl.id);
+  });
+
+  it("renders distinct ntfy switch descriptions and isolates ntfy pending state from Slack saves", async () => {
+    const slackUpdate = createDeferred();
+    const ntfyUpdate = createDeferred();
+    const harness = createHarness({
+      tab: "notifications",
+      snapshot: makeSnapshot({
+        slackNotify: {
+          enabled: true,
+          channelId: "C1234567890",
+          notifyOnDone: true,
+          notifyOnError: true,
+          notifyOnPermission: true,
+          outputMode: "off",
+        },
+        ntfyNotify: {
+          enabled: true,
+          serverUrl: "https://ntfy.sh",
+          topic: "clawd-topic",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
+      }),
+      settingsAPI: {
+        update: (key) => {
+          if (key === "slackNotify") return slackUpdate.promise;
+          if (key === "ntfyNotify") return ntfyUpdate.promise;
+          return Promise.resolve({ status: "ok" });
+        },
+      },
+    });
+    harness.content.querySelector(".settings-tabs").querySelectorAll("button")[1].click();
+    await harness.settle();
+
+    const t = harness.core.helpers.t;
+    const switchByLabelId = (id) =>
+      harness.content
+        .querySelectorAll(".switch")
+        .find((el) => el.getAttribute("aria-labelledby") === id);
+
+    // Verify distinct labels & descriptions and ntfy-prefixed IDs/focus targets.
+    const byId = (id) =>
+      harness.content.querySelectorAll("span").find((el) => el.id === id) || null;
+    const doneLabel = byId("settings-ntfy-ntfyNotifyEventDone-label");
+    const doneDesc = byId("settings-ntfy-ntfyNotifyEventDone-description");
+    const errorLabel = byId("settings-ntfy-ntfyNotifyEventError-label");
+    const errorDesc = byId("settings-ntfy-ntfyNotifyEventError-description");
+    assert.strictEqual(doneLabel.textContent, t("ntfyNotifyEventDone"));
+    assert.strictEqual(doneDesc.textContent, t("ntfyNotifyEventDoneDesc"));
+    assert.notStrictEqual(doneLabel.textContent, doneDesc.textContent);
+    assert.strictEqual(errorLabel.textContent, t("ntfyNotifyEventError"));
+    assert.strictEqual(errorDesc.textContent, t("ntfyNotifyEventErrorDesc"));
+    assert.notStrictEqual(errorLabel.textContent, errorDesc.textContent);
+
+    const ntfyDoneSwitch = () => switchByLabelId("settings-ntfy-ntfyNotifyEventDone-label");
+    const slackDoneSwitch = () => switchByLabelId("settings-slack-slackNotifyEventDone-label");
+    assert.strictEqual(
+      ntfyDoneSwitch().getAttribute("data-settings-focus-key"),
+      "remote-approval-ntfy-ntfyNotifyEventDone"
+    );
+    assert.strictEqual(
+      slackDoneSwitch().getAttribute("data-settings-focus-key"),
+      "remote-approval-slack-slackNotifyEventDone"
+    );
+
+    // Pending Slack save locks Slack switch, NOT ntfy switch.
+    slackDoneSwitch().click();
+    await harness.settle();
+    assert.strictEqual(
+      slackDoneSwitch().getAttribute("aria-busy"),
+      "true",
+      "Slack switch locks during Slack save"
+    );
+    assert.ok(slackDoneSwitch().classList.contains("pending"));
+    assert.strictEqual(
+      ntfyDoneSwitch().getAttribute("aria-busy"),
+      "false",
+      "ntfy switch stays interactive during Slack save"
+    );
+    assert.strictEqual(ntfyDoneSwitch().classList.contains("pending"), false);
+
+    slackUpdate.resolve({ status: "ok" });
+    await harness.settle();
+    assert.strictEqual(slackDoneSwitch().getAttribute("aria-busy"), "false");
+
+    // Pending ntfy save locks ntfy switch, NOT Slack switch.
+    ntfyDoneSwitch().click();
+    await harness.settle();
+    assert.strictEqual(
+      ntfyDoneSwitch().getAttribute("aria-busy"),
+      "true",
+      "ntfy switch locks during ntfy save"
+    );
+    assert.ok(ntfyDoneSwitch().classList.contains("pending"));
+    assert.strictEqual(
+      slackDoneSwitch().getAttribute("aria-busy"),
+      "false",
+      "Slack switch stays interactive during ntfy save"
+    );
+    assert.strictEqual(slackDoneSwitch().classList.contains("pending"), false);
+
+    ntfyUpdate.resolve({ status: "ok" });
+    await harness.settle();
+    assert.strictEqual(ntfyDoneSwitch().getAttribute("aria-busy"), "false");
+  });
+
+  it("keeps the ntfy plain HTTP warning visible both without and with a configured topic", async () => {
+    const harness = createHarness({
+      tab: "notifications",
+      snapshot: makeSnapshot({
+        ntfyNotify: {
+          enabled: false,
+          serverUrl: "http://ntfy.example.com",
+          topic: "",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
+      }),
+      settingsAPI: {
+        command: (action) => {
+          if (action === "ntfyNotify.status") {
+            return Promise.resolve({
+              status: "ok",
+              state: { insecureHttp: true },
+            });
+          }
+          if (action === "ntfyNotify.tokenInfo") {
+            return Promise.resolve({ status: "ok", configured: false, masked: "" });
+          }
+          return Promise.resolve({ status: "ok" });
+        },
+      },
+    });
+    harness.content.querySelector(".settings-tabs").querySelectorAll("button")[1].click();
+    await harness.settle();
+
+    const t = harness.core.helpers.t;
+    const readFooter = () => {
+      const card = harness.content.querySelector(".ntfy-notify-channel-card");
+      return {
+        warning: card.querySelector(".channel-foot-warning"),
+        hint: card.querySelector(".channel-foot-hint"),
+        note: card.querySelector(".channel-foot-note"),
+        testBtn: card.querySelector(".channel-foot-link"),
+      };
+    };
+
+    // Without topic: warning AND missing-topic hint both render.
+    let foot = readFooter();
+    assert.ok(foot.warning, "HTTP warning renders without a topic");
+    assert.strictEqual(foot.warning.textContent, t("ntfyNotifyServerHttpWarn"));
+    assert.ok(foot.hint, "missing-topic hint renders without a topic");
+    assert.strictEqual(foot.hint.textContent, t("ntfyNotifyCardMissingTopic"));
+    assert.strictEqual(foot.testBtn, null);
+
+    // With topic: warning stays visible alongside the active Send test button.
+    harness.apply("ntfyNotify", {
+      ...harness.core.state.snapshot.ntfyNotify,
+      topic: "my-topic",
+    });
+    await harness.settle();
+    foot = readFooter();
+    assert.ok(foot.warning, "HTTP warning remains visible when a topic is configured");
+    assert.strictEqual(foot.warning.textContent, t("ntfyNotifyServerHttpWarn"));
+    assert.strictEqual(foot.hint, null);
+    assert.strictEqual(foot.note.textContent, "http://ntfy.example.com");
+    assert.ok(foot.testBtn, "Send test button renders alongside HTTP warning");
+    assert.strictEqual(foot.testBtn.disabled, false);
+  });
+
+  it("validates empty ntfy bearer token on click and Enter and locks Save and Clear while pending", async () => {
+    const tokenCalls = [];
+    let pendingSetToken = null;
+    const harness = createHarness({
+      tab: "notifications",
+      snapshot: makeSnapshot({
+        ntfyNotify: {
+          enabled: false,
+          serverUrl: "https://ntfy.sh",
+          topic: "clawd-topic",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
+      }),
+      settingsAPI: {
+        command: (action, payload) => {
+          if (action === "ntfyNotify.tokenInfo") {
+            return Promise.resolve({ status: "ok", configured: true, masked: "tk_…99" });
+          }
+          if (action === "ntfyNotify.status") {
+            return Promise.resolve({ status: "ok", state: { insecureHttp: false } });
+          }
+          if (action === "ntfyNotify.setToken") {
+            tokenCalls.push(payload);
+            pendingSetToken = createDeferred();
+            return pendingSetToken.promise;
+          }
+          return Promise.resolve({ status: "ok" });
+        },
+      },
+    });
+    const toasts = [];
+    harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
+
+    harness.content.querySelector(".settings-tabs").querySelectorAll("button")[1].click();
+    await harness.settle();
+
+    const t = harness.core.helpers.t;
+    const getTokenControls = () => {
+      const card = harness.content.querySelector(".ntfy-notify-channel-card");
+      const input = card.querySelectorAll("input").find((el) => el.type === "password") || null;
+      const row = input.parentNode;
+      const buttons = row.querySelectorAll("button");
+      return {
+        input,
+        saveBtn: buttons[0],
+        clearBtn: buttons[1],
+      };
+    };
+
+    // 1. Clicking Save with empty input marks invalid, focuses input, shows error toast.
+    let controls = getTokenControls();
+    assert.ok(controls.clearBtn, "Clear button renders when token is configured");
+    controls.input.value = "   ";
+    controls.saveBtn.click();
+    assert.strictEqual(controls.input.getAttribute("aria-invalid"), "true");
+    assert.strictEqual(harness.document.activeElement, controls.input);
+    assert.strictEqual(toasts.length, 1);
+    assert.strictEqual(toasts[0].message, t("ntfyNotifyTokenEmpty"));
+    assert.strictEqual(toasts[0].options?.error, true);
+    assert.strictEqual(tokenCalls.length, 0);
+
+    // 2. Typing clears invalid state.
+    controls.input.value = "a";
+    controls.input.dispatchEvent({ type: "input" });
+    assert.notStrictEqual(controls.input.getAttribute("aria-invalid"), "true");
+
+    // 3. Pressing Enter with blank input also triggers validation.
+    controls.input.value = "";
+    let prevented = false;
+    controls.input.dispatchEvent({
+      type: "keydown",
+      key: "Enter",
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(controls.input.getAttribute("aria-invalid"), "true");
+    assert.strictEqual(harness.document.activeElement, controls.input);
+    assert.strictEqual(toasts.length, 2);
+    assert.strictEqual(toasts[1].message, t("ntfyNotifyTokenEmpty"));
+    assert.strictEqual(tokenCalls.length, 0);
+
+    // 4. Pressing Enter with non-empty token submits and locks both Save and Clear.
+    controls.input.value = "tk_secret_123";
+    controls.input.dispatchEvent({ type: "input" });
+    controls.input.dispatchEvent({
+      type: "keydown",
+      key: "Enter",
+      preventDefault() {},
+    });
+    await harness.settle();
+    assert.deepStrictEqual(
+      tokenCalls.map((entry) => ({ ...entry })),
+      [{ token: "tk_secret_123" }]
+    );
+
+    controls = getTokenControls();
+    assert.strictEqual(controls.saveBtn.disabled, true, "Save is disabled while tokenPending");
+    assert.strictEqual(
+      controls.saveBtn.getAttribute("aria-busy"),
+      "true",
+      "Save is marked pending while tokenPending"
+    );
+    assert.strictEqual(controls.clearBtn.disabled, true, "Clear is disabled while tokenPending");
+    assert.strictEqual(
+      controls.clearBtn.getAttribute("aria-busy"),
+      "true",
+      "Clear is marked pending while tokenPending"
+    );
+
+    pendingSetToken.resolve({ status: "ok" });
+    await harness.settle();
+
+    // 5. Clicking Clear submits empty token and locks both Save and Clear while pending.
+    controls = getTokenControls();
+    assert.strictEqual(controls.saveBtn.disabled, false);
+    assert.strictEqual(controls.clearBtn.disabled, false);
+    controls.clearBtn.click();
+    await harness.settle();
+    assert.deepStrictEqual(
+      tokenCalls.map((entry) => ({ ...entry })),
+      [{ token: "tk_secret_123" }, { token: "" }]
+    );
+
+    controls = getTokenControls();
+    assert.strictEqual(controls.saveBtn.disabled, true);
+    assert.strictEqual(controls.saveBtn.getAttribute("aria-busy"), "true");
+    assert.strictEqual(controls.clearBtn.disabled, true);
+    assert.strictEqual(controls.clearBtn.getAttribute("aria-busy"), "true");
+
+    pendingSetToken.resolve({ status: "ok" });
+    await harness.settle();
+    controls = getTokenControls();
+    assert.strictEqual(controls.saveBtn.disabled, false);
+    assert.strictEqual(controls.clearBtn.disabled, false);
   });
 
   it("keeps the LAN card scroll position and switch focus across its toggles", async () => {
@@ -1379,27 +1953,38 @@ describe("settings tab split", () => {
     permissionSwitch.focus();
     permissionSwitch.click();
     await harness.settle();
-    assert.ok(harness.commandCalls.some((call) => call.action === "setMobilePermissionPreviewEnabled"),
-      "the permission-preview switch still saves through its command");
+    assert.ok(
+      harness.commandCalls.some((call) => call.action === "setMobilePermissionPreviewEnabled"),
+      "the permission-preview switch still saves through its command"
+    );
     harness.apply("mobilePermissionPreviewEnabled", false);
     await harness.settle();
-    assert.strictEqual(harness.content.scrollTop, 520,
-      "repainting the LAN body must not move the settings pane");
-    assert.strictEqual(harness.document.activeElement.getAttribute("data-settings-focus-key"),
-      "remote-approval-mobile-body-0");
+    assert.strictEqual(
+      harness.content.scrollTop,
+      520,
+      "repainting the LAN body must not move the settings pane"
+    );
+    assert.strictEqual(
+      harness.document.activeElement.getAttribute("data-settings-focus-key"),
+      "remote-approval-mobile-body-0"
+    );
 
     const currentCard = harness.content.querySelector(".mobile-channel-card");
     const headerSwitch = currentCard.querySelectorAll(".switch")[0];
     headerSwitch.focus();
     headerSwitch.click();
     await harness.settle();
-    assert.ok(harness.updateCalls.some((call) => call.key === "mobilePreviewEnabled"),
-      "the LAN header switch still saves through settingsAPI.update");
+    assert.ok(
+      harness.updateCalls.some((call) => call.key === "mobilePreviewEnabled"),
+      "the LAN header switch still saves through settingsAPI.update"
+    );
     harness.apply("mobilePreviewEnabled", false);
     await harness.settle();
     assert.strictEqual(harness.content.scrollTop, 520);
-    assert.strictEqual(harness.document.activeElement.getAttribute("data-settings-focus-key"),
-      "remote-approval-mobile-toggle-0");
+    assert.strictEqual(
+      harness.document.activeElement.getAttribute("data-settings-focus-key"),
+      "remote-approval-mobile-toggle-0"
+    );
   });
 
   it("still starts the content pane at the top when switching Permission sub-pages", async () => {
@@ -1422,17 +2007,24 @@ describe("settings tab split", () => {
   it("routes every remote-body repaint through the scroll-preserving render", () => {
     const source = fs.readFileSync(TELEGRAM_APPROVAL_TAB, "utf8");
     const requestRenders = [...source.matchAll(/ops\.requestRender\(\{([^}]*)\}\)/g)];
-    assert.strictEqual(source.match(/ops\.requestRender\(\{ content: true \}\)/g), null,
-      "no content repaint may reintroduce the scroll-resetting default");
+    assert.strictEqual(
+      source.match(/ops\.requestRender\(\{ content: true \}\)/g),
+      null,
+      "no content repaint may reintroduce the scroll-resetting default"
+    );
     assert.ok(requestRenders.length >= 1);
     for (const [, args] of requestRenders) {
       assert.match(args, /preserveScroll:\s*true/, args);
     }
-    assert.match(source,
-      /function requestBodyRender\(\) \{\s*ops\.requestRender\(\{ content: true, preserveScroll: true \}\);\s*\}/);
+    assert.match(
+      source,
+      /function requestBodyRender\(\) \{\s*ops\.requestRender\(\{ content: true, preserveScroll: true \}\);\s*\}/
+    );
     const bodyRepaints = source.match(/requestBodyRender\(\);/g) || [];
-    assert.ok(bodyRepaints.length >= 40,
-      `the IM/LAN body repaints should go through requestBodyRender (${bodyRepaints.length} found)`);
+    assert.ok(
+      bodyRepaints.length >= 40,
+      `the IM/LAN body repaints should go through requestBodyRender (${bodyRepaints.length} found)`
+    );
     // Repaints triggered by settings-changed broadcasts are claimed here too, so
     // applyChanges does not fall back to its scroll-dropping full repaint.
     const bodyKeySet = source.match(
@@ -1443,11 +2035,15 @@ describe("settings tab split", () => {
     assert.deepStrictEqual(bodyKeys, [
       "tgApproval",
       "feishuApproval",
-      "slackNotify",
-      "ntfyNotify",
       "mobilePreviewEnabled",
       "mobilePermissionPreviewEnabled",
     ]);
+    const pushKeySet = source.match(
+      /const PUSH_CHANNELS_BODY_KEYS = Object\.freeze\(\[([\s\S]*?)\]\);/
+    );
+    assert.ok(pushKeySet, "the push-channels key set drives Notifications broadcast-claim path");
+    const pushKeys = [...pushKeySet[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+    assert.deepStrictEqual(pushKeys, ["slackNotify", "ntfyNotify"]);
     assert.match(source, /data-settings-focus-key/);
   });
 
@@ -1495,20 +2091,36 @@ describe("settings tab split", () => {
       settingsAPI: {
         command: (action) => {
           if (action === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
           }
           if (action === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: false, masked: "" });
           }
           if (action === "feishuApproval.status") {
-            return Promise.resolve({ status: "ok", state: {
-              status: "stopped", configured: true, secretsStored: true,
-              secretsConfigured: true, credentialReady: true, credentialReason: "",
-              configurationReady: true, setupReason: "",
-            } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                status: "stopped",
+                configured: true,
+                secretsStored: true,
+                secretsConfigured: true,
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: true,
+                setupReason: "",
+              },
+            });
           }
           if (action === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_saved" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_saved",
+            });
           }
           if (action === "slackNotify.status") {
             return Promise.resolve({ status: "ok", state: { status: "stopped" } });
@@ -1528,7 +2140,10 @@ describe("settings tab split", () => {
     });
     const local = harness.core.state.mountedControls.permissionAutomationMode;
     harness.apply("permissionAutomationMode", "auto-tools");
-    assert.strictEqual(local.element, harness.core.state.mountedControls.permissionAutomationMode.element);
+    assert.strictEqual(
+      local.element,
+      harness.core.state.mountedControls.permissionAutomationMode.element
+    );
     assert.strictEqual(activeValue(local.element), "auto-tools");
 
     const pills = () => harness.content.querySelector(".settings-tabs").querySelectorAll("button");
@@ -1543,10 +2158,13 @@ describe("settings tab split", () => {
       feishuApproval: { ...previousSnapshot.feishuApproval, connectionTimeoutSeconds: 30 },
     };
     harness.core.state.snapshot = nextSnapshot;
-    assert.strictEqual(harness.core.tabs.permissions.patchInPlace(
-      { feishuApproval: nextSnapshot.feishuApproval },
-      { previousSnapshot, snapshot: nextSnapshot },
-    ), true);
+    assert.strictEqual(
+      harness.core.tabs.permissions.patchInPlace(
+        { feishuApproval: nextSnapshot.feishuApproval },
+        { previousSnapshot, snapshot: nextSnapshot }
+      ),
+      true
+    );
     assert.strictEqual(harness.content.querySelector(".feishu-approval-timeout-select"), select);
     assert.strictEqual(getSelectedPickerValue(select), "30");
 
@@ -1555,23 +2173,44 @@ describe("settings tab split", () => {
       feishuApproval: { ...nextSnapshot.feishuApproval, enabled: true },
     };
     const repaintsBefore = harness.renderCount();
-    assert.strictEqual(harness.core.tabs.permissions.patchInPlace(
-      { feishuApproval: otherFieldSnapshot.feishuApproval },
-      { previousSnapshot: nextSnapshot, snapshot: otherFieldSnapshot },
-    ), true, "the remote module claims remote-body changes so it can preserve scroll");
-    assert.strictEqual(harness.renderCount(), repaintsBefore + 1,
-      "the claim still rebuilds the cards, it just keeps the pane where it was");
+    assert.strictEqual(
+      harness.core.tabs.permissions.patchInPlace(
+        { feishuApproval: otherFieldSnapshot.feishuApproval },
+        { previousSnapshot: nextSnapshot, snapshot: otherFieldSnapshot }
+      ),
+      true,
+      "the remote module claims remote-body changes so it can preserve scroll"
+    );
+    assert.strictEqual(
+      harness.renderCount(),
+      repaintsBefore + 1,
+      "the claim still rebuilds the cards, it just keeps the pane where it was"
+    );
 
-    assert.strictEqual(harness.core.tabs.permissions.patchInPlace(
-      { textScale: 1.1 },
-      { previousSnapshot, snapshot: { ...nextSnapshot, textScale: 1.1 } },
-    ), false);
-    for (const key of ["tgApproval", "feishuApproval", "slackNotify", "ntfyNotify", "mobilePreviewEnabled", "mobilePermissionPreviewEnabled"]) {
+    assert.strictEqual(
+      harness.core.tabs.permissions.patchInPlace(
+        { textScale: 1.1 },
+        { previousSnapshot, snapshot: { ...nextSnapshot, textScale: 1.1 } }
+      ),
+      false
+    );
+    for (const key of [
+      "tgApproval",
+      "feishuApproval",
+      "slackNotify",
+      "ntfyNotify",
+      "mobilePreviewEnabled",
+      "mobilePermissionPreviewEnabled",
+    ]) {
       const beforeMixedChange = harness.renderCount();
-      assert.strictEqual(harness.core.tabs.permissions.patchInPlace(
-        { [key]: nextSnapshot[key], textScale: 1.1 },
-        { previousSnapshot: nextSnapshot, snapshot: { ...nextSnapshot, textScale: 1.1 } },
-      ), false, `${key} mixed with a page-wide change must use the generic render`);
+      assert.strictEqual(
+        harness.core.tabs.permissions.patchInPlace(
+          { [key]: nextSnapshot[key], textScale: 1.1 },
+          { previousSnapshot: nextSnapshot, snapshot: { ...nextSnapshot, textScale: 1.1 } }
+        ),
+        false,
+        `${key} mixed with a page-wide change must use the generic render`
+      );
       assert.strictEqual(harness.renderCount(), beforeMixedChange);
     }
   });
@@ -1580,31 +2219,35 @@ describe("settings tab split", () => {
     const rendererSource = fs.readFileSync(RENDERER, "utf8");
     const sidebarMatch = rendererSource.match(/const SIDEBAR_TABS = \[([\s\S]*?)\n\];/);
     assert.ok(sidebarMatch);
-    const sidebarEntries = sidebarMatch[1].split("\n")
+    const sidebarEntries = sidebarMatch[1]
+      .split("\n")
       .map((line) => line.trim())
       .filter((line) => line.startsWith("{ id:"))
       .map((line) => ({
         id: /id: "([^"]+)"/.exec(line)[1],
         groupStart: /groupStart: true/.test(line),
       }));
-    assert.deepStrictEqual(sidebarEntries.map((entry) => entry.id), [
-      "general",
-      "pet",
-      "notifications",
-      "sessions",
-      "permissions",
-      "agents",
-      "remote-ssh",
-      "discord-presence",
-      "theme",
-      "animOverrides",
-      "shortcuts",
-      "recap",
-      "about",
-    ]);
+    assert.deepStrictEqual(
+      sidebarEntries.map((entry) => entry.id),
+      [
+        "general",
+        "pet",
+        "notifications",
+        "sessions",
+        "permissions",
+        "agents",
+        "remote-ssh",
+        "discord-presence",
+        "theme",
+        "animOverrides",
+        "shortcuts",
+        "recap",
+        "about",
+      ]
+    );
     assert.deepStrictEqual(
       sidebarEntries.filter((entry) => entry.groupStart).map((entry) => entry.id),
-      ["agents", "theme", "recap"],
+      ["agents", "theme", "recap"]
     );
 
     const windowSource = fs.readFileSync(WINDOW_SOURCE, "utf8");
@@ -1619,8 +2262,10 @@ describe("settings tab split", () => {
       assert.notStrictEqual(icons.getIcon(entry.id), placeholder, `${entry.id} needs its own icon`);
     }
     assert.deepStrictEqual(
-      Object.keys(icons.ICONS).filter((id) => id !== "placeholder").sort(),
-      sidebarEntries.map((entry) => entry.id).sort(),
+      Object.keys(icons.ICONS)
+        .filter((id) => id !== "placeholder")
+        .sort(),
+      sidebarEntries.map((entry) => entry.id).sort()
     );
   });
 
@@ -1677,7 +2322,9 @@ describe("settings tab split", () => {
     assert.strictEqual(unknown.ops.restoreNavigationState(), true);
     assert.strictEqual(unknown.state.activeTab, "general");
 
-    const legacy = loadCore(JSON.stringify({ activeTab: "telegram-approval", scrollPositions: {} }));
+    const legacy = loadCore(
+      JSON.stringify({ activeTab: "telegram-approval", scrollPositions: {} })
+    );
     legacy.tabs.general = {};
     legacy.tabs.permissions = {};
     assert.strictEqual(legacy.ops.restoreNavigationState(), true);
@@ -1747,12 +2394,12 @@ describe("settings tab split", () => {
       const document = {
         title: "",
         getElementById: () => null,
-    createElement: (tagName) => new FakeElement(tagName),
-    createTextNode: (value) => {
-      const node = new FakeElement("#text");
-      node.textContent = String(value || "");
-      return node;
-    },
+        createElement: (tagName) => new FakeElement(tagName),
+        createTextNode: (value) => {
+          const node = new FakeElement("#text");
+          node.textContent = String(value || "");
+          return node;
+        },
       };
       vm.runInNewContext(slice, {
         ClawdSettingsCore: core,
@@ -1818,7 +2465,8 @@ describe("settings tab split", () => {
         snapshot: makeSnapshot({ soundMuted: false, soundVolume: 1 }),
         settingsAPI: { update: scenario.run },
       });
-      localHarness.core.ops.showToast = (message, options) => localToasts.push({ message, options });
+      localHarness.core.ops.showToast = (message, options) =>
+        localToasts.push({ message, options });
       const localSwitch = localHarness.getSwitch("soundMuted");
       localSwitch.eventListeners.click[0]({ stopPropagation() {}, preventDefault() {} });
       await localHarness.settle();
@@ -1830,7 +2478,10 @@ describe("settings tab split", () => {
         assert.strictEqual(localToasts.length, 1);
         assert.strictEqual(localToasts[0].options.error, true);
       }
-      assert.strictEqual(localHarness.core.state.transientUiState.generalSwitches.has("soundMuted"), false);
+      assert.strictEqual(
+        localHarness.core.state.transientUiState.generalSwitches.has("soundMuted"),
+        false
+      );
     }
   });
 });
@@ -1853,18 +2504,24 @@ describe("#1275: pet visibility settings", () => {
       });
       await h.settle();
       const row = () => h.core.state.mountedControls.generalSwitches.get("petAlwaysOnTop").row;
-      const restartButton = () => row().querySelectorAll("button")
-        .find((button) => button.textContent === "Restart Clawd") || null;
+      const restartButton = () =>
+        row()
+          .querySelectorAll("button")
+          .find((button) => button.textContent === "Restart Clawd") || null;
       assert.strictEqual(restartButton(), null);
-      assert.strictEqual(row().querySelector(".row-desc").textContent,
-        h.core.helpers.t("rowPetAlwaysOnTopDescMac"));
+      assert.strictEqual(
+        row().querySelector(".row-desc").textContent,
+        h.core.helpers.t("rowPetAlwaysOnTopDescMac")
+      );
       assert.strictEqual(row().querySelector(".row-desc-extra"), null);
 
       h.apply("petAlwaysOnTop", !launch);
       await h.settle();
       assert.ok(restartButton());
-      assert.strictEqual(row().querySelector(".row-desc-extra").textContent,
-        h.core.helpers.t("rowDisableHardwareAccelerationRestartPending"));
+      assert.strictEqual(
+        row().querySelector(".row-desc-extra").textContent,
+        h.core.helpers.t("rowDisableHardwareAccelerationRestartPending")
+      );
       restartButton().click();
       await h.settle();
       assert.deepStrictEqual(JSON.parse(JSON.stringify(h.commandCalls)), [
@@ -1902,16 +2559,26 @@ describe("#1275: pet visibility settings", () => {
       tab: "pet",
       platform: "MacIntel",
       snapshot: makeSnapshot({ petAlwaysOnTop: true }),
-      settingsAPI: { getStartupRenderState: () => Promise.resolve({ hardwareAccelerationDisabled: false }) },
+      settingsAPI: {
+        getStartupRenderState: () => Promise.resolve({ hardwareAccelerationDisabled: false }),
+      },
     });
     await h.settle();
     const row = () => h.core.state.mountedControls.generalSwitches.get("petAlwaysOnTop").row;
     assert.strictEqual(row().querySelector(".row-desc-extra"), null);
-    assert.ok(!row().querySelectorAll("button").some((button) => button.textContent === "Restart Clawd"));
+    assert.ok(
+      !row()
+        .querySelectorAll("button")
+        .some((button) => button.textContent === "Restart Clawd")
+    );
     h.apply("petAlwaysOnTop", false);
     await h.settle();
     assert.strictEqual(row().querySelector(".row-desc-extra"), null);
-    assert.ok(!row().querySelectorAll("button").some((button) => button.textContent === "Restart Clawd"));
+    assert.ok(
+      !row()
+        .querySelectorAll("button")
+        .some((button) => button.textContent === "Restart Clawd")
+    );
   });
 
   it("#1275: Windows uses the immediate-effect description with no restart prompt", async () => {
@@ -1923,8 +2590,10 @@ describe("#1275: pet visibility settings", () => {
     });
     await h.settle();
     const row = () => h.core.state.mountedControls.generalSwitches.get("petAlwaysOnTop").row;
-    assert.strictEqual(row().querySelector(".row-desc").textContent,
-      h.core.helpers.t("rowPetAlwaysOnTopDesc"));
+    assert.strictEqual(
+      row().querySelector(".row-desc").textContent,
+      h.core.helpers.t("rowPetAlwaysOnTopDesc")
+    );
     assert.strictEqual(row().querySelector(".row-desc-extra"), null);
     h.apply("petAlwaysOnTop", true);
     await h.settle();
@@ -1948,7 +2617,11 @@ describe("Side-collapse preference", () => {
       },
     });
     const sw = h.getSwitch("disableMiniMode");
-    assert.strictEqual(sw.classList.contains("on"), true, "enabled by default when disableMiniMode=false");
+    assert.strictEqual(
+      sw.classList.contains("on"),
+      true,
+      "enabled by default when disableMiniMode=false"
+    );
 
     sw.click();
     assert.strictEqual(sw.classList.contains("on"), false, "optimistically flips off immediately");
@@ -1966,7 +2639,11 @@ describe("Side-collapse preference", () => {
       { key: "disableMiniMode", value: true },
       { key: "disableMiniMode", value: false },
     ]);
-    assert.strictEqual(sw.classList.contains("on"), false, "failed update rolls back to committed off state");
+    assert.strictEqual(
+      sw.classList.contains("on"),
+      false,
+      "failed update rolls back to committed off state"
+    );
     assert.strictEqual(sw.classList.contains("pending"), false);
     assert.strictEqual(h.core.state.transientUiState.generalSwitches.has("disableMiniMode"), false);
   });

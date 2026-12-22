@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const sessionHud = require("../src/session-hud");
+const { TEXT_SCALE_MAX } = require("../src/text-scale");
 const {
   computeSessionHudBounds,
   computeHudLayout,
@@ -57,7 +58,9 @@ describe("session HUD geometry", () => {
     assert.strictEqual(result.contentBounds.width, constants.HUD_WIDTH_COMPACT);
     assert.strictEqual(
       result.bounds.width,
-      constants.HUD_WIDTH_COMPACT + constants.HUD_WINDOW_SHELL.left + constants.HUD_WINDOW_SHELL.right
+      constants.HUD_WIDTH_COMPACT +
+        constants.HUD_WINDOW_SHELL.left +
+        constants.HUD_WINDOW_SHELL.right
     );
   });
 
@@ -101,10 +104,13 @@ describe("session HUD geometry", () => {
     const width = getHudWidth(false, true, true, true);
     for (const scale of [0.8, 1, 1.6]) {
       const outer = computeHudOuterWidth(width, scale, getHudWidthScale(scale, true));
-      const shell = Math.round(constants.HUD_WINDOW_SHELL.left * scale)
-        + Math.round(constants.HUD_WINDOW_SHELL.right * scale);
-      assert.ok(Math.abs((outer - shell) / scale - width) <= 1,
-        "large text must not squeeze the fixed tag/chip/action columns");
+      const shell =
+        Math.round(constants.HUD_WINDOW_SHELL.left * scale) +
+        Math.round(constants.HUD_WINDOW_SHELL.right * scale);
+      assert.ok(
+        Math.abs((outer - shell) / scale - width) <= 1,
+        "large text must not squeeze the fixed tag/chip/action columns"
+      );
     }
     assert.strictEqual(getHudWidthScale(1.6), 1.24, "ordinary rows retain compact width growth");
   });
@@ -152,12 +158,19 @@ describe("session HUD geometry", () => {
     // An alias or a formal title on the same Codex session disables the
     // fallback row, so it must disable the width bump too.
     const aliased = { ...untitledDesktopChat, hasAlias: true, displayTitle: "My alias" };
-    const titled = { ...untitledDesktopChat, sessionTitle: "Real title", displayTitle: "Real title · 2ce06946ef" };
+    const titled = {
+      ...untitledDesktopChat,
+      sessionTitle: "Real title",
+      displayTitle: "Real title · 2ce06946ef",
+    };
     assert.strictEqual(layoutHasTaggedFallback({ expanded: [aliased], folded: [] }), false);
     assert.strictEqual(layoutHasTaggedFallback({ expanded: [titled], folded: [] }), false);
 
     // Folded rows count the same as expanded ones.
-    assert.strictEqual(layoutHasTaggedFallback({ expanded: [], folded: [untitledDesktopChat] }), true);
+    assert.strictEqual(
+      layoutHasTaggedFallback({ expanded: [], folded: [untitledDesktopChat] }),
+      true
+    );
   });
 
   it("positions the visible HUD card below the pet hitbox with a fixed gap", () => {
@@ -175,8 +188,10 @@ describe("session HUD geometry", () => {
     assert.deepStrictEqual(result.bounds, {
       x: -constants.HUD_WINDOW_SHELL.left,
       y: 160 + constants.HUD_PET_GAP - constants.HUD_WINDOW_SHELL.top,
-      width: constants.HUD_WIDTH + constants.HUD_WINDOW_SHELL.left + constants.HUD_WINDOW_SHELL.right,
-      height: constants.HUD_HEIGHT + constants.HUD_WINDOW_SHELL.top + constants.HUD_WINDOW_SHELL.bottom,
+      width:
+        constants.HUD_WIDTH + constants.HUD_WINDOW_SHELL.left + constants.HUD_WINDOW_SHELL.right,
+      height:
+        constants.HUD_HEIGHT + constants.HUD_WINDOW_SHELL.top + constants.HUD_WINDOW_SHELL.bottom,
     });
     assert.strictEqual(result.flippedAbove, false);
   });
@@ -197,8 +212,10 @@ describe("session HUD geometry", () => {
     assert.deepStrictEqual(result.bounds, {
       x: 240 - constants.HUD_WINDOW_SHELL.left,
       y: 520 - constants.HUD_HEIGHT - constants.HUD_PET_GAP - constants.HUD_WINDOW_SHELL.top,
-      width: constants.HUD_WIDTH + constants.HUD_WINDOW_SHELL.left + constants.HUD_WINDOW_SHELL.right,
-      height: constants.HUD_HEIGHT + constants.HUD_WINDOW_SHELL.top + constants.HUD_WINDOW_SHELL.bottom,
+      width:
+        constants.HUD_WIDTH + constants.HUD_WINDOW_SHELL.left + constants.HUD_WINDOW_SHELL.right,
+      height:
+        constants.HUD_HEIGHT + constants.HUD_WINDOW_SHELL.top + constants.HUD_WINDOW_SHELL.bottom,
     });
   });
 
@@ -218,10 +235,11 @@ describe("session HUD geometry", () => {
   });
 
   it("keeps the reserved offset aligned to the visible card height plus the bottom shell only", () => {
-    const expected = constants.HUD_PET_GAP
-      + constants.HUD_HEIGHT
-      + constants.HUD_WINDOW_SHELL.bottom
-      + constants.BUBBLE_GAP;
+    const expected =
+      constants.HUD_PET_GAP +
+      constants.HUD_HEIGHT +
+      constants.HUD_WINDOW_SHELL.bottom +
+      constants.BUBBLE_GAP;
     assert.strictEqual(sessionHud.__test.computeHudReservedOffset(constants.HUD_HEIGHT), expected);
   });
 
@@ -278,10 +296,7 @@ describe("session HUD geometry", () => {
     assert.strictEqual(result.contentBounds.width, Math.round(width * 1.2));
     assert.strictEqual(result.contentBounds.height, Math.ceil(constants.HUD_HEIGHT * scale));
     assert.strictEqual(result.contentBounds.y, 160 + Math.round(constants.HUD_PET_GAP * scale));
-    assert.strictEqual(
-      result.bounds.width,
-      computeHudOuterWidth(width, scale, widthScale)
-    );
+    assert.strictEqual(result.bounds.width, computeHudOuterWidth(width, scale, widthScale));
     assert.ok(result.bounds.width < computeHudOuterWidth(width, scale, scale));
   });
 
@@ -292,7 +307,7 @@ describe("session HUD geometry", () => {
     };
     assert.deepStrictEqual(
       computeSessionHudBounds({ ...args, scale: 1 }),
-      computeSessionHudBounds(args),
+      computeSessionHudBounds(args)
     );
   });
 
@@ -302,7 +317,10 @@ describe("session HUD geometry", () => {
       workArea: { x: 0, y: 0, width: 1200, height: 900 },
       scale: 99,
     });
-    assert.strictEqual(result.contentBounds.width, Math.round(constants.HUD_WIDTH * 1.6));
+    assert.strictEqual(
+      result.contentBounds.width,
+      Math.round(constants.HUD_WIDTH * TEXT_SCALE_MAX)
+    );
   });
 
   it("keeps the scaled pin corner inside the auto-hide hot zone at 150%", () => {
@@ -343,14 +361,13 @@ describe("session HUD geometry", () => {
 
 describe("session HUD layout", () => {
   it("expands sessions up to the cap without folding", () => {
-    const sessions = [
-      mkSession("a"),
-      mkSession("b"),
-      mkSession("c"),
-    ];
+    const sessions = [mkSession("a"), mkSession("b"), mkSession("c")];
     const snapshot = { sessions, orderedIds: ["a", "b", "c"] };
     const { expanded, folded, rowCount } = computeHudLayout(snapshot);
-    assert.deepStrictEqual(expanded.map((s) => s.id), ["a", "b", "c"]);
+    assert.deepStrictEqual(
+      expanded.map((s) => s.id),
+      ["a", "b", "c"]
+    );
     assert.strictEqual(folded.length, 0);
     assert.strictEqual(rowCount, 3);
   });
@@ -392,35 +409,44 @@ describe("session HUD layout", () => {
       mkSession("oldest"),
     ];
     const orderedIds = ["newest", "middle", "old", "oldest"];
-    const { expanded, folded } = computeHudLayout({ sessions, orderedIds }, { showStateLabels: false });
-    assert.deepStrictEqual(expanded.map((s) => s.id), ["newest", "middle", "old"]);
-    assert.deepStrictEqual(folded.map((s) => s.id), ["oldest"]);
+    const { expanded, folded } = computeHudLayout(
+      { sessions, orderedIds },
+      { showStateLabels: false }
+    );
+    assert.deepStrictEqual(
+      expanded.map((s) => s.id),
+      ["newest", "middle", "old"]
+    );
+    assert.deepStrictEqual(
+      folded.map((s) => s.id),
+      ["oldest"]
+    );
   });
 
   it("excludes headless sessions from both expanded and folded counts", () => {
-    const sessions = [
-      mkSession("visible"),
-      mkSession("hidden", { headless: true }),
-    ];
+    const sessions = [mkSession("visible"), mkSession("hidden", { headless: true })];
     const { expanded, folded, rowCount } = computeHudLayout({
       sessions,
       orderedIds: ["visible", "hidden"],
     });
-    assert.deepStrictEqual(expanded.map((s) => s.id), ["visible"]);
+    assert.deepStrictEqual(
+      expanded.map((s) => s.id),
+      ["visible"]
+    );
     assert.strictEqual(folded.length, 0);
     assert.strictEqual(rowCount, 1);
   });
 
   it("excludes hidden sessions from both expanded and folded counts", () => {
-    const sessions = [
-      mkSession("visible"),
-      mkSession("hidden", { hiddenFromHud: true }),
-    ];
+    const sessions = [mkSession("visible"), mkSession("hidden", { hiddenFromHud: true })];
     const { expanded, folded, rowCount } = computeHudLayout({
       sessions,
       orderedIds: ["visible", "hidden"],
     });
-    assert.deepStrictEqual(expanded.map((s) => s.id), ["visible"]);
+    assert.deepStrictEqual(
+      expanded.map((s) => s.id),
+      ["visible"]
+    );
     assert.strictEqual(folded.length, 0);
     assert.strictEqual(rowCount, 1);
   });
@@ -435,16 +461,26 @@ describe("session HUD layout", () => {
       sessions,
       orderedIds: ["done", "working", "sleeping"],
     });
-    assert.deepStrictEqual(expanded.map((s) => s.id), ["done", "working"]);
+    assert.deepStrictEqual(
+      expanded.map((s) => s.id),
+      ["done", "working"]
+    );
     assert.strictEqual(folded.length, 0);
     assert.strictEqual(rowCount, 2);
   });
 
   it("excludes preference-suppressed rows from native HUD geometry and folded counts", () => {
-    const sessions = [mkSession("visible"), mkSession("completed-temporary", { hudHiddenByPreference: true })];
+    const sessions = [
+      mkSession("visible"),
+      mkSession("completed-temporary", { hudHiddenByPreference: true }),
+    ];
     const layout = computeHudLayout({ sessions, orderedIds: ["completed-temporary", "visible"] });
-    assert.deepStrictEqual(layout.expanded.map(row => row.id), ["visible"]);
-    assert.strictEqual(layout.folded.length, 0); assert.strictEqual(layout.rowCount, 1);
+    assert.deepStrictEqual(
+      layout.expanded.map((row) => row.id),
+      ["visible"]
+    );
+    assert.strictEqual(layout.folded.length, 0);
+    assert.strictEqual(layout.rowCount, 1);
   });
 
   it("returns 0 rows for empty snapshot", () => {
@@ -455,11 +491,7 @@ describe("session HUD layout", () => {
   });
 
   it("computeHudHeight multiplies row count by row height", () => {
-    assert.strictEqual(
-      computeHudHeight(3),
-      constants.HUD_ROW_HEIGHT * 3
-        + constants.HUD_BORDER_Y
-    );
+    assert.strictEqual(computeHudHeight(3), constants.HUD_ROW_HEIGHT * 3 + constants.HUD_BORDER_Y);
     assert.strictEqual(computeHudHeight(0), constants.HUD_ROW_HEIGHT);
     assert.strictEqual(computeHudHeight(-1), constants.HUD_ROW_HEIGHT);
   });
@@ -472,8 +504,20 @@ describe("session HUD layout", () => {
     const snapshot = {
       sessions: [],
       accountQuota: [
-        { host: "pi", claudeQuota: { group: { claudeWeekly: { usedPercent: 41, resetAt: future } }, updatedAt: 1 } },
-        { host: "expired", codexQuota: { group: { codexFiveHour: { usedPercent: 9, resetAt: past, expired: true } }, updatedAt: 1 } },
+        {
+          host: "pi",
+          claudeQuota: {
+            group: { claudeWeekly: { usedPercent: 41, resetAt: future } },
+            updatedAt: 1,
+          },
+        },
+        {
+          host: "expired",
+          codexQuota: {
+            group: { codexFiveHour: { usedPercent: 9, resetAt: past, expired: true } },
+            updatedAt: 1,
+          },
+        },
       ],
     };
     // Expired buckets still draw a dimmed reset coin, so they count.
@@ -484,13 +528,15 @@ describe("session HUD layout", () => {
   it("counts Antigravity third-party-only buckets for ring eligibility", () => {
     const snapshot = {
       sessions: [],
-      accountQuota: [{
-        host: "remote",
-        antigravityQuota: {
-          group: { thirdPartyWeekly: { usedPercent: 52, resetAt: Date.now() + 3600000 } },
-          updatedAt: 1,
+      accountQuota: [
+        {
+          host: "remote",
+          antigravityQuota: {
+            group: { thirdPartyWeekly: { usedPercent: 52, resetAt: Date.now() + 3600000 } },
+            updatedAt: 1,
+          },
         },
-      }],
+      ],
     };
     assert.strictEqual(countQuotaCoins(snapshot, true), 1);
     assert.strictEqual(evaluateBaseEligible({ snapshot, showQuota: true }), true);
@@ -499,17 +545,19 @@ describe("session HUD layout", () => {
   it("does not make the Orbit eligible for Dashboard-only Spark quota", () => {
     const snapshot = {
       sessions: [],
-      accountQuota: [{
-        codexSparkQuota: {
-          group: {
-            codexWeekly: {
-              usedPercent: 7,
-              resetAt: Date.now() + 3600000,
+      accountQuota: [
+        {
+          codexSparkQuota: {
+            group: {
+              codexWeekly: {
+                usedPercent: 7,
+                resetAt: Date.now() + 3600000,
+              },
             },
+            updatedAt: 1,
           },
-          updatedAt: 1,
         },
-      }],
+      ],
     };
     assert.strictEqual(countQuotaCoins(snapshot, true), 0);
     assert.strictEqual(evaluateBaseEligible({ snapshot, showQuota: true }), false);
@@ -519,21 +567,49 @@ describe("session HUD layout", () => {
     const quotaOnly = {
       sessions: [],
       accountQuota: [
-        { host: "pi", claudeQuota: { group: { claudeWeekly: { usedPercent: 41, resetAt: Date.now() + 3600000 } }, updatedAt: 1 } },
+        {
+          host: "pi",
+          claudeQuota: {
+            group: { claudeWeekly: { usedPercent: 41, resetAt: Date.now() + 3600000 } },
+            updatedAt: 1,
+          },
+        },
       ],
     };
     // Quota alone reveals the ring — even with the Session HUD turned OFF
     // (check a remote's quota before starting any work there).
-    assert.strictEqual(evaluateBaseEligible({ snapshot: quotaOnly, sessionHudEnabled: true, showQuota: true }), true);
-    assert.strictEqual(evaluateBaseEligible({ snapshot: quotaOnly, sessionHudEnabled: false, showQuota: true }), true);
+    assert.strictEqual(
+      evaluateBaseEligible({ snapshot: quotaOnly, sessionHudEnabled: true, showQuota: true }),
+      true
+    );
+    assert.strictEqual(
+      evaluateBaseEligible({ snapshot: quotaOnly, sessionHudEnabled: false, showQuota: true }),
+      true
+    );
     // Quota switch off → no ring.
-    assert.strictEqual(evaluateBaseEligible({ snapshot: quotaOnly, sessionHudEnabled: true, showQuota: false }), false);
+    assert.strictEqual(
+      evaluateBaseEligible({ snapshot: quotaOnly, sessionHudEnabled: true, showQuota: false }),
+      false
+    );
     // Sessions with the HUD master off and no quota → nothing to show; the HUD
     // still respects its own master.
     const sessionsOnly = { sessions: [mkSession("a")], accountQuota: [] };
-    assert.strictEqual(evaluateBaseEligible({ snapshot: sessionsOnly, sessionHudEnabled: false, showQuota: true }), false);
-    assert.strictEqual(evaluateBaseEligible({ snapshot: sessionsOnly, sessionHudEnabled: true, showQuota: true }), true);
-    assert.strictEqual(evaluateBaseEligible({ snapshot: { sessions: [], accountQuota: [] }, sessionHudEnabled: true, showQuota: true }), false);
+    assert.strictEqual(
+      evaluateBaseEligible({ snapshot: sessionsOnly, sessionHudEnabled: false, showQuota: true }),
+      false
+    );
+    assert.strictEqual(
+      evaluateBaseEligible({ snapshot: sessionsOnly, sessionHudEnabled: true, showQuota: true }),
+      true
+    );
+    assert.strictEqual(
+      evaluateBaseEligible({
+        snapshot: { sessions: [], accountQuota: [] },
+        sessionHudEnabled: true,
+        showQuota: true,
+      }),
+      false
+    );
   });
 });
 
@@ -685,10 +761,7 @@ describe("session HUD auto-hide helpers", () => {
 });
 
 describe("session HUD v5 three-state runtime contracts (source-level)", () => {
-  const src = fs.readFileSync(
-    path.join(__dirname, "..", "src", "session-hud.js"),
-    "utf8"
-  );
+  const src = fs.readFileSync(path.join(__dirname, "..", "src", "session-hud.js"), "utf8");
 
   it("revealFromPet seeds visibleHoldUntil with HIDE_GRACE_MS (HIGH 3 fix)", () => {
     // Inside revealFromPet, after setting clickRevealed, must seed hold.
@@ -742,8 +815,10 @@ describe("session HUD v5 three-state runtime contracts (source-level)", () => {
   });
 
   it("exposes v5 three-state API surface", () => {
-    assert.ok(/revealFromPet,\s*\n\s*handlePinnedChanged,\s*\n\s*clearReveal/.test(src),
-      "module return must expose revealFromPet/handlePinnedChanged/clearReveal");
+    assert.ok(
+      /revealFromPet,\s*\n\s*handlePinnedChanged,\s*\n\s*clearReveal/.test(src),
+      "module return must expose revealFromPet/handlePinnedChanged/clearReveal"
+    );
   });
 
   it("exposes a ring-only reposition path for post-bubble avoidance", () => {
@@ -752,8 +827,7 @@ describe("session HUD v5 three-state runtime contracts (source-level)", () => {
   });
 
   it("snapshot to renderer no longer includes hudAutoHide", () => {
-    assert.ok(!/hudAutoHide:/.test(src),
-      "session-hud must not send hudAutoHide in snapshot");
+    assert.ok(!/hudAutoHide:/.test(src), "session-hud must not send hudAutoHide in snapshot");
   });
 
   it("sends only the supported quota display modes to the ring renderer", () => {
@@ -765,7 +839,10 @@ describe("session HUD v5 three-state runtime contracts (source-level)", () => {
 
   it("wires the persisted quota display mode through main's runtime mirror", () => {
     const mainSrc = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
-    assert.match(mainSrc, /let quotaRingDisplayMode = _settingsController\.get\("quotaRingDisplayMode"\)/);
+    assert.match(
+      mainSrc,
+      /let quotaRingDisplayMode = _settingsController\.get\("quotaRingDisplayMode"\)/
+    );
     assert.match(mainSrc, /get quotaRingDisplayMode\(\) \{ return quotaRingDisplayMode; \}/);
     assert.match(mainSrc, /quotaRingDisplayMode: \(v\) => \{ quotaRingDisplayMode = v; \}/);
   });
@@ -792,7 +869,9 @@ describe("session HUD v5 three-state runtime contracts (source-level)", () => {
       "session-hud should define a hidden-window destroy delay"
     );
     assert.ok(
-      /function scheduleHiddenDestroy\(kind\)\s*\{[\s\S]*?if\s*\(!ctx\.lowPowerIdleMode\)\s*return;/.test(src),
+      /function scheduleHiddenDestroy\(kind\)\s*\{[\s\S]*?if\s*\(!ctx\.lowPowerIdleMode\)\s*return;/.test(
+        src
+      ),
       "hidden-window destroy must be gated behind low power idle mode"
     );
     assert.ok(
@@ -822,26 +901,54 @@ describe("session HUD v5 three-state runtime contracts (source-level)", () => {
   });
 });
 
-
 describe("quota ring selection eligibility", () => {
   it("honors manual selections and legacy hidden providers in auto-hide eligibility", () => {
-    const snapshot = { sessions: [], accountQuota: [{
-      codexQuota: { group: { codexWeekly: { usedPercent: 10 } } },
-    }] };
-    const flags = { snapshot, sessionHudEnabled: false, showQuota: true,
-      clickRevealed: true, inHotZone: true, now: 1 };
+    const snapshot = {
+      sessions: [],
+      accountQuota: [
+        {
+          codexQuota: { group: { codexWeekly: { usedPercent: 10 } } },
+        },
+      ],
+    };
+    const flags = {
+      snapshot,
+      sessionHudEnabled: false,
+      showQuota: true,
+      clickRevealed: true,
+      inHotZone: true,
+      now: 1,
+    };
     assert.strictEqual(evaluateBaseEligible({ ...flags, shownQuotaProviders: [] }), false);
     assert.strictEqual(evaluateShouldShow({ ...flags, shownQuotaProviders: [] }).show, false);
-    assert.strictEqual(evaluateShouldShow({ ...flags, hiddenQuotaProviders: ["codexQuota"] }).show, false);
-    assert.strictEqual(evaluateShouldShow({ ...flags, hiddenQuotaProviders: ["codexQuota"],
-      shownQuotaProviders: ["codexQuota"] }).show, true);
+    assert.strictEqual(
+      evaluateShouldShow({ ...flags, hiddenQuotaProviders: ["codexQuota"] }).show,
+      false
+    );
+    assert.strictEqual(
+      evaluateShouldShow({
+        ...flags,
+        hiddenQuotaProviders: ["codexQuota"],
+        shownQuotaProviders: ["codexQuota"],
+      }).show,
+      true
+    );
   });
   it("passes manual selections through the runtime mirror and renderer payload", () => {
     const hud = fs.readFileSync(path.join(__dirname, "..", "src", "session-hud.js"), "utf8");
     const main = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
-    assert.match(main, /let quotaRingShownProviders = _settingsController\.get\("quotaRingShownProviders"\)/);
+    assert.match(
+      main,
+      /let quotaRingShownProviders = _settingsController\.get\("quotaRingShownProviders"\)/
+    );
     assert.match(main, /get quotaRingShownProviders\(\) \{ return quotaRingShownProviders; \}/);
-    assert.match(main, /quotaRingShownProviders: \(v\) => \{ quotaRingShownProviders = Array\.isArray\(v\) \? v : null; \}/);
-    assert.match(hud, /shownQuotaProviders: Array\.isArray\(ctx\.quotaRingShownProviders\) \? ctx\.quotaRingShownProviders : null/);
+    assert.match(
+      main,
+      /quotaRingShownProviders: \(v\) => \{ quotaRingShownProviders = Array\.isArray\(v\) \? v : null; \}/
+    );
+    assert.match(
+      hud,
+      /shownQuotaProviders: Array\.isArray\(ctx\.quotaRingShownProviders\) \? ctx\.quotaRingShownProviders : null/
+    );
   });
 });
