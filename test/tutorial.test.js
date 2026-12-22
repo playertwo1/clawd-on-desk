@@ -614,6 +614,11 @@ function createRendererHarness(initialState, apiOverrides = {}) {
       if (this.disabled) return;
       this.dispatchEvent({ type: "click" });
     }
+    focus(options) {
+      if (this.disabled) return;
+      doc.activeElement = this;
+      focusCalls.push({ node: this, options: options || null });
+    }
   }
 
   function findAll(node, pred, out = []) {
@@ -622,13 +627,25 @@ function createRendererHarness(initialState, apiOverrides = {}) {
     return out;
   }
 
+  const shortcutActionsModule = require("../src/shortcut-actions");
+  const focusCalls = [];
+  const announcements = [];
+  const docListeners = new Map();
+  const bodyEl = new FakeElement("body");
   const roots = new Map([
     ["steps", new FakeElement("div")],
     ["body", new FakeElement("div")],
     ["footer", new FakeElement("div")],
   ]);
   const stateListeners = new Set();
-  const calls = { installAgent: [], uninstallAgent: [], openSettingsTab: [], finish: 0 };
+  const calls = {
+    installAgent: [],
+    uninstallAgent: [],
+    registerShortcut: [],
+    resetShortcut: [],
+    openSettingsTab: [],
+    finish: 0,
+  };
   const api = {
     getState: () => Promise.resolve(initialState),
     onState: (cb) => {
@@ -643,6 +660,14 @@ function createRendererHarness(initialState, apiOverrides = {}) {
       calls.uninstallAgent.push(id);
       return { status: "ok" };
     },
+    registerShortcut: async (payload) => {
+      calls.registerShortcut.push(payload);
+      return { status: "ok" };
+    },
+    resetShortcut: async (payload) => {
+      calls.resetShortcut.push(payload);
+      return { status: "ok" };
+    },
     openSettingsTab: (tab) => {
       calls.openSettingsTab.push(tab);
     },
@@ -653,10 +678,24 @@ function createRendererHarness(initialState, apiOverrides = {}) {
   };
   const doc = {
     title: "",
+    body: bodyEl,
+    activeElement: bodyEl,
     createElement: (tag) => new FakeElement(tag),
     createTextNode: (val) => new FakeTextNode(val),
     getElementById: (id) => roots.get(id) || null,
-    addEventListener: () => {},
+    addEventListener: (type, cb) => {
+      const list = docListeners.get(type) || [];
+      list.push(cb);
+      docListeners.set(type, list);
+    },
+    dispatchEvent: (event = {}) => {
+      const payload = {
+        preventDefault() {},
+        stopPropagation() {},
+        ...event,
+      };
+      for (const cb of docListeners.get(payload.type) || []) cb(payload);
+    },
   };
   const context = {
     console,
@@ -664,6 +703,13 @@ function createRendererHarness(initialState, apiOverrides = {}) {
     Promise,
     setTimeout,
     clearTimeout,
+    ClawdShortcutActions: shortcutActionsModule,
+    ClawdLiveAnnouncer: {
+      announce: (text, options) => {
+        announcements.push({ text, options: options || null });
+        return true;
+      },
+    },
     ClawdLanguagePicker: {
       createLanguagePicker: () => ({ element: new FakeElement("div"), dispose() {} }),
     },
@@ -681,10 +727,13 @@ function createRendererHarness(initialState, apiOverrides = {}) {
   const flush = () => new Promise((resolve) => setImmediate(resolve));
 
   return {
+    doc,
     steps,
     body,
     footer,
     calls,
+    focusCalls,
+    announcements,
     flush,
     pushState: (next) => {
       for (const cb of stateListeners) cb(next);
@@ -693,6 +742,11 @@ function createRendererHarness(initialState, apiOverrides = {}) {
     stepClass: () => body.className,
     primaryButton: () =>
       findAll(footer, (n) => n.classList && n.classList.contains("btn-primary"))[0],
+    backButton: () =>
+      findAll(
+        footer,
+        (n) => n.getAttribute && n.getAttribute("data-focus-key") === "footer:back"
+      )[0],
     skipForNowButton: () =>
       findAll(footer, (n) => n.classList && n.classList.contains("btn-skip-step"))[0],
     footerButtons: () => findAll(footer, (n) => n.tagName === "BUTTON"),
@@ -1013,6 +1067,231 @@ describe("tutorial renderer step 2 unified connect and state-aware step 5", () =
         i18n[lang].tutorialAgentsConnectManyAndContinue.includes("{count}"),
         `${lang}.tutorialAgentsConnectManyAndContinue must include {count}`
       );
+    }
+  });
+});
+
+describe("tutorial renderer focus restoration, shortcut button naming, and heading order", () => {
+  it("focuses the new step <h1> with preventScroll and announces the step title on step transitions", async () => {
+    const h = createRendererHarness({
+      lang: "en",
+      langs: ["en"],
+      i18n: {},
+      agents: {
+        install: [{ agentId: "claude-code", label: "Claude Code" }],
+        cleanup: [],
+        active: [],
+      },
+      shortcuts: [],
+    });
+    await h.flush();
+
+    h.primaryButton().click(); // welcome -> agents
+    const step2Heading = h.findAll(h.body, (n) => n.tagName === "H1")[0];
+    assert.ok(step2Heading, "step 2 should render an <h1>");
+    assert.strictEqual(step2Heading.getAttribute("tabindex"), "-1");
+    assert.ok(h.doc.activeElement === step2Heading, "step transition should focus the new <h1>");
+    assert.strictEqual(h.focusCalls.at(-1).options.preventScroll, true);
+    assert.strictEqual(h.announcements.at(-1).text, "Let Clawd follow your AI tools");
+
+    h.backButton().click(); // agents -> welcome
+    const step1Heading = h.findAll(h.body, (n) => n.tagName === "H1")[0];
+    assert.strictEqual(step1Heading.getAttribute("tabindex"), "-1");
+    assert.ok(h.doc.activeElement === step1Heading, "stepping back should focus step 1 <h1>");
+    assert.strictEqual(h.announcements.at(-1).text, "Welcome to Clawd on Desk");
+  });
+
+  it("keeps focus on the exact Step 2 checkbox after toggling and falls back to <h1> if removed", async () => {
+    const h = createRendererHarness({
+      lang: "en",
+      langs: ["en"],
+      i18n: {},
+      agents: {
+        install: [
+          { agentId: "claude-code", label: "Claude Code" },
+          { agentId: "cursor", label: "Cursor" },
+        ],
+        cleanup: [],
+        active: [],
+      },
+      shortcuts: [],
+    });
+    await h.flush();
+    h.primaryButton().click(); // welcome -> agents
+
+    const checkboxes = h.findAll(h.body, (n) => n.classList && n.classList.contains("ag-check"));
+    assert.strictEqual(checkboxes[1].getAttribute("data-focus-key"), "agent:install:cursor");
+    checkboxes[1].focus();
+    checkboxes[1].checked = false;
+    checkboxes[1].dispatchEvent({ type: "change", target: checkboxes[1] });
+
+    const rebuiltCheckboxes = h.findAll(
+      h.body,
+      (n) => n.classList && n.classList.contains("ag-check")
+    );
+    assert.ok(
+      h.doc.activeElement === rebuiltCheckboxes[1],
+      "focus should stay on the exact toggled checkbox after render()"
+    );
+    assert.strictEqual(h.doc.activeElement.getAttribute("data-focus-key"), "agent:install:cursor");
+
+    // State push removes the focused checkbox -> focus falls back to step <h1>
+    h.pushState({
+      lang: "en",
+      langs: ["en"],
+      i18n: {},
+      agents: {
+        install: [{ agentId: "claude-code", label: "Claude Code" }],
+        cleanup: [],
+        active: [{ agentId: "cursor", label: "Cursor" }],
+      },
+      shortcuts: [],
+    });
+    const heading = h.findAll(h.body, (n) => n.tagName === "H1")[0];
+    assert.ok(
+      h.doc.activeElement === heading,
+      "focus should fall back to step <h1> when the focused control is removed"
+    );
+  });
+
+  it("keeps focus inside the Step 3 shortcut row across record, Escape cancel, save, and reset", async () => {
+    const h = createRendererHarness({
+      lang: "en",
+      langs: ["en"],
+      i18n: {
+        shortcutRecordButton: "Change",
+        shortcutResetButton: "Reset",
+        shortcutLabelTogglePet: "Toggle Clawd",
+        shortcutLabelPermissionAllow: "Allow permission",
+        shortcutLabelPermissionDeny: "Deny permission",
+      },
+      agents: { install: [], cleanup: [], active: [] },
+      shortcuts: [
+        {
+          id: "togglePet",
+          label: "Toggle Clawd",
+          accelerator: "CommandOrControl+Shift+Alt+C",
+          defaultAccelerator: "CommandOrControl+Shift+Alt+C",
+        },
+        {
+          id: "permissionAllow",
+          label: "Allow permission",
+          accelerator: "CommandOrControl+Shift+U",
+          defaultAccelerator: "CommandOrControl+Shift+Y",
+        },
+      ],
+    });
+    await h.flush();
+    h.primaryButton().click(); // welcome -> agents
+    h.primaryButton().click(); // agents -> shortcuts
+    assert.strictEqual(h.stepClass(), "body step-shortcuts");
+
+    const findByKey = (key) =>
+      h.findAll(h.body, (n) => n.getAttribute && n.getAttribute("data-focus-key") === key)[0];
+
+    // Verify action-specific button aria-labels start with visible button text
+    const allowChange = findByKey("shortcut:permissionAllow:change");
+    const allowReset = findByKey("shortcut:permissionAllow:reset");
+    const toggleChange = findByKey("shortcut:togglePet:change");
+    assert.strictEqual(allowChange.getAttribute("aria-label"), "Change: Allow permission");
+    assert.strictEqual(allowReset.getAttribute("aria-label"), "Reset: Allow permission");
+    assert.strictEqual(toggleChange.getAttribute("aria-label"), "Change: Toggle Clawd");
+
+    // 1. Start recording -> focus stays on the recording row (not document.body)
+    allowChange.focus();
+    allowChange.click();
+    assert.ok(
+      h.doc.activeElement !== h.doc.body,
+      "focus must not drop to document.body while recording"
+    );
+    assert.strictEqual(
+      h.doc.activeElement.getAttribute("data-focus-key"),
+      "shortcut:permissionAllow:row"
+    );
+
+    // 2. Cancel with Escape -> focus returns to enabled Change button in that row
+    h.doc.dispatchEvent({ type: "keydown", key: "Escape", code: "Escape" });
+    const afterCancelChange = findByKey("shortcut:permissionAllow:change");
+    assert.ok(h.doc.activeElement === afterCancelChange);
+    assert.strictEqual(afterCancelChange.disabled, false);
+
+    // 3. Record and commit a new shortcut -> focus returns to enabled Change button
+    afterCancelChange.click();
+    h.doc.dispatchEvent({
+      type: "keydown",
+      key: "k",
+      code: "KeyK",
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    await h.flush();
+    const afterSaveChange = findByKey("shortcut:permissionAllow:change");
+    assert.ok(h.doc.activeElement === afterSaveChange);
+    assert.strictEqual(afterSaveChange.disabled, false);
+
+    // 4. Reset to default (which disables Reset button) -> focus falls back to row's Change button
+    const resetBtn = findByKey("shortcut:permissionAllow:reset");
+    assert.strictEqual(resetBtn.disabled, false);
+    resetBtn.focus();
+    resetBtn.click();
+    h.pushState({
+      lang: "en",
+      langs: ["en"],
+      i18n: {
+        shortcutRecordButton: "Change",
+        shortcutResetButton: "Reset",
+      },
+      agents: { install: [], cleanup: [], active: [] },
+      shortcuts: [
+        {
+          id: "togglePet",
+          label: "Toggle Clawd",
+          accelerator: "CommandOrControl+Shift+Alt+C",
+          defaultAccelerator: "CommandOrControl+Shift+Alt+C",
+        },
+        {
+          id: "permissionAllow",
+          label: "Allow permission",
+          accelerator: "CommandOrControl+Shift+Y",
+          defaultAccelerator: "CommandOrControl+Shift+Y",
+        },
+      ],
+    });
+    await h.flush();
+    const afterResetChange = findByKey("shortcut:permissionAllow:change");
+    const afterResetBtn = findByKey("shortcut:permissionAllow:reset");
+    assert.strictEqual(afterResetBtn.disabled, true);
+    assert.ok(
+      h.doc.activeElement === afterResetChange,
+      "when Reset becomes disabled after reset, focus should fall back to the row's Change button"
+    );
+  });
+
+  it("renders <h1> followed only by <h2> subheadings with zero <h3> across all steps", async () => {
+    const h = createRendererHarness({
+      lang: "en",
+      langs: ["en"],
+      i18n: {},
+      agents: {
+        install: [{ agentId: "claude-code", label: "Claude Code" }],
+        cleanup: [{ agentId: "old-tool", label: "Old Tool" }],
+        active: [{ agentId: "cursor", label: "Cursor" }],
+      },
+      shortcuts: [],
+    });
+    await h.flush();
+
+    for (let stepIdx = 0; stepIdx < 5; stepIdx++) {
+      const h1s = h.findAll(h.body, (n) => n.tagName === "H1");
+      const h2s = h.findAll(h.body, (n) => n.tagName === "H2");
+      const h3s = h.findAll(h.body, (n) => n.tagName === "H3");
+      assert.strictEqual(h1s.length, 1, `step ${stepIdx + 1} should have exactly one <h1>`);
+      assert.strictEqual(h3s.length, 0, `step ${stepIdx + 1} should have zero <h3> elements`);
+      if (stepIdx >= 1 && stepIdx <= 3) {
+        assert.ok(h2s.length > 0, `step ${stepIdx + 1} should use <h2> for section/card headings`);
+      }
+      if (stepIdx === 1) h.skipForNowButton().click();
+      else if (stepIdx < 4) h.primaryButton().click();
     }
   });
 });

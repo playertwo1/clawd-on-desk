@@ -94,11 +94,96 @@
     return out;
   }
 
+  function focusElement(node) {
+    if (!node || typeof node.focus !== "function") return false;
+    try {
+      node.focus({ preventScroll: true });
+    } catch {
+      try {
+        node.focus();
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function findDescendant(root, predicate) {
+    if (!root) return null;
+    if (predicate(root)) return root;
+    const kids = root.children || [];
+    for (let i = 0; i < kids.length; i++) {
+      const match = findDescendant(kids[i], predicate);
+      if (match) return match;
+    }
+    return null;
+  }
+
+  function isFocusableControl(node) {
+    if (!node || typeof node.focus !== "function") return false;
+    if (node.disabled === true) return false;
+    if (typeof node.getAttribute === "function" && node.getAttribute("disabled") !== null) {
+      return false;
+    }
+    return true;
+  }
+
+  function findElementByFocusKey(focusKey) {
+    if (!focusKey) return null;
+    const matchesKey = (node) =>
+      typeof node.getAttribute === "function" && node.getAttribute("data-focus-key") === focusKey;
+    return (
+      findDescendant(document.getElementById("body"), matchesKey) ||
+      findDescendant(document.getElementById("footer"), matchesKey)
+    );
+  }
+
+  function findStepHeading() {
+    const body = document.getElementById("body");
+    if (!body) return null;
+    return findDescendant(body, (node) => node.tagName === "H1");
+  }
+
+  function announceStepHeading(heading) {
+    const announcer = window.ClawdLiveAnnouncer;
+    const text =
+      heading && typeof heading.textContent === "string" ? heading.textContent.trim() : "";
+    if (text && announcer && typeof announcer.announce === "function") {
+      announcer.announce(text, { priority: "polite" });
+    }
+  }
+
+  function resolveFocusTarget(focusKey) {
+    const exact = findElementByFocusKey(focusKey);
+    if (isFocusableControl(exact)) return exact;
+    const shortcutMatch = /^shortcut:([^:]+):/.exec(String(focusKey || ""));
+    if (shortcutMatch) {
+      const actionId = shortcutMatch[1];
+      const changeBtn = findElementByFocusKey("shortcut:" + actionId + ":change");
+      if (isFocusableControl(changeBtn)) return changeBtn;
+      const resetBtn = findElementByFocusKey("shortcut:" + actionId + ":reset");
+      if (isFocusableControl(resetBtn)) return resetBtn;
+      const rowNode = findElementByFocusKey("shortcut:" + actionId + ":row");
+      if (isFocusableControl(rowNode)) return rowNode;
+    }
+    const heading = findStepHeading();
+    return isFocusableControl(heading) ? heading : null;
+  }
+
+  function formatShortcutBtnAriaLabel(buttonLabel, actionLabel) {
+    if (typeof shortcutActions.formatShortcutButtonAriaLabel === "function") {
+      return shortcutActions.formatShortcutButtonAriaLabel(buttonLabel, actionLabel);
+    }
+    const buttonText = typeof buttonLabel === "string" ? buttonLabel.trim() : "";
+    const actionText = typeof actionLabel === "string" ? actionLabel.trim() : "";
+    if (!buttonText) return actionText;
+    if (!actionText) return buttonText;
+    return buttonText + ": " + actionText;
+  }
+
   function setStep(n) {
     step = Math.max(0, Math.min(STEPS.length - 1, n));
-    render();
-    const body = document.getElementById("body");
-    if (body) body.scrollTop = 0;
+    render({ focusStepHeading: true });
   }
 
   function finish() {
@@ -257,6 +342,14 @@
         }
       },
     });
+    const trigger =
+      languagePickerControl.element &&
+      typeof languagePickerControl.element.querySelector === "function"
+        ? languagePickerControl.element.querySelector(".language-picker-trigger")
+        : null;
+    if (trigger && typeof trigger.setAttribute === "function") {
+      trigger.setAttribute("data-focus-key", "welcome:lang");
+    }
     row.appendChild(languagePickerControl.element);
     return row;
   }
@@ -265,7 +358,11 @@
     const wrap = el("div", { class: "welcome" });
     wrap.appendChild(heroNode("hero-art hero-lg"));
     wrap.appendChild(
-      el("h1", { class: "step-title" }, i18n("tutorialWelcomeTitle", "Welcome to Clawd on Desk"))
+      el(
+        "h1",
+        { class: "step-title", tabindex: "-1" },
+        i18n("tutorialWelcomeTitle", "Welcome to Clawd on Desk")
+      )
     );
     wrap.appendChild(
       el(
@@ -281,12 +378,13 @@
     return wrap;
   }
 
-  function inlineLink(label, onClick) {
+  function inlineLink(label, onClick, focusKey) {
     return el(
       "button",
       {
         type: "button",
         class: "inline-link",
+        "data-focus-key": focusKey || null,
         onclick: onClick,
       },
       label
@@ -352,6 +450,7 @@
     const checkbox = el("input", {
       type: "checkbox",
       class: "ag-check",
+      "data-focus-key": "agent:" + kind + ":" + id,
       checked: selected[kind].has(id) ? "" : null,
       disabled: isBusy ? "" : null,
       onchange: (e) => {
@@ -425,7 +524,7 @@
       el(
         "div",
         { class: "ag-panel-copy" },
-        el("h3", { class: "ag-panel-title" }, i18n(labelKey, labelFb)),
+        el("h2", { class: "ag-panel-title" }, i18n(labelKey, labelFb)),
         el("p", { class: "ag-panel-desc" }, i18n(descKey, descFb))
       ),
     ];
@@ -435,6 +534,7 @@
           "button",
           {
             class: "ag-panel-action " + kind,
+            "data-focus-key": "agent-panel-action:" + kind,
             disabled: isBusy || busy.size > 0 || count === 0 ? "" : null,
             onclick: () => runAgentBatch(kind),
           },
@@ -457,7 +557,7 @@
     wrap.appendChild(
       el(
         "h1",
-        { class: "step-title" },
+        { class: "step-title", tabindex: "-1" },
         i18n("tutorialAgentsTitle", "Let Clawd follow your AI tools")
       )
     );
@@ -492,7 +592,8 @@
           { style: "margin-top:12px" },
           inlineLink(
             i18n("tutorialAgentsOpenSettings", "Open Settings → AI Coding Tools"),
-            () => api.openSettingsTab && api.openSettingsTab("agents")
+            () => api.openSettingsTab && api.openSettingsTab("agents"),
+            "agents-open-settings"
           )
         )
       );
@@ -537,7 +638,7 @@
           el(
             "div",
             { class: "ag-panel-copy" },
-            el("h3", { class: "ag-panel-title" }, i18n("tutorialAgentsActiveLabel", "Already on")),
+            el("h2", { class: "ag-panel-title" }, i18n("tutorialAgentsActiveLabel", "Already on")),
             el(
               "p",
               { class: "ag-panel-desc" },
@@ -636,11 +737,16 @@
     return message;
   }
 
-  function finishShortcutRecording() {
+  function finishShortcutRecording({ restoreFocus = false } = {}) {
+    const previousActionId = shortcutRecordingActionId;
     shortcutRecordingActionId = null;
     shortcutRecordingPartial = [];
     shortcutRecordingError = "";
-    render();
+    render(
+      restoreFocus && previousActionId
+        ? { focusKey: "shortcut:" + previousActionId + ":change" }
+        : undefined
+    );
   }
 
   function beginShortcutRecording(actionId) {
@@ -649,18 +755,18 @@
     shortcutRecordingPartial = [];
     shortcutRecordingError = "";
     shortcutFeedback = null;
-    render();
+    render({ focusKey: "shortcut:" + actionId + ":change" });
   }
 
   async function handleShortcutCommit(actionId, accelerator) {
     if (!api.registerShortcut) {
       shortcutRecordingError = "tutorial shortcut API unavailable";
-      render();
+      render({ focusKey: "shortcut:" + actionId + ":row" });
       return;
     }
     shortcutSavingActionId = actionId;
     shortcutRecordingError = "";
-    render();
+    render({ focusKey: "shortcut:" + actionId + ":row" });
     try {
       const result = await api.registerShortcut({ actionId, accelerator });
       if (result && result.status === "ok") {
@@ -679,7 +785,11 @@
       shortcutRecordingError = (err && err.message) || "unknown error";
     } finally {
       shortcutSavingActionId = null;
-      render();
+      render({
+        focusKey: shortcutRecordingActionId
+          ? "shortcut:" + actionId + ":row"
+          : "shortcut:" + actionId + ":change",
+      });
     }
   }
 
@@ -702,7 +812,7 @@
       return;
     }
     if (built.action === "cancel") {
-      finishShortcutRecording();
+      finishShortcutRecording({ restoreFocus: true });
       return;
     }
     if (built.action === "reject") {
@@ -720,7 +830,7 @@
     if (!api.resetShortcut || shortcutRecordingActionId || shortcutSavingActionId) return;
     shortcutFeedback = null;
     shortcutSavingActionId = actionId;
-    render();
+    render({ focusKey: "shortcut:" + actionId + ":row" });
     try {
       const result = await api.resetShortcut({ actionId });
       if (result && result.status === "ok") {
@@ -744,7 +854,7 @@
       };
     } finally {
       shortcutSavingActionId = null;
-      render();
+      render({ focusKey: "shortcut:" + actionId + ":reset" });
     }
   }
 
@@ -791,16 +901,21 @@
           isMac: isMac(),
         })
       : item.accelerator === item.defaultAccelerator;
+    const actionLabel = item.label || shortcutLabel(actionId, actionId);
+    const changeLabel = i18n("shortcutRecordButton", "Change");
+    const resetLabel = i18n("shortcutResetButton", "Reset");
     return el(
       "div",
       {
         class: "sc-row editable" + (isRecording ? " recording" : ""),
         "data-shortcut-action-id": actionId,
+        "data-focus-key": isRecording || isSaving ? "shortcut:" + actionId + ":row" : null,
+        tabindex: isRecording || isSaving ? "-1" : null,
       },
       el(
         "span",
         { class: "sc-copy" },
-        el("span", { class: "sc-name" }, item.label || shortcutLabel(actionId, actionId)),
+        el("span", { class: "sc-name" }, actionLabel),
         statusText ? el("span", { class: "sc-status " + tone }, statusText) : null
       ),
       shortcutValueNode(valueText),
@@ -811,19 +926,23 @@
           "button",
           {
             class: "sc-btn",
+            "data-focus-key": "shortcut:" + actionId + ":change",
+            "aria-label": formatShortcutBtnAriaLabel(changeLabel, actionLabel),
             disabled: anyRecording || shortcutSavingActionId ? "" : null,
             onclick: () => beginShortcutRecording(actionId),
           },
-          i18n("shortcutRecordButton", "Change")
+          changeLabel
         ),
         el(
           "button",
           {
             class: "sc-btn",
+            "data-focus-key": "shortcut:" + actionId + ":reset",
+            "aria-label": formatShortcutBtnAriaLabel(resetLabel, actionLabel),
             disabled: anyRecording || shortcutSavingActionId || isDefault ? "" : null,
             onclick: () => resetShortcut(actionId),
           },
-          i18n("shortcutResetButton", "Reset")
+          resetLabel
         )
       )
     );
@@ -872,7 +991,7 @@
       el(
         "div",
         { class: "shortcut-section-head" },
-        el("h3", { class: "shortcut-section-title" }, i18n(titleKey, titleFb)),
+        el("h2", { class: "shortcut-section-title" }, i18n(titleKey, titleFb)),
         el("p", { class: "shortcut-section-desc" }, i18n(descKey, descFb))
       ),
       children
@@ -882,7 +1001,11 @@
   function renderShortcuts() {
     const wrap = el("div", {});
     wrap.appendChild(
-      el("h1", { class: "step-title" }, i18n("tutorialShortcutsTitle", "Set your shortcuts"))
+      el(
+        "h1",
+        { class: "step-title", tabindex: "-1" },
+        i18n("tutorialShortcutsTitle", "Set your shortcuts")
+      )
     );
     wrap.appendChild(
       el(
@@ -930,7 +1053,7 @@
     const card = el(
       "div",
       { class: "fcard" + (extraClass ? " " + extraClass : "") },
-      el("h3", {}, i18n(titleKey, titleFb)),
+      el("h2", {}, i18n(titleKey, titleFb)),
       el("p", {}, i18n(descKey, descFb))
     );
     if (plat) card.appendChild(el("span", { class: "plat" }, plat));
@@ -940,7 +1063,11 @@
   function renderFeatures() {
     const wrap = el("div", {});
     wrap.appendChild(
-      el("h1", { class: "step-title" }, i18n("tutorialFeaturesTitle", "Useful things to try later"))
+      el(
+        "h1",
+        { class: "step-title", tabindex: "-1" },
+        i18n("tutorialFeaturesTitle", "Useful things to try later")
+      )
     );
     wrap.appendChild(
       el(
@@ -1001,7 +1128,11 @@
     wrap.appendChild(heroNode("hero-art hero-sm hero-svg", "done"));
     if (hasActiveAgents) {
       wrap.appendChild(
-        el("h1", { class: "step-title" }, i18n("tutorialDoneTitle", "You're all set"))
+        el(
+          "h1",
+          { class: "step-title", tabindex: "-1" },
+          i18n("tutorialDoneTitle", "You're all set")
+        )
       );
       wrap.appendChild(
         el(
@@ -1019,7 +1150,8 @@
           { style: "margin-top:14px" },
           inlineLink(
             i18n("tutorialDoneOpenSettings", "Open Settings"),
-            () => api.openSettingsTab && api.openSettingsTab("general")
+            () => api.openSettingsTab && api.openSettingsTab("general"),
+            "done-open-settings"
           )
         )
       );
@@ -1027,7 +1159,7 @@
       wrap.appendChild(
         el(
           "h1",
-          { class: "step-title" },
+          { class: "step-title", tabindex: "-1" },
           i18n("tutorialDoneNoAgentsTitle", "No AI tools connected yet")
         )
       );
@@ -1047,7 +1179,8 @@
           { style: "margin-top:14px" },
           inlineLink(
             i18n("tutorialDoneOpenAgentsSettings", "Open Settings → AI Coding Tools"),
-            () => api.openSettingsTab && api.openSettingsTab("agents")
+            () => api.openSettingsTab && api.openSettingsTab("agents"),
+            "done-open-settings"
           )
         )
       );
@@ -1139,6 +1272,7 @@
           "button",
           {
             class: "btn",
+            "data-focus-key": "footer:back",
             disabled: isBusy ? "" : null,
             onclick: () => {
               if (busy.size === 0) setStep(step - 1);
@@ -1155,6 +1289,7 @@
           "button",
           {
             class: "btn btn-ghost",
+            "data-focus-key": "footer:skip",
             disabled: isBusy ? "" : null,
             onclick: () => {
               if (busy.size === 0) finish();
@@ -1170,6 +1305,7 @@
           "button",
           {
             class: "btn btn-skip-step",
+            "data-focus-key": "footer:skip-step",
             disabled: isBusy ? "" : null,
             onclick: () => {
               if (busy.size === 0) setStep(step + 1);
@@ -1184,6 +1320,7 @@
         "button",
         {
           class: "btn btn-primary",
+          "data-focus-key": "footer:primary",
           disabled: isBusy ? "" : null,
           onclick: onPrimary,
         },
@@ -1204,7 +1341,17 @@
     return next;
   }
 
-  function render() {
+  function render(options = {}) {
+    const active = document.activeElement;
+    const capturedFocusKey =
+      !options.focusStepHeading &&
+      options.focusKey == null &&
+      active &&
+      typeof active.getAttribute === "function"
+        ? active.getAttribute("data-focus-key")
+        : null;
+    const desiredFocusKey = options.focusKey != null ? options.focusKey : capturedFocusKey;
+
     if (languagePickerControl && typeof languagePickerControl.dispose === "function") {
       languagePickerControl.dispose();
       languagePickerControl = null;
@@ -1230,6 +1377,16 @@
       }
     }
     renderFooter();
+
+    if (options.focusStepHeading) {
+      if (body) body.scrollTop = 0;
+      const heading = findStepHeading();
+      focusElement(heading);
+      announceStepHeading(heading);
+    } else if (desiredFocusKey) {
+      const target = resolveFocusTarget(desiredFocusKey);
+      focusElement(target);
+    }
   }
 
   function adopt(s) {
