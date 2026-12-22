@@ -1327,8 +1327,31 @@ function badgeLabel(badge) {
   return t(key);
 }
 
+function announceDashboard(message, priority) {
+  if (!message) return;
+  const announcer = globalThis.ClawdLiveAnnouncer;
+  if (!announcer) return;
+  if (priority === "assertive" && typeof announcer.announceAssertive === "function") {
+    announcer.announceAssertive(message);
+  } else if (typeof announcer.announcePolite === "function" && priority !== "assertive") {
+    announcer.announcePolite(message);
+  } else if (typeof announcer.announce === "function") {
+    announcer.announce(message, { priority: priority === "assertive" ? "assertive" : "polite" });
+  }
+}
+
 function agentLabel(agentId, agentName) {
-  return AGENT_LABELS[agentId] || agentName || agentId || t("dashboardUnknownAgent");
+  const registryLabels =
+    snapshot && snapshot.agentLabels && typeof snapshot.agentLabels === "object"
+      ? snapshot.agentLabels
+      : null;
+  return (
+    (registryLabels && agentId && registryLabels[agentId]) ||
+    agentName ||
+    AGENT_LABELS[agentId] ||
+    agentId ||
+    t("dashboardUnknownAgent")
+  );
 }
 
 function agentFallback(agentId, agentName) {
@@ -1373,16 +1396,18 @@ function beginTitleEdit(session) {
 
 function cancelTitleEdit() {
   if (!activeEdit) return;
+  const returnFocusKey = `rename:${activeEdit.sessionId}`;
   activeEdit = null;
-  render({ force: true });
+  render({ force: true, focusKey: returnFocusKey });
 }
 
 async function commitTitleEdit() {
   if (!activeEdit || activeEdit.committing) return;
   const edit = activeEdit;
+  const returnFocusKey = `rename:${edit.sessionId}`;
   if (edit.draft === edit.initialDraft) {
     activeEdit = null;
-    render({ force: true });
+    render({ force: true, focusKey: returnFocusKey });
     return;
   }
   edit.committing = true;
@@ -1400,19 +1425,24 @@ async function commitTitleEdit() {
     if (!result || result.status !== "ok") {
       edit.committing = false;
       console.warn("session alias update failed:", result && result.message);
-      render({ force: true });
+      render({ force: true, focusKey: returnFocusKey });
       return;
     }
     if (activeEdit === edit) activeEdit = null;
-    render({ force: true });
+    render({ force: true, focusKey: returnFocusKey });
   } catch (err) {
     if (activeEdit === edit) {
       edit.committing = false;
-      render({ force: true });
+      render({ force: true, focusKey: returnFocusKey });
     }
     console.warn("session alias update threw:", err);
   }
 }
+
+const RENAME_SVG =
+  '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+  '<path d="M11.5 2.5l2 2-7.5 7.5-2.5.5.5-2.5 7.5-7.5z"/>' +
+  "</svg>";
 
 function createTitle(session) {
   const text = sessionTitleText(session);
@@ -1448,13 +1478,31 @@ function createTitle(session) {
     return input;
   }
 
+  const row = document.createElement("div");
+  row.className = "session-title-row";
+
   const title = createText("div", "session-title", text);
   title.title = text;
   title.addEventListener("dblclick", (event) => {
     event.stopPropagation();
     beginTitleEdit(session);
   });
-  return title;
+  row.appendChild(title);
+
+  const renameBtn = document.createElement("button");
+  renameBtn.type = "button";
+  renameBtn.className = "rename-session-button";
+  renameBtn.setAttribute("data-focus-key", `rename:${session.id}`);
+  renameBtn.setAttribute("aria-label", t("dashboardRenameSessionLabel"));
+  renameBtn.title = t("dashboardRenameSessionLabel");
+  renameBtn.innerHTML = RENAME_SVG;
+  renameBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    beginTitleEdit(session);
+  });
+  row.appendChild(renameBtn);
+
+  return row;
 }
 
 function appendMeta(main, session, now) {
@@ -1610,6 +1658,7 @@ function createHideButton(session) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "hide-session-button";
+  button.setAttribute("data-focus-key", `hide:${session.id}`);
   button.textContent = "\u00d7";
   button.title = t("dashboardHideSessionTitle");
   button.setAttribute("aria-label", t("dashboardHideSessionTitle"));
@@ -1720,6 +1769,7 @@ function createCard(session, now) {
   if (!hideRemoteFocusButton) {
     const button = document.createElement("button");
     button.type = "button";
+    button.setAttribute("data-focus-key", `focus:${session.id}`);
     const focusTargetType = session.focusTarget && session.focusTarget.type;
     button.textContent =
       focusTargetType === "codebuddy-ide"
@@ -1768,6 +1818,7 @@ function createCard(session, now) {
       const openFolder = document.createElement("button");
       openFolder.type = "button";
       openFolder.className = "open-folder-button";
+      openFolder.setAttribute("data-focus-key", `folder:${session.id}`);
       openFolder.textContent = t("dashboardOpenFolder");
       openFolder.disabled = !!(folderState && folderState.pending);
       openFolder.addEventListener("click", async () => {
@@ -1781,6 +1832,7 @@ function createCard(session, now) {
             const message = openFolderFailureText(result);
             finishSessionFolderAction(session.id, message);
             feedback.textContent = message;
+            announceDashboard(message, "polite");
           } else {
             finishSessionFolderAction(session.id);
           }
@@ -1791,6 +1843,7 @@ function createCard(session, now) {
           );
           finishSessionFolderAction(session.id, message);
           feedback.textContent = message;
+          announceDashboard(message, "polite");
           console.warn("open session folder threw:", err);
         }
         openFolder.disabled = false;
@@ -1808,6 +1861,7 @@ function createCard(session, now) {
     const openTerminal = document.createElement("button");
     openTerminal.type = "button";
     openTerminal.className = "open-terminal-button";
+    openTerminal.setAttribute("data-focus-key", `terminal:${session.id}`);
     openTerminal.textContent = t("dashboardOpenInTerminal");
     openTerminal.disabled = terminalState.pending === true;
     const feedback = createText("span", "session-action-feedback", terminalState.feedback || "");
@@ -1989,6 +2043,7 @@ function createMarkReadButton(session) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "mark-read-button";
+  button.setAttribute("data-focus-key", `mark-read:${session.id}`);
   button.textContent = t("dashboardMarkRead");
   button.title = t("dashboardMarkReadTitle");
   button.setAttribute("aria-label", t("dashboardMarkReadTitle"));
@@ -2027,7 +2082,10 @@ function deriveGroups(currentSnapshot) {
 function renderEmpty(now = Date.now()) {
   const empty = document.createElement("div");
   empty.className = "empty";
-  empty.appendChild(createText("div", "empty-title", t("dashboardEmpty")));
+  const emptyTitle = createText("div", "empty-title", t("dashboardEmpty"));
+  emptyTitle.setAttribute("tabindex", "-1");
+  emptyTitle.setAttribute("data-focus-key", "empty:heading");
+  empty.appendChild(emptyTitle);
   empty.appendChild(createText("div", "empty-hint", t("dashboardEmptyHint")));
   // "No sessions running" is exactly when the resume list is most useful —
   // it is the state a machine comes back up in. With nothing to resume the
@@ -2059,7 +2117,7 @@ function createSessionAutomationOrphan(record) {
     createText(
       "div",
       "automation-orphan-meta",
-      `${AGENT_LABELS[record.agentId] || record.agentId} · ${
+      `${agentLabel(record.agentId, record.agentName)} · ${
         record.mode === "auto-tools" ? t("sessionAutomationAutoTools") : t("sessionAutomationAsk")
       }`
     )
@@ -2069,6 +2127,7 @@ function createSessionAutomationOrphan(record) {
   button.type = "button";
   button.textContent = t("sessionAutomationRevoke");
   const key = `grant:${record.sessionAutomationGrantId}`;
+  button.setAttribute("data-focus-key", `orphan-revoke:${key}`);
   const actionState = automationActionState(key);
   button.disabled = actionState.pending === true;
   main.appendChild(createText("div", "session-automation-feedback", actionState.feedbackText));
@@ -2286,6 +2345,7 @@ function createSessionHistoryCard(row, now) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "session-history-resume";
+  button.setAttribute("data-focus-key", `history-resume:${historyKey(row)}`);
   const pending = isHistoryResumePending(state, now);
   if (state && state.status === "submitted" && pending && Number.isFinite(state.retryAt)) {
     pendingHistoryRetryDeadlines.push(state.retryAt);
@@ -2353,6 +2413,7 @@ function appendSessionHistory(fragment, now) {
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "session-history-toggle";
+    toggle.setAttribute("data-focus-key", "history-toggle");
     toggle.setAttribute("aria-expanded", sessionHistoryOtherExpanded ? "true" : "false");
     toggle.textContent = sessionHistoryOtherExpanded
       ? t("dashboardHistoryHideOther")
@@ -2515,6 +2576,51 @@ function appendSessionGroups(fragment, byId, now) {
   }
 }
 
+function captureDashboardFocus(explicitFocusKey) {
+  if (explicitFocusKey) return { key: explicitFocusKey, index: 0 };
+  const active = document.activeElement;
+  if (
+    !active ||
+    !contentEl ||
+    typeof contentEl.contains !== "function" ||
+    !contentEl.contains(active)
+  ) {
+    return null;
+  }
+  const key =
+    typeof active.getAttribute === "function" ? active.getAttribute("data-focus-key") : null;
+  if (!key) return null;
+  const focusables =
+    typeof contentEl.querySelectorAll === "function"
+      ? Array.from(contentEl.querySelectorAll("[data-focus-key]"))
+      : [];
+  const index = focusables.indexOf(active);
+  return { key, index };
+}
+
+function restoreDashboardFocus(saved) {
+  if (!saved || !contentEl || typeof contentEl.querySelectorAll !== "function") return;
+  const focusables = Array.from(contentEl.querySelectorAll("[data-focus-key]"));
+  if (!focusables.length) return;
+  let target = focusables.find(
+    (node) =>
+      typeof node.getAttribute === "function" && node.getAttribute("data-focus-key") === saved.key
+  );
+  if (!target) {
+    const enabled = focusables.filter((node) => !node.disabled);
+    const pool = enabled.length ? enabled : focusables;
+    const fallbackIndex = Math.max(0, Math.min(saved.index, pool.length - 1));
+    target = pool[fallbackIndex] || pool[0];
+  }
+  if (target && typeof target.focus === "function") {
+    try {
+      target.focus({ preventScroll: true });
+    } catch {
+      target.focus();
+    }
+  }
+}
+
 function render(options = {}) {
   // A round that ended settles here if no scroll or layout signal closed it
   // first: the guard must never stay armed indefinitely.
@@ -2529,6 +2635,7 @@ function render(options = {}) {
     contentEl.removeAttribute("aria-busy");
   }
   const automationFocusKey = sessionAutomationFocusKey();
+  const savedDashboardFocus = automationFocusKey ? null : captureDashboardFocus(options.focusKey);
   disposeSessionAutomationPickers();
   elapsedTickTargets = [];
   pendingHistoryRetryDeadlines = [];
@@ -2564,6 +2671,7 @@ function render(options = {}) {
   // this round and must not collapse into the generic empty state.
   if (count === 0 && orphanCount === 0 && !(quick.active && quick.skeleton)) {
     renderEmpty(now);
+    if (!automationFocusKey) restoreDashboardFocus(savedDashboardFocus);
     return;
   }
 
@@ -2577,7 +2685,11 @@ function render(options = {}) {
   appendSessionHistory(fragment, now);
 
   contentEl.replaceChildren(fragment);
-  restoreSessionAutomationFocus(automationFocusKey);
+  if (automationFocusKey) {
+    restoreSessionAutomationFocus(automationFocusKey);
+  } else {
+    restoreDashboardFocus(savedDashboardFocus);
+  }
 }
 
 function updateElapsedLabels(now = Date.now()) {
@@ -2648,6 +2760,7 @@ function renderBootstrapLoading() {
 
 function renderBootstrapError(err) {
   if (!contentEl) return;
+  console.error("dashboard init failed:", err);
   if (bootstrapShell && typeof bootstrapShell.renderError === "function") {
     bootstrapShell.renderError(contentEl, {
       variant: "dashboard",
@@ -2655,11 +2768,21 @@ function renderBootstrapError(err) {
       error: err,
       onRetry: () => init(),
     });
+    const title =
+      t("bootstrapErrorDashboardTitle") !== "bootstrapErrorDashboardTitle"
+        ? t("bootstrapErrorDashboardTitle")
+        : "Couldn't load sessions";
+    announceDashboard(title, "assertive");
   } else {
     if (typeof contentEl.removeAttribute === "function") {
       contentEl.removeAttribute("aria-busy");
     }
-    contentEl.textContent = err && err.message ? err.message : String(err);
+    const fallbackMsg =
+      t("bootstrapErrorDashboardTitle") !== "bootstrapErrorDashboardTitle"
+        ? t("bootstrapErrorDashboardTitle")
+        : "Couldn't load sessions";
+    contentEl.textContent = fallbackMsg;
+    announceDashboard(fallbackMsg, "assertive");
   }
 }
 

@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#111318">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/mobile/manifest.json">
   <link rel="stylesheet" href="/mobile/a11y-base.css">
   <link rel="stylesheet" href="/mobile/style.css?v=__CLAWD_APP_VERSION__">
   <title>Clawd Mobile</title>
-  <script>window.__CLAWD_I18N__ = __CLAWD_STRINGS_JSON__;</script>
+  <script>window.__CLAWD_I18N__ = __CLAWD_STRINGS_JSON__; window.__CLAWD_AGENT_LABELS__ = __CLAWD_AGENT_LABELS_JSON__;</script>
 </head>
 <body>
   <!-- Top Bar -->
@@ -33,6 +34,7 @@
         </div>
         <p id="pair-hint" role="status"></p>
       </form>
+      <div id="alerts-banner-container" class="hidden"></div>
       <div id="permission-banner-container" class="hidden" aria-live="polite"></div>
       <div id="session-list"></div>
     </section>

@@ -122,12 +122,28 @@ globalThis.ClawdSettingsTabAbout.init(core);
 if (globalThis.ClawdSettingsTabRemoteSsh) globalThis.ClawdSettingsTabRemoteSsh.init(core);
 if (globalThis.ClawdSettingsTabMobile) globalThis.ClawdSettingsTabMobile.init(core);
 
+let bootstrapApplied = false;
+let pendingRequestedTab = null;
+
+function isSelectableSidebarTab(tab) {
+  if (typeof tab !== "string" || !tab) return false;
+  const entry = SIDEBAR_TABS.find((item) => item.id === tab);
+  if (!entry || entry.available !== true) return false;
+  return Boolean(core && core.tabs && core.tabs[tab]);
+}
+
 core.ops.restoreNavigationState();
 function selectRequestedTab(tab) {
-  if (tab === "recap" || tab === "sessions") {
-    core.ops.selectTab(tab, { persist: false });
+  if (!isSelectableSidebarTab(tab)) return false;
+  if (!bootstrapApplied) {
+    pendingRequestedTab = tab;
+    core.state.activeTab = tab;
+    return true;
   }
+  core.ops.selectTab(tab, { persist: false });
+  return true;
 }
+core.ops.selectRequestedTab = selectRequestedTab;
 if (window.settingsAPI && typeof window.settingsAPI.onRequestedTab === "function") {
   window.settingsAPI.onRequestedTab(selectRequestedTab);
 }
@@ -340,7 +356,13 @@ function loadSettingsBootstrap() {
       core.runtime.petMouthAccessoryOptions = Array.isArray(petMouthAccessoryOptions)
         ? petMouthAccessoryOptions
         : [];
+      bootstrapApplied = true;
       core.ops.applyBootstrap(snapshot);
+      if (pendingRequestedTab && isSelectableSidebarTab(pendingRequestedTab)) {
+        const requested = pendingRequestedTab;
+        pendingRequestedTab = null;
+        core.ops.selectTab(requested, { persist: false });
+      }
       return true;
     })
     .catch((err) => {

@@ -292,6 +292,19 @@ function focusUnavailableTooltip(session) {
   return t(focusUnavailableReasonKey(session));
 }
 
+function announceHud(message, priority) {
+  if (!message) return;
+  const announcer = globalThis.ClawdLiveAnnouncer;
+  if (!announcer) return;
+  if (priority === "assertive" && typeof announcer.announceAssertive === "function") {
+    announcer.announceAssertive(message);
+  } else if (typeof announcer.announcePolite === "function" && priority !== "assertive") {
+    announcer.announcePolite(message);
+  } else if (typeof announcer.announce === "function") {
+    announcer.announce(message, { priority: priority === "assertive" ? "assertive" : "polite" });
+  }
+}
+
 function showSessionFeedback(sessionId, message) {
   if (sessionActionFeedbackTimer) clearTimeout(sessionActionFeedbackTimer);
   sessionActionFeedback = {
@@ -299,6 +312,7 @@ function showSessionFeedback(sessionId, message) {
     message,
     expiresAt: Date.now() + SESSION_ACTION_FEEDBACK_MS,
   };
+  announceHud(message, "polite");
   render();
   sessionActionFeedbackTimer = setTimeout(() => {
     sessionActionFeedbackTimer = null;
@@ -328,6 +342,11 @@ function createRowForSession(session, now) {
     row.classList.add("row-unfocusable");
     row.title = focusUnavailableTooltip(session);
   }
+
+  const rowMain = document.createElement("button");
+  rowMain.type = "button";
+  rowMain.className = "row-main";
+  rowMain.setAttribute("data-focus-key", `session:${session.id}`);
 
   const left = document.createElement("div");
   left.className = "left";
@@ -417,6 +436,7 @@ function createRowForSession(session, now) {
     hasRightContent = true;
   }
 
+  let openFolderBtn = null;
   if (!canFocus) {
     if (!feedbackText) {
       const marker = document.createElement("span");
@@ -432,6 +452,7 @@ function createRowForSession(session, now) {
       const openFolder = document.createElement("button");
       openFolder.type = "button";
       openFolder.className = "open-folder-button";
+      openFolder.setAttribute("data-focus-key", `folder:${session.id}`);
       openFolder.innerHTML = FOLDER_SVG;
       openFolder.title = t("dashboardOpenFolder");
       openFolder.setAttribute("aria-label", t("dashboardOpenFolder"));
@@ -459,8 +480,7 @@ function createRowForSession(session, now) {
         if (feedbackMessage) showSessionFeedback(session.id, feedbackMessage);
         else render();
       });
-      right.appendChild(openFolder);
-      hasRightContent = true;
+      openFolderBtn = openFolder;
     }
   }
 
@@ -514,7 +534,7 @@ function createRowForSession(session, now) {
     hasRightContent = true;
   }
 
-  row.appendChild(left);
+  rowMain.appendChild(left);
   if (hasRightContent) {
     if (fallbackTag) {
       // The elapsed column contributes zero to the grid's intrinsic floor;
@@ -524,7 +544,11 @@ function createRowForSession(session, now) {
         child.className === "elapsed" ? "minmax(0, 1fr)" : "max-content"
       ).join(" ");
     }
-    row.appendChild(right);
+    rowMain.appendChild(right);
+  }
+  row.appendChild(rowMain);
+  if (openFolderBtn) {
+    row.appendChild(openFolderBtn);
   }
 
   if (!feedbackText && session.planProgress) {
@@ -546,7 +570,7 @@ function createRowForSession(session, now) {
     row.title = row.title ? row.title + " · " + progressText : progressText;
   }
 
-  row.addEventListener("click", () => {
+  rowMain.addEventListener("click", () => {
     unreadSessions.delete(session.id);
     if (canFocus) {
       render();
@@ -568,8 +592,10 @@ function createRowForSession(session, now) {
 }
 
 function createFoldedRow(count) {
-  const row = document.createElement("div");
+  const row = document.createElement("button");
+  row.type = "button";
   row.className = "row row-folded";
+  row.setAttribute("data-focus-key", "folded");
 
   const left = document.createElement("div");
   left.className = "left";
@@ -608,6 +634,7 @@ function createPinButton(pinned) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = pinned ? "pin-btn pinned" : "pin-btn";
+  btn.setAttribute("data-focus-key", "pin");
   btn.innerHTML = pinned ? PIN_SVG_FILLED : PIN_SVG_OUTLINE;
   const tipKey = pinned ? "sessionHudUnpinTooltip" : "sessionHudPinTooltip";
   btn.title = t(tipKey);
@@ -619,7 +646,45 @@ function createPinButton(pinned) {
   return btn;
 }
 
+function captureHudFocus() {
+  const active = document.activeElement;
+  if (!active || !hudEl || typeof hudEl.contains !== "function" || !hudEl.contains(active)) {
+    return null;
+  }
+  const key =
+    typeof active.getAttribute === "function" ? active.getAttribute("data-focus-key") : null;
+  if (!key) return null;
+  const focusables =
+    typeof hudEl.querySelectorAll === "function"
+      ? Array.from(hudEl.querySelectorAll("[data-focus-key]"))
+      : [];
+  const index = focusables.indexOf(active);
+  return { key, index };
+}
+
+function restoreHudFocus(saved) {
+  if (!saved || !hudEl || typeof hudEl.querySelectorAll !== "function") return;
+  const focusables = Array.from(hudEl.querySelectorAll("[data-focus-key]"));
+  if (!focusables.length) return;
+  let target = focusables.find(
+    (node) =>
+      typeof node.getAttribute === "function" && node.getAttribute("data-focus-key") === saved.key
+  );
+  if (!target) {
+    const fallbackIndex = Math.max(0, Math.min(saved.index, focusables.length - 1));
+    target = focusables[fallbackIndex] || focusables[0];
+  }
+  if (target && typeof target.focus === "function") {
+    try {
+      target.focus({ preventScroll: true });
+    } catch {
+      target.focus();
+    }
+  }
+}
+
 function render() {
+  const savedFocus = captureHudFocus();
   const sessions = orderedHudSessions(snapshot);
   const currentIds = new Set(sessions.map((session) => session.id));
   for (const sessionId of pendingFolderSessions) {
@@ -648,6 +713,7 @@ function render() {
   }
 
   hudEl.appendChild(createPinButton(snapshot.hudPinned === true));
+  restoreHudFocus(savedFocus);
 }
 
 function updateElapsedLabels() {
@@ -665,21 +731,57 @@ function updateElapsedLabels() {
   }
 }
 
+let hudListenersBound = false;
+let hudElapsedTimer = null;
+
+function renderInitError(err) {
+  console.error("session-hud init failed:", err);
+  const errorMessage =
+    t("bootstrapErrorDashboardTitle") !== "bootstrapErrorDashboardTitle"
+      ? t("bootstrapErrorDashboardTitle")
+      : "Couldn't load sessions";
+  const retryLabel = t("bootstrapRetry") !== "bootstrapRetry" ? t("bootstrapRetry") : "Try again";
+
+  const panel = document.createElement("div");
+  panel.className = "hud-error";
+  panel.setAttribute("role", "alert");
+
+  const msg = document.createElement("span");
+  msg.className = "hud-error-message";
+  msg.textContent = errorMessage;
+
+  const retryBtn = document.createElement("button");
+  retryBtn.type = "button";
+  retryBtn.className = "hud-retry-btn";
+  retryBtn.textContent = retryLabel;
+  retryBtn.addEventListener("click", () => {
+    init().catch(renderInitError);
+  });
+
+  panel.appendChild(msg);
+  panel.appendChild(retryBtn);
+  hudEl.replaceChildren(panel);
+  announceHud(errorMessage, "assertive");
+}
+
 async function init() {
-  window.sessionHudAPI.onLangChange((payload) => {
-    i18nPayload = payload || i18nPayload;
-    render();
-  });
-  window.sessionHudAPI.onSessionSnapshot((nextSnapshot) => {
-    snapshot = nextSnapshot || snapshot;
-    render();
-  });
+  if (!hudListenersBound) {
+    hudListenersBound = true;
+    window.sessionHudAPI.onLangChange((payload) => {
+      i18nPayload = payload || i18nPayload;
+      render();
+    });
+    window.sessionHudAPI.onSessionSnapshot((nextSnapshot) => {
+      snapshot = nextSnapshot || snapshot;
+      render();
+    });
+  }
 
   i18nPayload = (await window.sessionHudAPI.getI18n()) || i18nPayload;
   render();
-  setInterval(updateElapsedLabels, 1000);
+  if (!hudElapsedTimer) {
+    hudElapsedTimer = setInterval(updateElapsedLabels, 1000);
+  }
 }
 
-init().catch((err) => {
-  hudEl.textContent = err && err.message ? err.message : String(err);
-});
+init().catch(renderInitError);

@@ -8,13 +8,13 @@
   --sidebar-active: #ffffff;
   --sidebar-active-text: #0a0a0c;
   --text-primary: #18181b;
-  --text-secondary: #6b6b70;
-  --text-tertiary: #66666c;
+  --text-secondary: #52525b;
+  --text-tertiary: #63636b;
   --border: rgba(0, 0, 0, 0.08);
   --row-border: rgba(0, 0, 0, 0.06);
   --accent: #d97757;
   --accent-hover: #c4684a;
-  --accent-text: #b04a28;
+  --accent-text: #ad4321;
   --accent-solid: #b04a28;
   --accent-solid-hover: #963d1f;
   --warning-action: #d05d14;
@@ -44,8 +44,8 @@
     --sidebar-active-text: #f5f5f7;
     --text-primary: #f4f4f5;
     --text-secondary: #a1a1aa;
-    --text-tertiary: #91919b;
-    --accent-text: #e5896b;
+    --text-tertiary: #94949e;
+    --accent-text: #d97757;
     --accent-solid: #b04a28;
     --accent-solid-hover: #963d1f;
     --border: rgba(255, 255, 255, 0.08);
@@ -149,6 +149,11 @@ body {
   margin-bottom: 10px;
   border: 1px solid var(--border);
   background: var(--panel-bg);
+}
+.doctor-indicator:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 .doctor-indicator,
 .doctor-modal {

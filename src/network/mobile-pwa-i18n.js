@@ -59,10 +59,12 @@ const STRINGS = {
     pairInvalid: "The pairing code is invalid, expired, or already used",
     pairStorageFail: "Cannot save the pairing — this browser cannot store pairing data right now",
     credentialsInvalid: "Credentials are invalid or were revoked — please pair again",
-    storageError: "This browser cannot store pairing data right now (private browsing, or website data disabled)",
+    storageError:
+      "This browser cannot store pairing data right now (private browsing, or website data disabled)",
 
     toastConnected: "Connected to the desktop",
-    toastReconnecting: "Still reconnecting… check the address, the port, or whether the desktop is running",
+    toastReconnecting:
+      "Still reconnecting… check the address, the port, or whether the desktop is running",
     toastDismiss: "Dismiss notification",
 
     permUnsupported: "The desktop does not support permission preview",
@@ -86,6 +88,17 @@ const STRINGS = {
     noRecentEvents: "No recent events",
 
     settingsConnection: "Connection",
+    settingsReconnect: "Reconnect",
+    settingsRepair: "Re-pair",
+    settingsNotifications: "Notifications",
+    alertsBannerTitle: "Get alerted when sessions finish",
+    alertsBannerBody: "Receive browser notifications for completed tasks and pending permissions.",
+    alertsEnableBtn: "Enable alerts",
+    alertsNotNowBtn: "Not now",
+    alertsStatusEnabled: "Enabled",
+    alertsStatusBlocked: "Blocked in browser",
+    alertsStatusOff: "Off",
+    alertsStatusUnsupported: "Unsupported",
     settingsAccessibility: "Accessibility",
     settingsReduceMotion: "Reduce motion",
     settingsReduceMotionDesc: "Stop continuous animations and transitions",
@@ -175,6 +188,17 @@ const STRINGS = {
     noRecentEvents: "暂无最近事件",
 
     settingsConnection: "连接",
+    settingsReconnect: "重新连接",
+    settingsRepair: "重新配对",
+    settingsNotifications: "通知",
+    alertsBannerTitle: "在会话完成时接收提醒",
+    alertsBannerBody: "接收任务完成和待处理权限请求的浏览器通知。",
+    alertsEnableBtn: "开启提醒",
+    alertsNotNowBtn: "暂不",
+    alertsStatusEnabled: "已开启",
+    alertsStatusBlocked: "已在浏览器中屏蔽",
+    alertsStatusOff: "未开启",
+    alertsStatusUnsupported: "不支持",
     settingsAccessibility: "辅助功能",
     settingsReduceMotion: "减少动态效果",
     settingsReduceMotionDesc: "停止持续动画与过渡效果",
@@ -264,6 +288,17 @@ const STRINGS = {
     noRecentEvents: "暫無最近事件",
 
     settingsConnection: "連線",
+    settingsReconnect: "重新連線",
+    settingsRepair: "重新配對",
+    settingsNotifications: "通知",
+    alertsBannerTitle: "在會話完成時接收提醒",
+    alertsBannerBody: "接收任務完成與待處理權限請求的瀏覽器通知。",
+    alertsEnableBtn: "開啟提醒",
+    alertsNotNowBtn: "暫不",
+    alertsStatusEnabled: "已開啟",
+    alertsStatusBlocked: "已在瀏覽器中封鎖",
+    alertsStatusOff: "未開啟",
+    alertsStatusUnsupported: "不支援",
     settingsAccessibility: "輔助使用",
     settingsReduceMotion: "減少動態效果",
     settingsReduceMotionDesc: "停止持續動畫與過渡效果",
@@ -324,12 +359,15 @@ const STRINGS = {
     pairEmpty: "페어링 코드를 입력하세요",
     pairDeviceLimit: "데스크톱에 페어링된 기기가 가득 찼습니다. 먼저 데스크톱에서 정리해 주세요",
     pairInvalid: "페어링 코드가 무효이거나 만료되었거나 이미 사용되었습니다",
-    pairStorageFail: "페어링을 저장할 수 없습니다. 이 브라우저는 지금 페어링 정보를 저장할 수 없습니다",
+    pairStorageFail:
+      "페어링을 저장할 수 없습니다. 이 브라우저는 지금 페어링 정보를 저장할 수 없습니다",
     credentialsInvalid: "자격 증명이 무효이거나 취소되었습니다. 다시 페어링해 주세요",
-    storageError: "이 브라우저는 지금 페어링 정보를 저장할 수 없습니다(시크릿 모드이거나 사이트 데이터가 차단되었을 수 있습니다)",
+    storageError:
+      "이 브라우저는 지금 페어링 정보를 저장할 수 없습니다(시크릿 모드이거나 사이트 데이터가 차단되었을 수 있습니다)",
 
     toastConnected: "데스크톱에 연결되었습니다",
-    toastReconnecting: "아직 다시 연결 중입니다… 주소, 포트 또는 데스크톱이 실행 중인지 확인해 주세요",
+    toastReconnecting:
+      "아직 다시 연결 중입니다… 주소, 포트 또는 데스크톱이 실행 중인지 확인해 주세요",
     toastDismiss: "알림 닫기",
 
     permUnsupported: "데스크톱이 권한 미리보기를 지원하지 않습니다",
@@ -353,6 +391,17 @@ const STRINGS = {
     noRecentEvents: "최근 이벤트 없음",
 
     settingsConnection: "연결",
+    settingsReconnect: "다시 연결",
+    settingsRepair: "다시 페어링",
+    settingsNotifications: "알림",
+    alertsBannerTitle: "세션 완료 시 알림 받기",
+    alertsBannerBody: "작업 완료 및 대기 중인 권한 요청에 대한 브라우저 알림을 받습니다.",
+    alertsEnableBtn: "알림 켜기",
+    alertsNotNowBtn: "나중에",
+    alertsStatusEnabled: "켜짐",
+    alertsStatusBlocked: "브라우저에서 차단됨",
+    alertsStatusOff: "꺼짐",
+    alertsStatusUnsupported: "지원되지 않음",
     settingsAccessibility: "손쉬운 사용",
     settingsReduceMotion: "동작 줄이기",
     settingsReduceMotionDesc: "반복 애니메이션과 전환 효과 중지",
@@ -411,14 +460,17 @@ const STRINGS = {
 
     pairPrompt: "デスクトップの設定ページに表示されるペアリングコードを入力してください",
     pairEmpty: "ペアリングコードを入力してください",
-    pairDeviceLimit: "デスクトップでペアリング済みのデバイスがいっぱいです。先にデスクトップで整理してください",
+    pairDeviceLimit:
+      "デスクトップでペアリング済みのデバイスがいっぱいです。先にデスクトップで整理してください",
     pairInvalid: "ペアリングコードが無効、期限切れ、または使用済みです",
     pairStorageFail: "ペアリングを保存できません。このブラウザは今ペアリング情報を保存できません",
     credentialsInvalid: "認証情報が無効か取り消されました。再ペアリングしてください",
-    storageError: "このブラウザは今ペアリング情報を保存できません（シークレットモードか、ウェブサイトデータが無効の可能性があります）",
+    storageError:
+      "このブラウザは今ペアリング情報を保存できません（シークレットモードか、ウェブサイトデータが無効の可能性があります）",
 
     toastConnected: "デスクトップに接続しました",
-    toastReconnecting: "再接続中です…アドレス、ポート、デスクトップが起動しているか確認してください",
+    toastReconnecting:
+      "再接続中です…アドレス、ポート、デスクトップが起動しているか確認してください",
     toastDismiss: "通知を閉じる",
 
     permUnsupported: "デスクトップは権限プレビューに対応していません",
@@ -442,6 +494,17 @@ const STRINGS = {
     noRecentEvents: "最近のイベントはありません",
 
     settingsConnection: "接続",
+    settingsReconnect: "再接続",
+    settingsRepair: "再ペアリング",
+    settingsNotifications: "通知",
+    alertsBannerTitle: "セッション完了時に通知を受け取る",
+    alertsBannerBody: "タスク完了や保留中の権限リクエストのブラウザ通知を受け取ります。",
+    alertsEnableBtn: "通知を有効化",
+    alertsNotNowBtn: "今はしない",
+    alertsStatusEnabled: "有効",
+    alertsStatusBlocked: "ブラウザでブロック中",
+    alertsStatusOff: "オフ",
+    alertsStatusUnsupported: "非対応",
     settingsAccessibility: "アクセシビリティ",
     settingsReduceMotion: "視差効果を減らす",
     settingsReduceMotionDesc: "継続的なアニメーションとトランジションを停止",
@@ -500,14 +563,18 @@ const STRINGS = {
 
     pairPrompt: "Digite o código de pareamento mostrado nas configurações do desktop",
     pairEmpty: "Digite o código de pareamento",
-    pairDeviceLimit: "Os dispositivos pareados no desktop estão cheios — limpe-os no desktop primeiro",
+    pairDeviceLimit:
+      "Os dispositivos pareados no desktop estão cheios — limpe-os no desktop primeiro",
     pairInvalid: "O código de pareamento é inválido, expirou ou já foi usado",
-    pairStorageFail: "Não foi possível salvar o pareamento — este navegador não pode armazenar dados de pareamento agora",
+    pairStorageFail:
+      "Não foi possível salvar o pareamento — este navegador não pode armazenar dados de pareamento agora",
     credentialsInvalid: "Credenciais inválidas ou revogadas — pareie novamente",
-    storageError: "Este navegador não pode armazenar dados de pareamento agora (modo privado, ou dados do site desativados)",
+    storageError:
+      "Este navegador não pode armazenar dados de pareamento agora (modo privado, ou dados do site desativados)",
 
     toastConnected: "Conectado ao desktop",
-    toastReconnecting: "Ainda reconectando… verifique o endereço, a porta ou se o desktop está aberto",
+    toastReconnecting:
+      "Ainda reconectando… verifique o endereço, a porta ou se o desktop está aberto",
     toastDismiss: "Dispensar notificação",
 
     permUnsupported: "O desktop não suporta pré-visualização de permissões",
@@ -531,6 +598,18 @@ const STRINGS = {
     noRecentEvents: "Sem eventos recentes",
 
     settingsConnection: "Conexão",
+    settingsReconnect: "Reconectar",
+    settingsRepair: "Parear novamente",
+    settingsNotifications: "Notificações",
+    alertsBannerTitle: "Receba alertas quando as sessões terminarem",
+    alertsBannerBody:
+      "Receba notificações do navegador para tarefas concluídas e permissões pendentes.",
+    alertsEnableBtn: "Ativar alertas",
+    alertsNotNowBtn: "Agora não",
+    alertsStatusEnabled: "Ativado",
+    alertsStatusBlocked: "Bloqueado no navegador",
+    alertsStatusOff: "Desativado",
+    alertsStatusUnsupported: "Não suportado",
     settingsAccessibility: "Acessibilidade",
     settingsReduceMotion: "Reduzir movimento",
     settingsReduceMotionDesc: "Parar animações contínuas e transições",
@@ -589,14 +668,18 @@ const STRINGS = {
 
     pairPrompt: "Escribe el código de emparejamiento mostrado en los ajustes del escritorio",
     pairEmpty: "Escribe el código de emparejamiento",
-    pairDeviceLimit: "Los dispositivos emparejados del escritorio están llenos: límpialos primero desde el escritorio",
+    pairDeviceLimit:
+      "Los dispositivos emparejados del escritorio están llenos: límpialos primero desde el escritorio",
     pairInvalid: "El código de emparejamiento no es válido, caducó o ya se usó",
-    pairStorageFail: "No se pudo guardar el emparejamiento: este navegador no puede almacenar datos de emparejamiento ahora",
+    pairStorageFail:
+      "No se pudo guardar el emparejamiento: este navegador no puede almacenar datos de emparejamiento ahora",
     credentialsInvalid: "Las credenciales no son válidas o fueron revocadas: empareja de nuevo",
-    storageError: "Este navegador no puede almacenar datos de emparejamiento ahora (modo privado, o datos del sitio desactivados)",
+    storageError:
+      "Este navegador no puede almacenar datos de emparejamiento ahora (modo privado, o datos del sitio desactivados)",
 
     toastConnected: "Conectado al escritorio",
-    toastReconnecting: "Sigue reconectando… comprueba la dirección, el puerto o si el escritorio está abierto",
+    toastReconnecting:
+      "Sigue reconectando… comprueba la dirección, el puerto o si el escritorio está abierto",
     toastDismiss: "Descartar notificación",
 
     permUnsupported: "El escritorio no admite la vista previa de permisos",
@@ -620,6 +703,18 @@ const STRINGS = {
     noRecentEvents: "Sin eventos recientes",
 
     settingsConnection: "Conexión",
+    settingsReconnect: "Reconectar",
+    settingsRepair: "Emparejar de nuevo",
+    settingsNotifications: "Notificaciones",
+    alertsBannerTitle: "Recibe alertas cuando terminen las sesiones",
+    alertsBannerBody:
+      "Recibe notificaciones del navegador sobre tareas completadas y permisos pendientes.",
+    alertsEnableBtn: "Activar alertas",
+    alertsNotNowBtn: "Ahora no",
+    alertsStatusEnabled: "Activado",
+    alertsStatusBlocked: "Bloqueado en el navegador",
+    alertsStatusOff: "Desactivado",
+    alertsStatusUnsupported: "No compatible",
     settingsAccessibility: "Accesibilidad",
     settingsReduceMotion: "Reducir movimiento",
     settingsReduceMotionDesc: "Detener animaciones continuas y transiciones",
