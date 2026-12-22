@@ -133,10 +133,10 @@ function startStaticFixtureServer() {
 
 function rectsOverlap(a, b) {
   return !(
-    a.right <= b.left + 0.5
-    || b.right <= a.left + 0.5
-    || a.bottom <= b.top + 0.5
-    || b.bottom <= a.top + 0.5
+    a.right <= b.left + 0.5 ||
+    b.right <= a.left + 0.5 ||
+    a.bottom <= b.top + 0.5 ||
+    b.bottom <= a.top + 0.5
   );
 }
 
@@ -166,14 +166,22 @@ describe("accessibility static contracts", () => {
       "quota-ring.html",
     ]) {
       const html = fs.readFileSync(path.join(SRC_DIR, file), "utf8");
-      assert.match(html, /style-src\s+'self'\s+'unsafe-inline'/, `${file} must allow style-src 'self'`);
+      assert.match(
+        html,
+        /style-src\s+'self'\s+'unsafe-inline'/,
+        `${file} must allow style-src 'self'`
+      );
       assert.ok(html.includes('href="a11y-base.css"'), `${file} must link a11y-base.css`);
     }
   });
 
   it("keeps distribution/apt/index.html self-contained with one <main> and one <h1>", () => {
     const html = fs.readFileSync(APT_HTML, "utf8");
-    assert.doesNotMatch(html, /<link\b[^>]*rel=["']stylesheet["']/i, "APT page must stay self-contained");
+    assert.doesNotMatch(
+      html,
+      /<link\b[^>]*rel=["']stylesheet["']/i,
+      "APT page must stay self-contained"
+    );
     assert.equal((html.match(/<main\b/gi) || []).length, 1, "APT page must have one <main>");
     assert.equal((html.match(/<h1\b/gi) || []).length, 1, "APT page must have one <h1>");
   });
@@ -244,10 +252,11 @@ describe("Playwright + axe-core accessibility audit", () => {
         if (file === "settings.html") {
           await page.addInitScript(() => {
             window.settingsAPI = {
-              getSnapshot: () => Promise.resolve({
-                prefs: { lang: "en", reducedMotion: false, textScale: 100 },
-                version: "1.8.0",
-              }),
+              getSnapshot: () =>
+                Promise.resolve({
+                  prefs: { lang: "en", reducedMotion: false, textScale: 100 },
+                  version: "1.8.0",
+                }),
             };
           });
         }
@@ -315,7 +324,10 @@ describe("Playwright + axe-core accessibility audit", () => {
 
   it("enforces >= 24x24px hit areas without overlap on compact icon buttons and checkbox", async (t) => {
     if (!browser) return t.skip("No Chromium/Chrome executable found");
-    const context = await browser.newContext({ bypassCSP: true, viewport: { width: 420, height: 320 } });
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 420, height: 320 },
+    });
     try {
       // 1. Session HUD: .pin-btn and .open-folder-button
       const hudPage = await context.newPage();
@@ -337,10 +349,24 @@ describe("Playwright + axe-core accessibility audit", () => {
         const chip = hud.querySelector(".state-chip").getBoundingClientRect();
         return { pin, folder, chip };
       });
-      assert.ok(hudMetrics.pin.width >= 24 && hudMetrics.pin.height >= 24, `pin-btn too small: ${JSON.stringify(hudMetrics.pin)}`);
-      assert.ok(hudMetrics.folder.width >= 24 && hudMetrics.folder.height >= 24, `open-folder-button too small: ${JSON.stringify(hudMetrics.folder)}`);
-      assert.equal(rectsOverlap(hudMetrics.pin, hudMetrics.folder), false, "pin-btn must not overlap open-folder-button");
-      assert.equal(rectsOverlap(hudMetrics.folder, hudMetrics.chip), false, "open-folder-button must not overlap state-chip");
+      assert.ok(
+        hudMetrics.pin.width >= 24 && hudMetrics.pin.height >= 24,
+        `pin-btn too small: ${JSON.stringify(hudMetrics.pin)}`
+      );
+      assert.ok(
+        hudMetrics.folder.width >= 24 && hudMetrics.folder.height >= 24,
+        `open-folder-button too small: ${JSON.stringify(hudMetrics.folder)}`
+      );
+      assert.equal(
+        rectsOverlap(hudMetrics.pin, hudMetrics.folder),
+        false,
+        "pin-btn must not overlap open-folder-button"
+      );
+      assert.equal(
+        rectsOverlap(hudMetrics.folder, hudMetrics.chip),
+        false,
+        "open-folder-button must not overlap state-chip"
+      );
       await hudPage.close();
 
       // 2. Dashboard: .quota-refresh-button and .hide-session-button
@@ -371,13 +397,21 @@ describe("Playwright + axe-core accessibility audit", () => {
           hide: content.querySelector(".hide-session-button").getBoundingClientRect(),
         };
       });
-      assert.ok(dashMetrics.refresh.width >= 24 && dashMetrics.refresh.height >= 24, `quota-refresh-button too small: ${JSON.stringify(dashMetrics.refresh)}`);
-      assert.ok(dashMetrics.hide.width >= 24 && dashMetrics.hide.height >= 24, `hide-session-button too small: ${JSON.stringify(dashMetrics.hide)}`);
+      assert.ok(
+        dashMetrics.refresh.width >= 24 && dashMetrics.refresh.height >= 24,
+        `quota-refresh-button too small: ${JSON.stringify(dashMetrics.refresh)}`
+      );
+      assert.ok(
+        dashMetrics.hide.width >= 24 && dashMetrics.hide.height >= 24,
+        `hide-session-button too small: ${JSON.stringify(dashMetrics.hide)}`
+      );
       await dashPage.close();
 
       // 3. Permission automation confirmation: #suppress
       const confPage = await context.newPage();
-      await confPage.goto(`${baseUrl}/src/permission-automation-confirmation.html`, { waitUntil: "domcontentloaded" });
+      await confPage.goto(`${baseUrl}/src/permission-automation-confirmation.html`, {
+        waitUntil: "domcontentloaded",
+      });
       const confMetrics = await confPage.evaluate(() => {
         document.getElementById("title").textContent = "Confirm automation";
         document.getElementById("detail").textContent = "Review risk details.";
@@ -387,8 +421,15 @@ describe("Playwright + axe-core accessibility audit", () => {
           labelText: document.getElementById("checkbox-label").getBoundingClientRect(),
         };
       });
-      assert.ok(confMetrics.checkbox.width >= 24 && confMetrics.checkbox.height >= 24, `#suppress too small: ${JSON.stringify(confMetrics.checkbox)}`);
-      assert.equal(rectsOverlap(confMetrics.checkbox, confMetrics.labelText), false, "#suppress must not overlap its label text");
+      assert.ok(
+        confMetrics.checkbox.width >= 24 && confMetrics.checkbox.height >= 24,
+        `#suppress too small: ${JSON.stringify(confMetrics.checkbox)}`
+      );
+      assert.equal(
+        rectsOverlap(confMetrics.checkbox, confMetrics.labelText),
+        false,
+        "#suppress must not overlap its label text"
+      );
       await confPage.close();
     } finally {
       await context.close();
@@ -412,8 +453,15 @@ describe("Playwright + axe-core accessibility audit", () => {
           vh: window.innerHeight,
           vw: window.innerWidth,
         }));
-        assert.equal(sessionsLayout.docOverflow, false, `PWA ${name} sessions overflowed horizontally`);
-        assert.ok(sessionsLayout.navRect.bottom <= sessionsLayout.vh + 1, `PWA ${name} bottom nav clipped`);
+        assert.equal(
+          sessionsLayout.docOverflow,
+          false,
+          `PWA ${name} sessions overflowed horizontally`
+        );
+        assert.ok(
+          sessionsLayout.navRect.bottom <= sessionsLayout.vh + 1,
+          `PWA ${name} bottom nav clipped`
+        );
         assert.ok(sessionsLayout.mainRect.height > 100, `PWA ${name} main region collapsed`);
 
         await page.click('.nav-tab[data-tab="settings"]');
@@ -432,7 +480,10 @@ describe("Playwright + axe-core accessibility audit", () => {
     if (!browser) return t.skip("No Chromium/Chrome executable found");
 
     async function assertMotionHalted(mode) {
-      const context = await browser.newContext({ bypassCSP: true, viewport: { width: 420, height: 420 } });
+      const context = await browser.newContext({
+        bypassCSP: true,
+        viewport: { width: 420, height: 420 },
+      });
       try {
         const prepare = async (page) => {
           if (mode === "media") {
@@ -460,7 +511,8 @@ describe("Playwright + axe-core accessibility audit", () => {
           const dot = document.getElementById("connection-dot");
           dot.className = "connection-dot reconnecting";
           const list = document.getElementById("session-list");
-          list.innerHTML = '<div class="empty-state"><div class="empty-icon"></div></div><div class="permission-card"></div>';
+          list.innerHTML =
+            '<div class="empty-state"><div class="empty-icon"></div></div><div class="permission-card"></div>';
           const toast = document.createElement("div");
           toast.className = "toast";
           document.getElementById("toast-container").appendChild(toast);
@@ -492,18 +544,28 @@ describe("Playwright + axe-core accessibility audit", () => {
             pillAnim: getComputedStyle(text).animationName,
           };
         });
-        assert.equal(bubbleMotion.cardTransition, "0s", `[${mode}] bubble .card slide transition must stop`);
+        assert.equal(
+          bubbleMotion.cardTransition,
+          "0s",
+          `[${mode}] bubble .card slide transition must stop`
+        );
         assert.equal(bubbleMotion.pillAnim, "none", `[${mode}] bubble pill-marquee must stop`);
         await bubblePage.close();
 
         // 3. Update bubble: card slide transition
         const updatePage = await context.newPage();
-        await updatePage.goto(`${baseUrl}/src/update-bubble.html`, { waitUntil: "domcontentloaded" });
+        await updatePage.goto(`${baseUrl}/src/update-bubble.html`, {
+          waitUntil: "domcontentloaded",
+        });
         await prepare(updatePage);
         const updateTransition = await updatePage.evaluate(
           () => getComputedStyle(document.getElementById("card")).transitionDuration
         );
-        assert.equal(updateTransition, "0s", `[${mode}] update-bubble .card slide transition must stop`);
+        assert.equal(
+          updateTransition,
+          "0s",
+          `[${mode}] update-bubble .card slide transition must stop`
+        );
         await updatePage.close();
 
         // 4. Session HUD: dot-pulse & bell-ring
@@ -512,7 +574,8 @@ describe("Playwright + axe-core accessibility audit", () => {
         await prepare(hudPage);
         const hudAnims = await hudPage.evaluate(() => {
           const hud = document.getElementById("hud");
-          hud.innerHTML = '<div class="row"><span class="dot dot-running"></span><span class="unread-bell"><svg></svg></span></div>';
+          hud.innerHTML =
+            '<div class="row"><span class="dot dot-running"></span><span class="unread-bell"><svg></svg></span></div>';
           return {
             dot: getComputedStyle(hud.querySelector(".dot-running")).animationName,
             bell: getComputedStyle(hud.querySelector(".unread-bell svg")).animationName,
@@ -529,7 +592,8 @@ describe("Playwright + axe-core accessibility audit", () => {
         const dashAnim = await dashPage.evaluate(() => {
           const quota = document.getElementById("quotaSummary");
           quota.hidden = false;
-          quota.innerHTML = '<button class="quota-refresh-button is-refreshing"><span class="quota-refresh-icon">↻</span></button>';
+          quota.innerHTML =
+            '<button class="quota-refresh-button is-refreshing"><span class="quota-refresh-icon">↻</span></button>';
           return getComputedStyle(quota.querySelector(".quota-refresh-icon")).animationName;
         });
         assert.equal(dashAnim, "none", `[${mode}] dashboard quota-refresh-spin must stop`);
@@ -541,5 +605,257 @@ describe("Playwright + axe-core accessibility audit", () => {
 
     await assertMotionHalted("media");
     await assertMotionHalted("toggle");
+  });
+
+  it("passes axe-core heading-order across all five onboarding steps and preserves keyboard focus", async (t) => {
+    if (!browser) return t.skip("No Chromium/Chrome executable found");
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 720, height: 700 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        let currentShortcuts = [
+          {
+            id: "togglePet",
+            label: "Toggle Clawd",
+            accelerator: "CommandOrControl+Shift+Alt+C",
+            defaultAccelerator: "CommandOrControl+Shift+Alt+C",
+          },
+          {
+            id: "permissionAllow",
+            label: "Allow permission",
+            accelerator: "CommandOrControl+Shift+Y",
+            defaultAccelerator: "CommandOrControl+Shift+Y",
+          },
+          {
+            id: "permissionDeny",
+            label: "Deny permission",
+            accelerator: "CommandOrControl+Shift+N",
+            defaultAccelerator: "CommandOrControl+Shift+N",
+          },
+        ];
+        let stateListener = null;
+        const makeState = () => ({
+          lang: "en",
+          langs: ["en", "zh"],
+          platform: "linux",
+          i18n: {
+            shortcutRecordButton: "Change",
+            shortcutResetButton: "Reset",
+            shortcutLabelTogglePet: "Toggle Clawd",
+            shortcutLabelPermissionAllow: "Allow permission",
+            shortcutLabelPermissionDeny: "Deny permission",
+          },
+          agents: {
+            install: [
+              { agentId: "claude-code", label: "Claude Code" },
+              { agentId: "cursor", label: "Cursor" },
+            ],
+            cleanup: [{ agentId: "old-tool", label: "Old Tool" }],
+            active: [{ agentId: "gemini-cli", label: "Gemini CLI" }],
+          },
+          shortcuts: currentShortcuts.map((s) => ({ ...s })),
+        });
+        window.tutorialAPI = {
+          getState: () => Promise.resolve(makeState()),
+          onState: (cb) => {
+            stateListener = cb;
+          },
+          registerShortcut: async ({ actionId, accelerator }) => {
+            currentShortcuts = currentShortcuts.map((s) =>
+              s.id === actionId ? { ...s, accelerator } : s
+            );
+            if (stateListener) stateListener(makeState());
+            return { status: "ok" };
+          },
+          resetShortcut: async ({ actionId }) => {
+            currentShortcuts = currentShortcuts.map((s) =>
+              s.id === actionId ? { ...s, accelerator: s.defaultAccelerator } : s
+            );
+            if (stateListener) stateListener(makeState());
+            return { status: "ok" };
+          },
+          finish: () => {},
+          openSettingsTab: () => {},
+        };
+      });
+
+      await page.goto(`${baseUrl}/src/tutorial.html`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".body.step-welcome h1");
+
+      // Step 1: Welcome
+      let headingAudit = await runAxeAudit(page, ["heading-order"]);
+      assert.deepEqual(headingAudit.violations, [], "Step 1 heading-order violations");
+
+      // Step 1 -> Step 2 (Agents)
+      await page.click('[data-focus-key="footer:primary"]');
+      await page.waitForSelector(".body.step-agents h1");
+      headingAudit = await runAxeAudit(page, ["heading-order"]);
+      assert.deepEqual(headingAudit.violations, [], "Step 2 heading-order violations");
+      assert.equal(
+        await page.evaluate(() => document.activeElement && document.activeElement.tagName),
+        "H1",
+        "Step 2 transition must focus the step <h1>"
+      );
+
+      // Step 2: Toggle checkbox with Space and verify focus remains on that exact checkbox
+      await page.focus('[data-focus-key="agent:install:cursor"]');
+      await page.keyboard.press("Space");
+      const activeAfterToggle = await page.evaluate(() => ({
+        tag: document.activeElement && document.activeElement.tagName,
+        focusKey: document.activeElement && document.activeElement.getAttribute("data-focus-key"),
+        checked: document.activeElement && document.activeElement.checked,
+      }));
+      assert.deepEqual(activeAfterToggle, {
+        tag: "INPUT",
+        focusKey: "agent:install:cursor",
+        checked: false,
+      });
+
+      // Step 2 -> Step 3 (Shortcuts)
+      await page.click('[data-focus-key="footer:skip-step"]');
+      await page.waitForSelector(".body.step-shortcuts h1");
+      headingAudit = await runAxeAudit(page, ["heading-order"]);
+      assert.deepEqual(headingAudit.violations, [], "Step 3 heading-order violations");
+      assert.equal(
+        await page.evaluate(() => document.activeElement && document.activeElement.tagName),
+        "H1",
+        "Step 3 transition must focus the step <h1>"
+      );
+
+      // Step 3: Verify unique action-specific button aria-labels starting with visible text
+      const tutorialButtons = await page.evaluate(() =>
+        Array.from(document.querySelectorAll(".sc-row.editable .sc-btn")).map((btn) => ({
+          text: btn.textContent.trim(),
+          ariaLabel: btn.getAttribute("aria-label"),
+        }))
+      );
+      assert.ok(tutorialButtons.length === 6, "Step 3 should render 6 shortcut action buttons");
+      assert.equal(
+        new Set(tutorialButtons.map((b) => b.ariaLabel)).size,
+        tutorialButtons.length,
+        "Every Step 3 shortcut button must have a unique aria-label"
+      );
+      for (const btn of tutorialButtons) {
+        assert.ok(
+          btn.ariaLabel && btn.ariaLabel.startsWith(`${btn.text}: `),
+          `Step 3 button aria-label "${btn.ariaLabel}" must start with visible text "${btn.text}: "`
+        );
+      }
+
+      // Step 3: Start recording, cancel with Escape, then save a shortcut without dropping focus to body
+      await page.focus('[data-focus-key="shortcut:permissionAllow:change"]');
+      await page.keyboard.press("Enter");
+      assert.notEqual(
+        await page.evaluate(() => document.activeElement === document.body),
+        true,
+        "Starting shortcut recording must not drop focus to document.body"
+      );
+      await page.keyboard.press("Escape");
+      assert.equal(
+        await page.evaluate(
+          () => document.activeElement && document.activeElement.getAttribute("data-focus-key")
+        ),
+        "shortcut:permissionAllow:change",
+        "Cancelling recording with Escape must restore focus to the row's Change button"
+      );
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Control+Shift+K");
+      assert.equal(
+        await page.evaluate(
+          () => document.activeElement && document.activeElement.getAttribute("data-focus-key")
+        ),
+        "shortcut:permissionAllow:change",
+        "Saving a shortcut must restore focus to the row's Change button"
+      );
+
+      // Step 3 -> Step 4 (Features)
+      await page.click('[data-focus-key="footer:primary"]');
+      await page.waitForSelector(".body.step-features h1");
+      headingAudit = await runAxeAudit(page, ["heading-order"]);
+      assert.deepEqual(headingAudit.violations, [], "Step 4 heading-order violations");
+
+      // Step 4 -> Step 5 (Done)
+      await page.click('[data-focus-key="footer:primary"]');
+      await page.waitForSelector(".body.step-done h1");
+      headingAudit = await runAxeAudit(page, ["heading-order"]);
+      assert.deepEqual(headingAudit.violations, [], "Step 5 heading-order violations");
+      assert.equal(
+        await page.evaluate(() => document.activeElement && document.activeElement.tagName),
+        "H1",
+        "Step 5 transition must focus the step <h1>"
+      );
+
+      await page.close();
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("gives every Settings Shortcuts button (including fixed-key rows) a unique action-scoped aria-label", async (t) => {
+    if (!browser) return t.skip("No Chromium/Chrome executable found");
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 960, height: 720 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        window.settingsAPI = {
+          getSnapshot: () =>
+            Promise.resolve({
+              prefs: {
+                lang: "en",
+                reducedMotion: false,
+                textScale: 100,
+              },
+              shortcuts: {
+                togglePet: "CommandOrControl+Shift+Alt+C",
+                permissionAllow: "CommandOrControl+Shift+Y",
+                permissionDeny: "CommandOrControl+Shift+N",
+              },
+              version: "1.8.0",
+            }),
+        };
+      });
+      await page.goto(`${baseUrl}/src/settings.html`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('button[role="tab"][data-value="shortcuts"]');
+      await page.click('button[role="tab"][data-value="shortcuts"]');
+      await page.waitForSelector(".shortcut-row");
+
+      const rowButtons = await page.evaluate(() =>
+        Array.from(document.querySelectorAll(".shortcut-row")).flatMap((row) => {
+          const actionName = row.querySelector(".row-label").textContent.trim();
+          return Array.from(row.querySelectorAll(".shortcut-row-control button")).map((btn) => ({
+            actionName,
+            text: btn.textContent.trim(),
+            ariaLabel: btn.getAttribute("aria-label"),
+          }));
+        })
+      );
+
+      assert.ok(
+        rowButtons.length >= 27,
+        `Expected editable + fixed-key shortcut buttons, got ${rowButtons.length}`
+      );
+      assert.equal(
+        new Set(rowButtons.map((b) => b.ariaLabel)).size,
+        rowButtons.length,
+        "Every Settings Shortcuts row button must have a unique aria-label"
+      );
+      for (const btn of rowButtons) {
+        assert.equal(
+          btn.ariaLabel,
+          `${btn.text}: ${btn.actionName}`,
+          `Expected "${btn.text}: ${btn.actionName}", got "${btn.ariaLabel}"`
+        );
+      }
+
+      await page.close();
+    } finally {
+      await context.close();
+    }
   });
 });
