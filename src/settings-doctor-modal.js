@@ -22,6 +22,7 @@
     actionNotice: null,
     actionNoticeTimer: null,
     checkExpansionOverrides: new Map(),
+    techExpansionOverrides: new Map(),
     disclosureControllers: [],
     checksLoading: false,
     connectionRunId: 0,
@@ -39,6 +40,9 @@
     "broken-path",
     "config-corrupt",
     "needs-review",
+    "legacy-path",
+    "duplicate-entry",
+    "source-script-missing",
   ]);
   const AGENT_INFO_STATUSES = new Set([
     "disabled",
@@ -47,13 +51,37 @@
     "not-managed",
     "not-installed",
   ]);
+  const AGENT_STATUS_I18N_MAP = {
+    ok: "doctorAgentStatusOk",
+    "not-connected": "doctorAgentStatusNotConnected",
+    "broken-path": "doctorAgentStatusBrokenPath",
+    "config-corrupt": "doctorAgentStatusConfigCorrupt",
+    "needs-review": "doctorAgentStatusNeedsReview",
+    "legacy-path": "doctorAgentStatusLegacyPath",
+    "duplicate-entry": "doctorAgentStatusDuplicateEntry",
+    disabled: "doctorAgentStatusDisabled",
+    "manual-managed": "doctorAgentStatusManualManaged",
+    "manual-only": "doctorAgentStatusManualOnly",
+    "not-managed": "doctorAgentStatusNotManaged",
+    "not-installed": "doctorAgentStatusNotInstalled",
+    "source-script-missing": "doctorAgentStatusSourceScriptMissing",
+  };
+  const AGENT_SUMMARY_I18N_MAP = {
+    "not-connected": "doctorAgentSummaryNotConnected",
+    "broken-path": "doctorAgentSummaryBrokenPath",
+    "config-corrupt": "doctorAgentSummaryConfigCorrupt",
+    "needs-review": "doctorAgentSummaryNeedsReview",
+    "legacy-path": "doctorAgentSummaryLegacyPath",
+    "duplicate-entry": "doctorAgentSummaryDuplicateEntry",
+    "source-script-missing": "doctorAgentSummarySourceScriptMissing",
+  };
   const AGENT_ATTENTION_NAME_LIMIT = 3;
 
   function t(core, key) {
     return core.helpers.t(key);
   }
 
-  function escape(core, value) {
+  function escHtml(core, value) {
     return core.helpers.escapeHtml(value == null ? "" : value);
   }
 
@@ -148,8 +176,10 @@
 
   function checkStatusLabel(core, check) {
     if (!check) return t(core, "doctorStatusUnknown");
-    if (check.level === "critical" || check.status === "critical") return t(core, "doctorStatusCritical");
-    if (check.level === "warning" || check.status === "warning" || check.status === "fail") return t(core, "doctorStatusWarning");
+    if (check.level === "critical" || check.status === "critical")
+      return t(core, "doctorStatusCritical");
+    if (check.level === "warning" || check.status === "warning" || check.status === "fail")
+      return t(core, "doctorStatusWarning");
     if (check.level === "info") return t(core, "doctorStatusInfo");
     return t(core, "doctorStatusPass");
   }
@@ -157,7 +187,14 @@
   function connectionStatusClass(test) {
     if (state.connectionTesting) return "warning";
     if (!test) return "unknown";
-    if (test.level === "warning" || test.status === "http-dropped" || test.status === "http-blocked" || test.status === "hooks-need-review" || test.status === "no-activity" || test.status === "error") {
+    if (
+      test.level === "warning" ||
+      test.status === "http-dropped" ||
+      test.status === "http-blocked" ||
+      test.status === "hooks-need-review" ||
+      test.status === "no-activity" ||
+      test.status === "error"
+    ) {
       return "warning";
     }
     return "pass";
@@ -165,7 +202,10 @@
 
   function connectionStatusLabel(core, test) {
     if (state.connectionTesting) {
-      return t(core, "doctorConnectionTesting").replace("{seconds}", String(state.connectionRemainingSeconds));
+      return t(core, "doctorConnectionTesting").replace(
+        "{seconds}",
+        String(state.connectionRemainingSeconds)
+      );
     }
     if (!test) return t(core, "doctorConnectionIdle");
     const map = {
@@ -182,9 +222,41 @@
   function connectionDetailText(core, test) {
     // Replace raw main-process details with locale-aware guidance for states
     // that need a concrete user action.
-    if (test && test.status === "hooks-need-review") return t(core, "doctorConnectionHooksNeedReviewHint");
+    if (test && test.status === "hooks-need-review")
+      return t(core, "doctorConnectionHooksNeedReviewHint");
     if (test && test.status === "no-activity") return t(core, "doctorConnectionNoActivityHint");
     return (test && test.detail) || t(core, "doctorConnectionInstruction");
+  }
+
+  function resolveLocalizedText(core, key, params, fallback) {
+    if (typeof key === "string" && key) {
+      const template = t(core, key);
+      if (typeof template === "string" && template && template !== key) {
+        if (!params || typeof params !== "object") return template;
+        return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, name) =>
+          Object.hasOwn(params, name) && params[name] != null ? String(params[name]) : match
+        );
+      }
+    }
+    return fallback == null ? "" : String(fallback);
+  }
+
+  function agentStatusLabel(core, status) {
+    if (!status) return "";
+    const key = AGENT_STATUS_I18N_MAP[status];
+    if (key) {
+      const translated = resolveLocalizedText(core, key, null, "");
+      if (translated) return translated;
+    }
+    return String(status);
+  }
+
+  function agentStatusClass(detail) {
+    if (!detail || typeof detail !== "object") return "info";
+    if (detail.status === "ok") return "pass";
+    if (detail.level === "critical") return "critical";
+    if (detail.level === "warning" || AGENT_WARNING_STATUSES.has(detail.status)) return "warning";
+    return "info";
   }
 
   function pushIfValue(lines, label, value) {
@@ -210,29 +282,124 @@
     return parts.length ? parts.join("; ") : null;
   }
 
-  function agentDetailText(detail) {
+  function agentDetailText(core, detail) {
     if (!detail || typeof detail !== "object") return "";
-    const lines = [];
-    if (detail.detail) lines.push(detail.detail);
-    pushIfValue(lines, "permission", detail.permissionBubbleDetail);
+    const parts = [];
+    let primary = "";
+    if (detail.detailKey) {
+      primary = resolveLocalizedText(core, detail.detailKey, detail.detailParams, "");
+    }
+    if (!primary && detail.codexHookTrust && detail.codexHookTrust.value === "needs-review") {
+      primary = resolveLocalizedText(core, "doctorAgentDetailCodexHooksNeedReview", null, "");
+    }
+    if (!primary && detail.status && AGENT_SUMMARY_I18N_MAP[detail.status]) {
+      primary = resolveLocalizedText(core, AGENT_SUMMARY_I18N_MAP[detail.status], null, "");
+    }
+    if (
+      !primary &&
+      detail.detail &&
+      detail.status !== "ok" &&
+      !AGENT_INFO_STATUSES.has(detail.status)
+    ) {
+      primary = String(detail.detail);
+    }
+    if (primary) parts.push(primary);
+
+    if (detail.permissionBubbleDetailKey) {
+      const note = resolveLocalizedText(
+        core,
+        detail.permissionBubbleDetailKey,
+        detail.permissionBubbleDetailParams,
+        detail.permissionBubbleDetail || ""
+      );
+      if (note) parts.push(note);
+    } else if (detail.permissionBubbleDetail === "permission bubbles disabled for this agent") {
+      const note = resolveLocalizedText(
+        core,
+        "doctorAgentPermissionBubblesDisabled",
+        null,
+        detail.permissionBubbleDetail
+      );
+      if (note) parts.push(note);
+    } else if (detail.permissionBubbleDetail) {
+      parts.push(String(detail.permissionBubbleDetail));
+    }
+
+    return parts.filter(Boolean).join(" ");
+  }
+
+  function agentHintText(core, detail) {
+    if (!detail || typeof detail !== "object") return "";
+    if (detail.hintKey || detail.textHint) {
+      return resolveLocalizedText(core, detail.hintKey, detail.hintParams, detail.textHint || "");
+    }
+    if (detail.codexHookTrust && detail.codexHookTrust.value === "needs-review") {
+      return resolveLocalizedText(core, "doctorAgentHintCodexHooksReview", null, "");
+    }
+    return "";
+  }
+
+  function agentTechnicalDetailsText(detail, renderedSummary) {
+    if (!detail || typeof detail !== "object") return "";
+    const debugLines = [];
     if (detail.supplementary && typeof detail.supplementary === "object") {
       const key = detail.supplementary.key || "supplementary";
       const value = detail.supplementary.value || "unknown";
       const suffix = detail.supplementary.detail ? ` (${detail.supplementary.detail})` : "";
-      lines.push(`${key}=${value}${suffix}`);
+      debugLines.push(`${key}=${value}${suffix}`);
     }
     if (detail.codexHookTrust && typeof detail.codexHookTrust === "object") {
       const key = detail.codexHookTrust.key || "codex_hook_trust";
       const value = detail.codexHookTrust.value || "unknown";
       const suffix = detail.codexHookTrust.detail ? ` (${detail.codexHookTrust.detail})` : "";
-      lines.push(`${key}=${value}${suffix}`);
+      debugLines.push(`${key}=${value}${suffix}`);
     }
-    pushIfValue(lines, "kiro", formatKiroScan(detail.kiroScan));
-    pushIfValue(lines, "hook issue", detail.hookCommandIssue);
+    pushIfValue(debugLines, "kiro", formatKiroScan(detail.kiroScan));
+    pushIfValue(debugLines, "hook issue", detail.hookCommandIssue);
     // Agent-neutral labels: mimocode shares these fields (R9 F3).
-    pushIfValue(lines, "plugin issue", detail.opencodeEntryIssue);
-    pushIfValue(lines, "plugin entry", detail.opencodeEntry);
+    pushIfValue(debugLines, "plugin issue", detail.opencodeEntryIssue);
+    pushIfValue(debugLines, "plugin entry", detail.opencodeEntry);
+
+    const lines = [];
+    const rawDetail = typeof detail.detail === "string" ? detail.detail.trim() : "";
+    const isCleanRow = detail.status === "ok" || AGENT_INFO_STATUSES.has(detail.status);
+    if (rawDetail && rawDetail !== renderedSummary && (debugLines.length > 0 || !isCleanRow)) {
+      lines.push(rawDetail);
+    }
+    lines.push(...debugLines);
     return lines.filter(Boolean).join("; ");
+  }
+
+  function renderRecoveryBanner(core, hint, tone) {
+    if (!hint) return "";
+    const title = resolveLocalizedText(core, "doctorHowToFix", null, "How to fix");
+    const cls = tone ? `doctor-recovery-banner ${tone}` : "doctor-recovery-banner";
+    return (
+      `<div class="${cls}">` +
+      `<div class="doctor-recovery-banner-title">${escHtml(core, title)}</div>` +
+      `<div class="doctor-recovery-banner-body">${escHtml(core, hint)}</div>` +
+      `</div>`
+    );
+  }
+
+  function renderTechnicalDetails(core, techId, text) {
+    if (!text) return "";
+    const expanded = state.techExpansionOverrides.get(techId) === true;
+    const panelId = `doctor-tech-panel-${String(techId).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+    const label = resolveLocalizedText(core, "doctorTechnicalDetails", null, "Technical details");
+    return (
+      `<div class="doctor-tech-disclosure settings-disclosure${expanded ? " expanded" : " collapsed"}">` +
+      `<button type="button" class="doctor-tech-toggle settings-disclosure-trigger" data-action="toggle-tech" data-tech-id="${escHtml(core, techId)}" aria-expanded="${expanded ? "true" : "false"}" aria-controls="${escHtml(core, panelId)}">` +
+      `<span class="doctor-tech-arrow" aria-hidden="true">▶</span>` +
+      `<span>${escHtml(core, label)}</span>` +
+      `</button>` +
+      `<div class="doctor-tech-body settings-disclosure-body" id="${escHtml(core, panelId)}" aria-hidden="${expanded ? "false" : "true"}"${expanded ? "" : " inert"}>` +
+      `<div class="doctor-tech-body-inner settings-disclosure-body-inner">` +
+      `<div class="doctor-tech-content">${escHtml(core, text)}</div>` +
+      `</div>` +
+      `</div>` +
+      `</div>`
+    );
   }
 
   function fixActionKey(action) {
@@ -254,19 +421,23 @@
     const disabled = state.repairingKey ? " disabled" : "";
     const restart = action.type === "restart-clawd";
     const label = busy
-      ? (restart ? t(core, "doctorRestarting") : t(core, "doctorFixing"))
-      : (restart ? t(core, "doctorRestartButton") : t(core, "doctorFix"));
+      ? restart
+        ? t(core, "doctorRestarting")
+        : t(core, "doctorFixing")
+      : restart
+        ? t(core, "doctorRestartButton")
+        : t(core, "doctorFix");
     const cls = restart ? "doctor-fix-button doctor-restart-button" : "doctor-fix-button";
-    return `<button type="button" class="${cls}" data-action="fix" data-fix-key="${escape(core, key)}"${disabled}>${escape(core, label)}</button>`;
+    return `<button type="button" class="${cls}" data-action="fix" data-fix-key="${escHtml(core, key)}"${disabled}>${escHtml(core, label)}</button>`;
   }
 
   function requiresFixConfirmation(action) {
     if (!action || typeof action !== "object") return false;
     if (action.type === "restart-clawd") return true;
     return !!(
-      action.type === "agent-integration"
-      && action.agentId === "codex"
-      && action.forceCodexHooksFeature === true
+      action.type === "agent-integration" &&
+      action.agentId === "codex" &&
+      action.forceCodexHooksFeature === true
     );
   }
 
@@ -275,7 +446,7 @@
     const feedback = key && state.repairFeedback ? state.repairFeedback[key] : null;
     if (!feedback || !feedback.message) return "";
     const cls = feedback.status === "ok" ? "ok" : "error";
-    return `<div class="doctor-repair-feedback ${cls}">${escape(core, feedback.message)}</div>`;
+    return `<div class="doctor-repair-feedback ${cls}">${escHtml(core, feedback.message)}</div>`;
   }
 
   function renderFixConfirm(core) {
@@ -287,14 +458,14 @@
     const actionKey = restart ? "doctorRestartConfirmAction" : "doctorFixConfirmCodexAction";
     return (
       `<div class="doctor-fix-confirm">` +
-        `<div>` +
-          `<div class="doctor-fix-confirm-title">${escape(core, t(core, titleKey))}</div>` +
-          `<div class="doctor-fix-confirm-detail">${escape(core, t(core, detailKey))}</div>` +
-        `</div>` +
-        `<div class="doctor-fix-confirm-actions">` +
-          `<button type="button" class="soft-btn" data-action="cancel-fix-confirm">${escape(core, t(core, "doctorFixConfirmCancel"))}</button>` +
-          `<button type="button" class="soft-btn accent" data-action="confirm-fix">${escape(core, t(core, actionKey))}</button>` +
-        `</div>` +
+      `<div>` +
+      `<div class="doctor-fix-confirm-title">${escHtml(core, t(core, titleKey))}</div>` +
+      `<div class="doctor-fix-confirm-detail">${escHtml(core, t(core, detailKey))}</div>` +
+      `</div>` +
+      `<div class="doctor-fix-confirm-actions">` +
+      `<button type="button" class="soft-btn" data-action="cancel-fix-confirm">${escHtml(core, t(core, "doctorFixConfirmCancel"))}</button>` +
+      `<button type="button" class="soft-btn accent" data-action="confirm-fix">${escHtml(core, t(core, actionKey))}</button>` +
+      `</div>` +
       `</div>`
     );
   }
@@ -303,15 +474,17 @@
     const feedback = state.lastRepairFeedback;
     if (!feedback || !feedback.message) return "";
     const cls = feedback.status === "ok" ? "ok" : "error";
-    return `<div class="doctor-repair-summary ${cls}">${escape(core, feedback.message)}</div>`;
+    return `<div class="doctor-repair-summary ${cls}">${escHtml(core, feedback.message)}</div>`;
   }
 
   function checkNeedsAttention(check) {
     if (!check || typeof check !== "object") return false;
     if (check.level === "critical" || check.level === "warning") return true;
-    if (check.status === "critical" || check.status === "warning" || check.status === "fail") return true;
+    if (check.status === "critical" || check.status === "warning" || check.status === "fail")
+      return true;
     const directKey = fixActionKey(check.fixAction);
-    if (directKey && (state.repairingKey === directKey || state.repairFeedback[directKey])) return true;
+    if (directKey && (state.repairingKey === directKey || state.repairFeedback[directKey]))
+      return true;
     if (check.fixAction) return true;
     if (!Array.isArray(check.details)) return false;
     return check.details.some((detail) => {
@@ -362,10 +535,9 @@
     const time = formatCheckedDateTime(result.generatedAt);
     if (!time) return "";
     const formatter = t(core, "doctorLastCheckedAt");
-    const text = typeof formatter === "function"
-      ? formatter(time)
-      : String(formatter).replace("{time}", time);
-    return `<span class="doctor-last-checked">${escape(core, text)}</span>`;
+    const text =
+      typeof formatter === "function" ? formatter(time) : String(formatter).replace("{time}", time);
+    return `<span class="doctor-last-checked">${escHtml(core, text)}</span>`;
   }
 
   function agentDetailName(detail) {
@@ -416,44 +588,62 @@
 
   function renderAgentRows(core, check) {
     if (!check || !Array.isArray(check.details)) return "";
-    return `<div class="doctor-agent-list">${
-      check.details.map((detail) => {
-        const agentDetail = agentDetailText(detail);
+    return `<div class="doctor-agent-list">${check.details
+      .map((detail, index) => {
+        const statusText = agentStatusLabel(core, detail.status);
+        const statusCls = agentStatusClass(detail);
+        const summary = agentDetailText(core, detail);
+        const hint = agentHintText(core, detail);
+        const techText = agentTechnicalDetailsText(detail, summary);
+        const techId = `agent-${detail.agentId || index}`;
         const fixButton = renderFixButton(core, detail.fixAction);
         const repairFeedback = renderRepairFeedback(core, detail.fixAction);
         return (
           `<div class="doctor-agent-item">` +
-            `<div class="doctor-agent-row${fixButton ? " with-action" : ""}">` +
-              `<span>${escape(core, detail.agentName || detail.agentId)}</span>` +
-              `<span>${escape(core, detail.status || "")}</span>` +
-              fixButton +
-            `</div>` +
-            (agentDetail ? `<div class="doctor-agent-detail">${escape(core, agentDetail)}</div>` : "") +
-            repairFeedback +
+          `<div class="doctor-agent-row${fixButton ? " with-action" : ""}">` +
+          `<span class="doctor-agent-name">${escHtml(core, detail.agentName || detail.agentId)}</span>` +
+          `<span class="doctor-agent-status ${statusCls}">${escHtml(core, statusText)}</span>` +
+          fixButton +
+          `</div>` +
+          (summary ? `<div class="doctor-agent-detail">${escHtml(core, summary)}</div>` : "") +
+          (hint ? `<div class="doctor-agent-hint">${escHtml(core, hint)}</div>` : "") +
+          renderTechnicalDetails(core, techId, techText) +
+          repairFeedback +
           `</div>`
         );
-      }).join("")
-    }</div>`;
+      })
+      .join("")}</div>`;
   }
 
   function renderLocalServerCheck(core, check, cls) {
     const fixButton = renderFixButton(core, check.fixAction);
     const repairFeedback = renderRepairFeedback(core, check.fixAction);
-    const detail = String(check.detail || "");
+    const detail = resolveLocalizedText(
+      core,
+      check.detailKey,
+      check.detailParams,
+      check.detail || ""
+    );
+    const hint = resolveLocalizedText(core, check.hintKey, check.hintParams, check.textHint || "");
+    const rawDetail = typeof check.detail === "string" ? check.detail.trim() : "";
+    const techText = cls !== "pass" && rawDetail && rawDetail !== detail ? rawDetail : "";
+    // biome-ignore format: preserve line layout verified by renderer contract test
     const fullDetail = detail && cls !== "pass"
-      ? `<div class="doctor-check-detail">${escape(core, detail)}</div>`
+      ? `<div class="doctor-check-detail">${escHtml(core, detail)}</div>`
       : "";
     return (
       `<div class="doctor-check-row doctor-check-row-compact ${cls}">` +
-        `<div class="doctor-check-main doctor-local-server-main${fixButton ? " with-action" : ""}">` +
-          `<span class="doctor-check-dot"></span>` +
-          `<span class="doctor-check-label">${escape(core, checkLabel(core, check))}</span>` +
-          `<span class="doctor-check-summary" title="${escape(core, detail)}">${escape(core, detail)}</span>` +
-          `<span class="doctor-check-status">${escape(core, checkStatusLabel(core, check))}</span>` +
-          fixButton +
-        `</div>` +
-        fullDetail +
-        repairFeedback +
+      `<div class="doctor-check-main doctor-local-server-main${fixButton ? " with-action" : ""}">` +
+      `<span class="doctor-check-dot"></span>` +
+      `<span class="doctor-check-label">${escHtml(core, checkLabel(core, check))}</span>` +
+      `<span class="doctor-check-summary" title="${escHtml(core, detail)}">${escHtml(core, detail)}</span>` +
+      `<span class="doctor-check-status">${escHtml(core, checkStatusLabel(core, check))}</span>` +
+      fixButton +
+      `</div>` +
+      fullDetail +
+      renderRecoveryBanner(core, hint, cls) +
+      renderTechnicalDetails(core, "local-server", techText) +
+      repairFeedback +
       `</div>`
     );
   }
@@ -463,18 +653,18 @@
     const summary = formatAgentIntegrationSummary(core, check) || check.detail || "";
     return (
       `<div class="doctor-check-row doctor-agent-collapsible ${cls}${expanded ? " expanded" : " collapsed"}">` +
-        `<button type="button" class="doctor-check-main doctor-agent-toggle" data-action="toggle-check" data-check-id="${escape(core, check.id)}" aria-expanded="${expanded ? "true" : "false"}">` +
-          `<span class="doctor-check-dot"></span>` +
-          `<span class="doctor-agent-chevron" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="M8 5l5 5-5 5"></path></svg></span>` +
-          `<span class="doctor-check-label">${escape(core, checkLabel(core, check))}</span>` +
-          `<span class="doctor-check-summary">${escape(core, summary)}</span>` +
-          `<span class="doctor-check-status">${escape(core, checkStatusLabel(core, check))}</span>` +
-        `</button>` +
-        `<div class="doctor-agent-body settings-disclosure-body" aria-hidden="${expanded ? "false" : "true"}"${expanded ? "" : " inert"}>` +
-          `<div class="doctor-agent-body-inner settings-disclosure-body-inner">` +
-            renderAgentRows(core, check) +
-          `</div>` +
-        `</div>` +
+      `<button type="button" class="doctor-check-main doctor-agent-toggle" data-action="toggle-check" data-check-id="${escHtml(core, check.id)}" aria-expanded="${expanded ? "true" : "false"}">` +
+      `<span class="doctor-check-dot"></span>` +
+      `<span class="doctor-agent-chevron" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="M8 5l5 5-5 5"></path></svg></span>` +
+      `<span class="doctor-check-label">${escHtml(core, checkLabel(core, check))}</span>` +
+      `<span class="doctor-check-summary">${escHtml(core, summary)}</span>` +
+      `<span class="doctor-check-status">${escHtml(core, checkStatusLabel(core, check))}</span>` +
+      `</button>` +
+      `<div class="doctor-agent-body settings-disclosure-body" aria-hidden="${expanded ? "false" : "true"}"${expanded ? "" : " inert"}>` +
+      `<div class="doctor-agent-body-inner settings-disclosure-body-inner">` +
+      renderAgentRows(core, check) +
+      `</div>` +
+      `</div>` +
       `</div>`
     );
   }
@@ -483,27 +673,47 @@
     if (state.checksLoading) return renderCheckSkeleton(core);
     const checks = result && Array.isArray(result.checks) ? result.checks : [];
     if (!checks.length) {
-      return `<div class="doctor-empty">${escape(core, t(core, "doctorNoResult"))}</div>`;
+      return `<div class="doctor-empty">${escHtml(core, t(core, "doctorNoResult"))}</div>`;
     }
-    return checks.map((check) => {
-      const cls = check.level === "critical" ? "critical" : (check.level === "warning" ? "warning" : "pass");
-      if (check.id === "local-server") return renderLocalServerCheck(core, check, cls);
-      if (check.id === "agent-integrations") return renderAgentIntegrationCheck(core, check, cls);
-      const fixButton = renderFixButton(core, check.fixAction);
-      const repairFeedback = renderRepairFeedback(core, check.fixAction);
-      return (
-        `<div class="doctor-check-row ${cls}">` +
+    return checks
+      .map((check) => {
+        const cls =
+          check.level === "critical" ? "critical" : check.level === "warning" ? "warning" : "pass";
+        if (check.id === "local-server") return renderLocalServerCheck(core, check, cls);
+        if (check.id === "agent-integrations") return renderAgentIntegrationCheck(core, check, cls);
+        const fixButton = renderFixButton(core, check.fixAction);
+        const repairFeedback = renderRepairFeedback(core, check.fixAction);
+        const detailText = resolveLocalizedText(
+          core,
+          check.detailKey,
+          check.detailParams,
+          check.detail || ""
+        );
+        const hintText = resolveLocalizedText(
+          core,
+          check.hintKey,
+          check.hintParams,
+          check.textHint || ""
+        );
+        const bannerTone =
+          check.level === "critical" ? "critical" : check.level === "warning" ? "warning" : "info";
+        return (
+          `<div class="doctor-check-row ${cls}">` +
           `<div class="doctor-check-main${fixButton ? " with-action" : ""}">` +
-            `<span class="doctor-check-dot"></span>` +
-            `<span class="doctor-check-label">${escape(core, checkLabel(core, check))}</span>` +
-            `<span class="doctor-check-status">${escape(core, checkStatusLabel(core, check))}</span>` +
-            fixButton +
+          `<span class="doctor-check-dot"></span>` +
+          `<span class="doctor-check-label">${escHtml(core, checkLabel(core, check))}</span>` +
+          `<span class="doctor-check-status">${escHtml(core, checkStatusLabel(core, check))}</span>` +
+          fixButton +
           `</div>` +
-          (check.detail ? `<div class="doctor-check-detail">${escape(core, check.detail)}</div>` : "") +
+          (detailText
+            ? `<div class="doctor-check-detail">${escHtml(core, detailText)}</div>`
+            : "") +
+          renderRecoveryBanner(core, hintText, bannerTone) +
           repairFeedback +
-        `</div>`
-      );
-    }).join("");
+          `</div>`
+        );
+      })
+      .join("");
   }
 
   function renderCheckSkeleton(core) {
@@ -513,16 +723,19 @@
       t(core, "doctorCheckPermissionBubbles"),
       t(core, "doctorCheckTheme"),
     ];
-    return labels.map((label, index) => (
-      `<div class="doctor-check-row doctor-check-skeleton" aria-busy="true">` +
-        `<div class="doctor-check-main">` +
+    return labels
+      .map(
+        (label, index) =>
+          `<div class="doctor-check-row doctor-check-skeleton" aria-busy="true">` +
+          `<div class="doctor-check-main">` +
           `<span class="doctor-check-dot"></span>` +
-          `<span class="doctor-skeleton-title">${escape(core, label)}</span>` +
+          `<span class="doctor-skeleton-title">${escHtml(core, label)}</span>` +
           `<span class="doctor-skeleton-pill"></span>` +
-        `</div>` +
-        `<div class="doctor-skeleton-line ${index === 1 ? "short" : ""}"></div>` +
-      `</div>`
-    )).join("");
+          `</div>` +
+          `<div class="doctor-skeleton-line ${index === 1 ? "short" : ""}"></div>` +
+          `</div>`
+      )
+      .join("");
   }
 
   function renderConnectionTestInner(core) {
@@ -531,15 +744,15 @@
       ? t(core, "doctorConnectionInstruction")
       : connectionDetailText(core, test);
     const progress = state.connectionTesting
-      ? `<div class="doctor-connection-progress" aria-hidden="true"><span style="width: ${escape(core, String(connectionProgressPercent()))}%"></span></div>`
+      ? `<div class="doctor-connection-progress" aria-hidden="true"><span style="width: ${escHtml(core, String(connectionProgressPercent()))}%"></span></div>`
       : "";
     return (
       `<div class="doctor-connection-main">` +
-        `<span class="doctor-check-dot"></span>` +
-        `<span class="doctor-check-label">${escape(core, t(core, "doctorConnectionTitle"))}</span>` +
-        `<span class="doctor-check-status">${escape(core, connectionStatusLabel(core, test))}</span>` +
+      `<span class="doctor-check-dot"></span>` +
+      `<span class="doctor-check-label">${escHtml(core, t(core, "doctorConnectionTitle"))}</span>` +
+      `<span class="doctor-check-status">${escHtml(core, connectionStatusLabel(core, test))}</span>` +
       `</div>` +
-      `<div class="doctor-check-detail">${escape(core, detail)}</div>` +
+      `<div class="doctor-check-detail">${escHtml(core, detail)}</div>` +
       progress
     );
   }
@@ -566,8 +779,8 @@
       : "M5 10.5l3 3L15 7";
     return (
       `<div class="doctor-action-notice ${cls}" role="status">` +
-        `<span class="doctor-action-notice-icon" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="${iconPath}"></path></svg></span>` +
-        `<span class="doctor-action-notice-text">${escape(core, notice.message)}</span>` +
+      `<span class="doctor-action-notice-icon" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="${iconPath}"></path></svg></span>` +
+      `<span class="doctor-action-notice-text">${escHtml(core, notice.message)}</span>` +
       `</div>`
     );
   }
@@ -580,8 +793,8 @@
     const issueCount = result && result.overall ? result.overall.issueCount || 0 : 0;
     return (
       `<span class="doctor-overall-dot"></span>` +
-      `<span>${escape(core, overallText(core, result))}</span>` +
-      `<span class="doctor-issue-count">${escape(core, t(core, "doctorIssueCount").replace("{count}", String(issueCount)))}</span>` +
+      `<span>${escHtml(core, overallText(core, result))}</span>` +
+      `<span class="doctor-issue-count">${escHtml(core, t(core, "doctorIssueCount").replace("{count}", String(issueCount)))}</span>` +
       renderLastChecked(core, result)
     );
   }
@@ -595,31 +808,31 @@
     const modalClass = options.entering ? "doctor-modal doctor-modal-entering" : "doctor-modal";
     return (
       `<div class="${modalClass}">` +
-        `<div class="doctor-modal-header">` +
-          `<div class="doctor-title-row">` +
-            `<h2>${escape(core, t(core, "doctorTitle"))}</h2>` +
-            `<div class="doctor-overall ${overallClass(result)}">` +
-              renderOverallInner(core, result) +
-            `</div>` +
-          `</div>` +
-          `<button type="button" class="doctor-close" aria-label="${escape(core, t(core, "doctorClose"))}" title="${escape(core, t(core, "doctorClose"))}"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6 6l8 8M14 6l-8 8"></path></svg></button>` +
-        `</div>` +
-        `<div class="doctor-privacy">${escape(core, t(core, "doctorPrivacy"))}</div>` +
-        `<div class="doctor-repair-summary-slot"${repairSummary ? "" : " hidden"}>${repairSummary}</div>` +
-        `<div class="doctor-check-list">${checkList}</div>` +
-        `<div class="doctor-fix-confirm-slot"${fixConfirm ? "" : " hidden"}>${fixConfirm}</div>` +
-        renderConnectionTest(core) +
-        `<div class="doctor-action-bar">` +
-          `<div class="doctor-action-side">` +
-            renderActionNotice(core) +
-          `</div>` +
-          `<div class="doctor-actions">` +
-            `<button type="button" class="soft-btn" data-action="copy">${escape(core, t(core, "doctorCopyReport"))}</button>` +
-            `<button type="button" class="soft-btn" data-action="open-log">${escape(core, t(core, "doctorOpenLog"))}</button>` +
-            `<button type="button" class="soft-btn" data-action="test-connection"${testDisabled}>${escape(core, t(core, "doctorTestConnection"))}</button>` +
-            `<button type="button" class="soft-btn accent" data-action="rerun">${escape(core, t(core, "doctorRerun"))}</button>` +
-          `</div>` +
-        `</div>` +
+      `<div class="doctor-modal-header">` +
+      `<div class="doctor-title-row">` +
+      `<h2>${escHtml(core, t(core, "doctorTitle"))}</h2>` +
+      `<div class="doctor-overall ${overallClass(result)}">` +
+      renderOverallInner(core, result) +
+      `</div>` +
+      `</div>` +
+      `<button type="button" class="doctor-close" aria-label="${escHtml(core, t(core, "doctorClose"))}" title="${escHtml(core, t(core, "doctorClose"))}"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6 6l8 8M14 6l-8 8"></path></svg></button>` +
+      `</div>` +
+      `<div class="doctor-privacy">${escHtml(core, t(core, "doctorPrivacy"))}</div>` +
+      `<div class="doctor-repair-summary-slot"${repairSummary ? "" : " hidden"}>${repairSummary}</div>` +
+      `<div class="doctor-check-list">${checkList}</div>` +
+      `<div class="doctor-fix-confirm-slot"${fixConfirm ? "" : " hidden"}>${fixConfirm}</div>` +
+      renderConnectionTest(core) +
+      `<div class="doctor-action-bar">` +
+      `<div class="doctor-action-side">` +
+      renderActionNotice(core) +
+      `</div>` +
+      `<div class="doctor-actions">` +
+      `<button type="button" class="soft-btn" data-action="copy">${escHtml(core, t(core, "doctorCopyReport"))}</button>` +
+      `<button type="button" class="soft-btn" data-action="open-log">${escHtml(core, t(core, "doctorOpenLog"))}</button>` +
+      `<button type="button" class="soft-btn" data-action="test-connection"${testDisabled}>${escHtml(core, t(core, "doctorTestConnection"))}</button>` +
+      `<button type="button" class="soft-btn accent" data-action="rerun">${escHtml(core, t(core, "doctorRerun"))}</button>` +
+      `</div>` +
+      `</div>` +
       `</div>`
     );
   }
@@ -635,6 +848,7 @@
     state.actionNotice = null;
     state.modalEntering = false;
     state.checkExpansionOverrides = new Map();
+    state.techExpansionOverrides = new Map();
     state.connectionTesting = false;
     state.connectionRemainingSeconds = 0;
     state.connectionTest = null;
@@ -663,6 +877,7 @@
     if (!container) return;
     const fixButtons = container.querySelectorAll('[data-action="fix"]');
     const toggleCheckButtons = container.querySelectorAll('[data-action="toggle-check"]');
+    const toggleTechButtons = container.querySelectorAll('[data-action="toggle-tech"]');
     for (const button of fixButtons) {
       button.addEventListener("click", (ev) => {
         ev.preventDefault();
@@ -684,6 +899,22 @@
         expanded: button.getAttribute("aria-expanded") === "true",
         onExpandedChange(nextExpanded) {
           if (id) state.checkExpansionOverrides.set(id, nextExpanded);
+        },
+      });
+      state.disclosureControllers.push(controller);
+    }
+    for (const button of toggleTechButtons) {
+      const techId = button.getAttribute("data-tech-id") || "";
+      const wrap = button.parentElement || button.parentNode;
+      const body = wrap && wrap.querySelector ? wrap.querySelector(".doctor-tech-body") : null;
+      if (!wrap || !body) continue;
+      const controller = core.helpers.attachSettingsDisclosure({
+        root: wrap,
+        trigger: button,
+        body,
+        expanded: button.getAttribute("aria-expanded") === "true",
+        onExpandedChange(nextExpanded) {
+          if (techId) state.techExpansionOverrides.set(techId, nextExpanded);
         },
       });
       state.disclosureControllers.push(controller);
@@ -756,6 +987,14 @@
     return null;
   }
 
+  function findTechToggleButtonById(modal, techId) {
+    if (!modal || !techId || typeof modal.querySelectorAll !== "function") return null;
+    for (const button of modal.querySelectorAll('[data-action="toggle-tech"]')) {
+      if (button.getAttribute("data-tech-id") === techId) return button;
+    }
+    return null;
+  }
+
   function updateConnectionRegion(core, modal) {
     const panel = modal.querySelector(".doctor-connection-panel");
     if (panel) {
@@ -769,13 +1008,15 @@
     if (testConnection) {
       testConnection.disabled = state.connectionTesting;
       if (state.connectionTesting) {
-        if (typeof testConnection.setAttribute === "function") testConnection.setAttribute("disabled", "");
+        if (typeof testConnection.setAttribute === "function")
+          testConnection.setAttribute("disabled", "");
       } else if (typeof testConnection.removeAttribute === "function") {
         testConnection.removeAttribute("disabled");
       }
     }
     if (wasFocused && state.connectionTesting) {
-      const fallback = modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close");
+      const fallback =
+        modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close");
       ensureSafeModalFocus(modal, fallback);
     }
   }
@@ -789,7 +1030,8 @@
     const slot = modal.querySelector(".doctor-fix-confirm-slot");
     if (!slot) return;
     const active = document.activeElement;
-    const focusWasInSlot = active && typeof slot.contains === "function" ? slot.contains(active) : false;
+    const focusWasInSlot =
+      active && typeof slot.contains === "function" ? slot.contains(active) : false;
     const html = renderFixConfirm(core);
     slot.innerHTML = html;
     setSlotHidden(slot, !html);
@@ -799,7 +1041,10 @@
       if (confirmBtn) focusModalElement(modal, confirmBtn);
     } else if (focusWasInSlot || options.restoreFixKey) {
       const fixBtn = findFixButtonByKey(modal, options.restoreFixKey);
-      const fallback = fixBtn || modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close");
+      const fallback =
+        fixBtn ||
+        modal.querySelector('[data-action="rerun"]') ||
+        modal.querySelector(".doctor-close");
       ensureSafeModalFocus(modal, fallback);
     }
   }
@@ -826,15 +1071,19 @@
     const active = document.activeElement;
     const checkListEl = modal.querySelector(".doctor-check-list");
     const focusWasInCheckList = !!(
-      active
-      && checkListEl
-      && (typeof checkListEl.contains === "function" ? checkListEl.contains(active) : false)
+      active &&
+      checkListEl &&
+      (typeof checkListEl.contains === "function" ? checkListEl.contains(active) : false)
     );
-    const activeAction = focusWasInCheckList && typeof active.getAttribute === "function"
-      ? active.getAttribute("data-action")
-      : null;
+    const activeAction =
+      focusWasInCheckList && typeof active.getAttribute === "function"
+        ? active.getAttribute("data-action")
+        : null;
     const activeFixKey = activeAction === "fix" ? active.getAttribute("data-fix-key") : null;
-    const activeCheckId = activeAction === "toggle-check" ? active.getAttribute("data-check-id") : null;
+    const activeCheckId =
+      activeAction === "toggle-check" ? active.getAttribute("data-check-id") : null;
+    const activeTechId =
+      activeAction === "toggle-tech" ? active.getAttribute("data-tech-id") : null;
 
     const overallEl = modal.querySelector(".doctor-overall");
     if (overallEl) {
@@ -872,12 +1121,15 @@
       let restoreTarget = null;
       if (activeFixKey) restoreTarget = findFixButtonByKey(modal, activeFixKey);
       else if (activeCheckId) restoreTarget = findToggleButtonById(modal, activeCheckId);
-      const fallback = (restoreTarget && !restoreTarget.disabled)
-        ? restoreTarget
-        : (modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close"));
+      else if (activeTechId) restoreTarget = findTechToggleButtonById(modal, activeTechId);
+      const fallback =
+        restoreTarget && !restoreTarget.disabled
+          ? restoreTarget
+          : modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close");
       focusModalElement(modal, fallback);
     } else {
-      const fallback = modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close");
+      const fallback =
+        modal.querySelector('[data-action="rerun"]') || modal.querySelector(".doctor-close");
       ensureSafeModalFocus(modal, fallback);
     }
   }
@@ -914,9 +1166,10 @@
       state.modalShell.dispose({ restoreFocus: false });
       state.modalShell = null;
     }
+    // biome-ignore format: preserve parenthesized assignment checked by disclosure contract test
     rootEl.innerHTML = (
       `<div class="modal-backdrop doctor-modal-backdrop">` +
-        renderModalBody(core, result, { entering }) +
+      renderModalBody(core, result, { entering }) +
       `</div>`
     );
     const backdrop = rootEl.querySelector(".doctor-modal-backdrop");
@@ -952,9 +1205,14 @@
     if (openLog) {
       openLog.addEventListener("click", async () => {
         try {
-          if (!root.doctor || typeof root.doctor.openClawdLog !== "function") throw new Error(t(core, "doctorOpenLogFailed"));
-          const result = await root.doctor.openClawdLog();
-          if (!result || result.status !== "ok") throw new Error((result && (result.message || result.reason)) || t(core, "doctorOpenLogFailed"));
+          if (!root.doctor || typeof root.doctor.openClawdLog !== "function")
+            throw new Error(t(core, "doctorOpenLogFailed"));
+          const openResult = await root.doctor.openClawdLog();
+          if (!openResult || openResult.status !== "ok")
+            throw new Error(
+              (openResult && (openResult.message || openResult.reason)) ||
+                t(core, "doctorOpenLogFailed")
+            );
           showToast(core, t(core, "doctorOpenLogOpened"));
         } catch (err) {
           showToast(core, (err && err.message) || t(core, "doctorOpenLogFailed"), { error: true });
@@ -963,7 +1221,12 @@
     }
     wireCheckListControls(core, checkListEl);
     wireFixConfirmControls(core, fixConfirmSlot);
-    if (modal && core && core.helpers && typeof core.helpers.attachSettingsModalShell === "function") {
+    if (
+      modal &&
+      core &&
+      core.helpers &&
+      typeof core.helpers.attachSettingsModalShell === "function"
+    ) {
       state.modalShell = core.helpers.attachSettingsModalShell({
         backdrop,
         dialog: modal,
@@ -1029,9 +1292,10 @@
       state.lastRepairFeedback = { status: "error", message };
       showToast(core, message, { error: true });
     } finally {
-      if (runId !== state.repairRunId) return;
-      state.repairingKey = null;
-      refreshModal(core);
+      if (runId === state.repairRunId) {
+        state.repairingKey = null;
+        refreshModal(core);
+      }
     }
   }
 
@@ -1055,6 +1319,7 @@
     let nextConnectionTest = null;
     try {
       nextConnectionTest = await root.doctor.testConnection(durationMs);
+      if (runId !== state.connectionRunId) return;
     } catch (err) {
       nextConnectionTest = {
         status: "error",
@@ -1062,12 +1327,13 @@
         detail: (err && err.message) || t(core, "doctorRunFailed"),
       };
     } finally {
-      if (runId !== state.connectionRunId) return;
-      state.connectionTest = nextConnectionTest;
-      state.connectionTesting = false;
-      state.connectionRemainingSeconds = 0;
-      stopConnectionCountdown();
-      refreshModal(core, { connectionOnly: true });
+      if (runId === state.connectionRunId) {
+        state.connectionTest = nextConnectionTest;
+        state.connectionTesting = false;
+        state.connectionRemainingSeconds = 0;
+        stopConnectionCountdown();
+        refreshModal(core, { connectionOnly: true });
+      }
     }
   }
 
@@ -1111,8 +1377,8 @@
     item.className = "sidebar-item doctor-indicator";
     item.innerHTML =
       `<span class="doctor-indicator-dot"></span>` +
-      `<span class="sidebar-item-label">${escape(core, t(core, "doctorSidebarLabel"))}</span>` +
-      `<span class="doctor-indicator-status">${escape(core, t(core, "doctorStatusUnknown"))}</span>`;
+      `<span class="sidebar-item-label">${escHtml(core, t(core, "doctorSidebarLabel"))}</span>` +
+      `<span class="doctor-indicator-status">${escHtml(core, t(core, "doctorStatusUnknown"))}</span>`;
     item.addEventListener("click", () => runAndOpen(core));
     sidebar.appendChild(item);
     state.indicator = item;

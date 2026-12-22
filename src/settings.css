@@ -1362,7 +1362,7 @@ html, body {
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0)), var(--switch-off);
+  background: var(--control-track);
   cursor: pointer;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06), inset 0 1px 3px rgba(0, 0, 0, 0.14);
   transition: background 0.26s ease, box-shadow 0.26s ease, transform 0.16s ease;
@@ -1453,8 +1453,8 @@ html, body {
     90deg,
     var(--accent) 0%,
     var(--accent) var(--volume-fill),
-    var(--row-border) var(--volume-fill),
-    var(--row-border) 100%
+    var(--control-track) var(--volume-fill),
+    var(--control-track) 100%
   );
 }
 .volume-slider::-webkit-slider-thumb {
@@ -1469,10 +1469,9 @@ html, body {
   transition: transform 0.12s ease, box-shadow 0.18s ease;
 }
 .volume-slider:focus-visible {
-  outline: none;
-}
-.volume-slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.18), 0 2px 8px rgba(0, 0, 0, 0.18);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 @media (forced-colors: active) {
   .volume-slider:focus-visible {
@@ -2958,7 +2957,7 @@ html, body {
 
 /* ── Shared buttons ── */
 .soft-btn {
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: var(--bg);
   color: var(--text-primary);
   border-radius: 8px;
@@ -3021,7 +3020,7 @@ html, body {
 .settings-text-input {
   min-width: 0;
   box-sizing: border-box;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--panel-bg);
   color: var(--text-primary);
@@ -3579,8 +3578,8 @@ html, body {
     90deg,
     var(--accent) 0%,
     var(--accent) var(--anim-override-fill),
-    var(--row-border) var(--anim-override-fill),
-    var(--row-border) 100%
+    var(--control-track) var(--anim-override-fill),
+    var(--control-track) 100%
   );
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.32),
@@ -3607,13 +3606,9 @@ html, body {
     0 1px 2px rgba(0, 0, 0, 0.18);
 }
 .anim-override-slider-row input[type="range"]:focus-visible {
-  outline: none;
-}
-.anim-override-slider-row input[type="range"]:focus-visible::-webkit-slider-thumb {
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent),
-    0 7px 16px color-mix(in srgb, var(--accent) 38%, transparent),
-    0 1px 2px rgba(0, 0, 0, 0.18);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 .anim-override-number-field {
   display: inline-flex;
@@ -3626,7 +3621,7 @@ html, body {
 .anim-override-slider-row input[type="number"] {
   width: 76px;
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   background: transparent;
   color: var(--text-primary);
@@ -4156,6 +4151,38 @@ html, body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.doctor-agent-name {
+  color: var(--text-primary, inherit);
+  font-weight: 500;
+}
+.doctor-agent-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: rgba(128, 128, 128, 0.12);
+}
+.doctor-agent-status.pass {
+  color: var(--doctor-pass-strong);
+  background: rgba(var(--doctor-pass-rgb), 0.12);
+}
+.doctor-agent-status.warning {
+  color: var(--doctor-warning-strong);
+  background: rgba(var(--doctor-warning-rgb), 0.14);
+}
+.doctor-agent-status.critical {
+  color: var(--doctor-critical-strong);
+  background: rgba(var(--doctor-critical-rgb), 0.12);
+}
+.doctor-agent-status.info {
+  color: var(--text-secondary);
+  background: rgba(128, 128, 128, 0.12);
+}
 .doctor-fix-button {
   min-width: 46px;
   height: 24px;
@@ -4177,9 +4204,105 @@ html, body {
   opacity: 0.55;
 }
 .doctor-agent-detail {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.doctor-agent-hint {
+  margin-top: 3px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg) 92%, var(--text-tertiary) 8%);
+  color: var(--text-primary, var(--text-secondary));
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.doctor-recovery-banner {
+  margin: 7px 0 0 17px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 92%, var(--text-tertiary) 8%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.doctor-recovery-banner.critical {
+  border-color: rgba(var(--doctor-critical-rgb), 0.24);
+  background: rgba(var(--doctor-critical-rgb), 0.08);
+}
+.doctor-recovery-banner.warning {
+  border-color: rgba(var(--doctor-warning-rgb), 0.28);
+  background: rgba(var(--doctor-warning-rgb), 0.09);
+}
+.doctor-recovery-banner-title {
   font-size: 11px;
-  line-height: 1.35;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.doctor-recovery-banner.critical .doctor-recovery-banner-title {
+  color: var(--doctor-critical-strong);
+}
+.doctor-recovery-banner.warning .doctor-recovery-banner-title {
+  color: var(--doctor-warning-strong);
+}
+.doctor-recovery-banner-body {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-primary, var(--text-secondary));
+  overflow-wrap: anywhere;
+}
+.doctor-tech-disclosure {
+  margin-top: 5px;
+}
+.doctor-check-row > .doctor-tech-disclosure {
+  margin-left: 17px;
+}
+.doctor-tech-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-tertiary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.doctor-tech-toggle:hover {
+  color: var(--text-secondary);
+}
+.doctor-tech-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.doctor-tech-arrow {
+  display: inline-block;
+  font-size: 9px;
+  line-height: 1;
+  transition: transform 0.16s ease;
+}
+.doctor-tech-disclosure.expanded .doctor-tech-arrow {
+  transform: rotate(90deg);
+}
+.doctor-tech-body-inner {
+  padding-top: 4px;
+}
+.doctor-tech-content {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 94%, var(--text-tertiary) 6%);
+  color: var(--text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 .doctor-repair-feedback {
@@ -5030,7 +5153,7 @@ html, body {
 }
 .remote-ssh-field select {
   padding: 8px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--panel-bg);
   color: var(--text-primary);

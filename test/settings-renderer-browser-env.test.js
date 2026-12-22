@@ -271,8 +271,8 @@ describe("recap metadata refresh", () => {
       content: () => {
         renders += 1;
         maxScrollTop = 0;
-        const clampedScrollTop = content.scrollTop;
-        content.scrollTop = clampedScrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
         maxScrollTop = 2000;
       },
       modal: () => {},
@@ -316,8 +316,8 @@ describe("recap metadata refresh", () => {
     core.ops.installRenderHooks({
       content: () => {
         maxScrollTop = 0;
-        const clampedScrollTop = content.scrollTop;
-        content.scrollTop = clampedScrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
         maxScrollTop = 2000;
       },
     });
@@ -361,8 +361,8 @@ describe("recap metadata refresh", () => {
         sidebar: () => {},
         content: () => {
           maxScrollTop = 0;
-          const clampedScrollTop = content.scrollTop;
-          content.scrollTop = clampedScrollTop;
+          const prevScrollTop = content.scrollTop;
+          content.scrollTop = prevScrollTop;
           maxScrollTop = 2000;
         },
       });
@@ -4810,8 +4810,8 @@ describe("settings renderer browser environment", () => {
       modal: () => {},
       content: () => {
         maxScrollTop = core.state.activeTab === "theme" ? 398 : 2000;
-        const clampedScrollTop = content.scrollTop;
-        content.scrollTop = clampedScrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
       },
     });
 
@@ -13496,8 +13496,8 @@ describe("settings renderer browser environment", () => {
     core.ops.installRenderHooks({
       content() {
         maxScrollTop = 0;
-        const clampedScrollTop = content.scrollTop;
-        content.scrollTop = clampedScrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
         maxScrollTop = 2000;
       },
     });
@@ -23915,7 +23915,7 @@ describe("settings renderer browser environment", () => {
     );
     assert.match(
       css,
-      /\.anim-override-slider-row input\[type="range"\]::-webkit-slider-runnable-track\s*\{[\s\S]*var\(--row-border\) var\(--anim-override-fill\)/
+      /\.anim-override-slider-row input\[type="range"\]::-webkit-slider-runnable-track\s*\{[\s\S]*var\(--control-track\) var\(--anim-override-fill\)/
     );
     assert.match(
       css,
@@ -25762,7 +25762,7 @@ describe("settings renderer browser environment", () => {
 
   function findAgentCard(content, name) {
     const labels = content.querySelectorAll(".agent-summary-row .row-label");
-    const label = labels.find((el) => el._textContent === name);
+    const label = labels.find((entry) => entry._textContent === name);
     if (!label) return null;
     let node = label;
     while (node && !node.classList.contains("agent-subgroup")) node = node.parentNode;

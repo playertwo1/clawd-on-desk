@@ -856,6 +856,105 @@
       doctorOpenLog: "Open debug log",
       doctorOpenLogOpened: "Debug log opened",
       doctorOpenLogFailed: "Could not open debug log.",
+      doctorHowToFix: "How to fix",
+      doctorTechnicalDetails: "Technical details",
+      doctorAgentStatusOk: "OK",
+      doctorAgentStatusNotConnected: "Not connected",
+      doctorAgentStatusBrokenPath: "Broken path",
+      doctorAgentStatusConfigCorrupt: "Config error",
+      doctorAgentStatusNeedsReview: "Needs review",
+      doctorAgentStatusLegacyPath: "Legacy path",
+      doctorAgentStatusDuplicateEntry: "Duplicate entry",
+      doctorAgentStatusDisabled: "Disabled",
+      doctorAgentStatusManualManaged: "Manual setup",
+      doctorAgentStatusManualOnly: "Manual only",
+      doctorAgentStatusNotManaged: "Not managed",
+      doctorAgentStatusNotInstalled: "Not installed",
+      doctorAgentStatusSourceScriptMissing: "Script missing",
+      doctorAgentSummaryNotConnected: "Hooks are not connected to Clawd yet.",
+      doctorAgentSummaryBrokenPath: "Hook script path no longer matches the current app location.",
+      doctorAgentSummaryConfigCorrupt: "The agent configuration file could not be read or parsed.",
+      doctorAgentSummaryNeedsReview: "This integration needs manual review before hooks can run.",
+      doctorAgentSummaryLegacyPath: "This integration still uses a legacy plugin path.",
+      doctorAgentSummaryDuplicateEntry:
+        "Duplicate Clawd entries were found in the agent configuration.",
+      doctorAgentSummarySourceScriptMissing:
+        "The current Clawd installation's hook script is missing.",
+      doctorAgentApprovalReminderDisabled: "Approval reminders are disabled for {agent}.",
+      doctorAgentPermissionBubblesDisabled: "Permission bubbles are disabled for this agent.",
+      doctorAgentDetailCodexHooksDisabled: "Codex hooks are disabled in your Codex configuration.",
+      doctorAgentDetailCodexHooksNeedReview:
+        "Codex hooks are installed but have not been approved yet.",
+      doctorAgentHintCodexHooksReview:
+        "Run /hooks in Codex CLI to review and activate Clawd hooks.",
+      doctorAgentDetailClaudeSourceMissing:
+        "The current Clawd installation's Claude hook script is missing. Reinstall or re-extract Clawd to restore automatic hook repair.",
+      doctorAgentDetailClaudeEnvNodeUnresolved:
+        "Clawd preserved an env-indirected Claude hook because settings.env does not provide a usable absolute Node path. Check CLAWD_NODE_BIN, then use Fix.",
+      doctorAgentDetailClaudeEnvUnverified:
+        "Clawd found an env-indirected Claude hook, but settings.env does not confirm that it belongs to Clawd. Review CLAWD_HOOK_PATH before changing it.",
+      doctorAgentDetailClaudeGuardPaused:
+        "Clawd paused automatic Claude hook repair because settings.json shrank unexpectedly. Use Fix or restart Clawd to reinstall Clawd hooks.",
+      doctorAgentDetailClaudeManualFix:
+        "Clawd's automatic Claude hook repair failed 3 times in a row and stopped retrying. Use Fix to try once more, or check the hook script manually.",
+      doctorDetailLocalServerListening: "Listening on 127.0.0.1:{port}",
+      doctorDetailLocalServerRuntimeFailed:
+        "Local server closed because runtime publication failed ({path}).",
+      doctorDetailLocalServerPortDenied:
+        "Local server failed to start because port access was denied.",
+      doctorDetailLocalServerNotListening: "Local server is not listening.",
+      doctorDetailLocalServerRuntimeOwnerDead:
+        "Listening on 127.0.0.1:{port}, but the runtime file owner (PID {ownerPid}) is not running, so hooks will omit process metadata.",
+      doctorDetailLocalServerRuntimeOwnerMissing:
+        "Listening on 127.0.0.1:{port}, but the runtime file is missing its owner PID, so hooks will omit process metadata.",
+      doctorDetailLocalServerRuntimeMismatch:
+        "Listening on 127.0.0.1:{port}, but the runtime file points to port {runtimePort}.",
+      doctorDetailLocalServerRuntimeMissing:
+        "Listening on 127.0.0.1:{port}, but the runtime file is missing.",
+      doctorHintLocalServerPortDenied:
+        "Restart Clawd to retry port binding. If the issue persists, check reserved ports, local firewall policies, or exclusive listeners (on Windows: netsh interface ipv4 show excludedportrange protocol=tcp).",
+      doctorHintLocalServerBindFailed:
+        "Restart Clawd and check the reported bind errors and local port availability.",
+      doctorHintLocalServerPermissions:
+        "Restart Clawd. If the issue persists, check ~/.clawd/ permissions.",
+      doctorHintLocalServerRegenerateRuntime: "Restart Clawd to regenerate the runtime file.",
+      doctorDetailPermissionBubblesDisabled: "Permission bubbles are turned off globally.",
+      doctorHintPermissionBubblesDisabled:
+        "Open Settings > Notifications > Bubbles and turn on permission bubbles.",
+      doctorDetailPermissionBubblesDnd:
+        "Do Not Disturb is on, so permission bubbles are suppressed.",
+      doctorHintPermissionBubblesDnd:
+        "Right-click the pet and turn off Do Not Disturb if you want bubbles back.",
+      doctorDetailPermissionBubblesEnabled: "Permission bubbles are enabled.",
+      doctorDetailThemeInvalid: 'Theme "{theme}" has validation errors: {errors}',
+      doctorHintThemeInvalid: "Open Settings > Theme and switch to the default 'clawd' theme.",
+      doctorDetailThemeValid: "{theme} ({variant}) validated",
+      doctorDetailPrefsBackupFailed:
+        "Invalid preferences could not be backed up, so the original file was kept unchanged. Settings writes, agent events, and approvals are paused.",
+      doctorHintPrefsBackupFailed: "Repair or move clawd-prefs.json, then restart Clawd.",
+      doctorDetailPrefsReadFailure:
+        "The preferences file could not be read. Agent events and approvals are paused to protect the existing file.",
+      doctorHintPrefsReadFailure: "Restore file access to clawd-prefs.json, then restart Clawd.",
+      doctorDetailPrefsRecovered:
+        "Preferences were recovered from invalid contents and the original was backed up as clawd-prefs.json.bak. Agent events and approvals are paused for this launch.",
+      doctorHintPrefsRecovered: "Review Settings, then restart Clawd.",
+      doctorDetailPrefsReadable: "Preferences are readable and authoritative.",
+      doctorDetailFeishuDisabled: "Feishu/Lark remote approval is disabled.",
+      doctorDetailFeishuReady: "Feishu/Lark remote approval is configured.",
+      doctorDetailFeishuLegacyProvenance:
+        "Saved Feishu/Lark credentials predate platform binding and need to be saved again.",
+      doctorHintFeishuLegacyProvenance:
+        "Open Settings > Permissions & approval > IM channels, choose Feishu or Lark, save App ID/App Secret again, then save the approver again.",
+      doctorDetailFeishuUnavailable:
+        "Feishu/Lark remote approval is enabled but unavailable: {reason}.",
+      doctorDetailRemoteSshIngressRejected:
+        "Rejected remote events: {count}. Remote hooks may be outdated or owned by another deployment.",
+      doctorHintRemoteSshIngressRejected:
+        "Re-deploy Remote SSH hooks for affected hosts in Settings > SSH Hosts.",
+      doctorDetailRemoteSshIngressOk: "Rejected remote events: 0",
+      doctorDetailRemoteSshIsolationActive:
+        "Experimental isolated runtimes: {active} active, {inactive} awaiting verified wrapper use; pending mode switches: {pending}. Managed CLI config, sessions, and Clawd routing are separated, while same-UID access, project-local config, some caches, and macOS Keychain auth remain shared.",
+      doctorDetailRemoteSshIsolationNone: "No profile-isolated Remote SSH runtimes are configured.",
       shortcutsTitle: "Shortcuts",
       shortcutsSubtitle:
         "Set global shortcuts for pet visibility and permission actions. Leave a field empty to unbind it.",
@@ -2573,6 +2672,92 @@
       doctorOpenLog: "打开调试日志",
       doctorOpenLogOpened: "已打开调试日志",
       doctorOpenLogFailed: "无法打开调试日志。",
+      doctorHowToFix: "如何修复",
+      doctorTechnicalDetails: "技术详情",
+      doctorAgentStatusOk: "正常",
+      doctorAgentStatusNotConnected: "未连接",
+      doctorAgentStatusBrokenPath: "路径失效",
+      doctorAgentStatusConfigCorrupt: "配置损坏",
+      doctorAgentStatusNeedsReview: "需要检查",
+      doctorAgentStatusLegacyPath: "旧版路径",
+      doctorAgentStatusDuplicateEntry: "重复条目",
+      doctorAgentStatusDisabled: "已禁用",
+      doctorAgentStatusManualManaged: "手动管理",
+      doctorAgentStatusManualOnly: "仅手动配置",
+      doctorAgentStatusNotManaged: "未托管",
+      doctorAgentStatusNotInstalled: "未安装",
+      doctorAgentStatusSourceScriptMissing: "脚本缺失",
+      doctorAgentSummaryNotConnected: "Hook 尚未连接到 Clawd。",
+      doctorAgentSummaryBrokenPath: "Hook 脚本路径与当前应用位置不再匹配。",
+      doctorAgentSummaryConfigCorrupt: "无法读取或解析该 Agent 的配置文件。",
+      doctorAgentSummaryNeedsReview: "此集成需要先人工检查后才能正常运行 Hook。",
+      doctorAgentSummaryLegacyPath: "此集成仍在使用旧版插件路径。",
+      doctorAgentSummaryDuplicateEntry: "在 Agent 配置中检测到重复的 Clawd 条目。",
+      doctorAgentSummarySourceScriptMissing: "当前 Clawd 安装中的 Hook 脚本缺失。",
+      doctorAgentApprovalReminderDisabled: "{agent} 的确认提醒已关闭。",
+      doctorAgentPermissionBubblesDisabled: "此 Agent 的权限气泡已关闭。",
+      doctorAgentDetailCodexHooksDisabled: "Codex 配置中的 hooks 功能已关闭。",
+      doctorAgentDetailCodexHooksNeedReview: "Codex hooks 已安装，但尚未审核启用。",
+      doctorAgentHintCodexHooksReview: "请在 Codex CLI 中运行 /hooks 审核并激活 Clawd hooks。",
+      doctorAgentDetailClaudeSourceMissing:
+        "当前 Clawd 安装中的 Claude Hook 脚本缺失。请重新安装或解压 Clawd 以恢复自动修复。",
+      doctorAgentDetailClaudeEnvNodeUnresolved:
+        "Clawd 保留了通过环境变量间接引用的 Claude Hook，因为 settings.env 未提供可用的绝对 Node 路径。请检查 CLAWD_NODE_BIN 后再点击修复。",
+      doctorAgentDetailClaudeEnvUnverified:
+        "Clawd 检测到通过环境变量间接引用的 Claude Hook，但 settings.env 无法证明其属于 Clawd。修改前请先检查 CLAWD_HOOK_PATH。",
+      doctorAgentDetailClaudeGuardPaused:
+        "由于 settings.json 发生异常缩减，Clawd 已暂停自动修复 Claude Hook。请点击修复或重启 Clawd 以重新安装。",
+      doctorAgentDetailClaudeManualFix:
+        "Clawd 自动修复 Claude Hook 连续失败 3 次并已停止重试。请点击修复再试一次，或手动检查 Hook 脚本。",
+      doctorDetailLocalServerListening: "正在监听 127.0.0.1:{port}",
+      doctorDetailLocalServerRuntimeFailed: "本地服务已关闭：运行时文件写入失败（{path}）。",
+      doctorDetailLocalServerPortDenied: "端口访问被拒绝，本地服务无法启动。",
+      doctorDetailLocalServerNotListening: "本地服务未在监听。",
+      doctorDetailLocalServerRuntimeOwnerDead:
+        "正在监听 127.0.0.1:{port}，但运行时文件记录的所属进程（PID {ownerPid}）未运行，Hook 将省略进程元数据。",
+      doctorDetailLocalServerRuntimeOwnerMissing:
+        "正在监听 127.0.0.1:{port}，但运行时文件缺少所属进程 PID，Hook 将省略进程元数据。",
+      doctorDetailLocalServerRuntimeMismatch:
+        "正在监听 127.0.0.1:{port}，但运行时文件指向端口 {runtimePort}。",
+      doctorDetailLocalServerRuntimeMissing: "正在监听 127.0.0.1:{port}，但运行时文件缺失。",
+      doctorHintLocalServerPortDenied:
+        "请重启 Clawd 以重试端口绑定。如果问题持续，请检查系统保留端口、本地防火墙策略或独占监听（Windows 可运行只读命令：netsh interface ipv4 show excludedportrange protocol=tcp）。",
+      doctorHintLocalServerBindFailed:
+        "请重启 Clawd，并检查技术详情中的端口绑定错误与本地端口可用性。",
+      doctorHintLocalServerPermissions: "请重启 Clawd。如果问题持续，请检查 ~/.clawd/ 目录权限。",
+      doctorHintLocalServerRegenerateRuntime: "请重启 Clawd 以重新生成运行时文件。",
+      doctorDetailPermissionBubblesDisabled: "全局权限气泡已关闭。",
+      doctorHintPermissionBubblesDisabled: "请前往 设置 > 通知 > 气泡 并开启权限气泡。",
+      doctorDetailPermissionBubblesDnd: "勿扰模式已开启，权限气泡已被抑制。",
+      doctorHintPermissionBubblesDnd: "如需恢复气泡显示，请右键点击桌宠并关闭勿扰模式。",
+      doctorDetailPermissionBubblesEnabled: "权限气泡已开启。",
+      doctorDetailThemeInvalid: "主题“{theme}”校验失败：{errors}",
+      doctorHintThemeInvalid: "请前往 设置 > 主题 并切换回默认主题 'clawd'。",
+      doctorDetailThemeValid: "{theme}（{variant}）校验通过",
+      doctorDetailPrefsBackupFailed:
+        "损坏的偏好设置无法备份，已保留原文件不变。设置写入、Agent 事件和审批已暂停。",
+      doctorHintPrefsBackupFailed: "请修复或移走 clawd-prefs.json，然后重启 Clawd。",
+      doctorDetailPrefsReadFailure: "无法读取偏好设置文件。为保护原文件，Agent 事件和审批已暂停。",
+      doctorHintPrefsReadFailure: "请恢复 clawd-prefs.json 的文件访问权限，然后重启 Clawd。",
+      doctorDetailPrefsRecovered:
+        "已从损坏的配置中恢复偏好设置，原文件已备份为 clawd-prefs.json.bak。本次启动期间 Agent 事件和审批已暂停。",
+      doctorHintPrefsRecovered: "请检查设置内容，然后重启 Clawd。",
+      doctorDetailPrefsReadable: "偏好设置可读且有效。",
+      doctorDetailFeishuDisabled: "飞书 / Lark 远程审批未启用。",
+      doctorDetailFeishuReady: "飞书 / Lark 远程审批已配置。",
+      doctorDetailFeishuLegacyProvenance:
+        "已保存的飞书 / Lark 凭证早于平台绑定机制，需要重新保存。",
+      doctorHintFeishuLegacyProvenance:
+        "请前往 设置 > 权限与审批 > IM 通道，选择飞书或 Lark，重新保存 App ID / App Secret，再重新保存审批人。",
+      doctorDetailFeishuUnavailable: "飞书 / Lark 远程审批已启用但当前不可用：{reason}。",
+      doctorDetailRemoteSshIngressRejected:
+        "已拒绝的远程事件：{count}。远程 Hook 可能已过期或属于其他部署。",
+      doctorHintRemoteSshIngressRejected:
+        "请前往 设置 > SSH 主机 为受影响的主机重新部署远程 Hook。",
+      doctorDetailRemoteSshIngressOk: "已拒绝的远程事件：0",
+      doctorDetailRemoteSshIsolationActive:
+        "实验性隔离运行时：{active} 个已激活，{inactive} 个等待验证包装脚本；待完成的模式切换：{pending} 个。仅隔离托管的 CLI 配置、会话和 Clawd 路由，同一 Unix UID 访问、项目本地配置、部分缓存及 macOS Keychain 认证仍共享。",
+      doctorDetailRemoteSshIsolationNone: "未配置按配置文件隔离的 Remote SSH 运行时。",
       shortcutsTitle: "快捷键",
       shortcutsSubtitle: "为桌宠显隐和权限操作设置全局快捷键。留空即可解绑。",
       shortcutLabelBubbleNextOption: "气泡：下一项",
@@ -4227,6 +4412,92 @@
       doctorOpenLog: "開啟除錯記錄",
       doctorOpenLogOpened: "已開啟除錯記錄。",
       doctorOpenLogFailed: "無法開啟除錯記錄。",
+      doctorHowToFix: "如何修復",
+      doctorTechnicalDetails: "技術詳情",
+      doctorAgentStatusOk: "正常",
+      doctorAgentStatusNotConnected: "未連線",
+      doctorAgentStatusBrokenPath: "路徑失效",
+      doctorAgentStatusConfigCorrupt: "設定損毀",
+      doctorAgentStatusNeedsReview: "需要檢查",
+      doctorAgentStatusLegacyPath: "舊版路徑",
+      doctorAgentStatusDuplicateEntry: "重複項目",
+      doctorAgentStatusDisabled: "已停用",
+      doctorAgentStatusManualManaged: "手動管理",
+      doctorAgentStatusManualOnly: "僅手動設定",
+      doctorAgentStatusNotManaged: "未託管",
+      doctorAgentStatusNotInstalled: "未安裝",
+      doctorAgentStatusSourceScriptMissing: "腳本遺失",
+      doctorAgentSummaryNotConnected: "Hook 尚未連線到 Clawd。",
+      doctorAgentSummaryBrokenPath: "Hook 腳本路徑與目前的應用程式位置不再相符。",
+      doctorAgentSummaryConfigCorrupt: "無法讀取或解析此 Agent 的設定檔。",
+      doctorAgentSummaryNeedsReview: "此整合需要先人工檢查後才能正常執行 Hook。",
+      doctorAgentSummaryLegacyPath: "此整合仍在使用舊版外掛路徑。",
+      doctorAgentSummaryDuplicateEntry: "在 Agent 設定中偵測到重複的 Clawd 項目。",
+      doctorAgentSummarySourceScriptMissing: "目前 Clawd 安裝中的 Hook 腳本遺失。",
+      doctorAgentApprovalReminderDisabled: "{agent} 的確認提醒已關閉。",
+      doctorAgentPermissionBubblesDisabled: "此 Agent 的權限氣泡已關閉。",
+      doctorAgentDetailCodexHooksDisabled: "Codex 設定中的 hooks 功能已停用。",
+      doctorAgentDetailCodexHooksNeedReview: "Codex hooks 已安裝，但尚未審核啟用。",
+      doctorAgentHintCodexHooksReview: "請在 Codex CLI 中執行 /hooks 審核並啟用 Clawd hooks。",
+      doctorAgentDetailClaudeSourceMissing:
+        "目前 Clawd 安裝中的 Claude Hook 腳本遺失。請重新安裝或解壓縮 Clawd 以恢復自動修復。",
+      doctorAgentDetailClaudeEnvNodeUnresolved:
+        "Clawd 保留了透過環境變數間接參照的 Claude Hook，因為 settings.env 未提供可用的絕對 Node 路徑。請檢查 CLAWD_NODE_BIN 後再點擊修復。",
+      doctorAgentDetailClaudeEnvUnverified:
+        "Clawd 偵測到透過環境變數間接參照的 Claude Hook，但 settings.env 無法確認其屬於 Clawd。修改前請先檢查 CLAWD_HOOK_PATH。",
+      doctorAgentDetailClaudeGuardPaused:
+        "由於 settings.json 發生異常縮減，Clawd 已暫停自動修復 Claude Hook。請點擊修復或重新啟動 Clawd 以重新安裝。",
+      doctorAgentDetailClaudeManualFix:
+        "Clawd 自動修復 Claude Hook 連續失敗 3 次並已停止重試。請點擊修復再試一次，或手動檢查 Hook 腳本。",
+      doctorDetailLocalServerListening: "正在監聽 127.0.0.1:{port}",
+      doctorDetailLocalServerRuntimeFailed: "本機伺服器已關閉：執行期檔案寫入失敗（{path}）。",
+      doctorDetailLocalServerPortDenied: "連接埠存取遭拒，本機伺服器無法啟動。",
+      doctorDetailLocalServerNotListening: "本機伺服器未在監聽。",
+      doctorDetailLocalServerRuntimeOwnerDead:
+        "正在監聽 127.0.0.1:{port}，但執行期檔案記錄的所屬程序（PID {ownerPid}）未執行，Hook 將省略程序中繼資料。",
+      doctorDetailLocalServerRuntimeOwnerMissing:
+        "正在監聽 127.0.0.1:{port}，但執行期檔案缺少所屬程序 PID，Hook 將省略程序中繼資料。",
+      doctorDetailLocalServerRuntimeMismatch:
+        "正在監聽 127.0.0.1:{port}，但執行期檔案指向連接埠 {runtimePort}。",
+      doctorDetailLocalServerRuntimeMissing: "正在監聽 127.0.0.1:{port}，但執行期檔案遺失。",
+      doctorHintLocalServerPortDenied:
+        "請重新啟動 Clawd 以重試連接埠繫結。若問題持續，請檢查系統保留連接埠、本機防火牆原則或獨佔監聽（Windows 可執行唯讀指令：netsh interface ipv4 show excludedportrange protocol=tcp）。",
+      doctorHintLocalServerBindFailed:
+        "請重新啟動 Clawd，並檢查技術詳情中的繫結錯誤與本機連接埠可用性。",
+      doctorHintLocalServerPermissions: "請重新啟動 Clawd。若問題持續，請檢查 ~/.clawd/ 目錄權限。",
+      doctorHintLocalServerRegenerateRuntime: "請重新啟動 Clawd 以重新產生執行期檔案。",
+      doctorDetailPermissionBubblesDisabled: "全域權限氣泡已關閉。",
+      doctorHintPermissionBubblesDisabled: "請前往 設定 > 通知 > 氣泡 並開啟權限氣泡。",
+      doctorDetailPermissionBubblesDnd: "勿擾模式已開啟，權限氣泡已被抑制。",
+      doctorHintPermissionBubblesDnd: "若要恢復顯示氣泡，請右鍵點擊桌寵並關閉勿擾模式。",
+      doctorDetailPermissionBubblesEnabled: "權限氣泡已開啟。",
+      doctorDetailThemeInvalid: "主題「{theme}」驗證失敗：{errors}",
+      doctorHintThemeInvalid: "請前往 設定 > 主題 並切換回預設主題 'clawd'。",
+      doctorDetailThemeValid: "{theme}（{variant}）驗證通過",
+      doctorDetailPrefsBackupFailed:
+        "損毀的偏好設定無法備份，已保留原檔案不變。設定寫入、Agent 事件與審批已暫停。",
+      doctorHintPrefsBackupFailed: "請修復或移走 clawd-prefs.json，然後重新啟動 Clawd。",
+      doctorDetailPrefsReadFailure: "無法讀取偏好設定檔。為保護原檔案，Agent 事件與審批已暫停。",
+      doctorHintPrefsReadFailure: "請恢復 clawd-prefs.json 的檔案存取權限，然後重新啟動 Clawd。",
+      doctorDetailPrefsRecovered:
+        "已從損毀的內容恢復偏好設定，原檔案已備份為 clawd-prefs.json.bak。本次啟動期間 Agent 事件與審批已暫停。",
+      doctorHintPrefsRecovered: "請檢查設定內容，然後重新啟動 Clawd。",
+      doctorDetailPrefsReadable: "偏好設定可讀取且有效。",
+      doctorDetailFeishuDisabled: "飛書 / Lark 遠端審批未啟用。",
+      doctorDetailFeishuReady: "飛書 / Lark 遠端審批已設定。",
+      doctorDetailFeishuLegacyProvenance:
+        "已儲存的飛書 / Lark 憑證早於平台繫結機制，需要重新儲存。",
+      doctorHintFeishuLegacyProvenance:
+        "請前往 設定 > 權限與審批 > IM 通道，選擇飛書或 Lark，重新儲存 App ID / App Secret，再重新儲存審批人。",
+      doctorDetailFeishuUnavailable: "飛書 / Lark 遠端審批已啟用但目前無法使用：{reason}。",
+      doctorDetailRemoteSshIngressRejected:
+        "已拒絕的遠端事件：{count}。遠端 Hook 可能已過期或屬於其他部署。",
+      doctorHintRemoteSshIngressRejected:
+        "請前往 設定 > SSH 主機 為受影響的主機重新部署遠端 Hook。",
+      doctorDetailRemoteSshIngressOk: "已拒絕的遠端事件：0",
+      doctorDetailRemoteSshIsolationActive:
+        "實驗性隔離執行環境：{active} 個已啟用，{inactive} 個等待驗證包裝腳本；待完成的模式切換：{pending} 個。僅隔離託管的 CLI 設定、工作階段與 Clawd 路由，同一 Unix UID 存取、專案本機設定、部分快取及 macOS Keychain 認證仍共享。",
+      doctorDetailRemoteSshIsolationNone: "未設定依設定檔隔離的 Remote SSH 執行環境。",
       shortcutsTitle: "快速鍵",
       shortcutsSubtitle: "設定桌寵顯示或隱藏，以及權限動作的全域快速鍵。留空就解除綁定。",
       shortcutLabelBubbleNextOption: "對話框：下一項",
@@ -5940,6 +6211,103 @@
       doctorOpenLog: "디버그 로그 열기",
       doctorOpenLogOpened: "디버그 로그를 열었습니다",
       doctorOpenLogFailed: "디버그 로그를 열 수 없습니다.",
+      doctorHowToFix: "해결 방법",
+      doctorTechnicalDetails: "기술 세부 정보",
+      doctorAgentStatusOk: "정상",
+      doctorAgentStatusNotConnected: "연결 안 됨",
+      doctorAgentStatusBrokenPath: "경로 오류",
+      doctorAgentStatusConfigCorrupt: "설정 손상",
+      doctorAgentStatusNeedsReview: "검토 필요",
+      doctorAgentStatusLegacyPath: "구버전 경로",
+      doctorAgentStatusDuplicateEntry: "중복 항목",
+      doctorAgentStatusDisabled: "비활성화됨",
+      doctorAgentStatusManualManaged: "수동 관리",
+      doctorAgentStatusManualOnly: "수동 전용",
+      doctorAgentStatusNotManaged: "관리 안 함",
+      doctorAgentStatusNotInstalled: "설치되지 않음",
+      doctorAgentStatusSourceScriptMissing: "스크립트 없음",
+      doctorAgentSummaryNotConnected: "Hook이 아직 Clawd에 연결되지 않았습니다.",
+      doctorAgentSummaryBrokenPath: "Hook 스크립트 경로가 현재 앱 위치와 일치하지 않습니다.",
+      doctorAgentSummaryConfigCorrupt: "에이전트 설정 파일을 읽거나 구문 분석할 수 없습니다.",
+      doctorAgentSummaryNeedsReview: "Hook이 실행되려면 이 통합을 수동으로 검토해야 합니다.",
+      doctorAgentSummaryLegacyPath: "이 통합은 여전히 구버전 플러그인 경로를 사용하고 있습니다.",
+      doctorAgentSummaryDuplicateEntry: "에이전트 설정에서 중복된 Clawd 항목이 발견되었습니다.",
+      doctorAgentSummarySourceScriptMissing: "현재 Clawd 설치에서 Hook 스크립트가 누락되었습니다.",
+      doctorAgentApprovalReminderDisabled: "{agent}의 승인 알림이 비활성화되어 있습니다.",
+      doctorAgentPermissionBubblesDisabled: "이 에이전트의 권한 말풍선이 비활성화되어 있습니다.",
+      doctorAgentDetailCodexHooksDisabled: "Codex 설정에서 hooks 기능이 비활성화되어 있습니다.",
+      doctorAgentDetailCodexHooksNeedReview: "Codex hooks가 설치되었지만 아직 승인되지 않았습니다.",
+      doctorAgentHintCodexHooksReview:
+        "Codex CLI에서 /hooks를 실행해 Clawd hooks를 검토하고 활성화하세요.",
+      doctorAgentDetailClaudeSourceMissing:
+        "현재 Clawd 설치에서 Claude Hook 스크립트가 누락되었습니다. 자동 복구를 복원하려면 Clawd를 다시 설치하거나 압축을 푸세요.",
+      doctorAgentDetailClaudeEnvNodeUnresolved:
+        "settings.env에서 사용 가능한 절대 Node 경로를 제공하지 않아 환경 변수 기반 Claude Hook을 유지했습니다. CLAWD_NODE_BIN을 확인한 뒤 복구를 누르세요.",
+      doctorAgentDetailClaudeEnvUnverified:
+        "환경 변수 기반 Claude Hook을 발견했지만 settings.env에서 Clawd 소유임을 확인할 수 없습니다. 변경 전에 CLAWD_HOOK_PATH를 확인하세요.",
+      doctorAgentDetailClaudeGuardPaused:
+        "settings.json 크기가 예기치 않게 줄어들어 Claude Hook 자동 복구를 일시 중지했습니다. 복구를 누르거나 Clawd를 다시 시작해 Hook을 재설치하세요.",
+      doctorAgentDetailClaudeManualFix:
+        "Claude Hook 자동 복구가 연속 3회 실패하여 재시도를 중단했습니다. 복구를 눌러 다시 시도하거나 Hook 스크립트를 직접 확인하세요.",
+      doctorDetailLocalServerListening: "127.0.0.1:{port}에서 수신 대기 중",
+      doctorDetailLocalServerRuntimeFailed:
+        "런타임 파일 게시 실패로 로컬 서버가 종료되었습니다({path}).",
+      doctorDetailLocalServerPortDenied: "포트 접근이 거부되어 로컬 서버를 시작하지 못했습니다.",
+      doctorDetailLocalServerNotListening: "로컬 서버가 수신 대기 중이 아닙니다.",
+      doctorDetailLocalServerRuntimeOwnerDead:
+        "127.0.0.1:{port}에서 수신 대기 중이지만 런타임 파일 소유자(PID {ownerPid})가 실행 중이 아니므로 Hook에서 프로세스 메타데이터가 제외됩니다.",
+      doctorDetailLocalServerRuntimeOwnerMissing:
+        "127.0.0.1:{port}에서 수신 대기 중이지만 런타임 파일에 소유자 PID가 없어 Hook에서 프로세스 메타데이터가 제외됩니다.",
+      doctorDetailLocalServerRuntimeMismatch:
+        "127.0.0.1:{port}에서 수신 대기 중이지만 런타임 파일은 포트 {runtimePort}를 가리킵니다.",
+      doctorDetailLocalServerRuntimeMissing:
+        "127.0.0.1:{port}에서 수신 대기 중이지만 런타임 파일이 없습니다.",
+      doctorHintLocalServerPortDenied:
+        "Clawd를 다시 시작해 포트 바인딩을 재시도하세요. 문제가 계속되면 예약된 포트, 로컬 방화벽 정책 또는 단독 리스너를 확인하세요(Windows 읽기 전용 확인: netsh interface ipv4 show excludedportrange protocol=tcp).",
+      doctorHintLocalServerBindFailed:
+        "Clawd를 다시 시작하고 보고된 바인딩 오류와 로컬 포트 사용 가능 여부를 확인하세요.",
+      doctorHintLocalServerPermissions:
+        "Clawd를 다시 시작하세요. 문제가 계속되면 ~/.clawd/ 권한을 확인하세요.",
+      doctorHintLocalServerRegenerateRuntime:
+        "런타임 파일을 다시 생성하려면 Clawd를 다시 시작하세요.",
+      doctorDetailPermissionBubblesDisabled: "전역 권한 말풍선이 꺼져 있습니다.",
+      doctorHintPermissionBubblesDisabled: "설정 > 알림 > 말풍선에서 권한 말풍선을 켜세요.",
+      doctorDetailPermissionBubblesDnd:
+        "방해 금지 모드가 켜져 있어 권한 말풍선이 표시되지 않습니다.",
+      doctorHintPermissionBubblesDnd: "말풍선을 다시 보려면 펫을 우클릭해 방해 금지 모드를 끄세요.",
+      doctorDetailPermissionBubblesEnabled: "권한 말풍선이 활성화되어 있습니다.",
+      doctorDetailThemeInvalid: '"{theme}" 테마 검증 오류: {errors}',
+      doctorHintThemeInvalid: "설정 > 테마로 이동해 기본 'clawd' 테마로 전환하세요.",
+      doctorDetailThemeValid: "{theme} ({variant}) 검증됨",
+      doctorDetailPrefsBackupFailed:
+        "잘못된 환경설정을 백업할 수 없어 원본 파일을 그대로 유지했습니다. 설정 저장, 에이전트 이벤트 및 승인이 일시 중지되었습니다.",
+      doctorHintPrefsBackupFailed:
+        "clawd-prefs.json을 복구하거나 이동한 뒤 Clawd를 다시 시작하세요.",
+      doctorDetailPrefsReadFailure:
+        "환경설정 파일을 읽을 수 없습니다. 기존 파일을 보호하기 위해 에이전트 이벤트와 승인이 일시 중지되었습니다.",
+      doctorHintPrefsReadFailure:
+        "clawd-prefs.json 파일 접근 권한을 복구한 뒤 Clawd를 다시 시작하세요.",
+      doctorDetailPrefsRecovered:
+        "손상된 환경설정을 복구했고 원본을 clawd-prefs.json.bak으로 백업했습니다. 이번 실행 동안 에이전트 이벤트와 승인이 일시 중지됩니다.",
+      doctorHintPrefsRecovered: "설정을 확인한 뒤 Clawd를 다시 시작하세요.",
+      doctorDetailPrefsReadable: "환경설정 파일을 정상적으로 읽을 수 있습니다.",
+      doctorDetailFeishuDisabled: "Feishu/Lark 원격 승인이 비활성화되어 있습니다.",
+      doctorDetailFeishuReady: "Feishu/Lark 원격 승인이 구성되었습니다.",
+      doctorDetailFeishuLegacyProvenance:
+        "저장된 Feishu/Lark 자격 증명이 플랫폼 바인딩 이전 버전이므로 다시 저장해야 합니다.",
+      doctorHintFeishuLegacyProvenance:
+        "설정 > 권한 및 승인 > IM 채널에서 Feishu 또는 Lark를 선택하고 App ID/App Secret을 다시 저장한 뒤 승인자도 다시 저장하세요.",
+      doctorDetailFeishuUnavailable:
+        "Feishu/Lark 원격 승인이 활성화되어 있지만 사용할 수 없습니다: {reason}.",
+      doctorDetailRemoteSshIngressRejected:
+        "거부된 원격 이벤트: {count}건. 원격 Hook이 오래되었거나 다른 배포에 속해 있을 수 있습니다.",
+      doctorHintRemoteSshIngressRejected:
+        "설정 > SSH 호스트에서 해당 호스트의 원격 Hook을 다시 배포하세요.",
+      doctorDetailRemoteSshIngressOk: "거부된 원격 이벤트: 0",
+      doctorDetailRemoteSshIsolationActive:
+        "실험적 격리 런타임: 활성 {active}개, 래퍼 검증 대기 {inactive}개, 보류 중인 모드 전환 {pending}개. 관리형 CLI 설정·세션·Clawd 라우팅만 분리되며 동일 Unix UID 접근, 프로젝트 로컬 설정, 일부 캐시 및 macOS Keychain 인증은 공유됩니다.",
+      doctorDetailRemoteSshIsolationNone:
+        "프로필 격리형 Remote SSH 런타임이 구성되어 있지 않습니다.",
       shortcutsTitle: "단축키",
       shortcutsSubtitle:
         "펫 표시 전환과 권한 동작에 사용할 전역 단축키를 설정합니다. 비워 두면 해제됩니다.",
@@ -7735,6 +8103,111 @@
       doctorOpenLog: "デバッグログを開く",
       doctorOpenLogOpened: "デバッグログを開きました",
       doctorOpenLogFailed: "デバッグログを開けませんでした。",
+      doctorHowToFix: "修正方法",
+      doctorTechnicalDetails: "技術詳細",
+      doctorAgentStatusOk: "正常",
+      doctorAgentStatusNotConnected: "未接続",
+      doctorAgentStatusBrokenPath: "パス破損",
+      doctorAgentStatusConfigCorrupt: "設定エラー",
+      doctorAgentStatusNeedsReview: "要確認",
+      doctorAgentStatusLegacyPath: "旧パス",
+      doctorAgentStatusDuplicateEntry: "重複エントリ",
+      doctorAgentStatusDisabled: "無効",
+      doctorAgentStatusManualManaged: "手動管理",
+      doctorAgentStatusManualOnly: "手動のみ",
+      doctorAgentStatusNotManaged: "管理対象外",
+      doctorAgentStatusNotInstalled: "未インストール",
+      doctorAgentStatusSourceScriptMissing: "スクリプト欠落",
+      doctorAgentSummaryNotConnected: "フックはまだ Clawd に接続されていません。",
+      doctorAgentSummaryBrokenPath: "フックスクリプトのパスが現在のアプリの場所と一致しません。",
+      doctorAgentSummaryConfigCorrupt: "エージェント設定ファイルを読み込むか解析できませんでした。",
+      doctorAgentSummaryNeedsReview:
+        "フックを実行する前に、この連携を手動で確認する必要があります。",
+      doctorAgentSummaryLegacyPath: "この連携はまだ旧形式のプラグインパスを使用しています。",
+      doctorAgentSummaryDuplicateEntry:
+        "エージェント設定に重複した Clawd エントリが見つかりました。",
+      doctorAgentSummarySourceScriptMissing:
+        "現在の Clawd インストールにフックスクリプトが見つかりません。",
+      doctorAgentApprovalReminderDisabled: "{agent} の確認リマインダーは無効になっています。",
+      doctorAgentPermissionBubblesDisabled: "このエージェントの権限バブルは無効になっています。",
+      doctorAgentDetailCodexHooksDisabled: "Codex 設定で hooks 機能が無効になっています。",
+      doctorAgentDetailCodexHooksNeedReview:
+        "Codex フックはインストール済みですが、まだ承認されていません。",
+      doctorAgentHintCodexHooksReview:
+        "Codex CLI で /hooks を実行し、Clawd フックを確認して有効化してください。",
+      doctorAgentDetailClaudeSourceMissing:
+        "現在の Clawd インストールに Claude フックスクリプトがありません。自動修復を戻すには Clawd を再インストールまたは再展開してください。",
+      doctorAgentDetailClaudeEnvNodeUnresolved:
+        "settings.env に有効な Node の絶対パスがないため、環境変数経由の Claude フックを保持しました。CLAWD_NODE_BIN を確認してから修復を実行してください。",
+      doctorAgentDetailClaudeEnvUnverified:
+        "環境変数経由の Claude フックを検出しましたが、settings.env から Clawd の所有を確認できません。変更前に CLAWD_HOOK_PATH を確認してください。",
+      doctorAgentDetailClaudeGuardPaused:
+        "settings.json が予期せず縮小したため、Claude フックの自動修復を一時停止しました。修復を実行するか Clawd を再起動してフックを再インストールしてください。",
+      doctorAgentDetailClaudeManualFix:
+        "Claude フックの自動修復が 3 回連続で失敗したため再試行を停止しました。修復でもう一度試すか、フックスクリプトを手動で確認してください。",
+      doctorDetailLocalServerListening: "127.0.0.1:{port} で待機中",
+      doctorDetailLocalServerRuntimeFailed:
+        "ランタイムファイルの書き出しに失敗したため、ローカルサーバーを終了しました（{path}）。",
+      doctorDetailLocalServerPortDenied:
+        "ポートへのアクセスが拒否されたため、ローカルサーバーを起動できませんでした。",
+      doctorDetailLocalServerNotListening: "ローカルサーバーが待機していません。",
+      doctorDetailLocalServerRuntimeOwnerDead:
+        "127.0.0.1:{port} で待機中ですが、ランタイムファイルの所有者プロセス（PID {ownerPid}）が実行されていないため、フックはプロセスメタデータを省略します。",
+      doctorDetailLocalServerRuntimeOwnerMissing:
+        "127.0.0.1:{port} で待機中ですが、ランタイムファイルに所有者 PID がないため、フックはプロセスメタデータを省略します。",
+      doctorDetailLocalServerRuntimeMismatch:
+        "127.0.0.1:{port} で待機中ですが、ランタイムファイルはポート {runtimePort} を指しています。",
+      doctorDetailLocalServerRuntimeMissing:
+        "127.0.0.1:{port} で待機中ですが、ランタイムファイルが見つかりません。",
+      doctorHintLocalServerPortDenied:
+        "Clawd を再起動してポートのバインドを再試行してください。問題が続く場合は、予約済みポート、ローカルファイアウォール設定、または排他リスナーを確認してください（Windows 読み取り専用確認: netsh interface ipv4 show excludedportrange protocol=tcp）。",
+      doctorHintLocalServerBindFailed:
+        "Clawd を再起動し、バインドエラーとローカルポートの空き状況を確認してください。",
+      doctorHintLocalServerPermissions:
+        "Clawd を再起動してください。問題が続く場合は ~/.clawd/ の権限を確認してください。",
+      doctorHintLocalServerRegenerateRuntime:
+        "ランタイムファイルを再生成するために Clawd を再起動してください。",
+      doctorDetailPermissionBubblesDisabled: "権限バブルが全体でオフになっています。",
+      doctorHintPermissionBubblesDisabled:
+        "設定 > 通知 > バブル を開き、権限バブルをオンにしてください。",
+      doctorDetailPermissionBubblesDnd:
+        "おやすみモードがオンのため、権限バブルは抑制されています。",
+      doctorHintPermissionBubblesDnd:
+        "バブルを再表示するには、ペットを右クリックしておやすみモードをオフにしてください。",
+      doctorDetailPermissionBubblesEnabled: "権限バブルは有効です。",
+      doctorDetailThemeInvalid: "テーマ「{theme}」の検証エラー: {errors}",
+      doctorHintThemeInvalid:
+        "設定 > テーマ を開き、デフォルトの 'clawd' テーマに切り替えてください。",
+      doctorDetailThemeValid: "{theme}（{variant}）検証済み",
+      doctorDetailPrefsBackupFailed:
+        "不正な設定ファイルをバックアップできなかったため、元のファイルをそのまま保持しました。設定の書き込み、エージェントイベント、承認は一時停止しています。",
+      doctorHintPrefsBackupFailed:
+        "clawd-prefs.json を修復または移動してから Clawd を再起動してください。",
+      doctorDetailPrefsReadFailure:
+        "設定ファイルを読み込めませんでした。既存ファイルを保護するため、エージェントイベントと承認は一時停止しています。",
+      doctorHintPrefsReadFailure:
+        "clawd-prefs.json へのアクセス権を復元してから Clawd を再起動してください。",
+      doctorDetailPrefsRecovered:
+        "不正な内容から設定を復旧し、元のファイルを clawd-prefs.json.bak にバックアップしました。今回の起動ではエージェントイベントと承認が一時停止します。",
+      doctorHintPrefsRecovered: "設定内容を確認してから Clawd を再起動してください。",
+      doctorDetailPrefsReadable: "設定ファイルは正常に読み取れます。",
+      doctorDetailFeishuDisabled: "Feishu/Lark リモート承認は無効です。",
+      doctorDetailFeishuReady: "Feishu/Lark リモート承認は設定済みです。",
+      doctorDetailFeishuLegacyProvenance:
+        "保存済みの Feishu/Lark 認証情報はプラットフォーム紐付け以前の形式のため、再保存が必要です。",
+      doctorHintFeishuLegacyProvenance:
+        "設定 > 権限と承認 > IM チャンネル を開き、Feishu または Lark を選んで App ID / App Secret を再保存し、承認者も再保存してください。",
+      doctorDetailFeishuUnavailable:
+        "Feishu/Lark リモート承認は有効ですが利用できません: {reason}。",
+      doctorDetailRemoteSshIngressRejected:
+        "拒否されたリモートイベント: {count} 件。リモートフックが古いか、別のデプロイに属している可能性があります。",
+      doctorHintRemoteSshIngressRejected:
+        "設定 > SSH ホスト で対象ホストのリモートフックを再デプロイしてください。",
+      doctorDetailRemoteSshIngressOk: "拒否されたリモートイベント: 0",
+      doctorDetailRemoteSshIsolationActive:
+        "実験的分離ランタイム: 有効 {active} 件、ラッパー検証待ち {inactive} 件、モード切替保留 {pending} 件。管理対象 CLI 設定・セッション・Clawd ルーティングのみ分離され、同一 Unix UID アクセス、プロジェクト設定、一部キャッシュ、macOS Keychain 認証は共有されます。",
+      doctorDetailRemoteSshIsolationNone:
+        "プロファイル分離型の Remote SSH ランタイムは設定されていません。",
       shortcutsTitle: "ショートカット",
       shortcutsSubtitle:
         "ペット表示の切替と権限操作にグローバルショートカットを設定します。空欄にすると解除されます。",
@@ -9550,6 +10023,115 @@
       doctorOpenLog: "Abrir o log de depuração",
       doctorOpenLogOpened: "Log de depuração aberto",
       doctorOpenLogFailed: "Não foi possível abrir o log de depuração.",
+      doctorHowToFix: "Como corrigir",
+      doctorTechnicalDetails: "Detalhes técnicos",
+      doctorAgentStatusOk: "OK",
+      doctorAgentStatusNotConnected: "Não conectado",
+      doctorAgentStatusBrokenPath: "Caminho inválido",
+      doctorAgentStatusConfigCorrupt: "Erro de configuração",
+      doctorAgentStatusNeedsReview: "Precisa de revisão",
+      doctorAgentStatusLegacyPath: "Caminho legado",
+      doctorAgentStatusDuplicateEntry: "Entrada duplicada",
+      doctorAgentStatusDisabled: "Desativado",
+      doctorAgentStatusManualManaged: "Configuração manual",
+      doctorAgentStatusManualOnly: "Somente manual",
+      doctorAgentStatusNotManaged: "Não gerenciado",
+      doctorAgentStatusNotInstalled: "Não instalado",
+      doctorAgentStatusSourceScriptMissing: "Script ausente",
+      doctorAgentSummaryNotConnected: "Os hooks ainda não estão conectados ao Clawd.",
+      doctorAgentSummaryBrokenPath:
+        "O caminho do script de hook não corresponde mais ao local atual do app.",
+      doctorAgentSummaryConfigCorrupt:
+        "Não foi possível ler ou interpretar o arquivo de configuração do agente.",
+      doctorAgentSummaryNeedsReview:
+        "Esta integração precisa de revisão manual antes que os hooks sejam executados.",
+      doctorAgentSummaryLegacyPath: "Esta integração ainda usa um caminho de plugin legado.",
+      doctorAgentSummaryDuplicateEntry:
+        "Foram encontradas entradas duplicadas do Clawd na configuração do agente.",
+      doctorAgentSummarySourceScriptMissing:
+        "O script de hook da instalação atual do Clawd está ausente.",
+      doctorAgentApprovalReminderDisabled:
+        "Os lembretes de aprovação estão desativados para {agent}.",
+      doctorAgentPermissionBubblesDisabled:
+        "Os balões de permissão estão desativados para este agente.",
+      doctorAgentDetailCodexHooksDisabled:
+        "Os hooks do Codex estão desativados na configuração do Codex.",
+      doctorAgentDetailCodexHooksNeedReview:
+        "Os hooks do Codex estão instalados, mas ainda não foram aprovados.",
+      doctorAgentHintCodexHooksReview:
+        "Execute /hooks no Codex CLI para revisar e ativar os hooks do Clawd.",
+      doctorAgentDetailClaudeSourceMissing:
+        "O script de hook do Claude está ausente na instalação atual do Clawd. Reinstale ou extraia o Clawd novamente para restaurar o reparo automático.",
+      doctorAgentDetailClaudeEnvNodeUnresolved:
+        "O Clawd manteve um hook do Claude via variável de ambiente porque settings.env não fornece um caminho absoluto válido do Node. Verifique CLAWD_NODE_BIN e clique em Corrigir.",
+      doctorAgentDetailClaudeEnvUnverified:
+        "O Clawd encontrou um hook do Claude via variável de ambiente, mas settings.env não confirma que ele pertence ao Clawd. Revise CLAWD_HOOK_PATH antes de alterá-lo.",
+      doctorAgentDetailClaudeGuardPaused:
+        "O Clawd pausou o reparo automático do hook do Claude porque settings.json diminuiu inesperadamente. Clique em Corrigir ou reinicie o Clawd para reinstalar os hooks.",
+      doctorAgentDetailClaudeManualFix:
+        "O reparo automático do hook do Claude falhou 3 vezes seguidas e parou de tentar. Clique em Corrigir para tentar novamente ou verifique o script manualmente.",
+      doctorDetailLocalServerListening: "Ouvindo em 127.0.0.1:{port}",
+      doctorDetailLocalServerRuntimeFailed:
+        "O servidor local foi encerrado porque a publicação do arquivo de execução falhou ({path}).",
+      doctorDetailLocalServerPortDenied:
+        "O servidor local falhou ao iniciar porque o acesso à porta foi negado.",
+      doctorDetailLocalServerNotListening: "O servidor local não está ouvindo.",
+      doctorDetailLocalServerRuntimeOwnerDead:
+        "Ouvindo em 127.0.0.1:{port}, mas o processo proprietário do arquivo de execução (PID {ownerPid}) não está em execução; os hooks omitirão metadados de processo.",
+      doctorDetailLocalServerRuntimeOwnerMissing:
+        "Ouvindo em 127.0.0.1:{port}, mas o arquivo de execução está sem o PID proprietário; os hooks omitirão metadados de processo.",
+      doctorDetailLocalServerRuntimeMismatch:
+        "Ouvindo em 127.0.0.1:{port}, mas o arquivo de execução aponta para a porta {runtimePort}.",
+      doctorDetailLocalServerRuntimeMissing:
+        "Ouvindo em 127.0.0.1:{port}, mas o arquivo de execução está ausente.",
+      doctorHintLocalServerPortDenied:
+        "Reinicie o Clawd para tentar vincular a porta novamente. Se o problema persistir, verifique portas reservadas, regras do firewall local ou listeners exclusivos (no Windows: netsh interface ipv4 show excludedportrange protocol=tcp).",
+      doctorHintLocalServerBindFailed:
+        "Reinicie o Clawd e verifique os erros de vinculação e a disponibilidade de portas locais.",
+      doctorHintLocalServerPermissions:
+        "Reinicie o Clawd. Se o problema persistir, verifique as permissões de ~/.clawd/.",
+      doctorHintLocalServerRegenerateRuntime:
+        "Reinicie o Clawd para gerar novamente o arquivo de execução.",
+      doctorDetailPermissionBubblesDisabled:
+        "Os balões de permissão estão desativados globalmente.",
+      doctorHintPermissionBubblesDisabled:
+        "Abra Configurações > Notificações > Balões e ative os balões de permissão.",
+      doctorDetailPermissionBubblesDnd:
+        "O modo Não Perturbe está ativado, portanto os balões de permissão estão ocultos.",
+      doctorHintPermissionBubblesDnd:
+        "Clique com o botão direito no pet e desative Não Perturbe se quiser ver os balões novamente.",
+      doctorDetailPermissionBubblesEnabled: "Os balões de permissão estão ativados.",
+      doctorDetailThemeInvalid: 'O tema "{theme}" tem erros de validação: {errors}',
+      doctorHintThemeInvalid: "Abra Configurações > Tema e volte para o tema padrão 'clawd'.",
+      doctorDetailThemeValid: "{theme} ({variant}) validado",
+      doctorDetailPrefsBackupFailed:
+        "Não foi possível fazer backup das preferências inválidas, então o arquivo original foi mantido. Gravações de configurações, eventos de agentes e aprovações estão pausados.",
+      doctorHintPrefsBackupFailed: "Repare ou mova clawd-prefs.json e reinicie o Clawd.",
+      doctorDetailPrefsReadFailure:
+        "Não foi possível ler o arquivo de preferências. Eventos de agentes e aprovações estão pausados para proteger o arquivo existente.",
+      doctorHintPrefsReadFailure:
+        "Restaure o acesso ao arquivo clawd-prefs.json e reinicie o Clawd.",
+      doctorDetailPrefsRecovered:
+        "As preferências foram recuperadas de um conteúdo inválido e o original foi salvo como clawd-prefs.json.bak. Eventos de agentes e aprovações estão pausados nesta inicialização.",
+      doctorHintPrefsRecovered: "Revise as Configurações e reinicie o Clawd.",
+      doctorDetailPrefsReadable: "As preferências estão legíveis e válidas.",
+      doctorDetailFeishuDisabled: "A aprovação remota do Feishu/Lark está desativada.",
+      doctorDetailFeishuReady: "A aprovação remota do Feishu/Lark está configurada.",
+      doctorDetailFeishuLegacyProvenance:
+        "As credenciais salvas do Feishu/Lark são anteriores ao vínculo de plataforma e precisam ser salvas novamente.",
+      doctorHintFeishuLegacyProvenance:
+        "Abra Configurações > Permissões e aprovação > Canais de IM, escolha Feishu ou Lark, salve App ID/App Secret novamente e depois salve o aprovador novamente.",
+      doctorDetailFeishuUnavailable:
+        "A aprovação remota do Feishu/Lark está ativada, mas indisponível: {reason}.",
+      doctorDetailRemoteSshIngressRejected:
+        "Eventos remotos rejeitados: {count}. Os hooks remotos podem estar desatualizados ou pertencer a outra implantação.",
+      doctorHintRemoteSshIngressRejected:
+        "Reimplante os hooks de Remote SSH para os hosts afetados em Configurações > Hosts SSH.",
+      doctorDetailRemoteSshIngressOk: "Eventos remotos rejeitados: 0",
+      doctorDetailRemoteSshIsolationActive:
+        "Runtimes isolados experimentais: {active} ativo(s), {inactive} aguardando uso verificado do wrapper; trocas de modo pendentes: {pending}. Separa apenas configuração gerenciada de CLI, sessões e roteamento do Clawd; acesso do mesmo UID Unix, config local do projeto, alguns caches e Keychain no macOS permanecem compartilhados.",
+      doctorDetailRemoteSshIsolationNone:
+        "Nenhum runtime Remote SSH isolado por perfil está configurado.",
       shortcutsTitle: "Atalhos",
       shortcutsSubtitle:
         "Defina atalhos globais para a visibilidade do pet e as ações de permissão. Deixe um campo vazio para remover o atalho.",
@@ -11388,6 +11970,116 @@
       doctorOpenLog: "Abrir registro de depuración",
       doctorOpenLogOpened: "Registro de depuración abierto",
       doctorOpenLogFailed: "No se pudo abrir el registro de depuración.",
+      doctorHowToFix: "Cómo solucionarlo",
+      doctorTechnicalDetails: "Detalles técnicos",
+      doctorAgentStatusOk: "Correcto",
+      doctorAgentStatusNotConnected: "Sin conectar",
+      doctorAgentStatusBrokenPath: "Ruta rota",
+      doctorAgentStatusConfigCorrupt: "Error de configuración",
+      doctorAgentStatusNeedsReview: "Requiere revisión",
+      doctorAgentStatusLegacyPath: "Ruta heredada",
+      doctorAgentStatusDuplicateEntry: "Entrada duplicada",
+      doctorAgentStatusDisabled: "Desactivado",
+      doctorAgentStatusManualManaged: "Configuración manual",
+      doctorAgentStatusManualOnly: "Solo manual",
+      doctorAgentStatusNotManaged: "No gestionado",
+      doctorAgentStatusNotInstalled: "No instalado",
+      doctorAgentStatusSourceScriptMissing: "Script ausente",
+      doctorAgentSummaryNotConnected: "Los hooks aún no están conectados a Clawd.",
+      doctorAgentSummaryBrokenPath:
+        "La ruta del script de hook ya no coincide con la ubicación actual de la aplicación.",
+      doctorAgentSummaryConfigCorrupt:
+        "No se pudo leer ni analizar el archivo de configuración del agente.",
+      doctorAgentSummaryNeedsReview:
+        "Esta integración requiere revisión manual antes de que los hooks puedan ejecutarse.",
+      doctorAgentSummaryLegacyPath:
+        "Esta integración todavía usa una ruta de complemento heredada.",
+      doctorAgentSummaryDuplicateEntry:
+        "Se encontraron entradas duplicadas de Clawd en la configuración del agente.",
+      doctorAgentSummarySourceScriptMissing:
+        "Falta el script de hook en la instalación actual de Clawd.",
+      doctorAgentApprovalReminderDisabled:
+        "Los recordatorios de aprobación están desactivados para {agent}.",
+      doctorAgentPermissionBubblesDisabled:
+        "Los globos de permiso están desactivados para este agente.",
+      doctorAgentDetailCodexHooksDisabled:
+        "Los hooks de Codex están desactivados en tu configuración de Codex.",
+      doctorAgentDetailCodexHooksNeedReview:
+        "Los hooks de Codex están instalados, pero todavía no se han aprobado.",
+      doctorAgentHintCodexHooksReview:
+        "Ejecuta /hooks en Codex CLI para revisar y activar los hooks de Clawd.",
+      doctorAgentDetailClaudeSourceMissing:
+        "Falta el script de hook de Claude en la instalación actual de Clawd. Reinstala o vuelve a extraer Clawd para restaurar la reparación automática.",
+      doctorAgentDetailClaudeEnvNodeUnresolved:
+        "Clawd conservó un hook de Claude mediante variables de entorno porque settings.env no proporciona una ruta absoluta válida de Node. Revisa CLAWD_NODE_BIN y luego usa Corregir.",
+      doctorAgentDetailClaudeEnvUnverified:
+        "Clawd encontró un hook de Claude mediante variables de entorno, pero settings.env no confirma que pertenezca a Clawd. Revisa CLAWD_HOOK_PATH antes de cambiarlo.",
+      doctorAgentDetailClaudeGuardPaused:
+        "Clawd pausó la reparación automática del hook de Claude porque settings.json se redujo de forma inesperada. Usa Corregir o reinicia Clawd para reinstalar los hooks.",
+      doctorAgentDetailClaudeManualFix:
+        "La reparación automática del hook de Claude falló 3 veces seguidas y dejó de reintentar. Usa Corregir para intentarlo de nuevo o revisa el script manualmente.",
+      doctorDetailLocalServerListening: "Escuchando en 127.0.0.1:{port}",
+      doctorDetailLocalServerRuntimeFailed:
+        "El servidor local se cerró porque falló la publicación del archivo de ejecución ({path}).",
+      doctorDetailLocalServerPortDenied:
+        "El servidor local no pudo iniciarse porque se denegó el acceso al puerto.",
+      doctorDetailLocalServerNotListening: "El servidor local no está escuchando.",
+      doctorDetailLocalServerRuntimeOwnerDead:
+        "Escuchando en 127.0.0.1:{port}, pero el proceso propietario del archivo de ejecución (PID {ownerPid}) no está activo, por lo que los hooks omitirán metadatos de proceso.",
+      doctorDetailLocalServerRuntimeOwnerMissing:
+        "Escuchando en 127.0.0.1:{port}, pero falta el PID propietario en el archivo de ejecución, por lo que los hooks omitirán metadatos de proceso.",
+      doctorDetailLocalServerRuntimeMismatch:
+        "Escuchando en 127.0.0.1:{port}, pero el archivo de ejecución apunta al puerto {runtimePort}.",
+      doctorDetailLocalServerRuntimeMissing:
+        "Escuchando en 127.0.0.1:{port}, pero falta el archivo de ejecución.",
+      doctorHintLocalServerPortDenied:
+        "Reinicia Clawd para reintentar enlazar el puerto. Si el problema persiste, revisa puertos reservados, reglas del cortafuegos local o escuchas exclusivas (en Windows: netsh interface ipv4 show excludedportrange protocol=tcp).",
+      doctorHintLocalServerBindFailed:
+        "Reinicia Clawd y revisa los errores de enlace y la disponibilidad de puertos locales.",
+      doctorHintLocalServerPermissions:
+        "Reinicia Clawd. Si el problema persiste, revisa los permisos de ~/.clawd/.",
+      doctorHintLocalServerRegenerateRuntime:
+        "Reinicia Clawd para regenerar el archivo de ejecución.",
+      doctorDetailPermissionBubblesDisabled:
+        "Los globos de permiso están desactivados globalmente.",
+      doctorHintPermissionBubblesDisabled:
+        "Abre Configuración > Notificaciones > Globos y activa los globos de permiso.",
+      doctorDetailPermissionBubblesDnd:
+        "No molestar está activado, por lo que los globos de permiso están silenciados.",
+      doctorHintPermissionBubblesDnd:
+        "Haz clic derecho en la mascota y desactiva No molestar si quieres volver a ver los globos.",
+      doctorDetailPermissionBubblesEnabled: "Los globos de permiso están activados.",
+      doctorDetailThemeInvalid: 'El tema "{theme}" tiene errores de validación: {errors}',
+      doctorHintThemeInvalid: "Abre Configuración > Tema y cambia al tema predeterminado 'clawd'.",
+      doctorDetailThemeValid: "{theme} ({variant}) validado",
+      doctorDetailPrefsBackupFailed:
+        "No se pudo respaldar el archivo de preferencias no válido, por lo que se conservó el original. Los cambios de configuración, eventos de agentes y aprobaciones están pausados.",
+      doctorHintPrefsBackupFailed: "Repara o mueve clawd-prefs.json y luego reinicia Clawd.",
+      doctorDetailPrefsReadFailure:
+        "No se pudo leer el archivo de preferencias. Los eventos de agentes y aprobaciones están pausados para proteger el archivo existente.",
+      doctorHintPrefsReadFailure:
+        "Restaura el acceso al archivo clawd-prefs.json y luego reinicia Clawd.",
+      doctorDetailPrefsRecovered:
+        "Las preferencias se recuperaron de contenido no válido y el original se respaldó como clawd-prefs.json.bak. Los eventos de agentes y aprobaciones están pausados en este inicio.",
+      doctorHintPrefsRecovered: "Revisa Configuración y luego reinicia Clawd.",
+      doctorDetailPrefsReadable: "Las preferencias son legibles y válidas.",
+      doctorDetailFeishuDisabled: "La aprobación remota de Feishu/Lark está desactivada.",
+      doctorDetailFeishuReady: "La aprobación remota de Feishu/Lark está configurada.",
+      doctorDetailFeishuLegacyProvenance:
+        "Las credenciales guardadas de Feishu/Lark son anteriores al vínculo de plataforma y deben guardarse de nuevo.",
+      doctorHintFeishuLegacyProvenance:
+        "Abre Configuración > Permisos y aprobación > Canales de IM, elige Feishu o Lark, vuelve a guardar App ID/App Secret y luego guarda de nuevo al aprobador.",
+      doctorDetailFeishuUnavailable:
+        "La aprobación remota de Feishu/Lark está activada pero no disponible: {reason}.",
+      doctorDetailRemoteSshIngressRejected:
+        "Eventos remotos rechazados: {count}. Es posible que los hooks remotos estén desactualizados o pertenezcan a otra implementación.",
+      doctorHintRemoteSshIngressRejected:
+        "Vuelve a desplegar los hooks de Remote SSH para los hosts afectados en Configuración > Hosts SSH.",
+      doctorDetailRemoteSshIngressOk: "Eventos remotos rechazados: 0",
+      doctorDetailRemoteSshIsolationActive:
+        "Entornos aislados experimentales: {active} activo(s), {inactive} esperando uso verificado del wrapper; cambios de modo pendientes: {pending}. Solo separa configuración gestionada de CLI, sesiones y enrutamiento de Clawd; el acceso del mismo UID Unix, la configuración local del proyecto, algunas cachés y Keychain en macOS siguen compartidos.",
+      doctorDetailRemoteSshIsolationNone:
+        "No hay entornos de Remote SSH aislados por perfil configurados.",
       shortcutsTitle: "Atajos",
       shortcutsSubtitle:
         "Configura atajos globales para la visibilidad de la mascota y las acciones de permiso. Deja un campo vacío para desvincularlo.",

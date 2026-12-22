@@ -11,6 +11,7 @@ describe("checkPermissionBubblePolicy", () => {
         status: "pass",
         level: null,
         detail: "Permission bubbles are enabled",
+        detailKey: "doctorDetailPermissionBubblesEnabled",
       }
     );
   });

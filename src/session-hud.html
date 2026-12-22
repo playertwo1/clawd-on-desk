@@ -164,11 +164,19 @@ body { padding: 2px 3px 8px; }
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: 10px;
+  height: 10px;
   flex: 0 0 auto;
-  background: var(--idle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--idle);
+}
+
+.dot svg {
+  width: 10px;
+  height: 10px;
+  display: block;
 }
 
 /* Compact source marker (🐧 WSL / 🔗 SSH) before the session title */
@@ -178,10 +186,22 @@ body { padding: 2px 3px 8px; }
   flex: 0 0 auto;
 }
 
-.dot-running { background: var(--running); animation: dot-pulse 1.6s ease-in-out infinite; }
-.dot-done { background: var(--done); }
-.dot-interrupted { background: var(--interrupted); }
-.dot-idle { background: var(--idle); }
+.dot-running { color: var(--running); animation: dot-pulse 1.6s ease-in-out infinite; }
+.dot-done { color: var(--done); }
+.dot-interrupted { color: var(--interrupted); }
+.dot-idle { color: var(--idle); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 @keyframes dot-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
@@ -413,6 +433,7 @@ body { padding: 2px 3px 8px; }
   </main>
   <script src="./session-focus-unavailable.js"></script>
   <script src="./session-hud-tagged-fallback.js"></script>
+  <script src="./status-indicator.js"></script>
   <script src="./session-hud-renderer.js"></script>
 </body>
 </html>

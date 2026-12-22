@@ -9,7 +9,11 @@ const { getAgentDescriptor } = require("../src/doctor-detectors/agent-descriptor
 const { checkAgentIntegrations } = require("../src/doctor-detectors/agent-integrations");
 const { detectAgentInstallation } = require("../src/agent-installation-detector");
 const { createIntegrationSyncRuntime } = require("../src/integration-sync");
-const { cleanupIntegrations, AGENT_CLEANERS, buildCleanupOptionsForHome } = require("../hooks/cleanup-integrations");
+const {
+  cleanupIntegrations,
+  AGENT_CLEANERS,
+  buildCleanupOptionsForHome,
+} = require("../hooks/cleanup-integrations");
 const prefs = require("../src/prefs");
 
 // Keep management, Doctor and detection checks inside an isolated home.
@@ -25,14 +29,15 @@ function fixture(t) {
   };
   const snapshot = prefs.getDefaults();
   Object.assign(snapshot.agents["kiro-desktop"], { integrationInstalled: true, enabled: true });
-  const doctor = () => checkAgentIntegrations({
-    descriptors: [descriptor],
-    prefs: snapshot,
-    homeDir,
-    platform: options.platform,
-    env: {},
-    fs,
-  }).details[0];
+  const doctor = () =>
+    checkAgentIntegrations({
+      descriptors: [descriptor],
+      prefs: snapshot,
+      homeDir,
+      platform: options.platform,
+      env: {},
+      fs,
+    }).details[0];
   return { homeDir, options, hooksPath, descriptor, snapshot, doctor };
 }
 
@@ -44,12 +49,14 @@ test("kiro-desktop: defaults keep integration opt-in and reminder enabled", () =
   });
 });
 
-test("kiro-desktop: Doctor validates five triggers, exact ownership and real script paths", t => {
+test("kiro-desktop: Doctor validates five triggers, exact ownership and real script paths", (t) => {
   const f = fixture(t);
   registerKiroDesktopHooks(f.options);
   assert.equal(f.doctor().status, "ok");
   f.snapshot.agents["kiro-desktop"].permissionsEnabled = false;
-  assert.match(f.doctor().permissionBubbleDetail, /Kiro IDE.*关闭/);
+  const disabledDetail = f.doctor();
+  assert.equal(disabledDetail.permissionBubbleDetailKey, "doctorAgentApprovalReminderDisabled");
+  assert.match(disabledDetail.permissionBubbleDetail, /approval reminder disabled/i);
   let doc = JSON.parse(fs.readFileSync(f.hooksPath));
   doc.hooks.pop();
   fs.writeFileSync(f.hooksPath, JSON.stringify(doc));
@@ -60,16 +67,20 @@ test("kiro-desktop: Doctor validates five triggers, exact ownership and real scr
   doc.hooks[0].action.command += " --extra";
   fs.writeFileSync(f.hooksPath, JSON.stringify(doc));
   assert.equal(f.doctor().status, "not-connected");
-  registerKiroDesktopHooks({ ...f.options, scriptPath: path.join(f.homeDir, "missing", "kiro-desktop-hook.js") });
+  registerKiroDesktopHooks({
+    ...f.options,
+    scriptPath: path.join(f.homeDir, "missing", "kiro-desktop-hook.js"),
+  });
   assert.equal(f.doctor().status, "broken-path");
   fs.writeFileSync(f.hooksPath, "{");
   assert.equal(f.doctor().status, "config-corrupt");
 });
 
-test("kiro-desktop: product detection ignores the shared Kiro home and recognizes sessions or Mac apps", t => {
+test("kiro-desktop: product detection ignores the shared Kiro home and recognizes sessions or Mac apps", (t) => {
   const f = fixture(t);
   fs.mkdirSync(path.join(f.homeDir, ".kiro"));
-  const detect = () => detectAgentInstallation(f.descriptor, { homeDir: f.homeDir, platform: "linux", env: {} });
+  const detect = () =>
+    detectAgentInstallation(f.descriptor, { homeDir: f.homeDir, platform: "linux", env: {} });
   assert.equal(detect().detectedInstalled, false);
   fs.mkdirSync(path.join(f.homeDir, ".kiro", "sessions"));
   assert.equal(detect().confidence, "medium");
@@ -95,7 +106,7 @@ test("kiro-desktop: product detection ignores the shared Kiro home and recognize
   assert.equal(mac.confidence, "high");
 });
 
-test("kiro-desktop: idempotent count sync becomes ok and exports a direct sync method", t => {
+test("kiro-desktop: idempotent count sync becomes ok and exports a direct sync method", (t) => {
   const f = fixture(t);
   registerKiroDesktopHooks(f.options);
   const sync = createIntegrationSyncRuntime({ ctx: { syncKiroDesktopHooksImpl: undefined } });
@@ -110,7 +121,7 @@ test("kiro-desktop: idempotent count sync becomes ok and exports a direct sync m
   }
 });
 
-test("kiro-desktop: aggregate cleanup passes the isolated home and preserves foreign data", async t => {
+test("kiro-desktop: aggregate cleanup passes the isolated home and preserves foreign data", async (t) => {
   const f = fixture(t);
   registerKiroDesktopHooks(f.options);
   const plan = buildCleanupOptionsForHome(f.homeDir, { env: {} });
@@ -118,13 +129,23 @@ test("kiro-desktop: aggregate cleanup passes the isolated home and preserves for
   assert.equal(AGENT_CLEANERS["kiro-desktop"](plan.byAgent["kiro-desktop"]).removed, 5);
   assert.equal(fs.existsSync(f.hooksPath), false);
   registerKiroDesktopHooks(f.options);
-  const result = await cleanupIntegrations({ homeDir: f.homeDir, env: {}, silent: true, agentIds: ["kiro-desktop"] });
-  const entry = result.agents.find(agent => agent.agentId === "kiro-desktop");
+  const result = await cleanupIntegrations({
+    homeDir: f.homeDir,
+    env: {},
+    silent: true,
+    agentIds: ["kiro-desktop"],
+  });
+  const entry = result.agents.find((agent) => agent.agentId === "kiro-desktop");
   assert.equal(entry.registrationRemoved, true);
   assert.equal(fs.existsSync(f.hooksPath), false);
   fs.writeFileSync(f.hooksPath, "{");
-  const failed = await cleanupIntegrations({ homeDir: f.homeDir, env: {}, silent: true, agentIds: ["kiro-desktop"] });
-  const failure = failed.agents.find(agent => agent.agentId === "kiro-desktop");
+  const failed = await cleanupIntegrations({
+    homeDir: f.homeDir,
+    env: {},
+    silent: true,
+    agentIds: ["kiro-desktop"],
+  });
+  const failure = failed.agents.find((agent) => agent.agentId === "kiro-desktop");
   assert.equal(failure.status, "failed");
   assert.equal(failure.registrationRemoved, null);
   assert.equal(fs.readFileSync(f.hooksPath, "utf8"), "{");

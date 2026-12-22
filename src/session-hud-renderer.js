@@ -9,7 +9,19 @@ const HUD_TITLE_MAX_UNITS = 15;
 const RECENT_DONE_UNREAD_MS = 60 * 1000;
 const SESSION_ACTION_FEEDBACK_MS = 4000;
 
-let snapshot = { sessions: [], orderedIds: [], hudTotalNonIdle: 0, hudLastTitle: null, hudShowStateLabels: true, hudShowElapsed: true, hudShowStateElapsed: false, hudShowContextUsage: true, hudShowQuota: true, hudPinned: false, accountQuota: [] };
+let snapshot = {
+  sessions: [],
+  orderedIds: [],
+  hudTotalNonIdle: 0,
+  hudLastTitle: null,
+  hudShowStateLabels: true,
+  hudShowElapsed: true,
+  hudShowStateElapsed: false,
+  hudShowContextUsage: true,
+  hudShowQuota: true,
+  hudPinned: false,
+  accountQuota: [],
+};
 let i18nPayload = { lang: "en", translations: {} };
 
 const unreadSessions = new Set();
@@ -21,8 +33,13 @@ let sessionActionFeedbackTimer = null;
 const hudEl = document.getElementById("hud");
 
 function isHudSession(session) {
-  return !!session && !session.headless && session.state !== "sleeping"
-    && !session.hiddenFromHud && !session.hudHiddenByPreference;
+  return (
+    !!session &&
+    !session.headless &&
+    session.state !== "sleeping" &&
+    !session.hiddenFromHud &&
+    !session.hudHiddenByPreference
+  );
 }
 
 function t(key) {
@@ -50,9 +67,7 @@ function formatElapsed(ms) {
   const min = Math.floor(sec / 60);
   if (min < 5) {
     const secRem = sec % 60;
-    return t("sessionHudElapsedMinSec")
-      .replace("{m}", min)
-      .replace("{s}", secRem);
+    return t("sessionHudElapsedMinSec").replace("{m}", min).replace("{s}", secRem);
   }
   if (min < 60) return t("sessionMinAgo").replace("{n}", min);
   const hr = Math.floor(min / 60);
@@ -81,19 +96,21 @@ function titleUnits(value) {
   let units = 0;
   for (const ch of String(value || "")) {
     if (/\s/.test(ch)) units += 0.5;
-    else units += ch.charCodeAt(0) > 0x7F ? 2 : 1;
+    else units += ch.charCodeAt(0) > 0x7f ? 2 : 1;
   }
   return units;
 }
 
 function shortenHudTitle(value) {
-  const full = String(value || "").replace(/\s+/g, " ").trim();
+  const full = String(value || "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!full || titleUnits(full) <= HUD_TITLE_MAX_UNITS) return full;
 
   let units = 0;
   let out = "";
   for (const ch of full) {
-    const nextUnits = /\s/.test(ch) ? 0.5 : (ch.charCodeAt(0) > 0x7F ? 2 : 1);
+    const nextUnits = /\s/.test(ch) ? 0.5 : ch.charCodeAt(0) > 0x7f ? 2 : 1;
     if (units + nextUnits > HUD_TITLE_MAX_UNITS) break;
     out += ch;
     units += nextUnits;
@@ -143,9 +160,12 @@ function makeChipInfo(entry) {
 }
 
 function hasActiveSubagents(session) {
-  return Number.isSafeInteger(session && session.activeSubagentCount) && session.activeSubagentCount > 0;
+  return (
+    Number.isSafeInteger(session && session.activeSubagentCount) && session.activeSubagentCount > 0
+  );
 }
 
+// biome-ignore format: keep single-line regex match in session-hud-style.test.js
 function showUnreadCompletion(session) {
   return !hasActiveSubagents(session) && !session.pendingAttention && session.badge === "done" && unreadSessions.has(session.id);
 }
@@ -156,18 +176,27 @@ function stateChipInfo(session) {
       ? { label: t("sessionRecovered"), cls: "chip-recovered" }
       : null;
   }
-  if (session.badge === "interrupted") return { label: t("sessionBadgeInterrupted"), cls: "chip-interrupted" };
+  if (session.badge === "interrupted")
+    return { label: t("sessionBadgeInterrupted"), cls: "chip-interrupted" };
   if (session.pendingAttention) return makeChipInfo(EVENT_CHIP_MAP.PermissionRequest);
   const rawEvent = session && session.lastEvent && session.lastEvent.rawEvent;
   const eventChip = makeChipInfo(EVENT_CHIP_MAP[rawEvent]);
-  if (eventChip && (hasActiveSubagents(session) || (session.badge !== "done" && session.badge !== "interrupted"))) return eventChip;
-  if (hasActiveSubagents(session)) return makeChipInfo(STATE_CHIP_MAP[session.effectiveState] || STATE_CHIP_MAP.juggling);
+  if (
+    eventChip &&
+    (hasActiveSubagents(session) || (session.badge !== "done" && session.badge !== "interrupted"))
+  )
+    return eventChip;
+  if (hasActiveSubagents(session))
+    return makeChipInfo(STATE_CHIP_MAP[session.effectiveState] || STATE_CHIP_MAP.juggling);
 
   if (session.badge === "running") {
     const stateChip = makeChipInfo(STATE_CHIP_MAP[session.state]);
     if (stateChip) {
       return session.startupRecovered
-        ? { label: `${t("sessionRecovered")} · ${stateChip.label}`, cls: `${stateChip.cls} chip-recovered` }
+        ? {
+            label: `${t("sessionRecovered")} · ${stateChip.label}`,
+            cls: `${stateChip.cls} chip-recovered`,
+          }
         : stateChip;
     }
     if (session.startupRecovered) return { label: t("sessionRecovered"), cls: "chip-recovered" };
@@ -196,7 +225,10 @@ function usageChipInfo(session) {
         .replace("{limit}", formatTokenCount(usage.limit))
         .replace("{percent}", percent);
     } else if (usedKnown) {
-      title = t("sessionHudContextUsageTooltipUnknownLimit").replace("{used}", formatTokenCount(usage.used));
+      title = t("sessionHudContextUsageTooltipUnknownLimit").replace(
+        "{used}",
+        formatTokenCount(usage.used)
+      );
     } else {
       // Token counts unavailable (e.g. Qoder tokenCountsAvailable:false):
       // show only the percentage, never a misleading "0 tokens" tooltip.
@@ -204,7 +236,7 @@ function usageChipInfo(session) {
     }
     return {
       label: `${percent}%`,
-      cls: percent >= 90 ? "usage-hot" : (percent >= 75 ? "usage-warm" : "usage-neutral"),
+      cls: percent >= 90 ? "usage-hot" : percent >= 75 ? "usage-warm" : "usage-neutral",
       title,
     };
   }
@@ -249,9 +281,8 @@ function updateUnread(sessions) {
 }
 
 function splitHudLayout(sessions) {
-  const maxRows = snapshot.hudShowStateLabels === false
-    ? HUD_MAX_EXPANDED_ROWS
-    : HUD_MAX_EXPANDED_ROWS_LABELS;
+  const maxRows =
+    snapshot.hudShowStateLabels === false ? HUD_MAX_EXPANDED_ROWS : HUD_MAX_EXPANDED_ROWS_LABELS;
   const expanded = sessions.slice(0, maxRows);
   const folded = sessions.slice(maxRows);
   return { expanded, folded };
@@ -301,8 +332,24 @@ function createRowForSession(session, now) {
   const left = document.createElement("div");
   left.className = "left";
 
+  const statusState =
+    hasActiveSubagents(session) && session.badge !== "interrupted"
+      ? "running"
+      : session.badge || "idle";
+  const statusApi = globalThis.ClawdStatusIndicator;
+  const indicator =
+    statusApi && typeof statusApi.sessionStatusIndicator === "function"
+      ? statusApi.sessionStatusIndicator(statusState)
+      : { className: `dot-${statusState}`, labelKey: "sessionBadgeIdle", svg: "" };
+  const statusLabel = t(indicator.labelKey);
   const dot = document.createElement("span");
-  dot.className = `dot dot-${hasActiveSubagents(session) && session.badge !== "interrupted" ? "running" : (session.badge || "idle")}`;
+  dot.className = `dot ${indicator.className}`;
+  dot.title = statusLabel;
+  if (indicator.svg) dot.innerHTML = indicator.svg;
+  const statusSr = document.createElement("span");
+  statusSr.className = "sr-only";
+  statusSr.textContent = statusLabel;
+  dot.appendChild(statusSr);
   left.appendChild(dot);
 
   if (session.iconUrl) {
@@ -368,7 +415,6 @@ function createRowForSession(session, now) {
     bell.innerHTML = BELL_SVG;
     right.appendChild(bell);
     hasRightContent = true;
-
   }
 
   if (!canFocus) {
@@ -403,8 +449,10 @@ function createRowForSession(session, now) {
             feedbackMessage = openFolderFailureText(result);
           }
         } catch (err) {
-          feedbackMessage = t("sessionOpenFolderFailed")
-            .replace("{reason}", err && err.message ? err.message : String(err));
+          feedbackMessage = t("sessionOpenFolderFailed").replace(
+            "{reason}",
+            err && err.message ? err.message : String(err)
+          );
           console.warn("open session folder threw:", err);
         }
         pendingFolderSessions.delete(session.id);
@@ -432,9 +480,9 @@ function createRowForSession(session, now) {
     const chip = document.createElement("span");
     chip.className = `state-chip ${chipInfo.cls}`;
     if (
-      snapshot.hudShowStateElapsed === true
-      && Number.isFinite(session.stateEnteredAt)
-      && (session.badge === "running" || session.pendingAttention)
+      snapshot.hudShowStateElapsed === true &&
+      Number.isFinite(session.stateEnteredAt) &&
+      (session.badge === "running" || session.pendingAttention)
     ) {
       chip.dataset.stateLabel = chipInfo.label;
       chip.dataset.stateEnteredAt = String(session.stateEnteredAt);
@@ -473,7 +521,8 @@ function createRowForSession(session, now) {
       // mandatory chips retain their complete width while time can ellipsize.
       right.classList.add("right-tagged-fallback");
       right.style.gridTemplateColumns = Array.from(right.children, (child) =>
-        child.className === "elapsed" ? "minmax(0, 1fr)" : "max-content").join(" ");
+        child.className === "elapsed" ? "minmax(0, 1fr)" : "max-content"
+      ).join(" ");
     }
     row.appendChild(right);
   }
@@ -525,8 +574,20 @@ function createFoldedRow(count) {
   const left = document.createElement("div");
   left.className = "left";
 
+  const statusApi = globalThis.ClawdStatusIndicator;
+  const indicator =
+    statusApi && typeof statusApi.sessionStatusIndicator === "function"
+      ? statusApi.sessionStatusIndicator("idle")
+      : { className: "dot-idle", labelKey: "sessionBadgeIdle", svg: "" };
+  const statusLabel = t(indicator.labelKey);
   const dot = document.createElement("span");
-  dot.className = "dot dot-idle";
+  dot.className = `dot ${indicator.className}`;
+  dot.title = statusLabel;
+  if (indicator.svg) dot.innerHTML = indicator.svg;
+  const statusSr = document.createElement("span");
+  statusSr.className = "sr-only";
+  statusSr.textContent = statusLabel;
+  dot.appendChild(statusSr);
   left.appendChild(dot);
 
   const title = document.createElement("span");
@@ -614,7 +675,7 @@ async function init() {
     render();
   });
 
-  i18nPayload = await window.sessionHudAPI.getI18n() || i18nPayload;
+  i18nPayload = (await window.sessionHudAPI.getI18n()) || i18nPayload;
   render();
   setInterval(updateElapsedLabels, 1000);
 }
