@@ -449,4 +449,161 @@ describe("pi-family-extension-runtime", () => {
       }
     );
   });
+
+  it("ignores null, non-object, and non-positive PID entries in Windows snapshots without throwing", () => {
+    const pid = process.pid;
+
+    // 1. Top-level JSON null returns fallback [process.pid] without throwing.
+    withPatchedRuntimeEnv(
+      {
+        platform: "win32",
+        execFileSync: () => "null",
+        execFile: () => {
+          throw new Error("unexpected async call");
+        },
+      },
+      () => {
+        const runtime = loadFreshRuntime();
+        const meta = runtime.getProcessMetadata(piCore);
+        assert.deepStrictEqual(meta.pidChain, [pid]);
+        assert.strictEqual(meta.sourcePid, undefined);
+      }
+    );
+
+    // 2. Mixed array with null, primitives, zero/negative PIDs, and valid entries.
+    const mixedWinJson = JSON.stringify([
+      null,
+      "unexpected-string",
+      42,
+      false,
+      { ProcessId: 0, ParentProcessId: 0, Name: "System Idle Process" },
+      { ProcessId: -10, ParentProcessId: 1, Name: "negative.exe" },
+      { ProcessId: "NaN", ParentProcessId: 1, Name: "nan.exe" },
+      { ProcessId: pid, ParentProcessId: 8000, Name: "node.exe" },
+      { ProcessId: 8000, ParentProcessId: 7000, Name: "WindowsTerminal.exe" },
+      { ProcessId: 7000, ParentProcessId: 500, Name: "explorer.exe" },
+    ]);
+
+    withPatchedRuntimeEnv(
+      {
+        platform: "win32",
+        execFileSync: () => mixedWinJson,
+        execFile: () => {
+          throw new Error("unexpected async call");
+        },
+      },
+      () => {
+        const runtime = loadFreshRuntime();
+        const meta = runtime.getProcessMetadata(piCore);
+        assert.deepStrictEqual(meta.pidChain, [pid, 8000, 7000]);
+        assert.strictEqual(meta.sourcePid, 8000);
+      }
+    );
+  });
+
+  it("warms metadata in attachExtension only after core.attach succeeds and skips non-interactive CLI modes", () => {
+    const origArgv = process.argv;
+
+    try {
+      // 1. Non-interactive CLI invocations (-p, --print, --mode json, --mode rpc) must not spawn.
+      for (const cliArgs of [
+        ["node", "pi", "-p", "hello"],
+        ["node", "pi", "--print", "hello"],
+        ["node", "pi", "--mode", "json"],
+        ["node", "pi", "--mode", "rpc"],
+        ["node", "pi", "--mode=json"],
+      ]) {
+        process.argv = cliArgs;
+        const spawned = [];
+        let attachCalls = 0;
+
+        withPatchedRuntimeEnv(
+          {
+            platform: "linux",
+            env: { TMUX: "/tmp/tmux-1000/default,123,0", TMUX_PANE: "%4" },
+            execFileSync: () => {
+              throw new Error("unexpected sync call");
+            },
+            execFile: (file, args) => {
+              spawned.push({ file, args });
+            },
+          },
+          () => {
+            const runtime = loadFreshRuntime();
+            const fakeCore = {
+              attach() {
+                attachCalls += 1;
+              },
+              parseMode: piCore.parseMode,
+              shouldReport: piCore.shouldReport,
+              buildPayload: piCore.buildPayload,
+            };
+            runtime.attachExtension({ on() {} }, fakeCore);
+          }
+        );
+
+        assert.strictEqual(attachCalls, 1, `core.attach must still run for ${cliArgs.join(" ")}`);
+        assert.strictEqual(
+          spawned.length,
+          0,
+          `no background subprocesses should spawn for non-interactive args: ${cliArgs.join(" ")}`
+        );
+      }
+
+      // 2. Interactive invocation runs core.attach BEFORE spawning async warm-up.
+      process.argv = ["node", "pi"];
+      const order = [];
+      withPatchedRuntimeEnv(
+        {
+          platform: "linux",
+          execFileSync: () => {
+            throw new Error("unexpected sync call");
+          },
+          execFile: (file) => {
+            order.push(`execFile:${file}`);
+          },
+        },
+        () => {
+          const runtime = loadFreshRuntime();
+          const fakeCore = {
+            attach() {
+              order.push("core.attach");
+            },
+            parseMode: piCore.parseMode,
+            shouldReport: piCore.shouldReport,
+            buildPayload: piCore.buildPayload,
+          };
+          runtime.attachExtension({ on() {} }, fakeCore);
+        }
+      );
+      assert.deepStrictEqual(order, ["core.attach", "execFile:ps"]);
+
+      // 3. If core.attach throws, warm-up must not spawn any background subprocesses.
+      const spawnedAfterThrow = [];
+      withPatchedRuntimeEnv(
+        {
+          platform: "linux",
+          execFileSync: () => {
+            throw new Error("unexpected sync call");
+          },
+          execFile: (file) => {
+            spawnedAfterThrow.push(file);
+          },
+        },
+        () => {
+          const runtime = loadFreshRuntime();
+          const throwingCore = {
+            attach() {
+              throw new Error("attach failed");
+            },
+            parseMode: piCore.parseMode,
+          };
+          assert.throws(() => runtime.attachExtension({}, throwingCore), /attach failed/);
+        }
+      );
+      assert.strictEqual(spawnedAfterThrow.length, 0);
+    } finally {
+      process.argv = origArgv;
+    }
+  });
 });

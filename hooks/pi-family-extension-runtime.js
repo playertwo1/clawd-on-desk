@@ -246,8 +246,9 @@ function parseWindowsProcessSnapshot(raw) {
   const list = Array.isArray(parsed) ? parsed : [parsed];
   const map = new Map();
   for (const proc of list) {
-    const pid = Number(proc && proc.ProcessId);
-    if (!Number.isFinite(pid)) continue;
+    if (!proc || typeof proc !== "object") continue;
+    const pid = Number(proc.ProcessId);
+    if (!Number.isFinite(pid) || pid <= 0) continue;
     const rawName = typeof proc.Name === "string" ? proc.Name : "";
     const ppid = Number(proc.ParentProcessId) || 0;
     if (!rawName) continue;
@@ -486,7 +487,6 @@ function getProcessMetadata(core) {
 }
 
 function attachExtension(agentApi, core) {
-  warmProcessMetadataAsync();
   core.attach(agentApi, {
     shouldReport: (ctx) => core.shouldReport(ctx),
     buildPayload: ({ state, event, nativeEvent, ctx }) =>
@@ -500,6 +500,13 @@ function attachExtension(agentApi, core) {
       }),
     postState,
   });
+  if (
+    !core ||
+    typeof core.parseMode !== "function" ||
+    core.parseMode(process.argv) === "interactive"
+  ) {
+    warmProcessMetadataAsync();
+  }
 }
 
 const api = {
