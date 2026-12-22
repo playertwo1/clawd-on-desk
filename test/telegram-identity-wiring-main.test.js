@@ -299,7 +299,7 @@ test("Telegram Codex delivery binds known CLI sessions to their store and derive
   // Direct Send snapshot derives codexHome & agentPid outside shared snapshot
   const enriched = directSendOpts.getSessionSnapshot();
   assert.equal(enriched.sessions[0].agentPid, 5150);
-  assert.equal(enriched.sessions[0].codexHome, "/custom/codex-home");
+  assert.equal(enriched.sessions[0].codexHome, path.normalize("/custom/codex-home"));
 
   // Adapter selection rules
   assert.strictEqual(
