@@ -129,7 +129,13 @@ describe("ntfyNotify client with local fake HTTP server", () => {
     client.onSnapshot({ sessions: [doneEntry] });
     // Duplicate snapshots for the same turn (even with updated event timestamp) must dedupe
     client.onSnapshot({
-      sessions: [makeCompletedEntry({ id: "sess-1", turnId: "turn-101", lastEvent: { rawEvent: "Stop", at: 2000 } })],
+      sessions: [
+        makeCompletedEntry({
+          id: "sess-1",
+          turnId: "turn-101",
+          lastEvent: { rawEvent: "Stop", at: 2000 },
+        }),
+      ],
     });
     await client.drained();
 
@@ -146,7 +152,13 @@ describe("ntfyNotify client with local fake HTTP server", () => {
 
     // Next turn on same session sends again
     client.onSnapshot({
-      sessions: [makeCompletedEntry({ id: "sess-1", turnId: "turn-102", lastEvent: { rawEvent: "Stop", at: 3000 } })],
+      sessions: [
+        makeCompletedEntry({
+          id: "sess-1",
+          turnId: "turn-102",
+          lastEvent: { rawEvent: "Stop", at: 3000 },
+        }),
+      ],
     });
     await client.drained();
     assert.strictEqual(requests.length, 2);
@@ -183,7 +195,10 @@ describe("ntfyNotify client with local fake HTTP server", () => {
     // Hanging server to trigger timeout
     const slowSrv = await startFakeServer(({ res }) => {
       setTimeout(() => {
-        try { res.writeHead(200); res.end("late"); } catch {}
+        try {
+          res.writeHead(200);
+          res.end("late");
+        } catch {}
       }, 500);
     });
 
@@ -356,14 +371,30 @@ describe("ntfyNotify client with local fake HTTP server", () => {
       });
 
       const testRes = await client.sendTest();
-      assert.strictEqual(testRes.status, "error", `sendTest must fail for ${JSON.stringify(badServerUrl)}`);
-      assert.strictEqual(testRes.code, "invalid-server-url", `sendTest code must be invalid-server-url for ${JSON.stringify(badServerUrl)}`);
-      assert.strictEqual(fetchCalls.length, 0, `sendTest must make zero fetch calls for ${JSON.stringify(badServerUrl)}`);
+      assert.strictEqual(
+        testRes.status,
+        "error",
+        `sendTest must fail for ${JSON.stringify(badServerUrl)}`
+      );
+      assert.strictEqual(
+        testRes.code,
+        "invalid-server-url",
+        `sendTest code must be invalid-server-url for ${JSON.stringify(badServerUrl)}`
+      );
+      assert.strictEqual(
+        fetchCalls.length,
+        0,
+        `sendTest must make zero fetch calls for ${JSON.stringify(badServerUrl)}`
+      );
 
       client.onSnapshot({ sessions: [] });
       client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-bad", turnId: "turn-bad" })] });
       await client.drained();
-      assert.strictEqual(fetchCalls.length, 0, `onSnapshot must make zero fetch calls for ${JSON.stringify(badServerUrl)}`);
+      assert.strictEqual(
+        fetchCalls.length,
+        0,
+        `onSnapshot must make zero fetch calls for ${JSON.stringify(badServerUrl)}`
+      );
 
       const serializedLogs = JSON.stringify(logs);
       assert.ok(!serializedLogs.includes("tk_private_bearer_secret"));
@@ -454,9 +485,13 @@ describe("ntfyNotify client with local fake HTTP server", () => {
     }
     // Event-gated completion (notifyOnDone: false) must not read token and stays deduped
     cfg = { ...cfg, notifyOnDone: false };
-    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-gated", turnId: "turn-gated" })] });
+    client.onSnapshot({
+      sessions: [makeCompletedEntry({ id: "sess-gated", turnId: "turn-gated" })],
+    });
     cfg = { ...cfg, notifyOnDone: true };
-    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-gated", turnId: "turn-gated" })] });
+    client.onSnapshot({
+      sessions: [makeCompletedEntry({ id: "sess-gated", turnId: "turn-gated" })],
+    });
     await client.drained();
     assert.strictEqual(tokenReads, 0);
     assert.strictEqual(requests.length, 0);

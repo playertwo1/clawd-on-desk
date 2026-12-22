@@ -72,7 +72,8 @@ describe("ntfyNotify preferences & validation", () => {
     assert.strictEqual(ntfySettings.isValidTopic("bad\ntopic"), false);
 
     assert.strictEqual(
-      ntfySettings.validateNtfyNotify({ enabled: true, serverUrl: "https://ntfy.sh", topic: "" }).status,
+      ntfySettings.validateNtfyNotify({ enabled: true, serverUrl: "https://ntfy.sh", topic: "" })
+        .status,
       "error"
     );
     assert.strictEqual(
@@ -86,22 +87,31 @@ describe("ntfyNotify preferences & validation", () => {
       }).status,
       "ok"
     );
-    assert.strictEqual(
-      ntfySettings.normalizeServerUrl("https://ntfy.sh///"),
-      "https://ntfy.sh"
-    );
+    assert.strictEqual(ntfySettings.normalizeServerUrl("https://ntfy.sh///"), "https://ntfy.sh");
   });
 
   it("defaults empty or unset serverUrl to https://ntfy.sh and strips trailing slashes from valid URLs", () => {
     assert.strictEqual(ntfySettings.normalizeServerUrl(undefined), "https://ntfy.sh");
     assert.strictEqual(ntfySettings.normalizeServerUrl(""), "https://ntfy.sh");
     assert.strictEqual(ntfySettings.normalizeServerUrl("   "), "https://ntfy.sh");
-    assert.strictEqual(ntfySettings.normalizeServerUrl("  https://ntfy.example.com///  "), "https://ntfy.example.com");
+    assert.strictEqual(
+      ntfySettings.normalizeServerUrl("  https://ntfy.example.com///  "),
+      "https://ntfy.example.com"
+    );
 
     assert.strictEqual(ntfySettings.normalizeNtfyNotify({}).serverUrl, "https://ntfy.sh");
-    assert.strictEqual(ntfySettings.normalizeNtfyNotify({ serverUrl: undefined }).serverUrl, "https://ntfy.sh");
-    assert.strictEqual(ntfySettings.normalizeNtfyNotify({ serverUrl: "" }).serverUrl, "https://ntfy.sh");
-    assert.strictEqual(ntfySettings.normalizeNtfyNotify({ serverUrl: "   " }).serverUrl, "https://ntfy.sh");
+    assert.strictEqual(
+      ntfySettings.normalizeNtfyNotify({ serverUrl: undefined }).serverUrl,
+      "https://ntfy.sh"
+    );
+    assert.strictEqual(
+      ntfySettings.normalizeNtfyNotify({ serverUrl: "" }).serverUrl,
+      "https://ntfy.sh"
+    );
+    assert.strictEqual(
+      ntfySettings.normalizeNtfyNotify({ serverUrl: "   " }).serverUrl,
+      "https://ntfy.sh"
+    );
 
     for (const cfg of [
       { enabled: true, topic: "my-topic" },
@@ -133,7 +143,11 @@ describe("ntfyNotify preferences & validation", () => {
 
     for (const bad of invalidStrings) {
       const normalizedUrl = ntfySettings.normalizeServerUrl(bad);
-      assert.notStrictEqual(normalizedUrl, "https://ntfy.sh", `must not fall back to https://ntfy.sh for ${JSON.stringify(bad)}`);
+      assert.notStrictEqual(
+        normalizedUrl,
+        "https://ntfy.sh",
+        `must not fall back to https://ntfy.sh for ${JSON.stringify(bad)}`
+      );
       assert.strictEqual(typeof normalizedUrl, "string");
       assert.ok(normalizedUrl.length > 0 && normalizedUrl.length <= 2048);
       assert.strictEqual(ntfySettings.isValidServerUrl(normalizedUrl), false);
@@ -162,7 +176,10 @@ describe("ntfyNotify preferences & validation", () => {
     }
 
     // Trimmed invalid strings are preserved and bounded to 2048 characters for form repair
-    assert.strictEqual(ntfySettings.normalizeServerUrl("  ftp://ntfy.internal  "), "ftp://ntfy.internal");
+    assert.strictEqual(
+      ntfySettings.normalizeServerUrl("  ftp://ntfy.internal  "),
+      "ftp://ntfy.internal"
+    );
     const longInvalid = `  ${"x".repeat(2500)}  `;
     const boundedInvalid = ntfySettings.normalizeServerUrl(longInvalid);
     assert.strictEqual(boundedInvalid.length, 2048);
@@ -256,7 +273,10 @@ describe("ntfy token store", () => {
     assert.strictEqual(fs.existsSync(recordPath), true);
 
     const rawOnDisk = fs.readFileSync(recordPath, "utf8");
-    assert.ok(!rawOnDisk.includes("tk_super_secret_token_9876"), "disk file must not store plaintext token");
+    assert.ok(
+      !rawOnDisk.includes("tk_super_secret_token_9876"),
+      "disk file must not store plaintext token"
+    );
 
     const maskedInfo = store.readMaskedToken();
     assert.strictEqual(maskedInfo.configured, true);
