@@ -3722,16 +3722,33 @@
         ? []
         : (Array.isArray(actions) ? actions : []).map((action) => {
             const tone = action && typeof action.tone === "string" ? action.tone : "neutral";
+            const requiresCheckbox = !!(action && action.requireCheckbox && checkboxInput);
             const button = buildButton({
               label: action && action.label ? action.label : "",
               tone,
               size: "large",
               className: tone === "danger" ? "settings-confirm-danger" : "",
-              onClick: () => close(action && action.id ? action.id : null),
+              disabled: requiresCheckbox && !checkboxInput.checked,
+              onClick: () => {
+                if (requiresCheckbox && !checkboxInput.checked) return;
+                close(action && action.id ? action.id : null);
+              },
             });
             actionsNode.appendChild(button);
-            return { action, button };
+            return { action, button, requiresCheckbox };
           });
+      if (checkboxInput && buttons.some((entry) => entry.requiresCheckbox)) {
+        const syncCheckboxGatedActions = () => {
+          const checked = !!checkboxInput.checked;
+          for (const entry of buttons) {
+            if (entry.requiresCheckbox) {
+              setButtonState(entry.button, { disabled: !checked });
+            }
+          }
+        };
+        syncCheckboxGatedActions();
+        checkboxInput.addEventListener("change", syncCheckboxGatedActions);
+      }
       dismissActiveSettingsDialog = close;
       activeSettingsDialogKind = dialogKind || "";
       if (icon) modal.appendChild(icon);
