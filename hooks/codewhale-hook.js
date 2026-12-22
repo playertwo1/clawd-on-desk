@@ -77,11 +77,6 @@ function safeBool(value) {
   return s === "true" ? true : s === "false" ? false : null;
 }
 
-function safePositiveInt(value) {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
-}
-
 // ── Payload Construction ─────────────────────────────────────────────────────
 
 function buildPayload(codewhaleEventName, env, options = {}) {
@@ -212,7 +207,6 @@ module.exports = {
     readCachedSessionId,
     run,
     safeBool,
-    safePositiveInt,
     safeString,
     writeCachedSessionId,
   },

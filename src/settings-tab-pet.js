@@ -575,13 +575,6 @@
     return meta;
   }
 
-  function setGeneralSwitchDisabled(key, disabled) {
-    const meta = getMountedGeneralSwitch(key);
-    if (!meta) return false;
-    meta.control.setState({ disabled: !!disabled });
-    return true;
-  }
-
   function getMountedRoamMovementStyle() {
     const control = state.mountedControls.roamMovementStyle;
     if (!control || !document.body.contains(control.element)) return null;

@@ -26,9 +26,56 @@ function createSessionHistoryRuntime({ getSessions, isAgentEnabled, launchClaude
     return ids;
   }
 
-  function getHistory() {
-    const activeRawSessionIds = activeIds();
-    return loadResumableSessionHistory({ ...historyOptions, isAgentEnabled, activeRawSessionIds })
+  let inFlightHistory = null;
+  let trailingHistory = null;
+
+  function startHistoryLoad() {
+    const initialActiveIds = activeIds();
+    const entry = {
+      activeIdsSnapshot: initialActiveIds,
+      promise: null,
+    };
+    entry.promise = loadResumableSessionHistory({
+      ...historyOptions,
+      isAgentEnabled,
+      activeRawSessionIds: initialActiveIds,
+    }).finally(() => {
+      if (inFlightHistory === entry) inFlightHistory = null;
+    });
+    inFlightHistory = entry;
+    return entry;
+  }
+
+  async function getHistory() {
+    const currentBefore = activeIds();
+    let loadPromise;
+    if (!inFlightHistory) {
+      loadPromise = startHistoryLoad().promise;
+    } else {
+      const sessionEndedDuringFlight = [...inFlightHistory.activeIdsSnapshot]
+        .some((id) => !currentBefore.has(id));
+      if (!sessionEndedDuringFlight) {
+        loadPromise = inFlightHistory.promise;
+      } else {
+        if (!trailingHistory) {
+          const waitFor = inFlightHistory.promise;
+          trailingHistory = waitFor
+            .catch(() => {})
+            .then(() => {
+              trailingHistory = null;
+              return startHistoryLoad().promise;
+            });
+        }
+        loadPromise = trailingHistory;
+      }
+    }
+    const rows = await loadPromise;
+    // Re-read live sessions and pending launches after awaiting disk I/O so
+    // sessions that started while the scan was in flight are never returned
+    // as resumable.
+    const currentActiveIds = activeIds();
+    return rows
+      .filter((row) => !currentActiveIds.has(row.sessionId))
       .map((row) => {
         // Live state currently identifies local Claude sessions by raw id,
         // not by CLAUDE_CONFIG_DIR. Treat every profile row with that raw id
@@ -44,7 +91,10 @@ function createSessionHistoryRuntime({ getSessions, isAgentEnabled, launchClaude
     if (agentId !== "claude-code" || !isAgentEnabled(agentId)) {
       return { status: "error", reason: "agent-unavailable" };
     }
-    const target = resolveResumeTarget(agentId, historyKey, { ...historyOptions, isAgentEnabled });
+    const existingPending = launches.get(historyKey);
+    if (existingPending) return existingPending.promise;
+    const target = await resolveResumeTarget(agentId, historyKey, { ...historyOptions, isAgentEnabled });
+    if (!isAgentEnabled(agentId)) return { status: "error", reason: "agent-unavailable" };
     if (!target) return { status: "error", reason: "unresolvable" };
     if (activeIds().has(target.sessionId)) return { status: "already-running" };
     const pending = launches.get(historyKey);

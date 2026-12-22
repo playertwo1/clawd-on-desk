@@ -2500,12 +2500,36 @@ describe("checkAgentIntegrations", () => {
     });
     fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
     fs.writeFileSync(path.join(descriptor.configPath, "pi-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-runtime.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-core.js"), "module.exports = {}\n", "utf8");
 
     const detail = runOne(descriptor);
 
     assert.strictEqual(detail.status, "ok");
     assert.strictEqual(detail.extensionFileExists, true);
     assert.strictEqual(detail.coreFileExists, true);
+    assert.strictEqual(detail.sharedFilesExist, true);
+  });
+
+  it("reports managed Pi extension with missing shared sibling files as repairable broken-path", () => {
+    const descriptor = piDescriptor();
+    writeJson(path.join(descriptor.configPath, ".clawd-managed.json"), {
+      app: "clawd-on-desk",
+      integration: "pi",
+      managed: true,
+    });
+    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
+    fs.writeFileSync(path.join(descriptor.configPath, "pi-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-runtime.js"), "module.exports = {}\n", "utf8");
+
+    const detail = runOne(descriptor);
+
+    assert.strictEqual(detail.status, "broken-path");
+    assert.strictEqual(detail.extensionFileExists, true);
+    assert.strictEqual(detail.coreFileExists, true);
+    assert.strictEqual(detail.sharedFilesExist, false);
+    assert.deepStrictEqual(detail.missingSharedFiles, ["pi-family-extension-core.js"]);
+    assert.deepStrictEqual(detail.fixAction, { type: "agent-integration", agentId: "pi" });
   });
 
   it("reports managed Pi extension with missing copied files as repairable broken-path", () => {
@@ -2571,12 +2595,37 @@ describe("checkAgentIntegrations", () => {
     });
     fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
     fs.writeFileSync(path.join(descriptor.configPath, "omp-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-runtime.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-core.js"), "module.exports = {}\n", "utf8");
 
     const detail = runOne(descriptor);
 
     assert.strictEqual(detail.status, "ok", detail.detail);
     assert.strictEqual(detail.extensionFileExists, true);
     assert.strictEqual(detail.coreFileExists, true);
+    assert.strictEqual(detail.sharedFilesExist, true);
+  });
+
+  it("reports managed OMP extension with missing shared sibling files as repairable broken-path", () => {
+    const descriptor = ompDescriptor();
+    writeJson(path.join(descriptor.configPath, ".clawd-managed.json"), {
+      app: "clawd-on-desk",
+      integration: "omp",
+      managed: true,
+    });
+    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
+    fs.writeFileSync(path.join(descriptor.configPath, "omp-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-core.js"), "module.exports = {}\n", "utf8");
+
+    const detail = runOne(descriptor);
+
+    assert.strictEqual(detail.status, "broken-path");
+    assert.strictEqual(detail.extensionFileExists, true);
+    assert.strictEqual(detail.coreFileExists, true);
+    assert.strictEqual(detail.sharedFilesExist, false);
+    assert.deepStrictEqual(detail.missingSharedFiles, ["pi-family-extension-runtime.js"]);
+    assert.match(detail.detail, /OMP extension files/);
+    assert.deepStrictEqual(detail.fixAction, { type: "agent-integration", agentId: "omp" });
   });
 
   it("reports managed OMP extension with missing copied files as repairable broken-path", () => {
@@ -2676,6 +2725,8 @@ describe("checkAgentIntegrations", () => {
     });
     fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
     fs.writeFileSync(path.join(descriptor.configPath, "omp-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-runtime.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-core.js"), "module.exports = {}\n", "utf8");
 
     const alone = runOne(descriptor, { homeDir, env: {} });
     assert.strictEqual(alone.status, "ok", alone.detail);
@@ -2702,6 +2753,8 @@ describe("checkAgentIntegrations", () => {
     });
     fs.writeFileSync(path.join(selectedDescriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
     fs.writeFileSync(path.join(selectedDescriptor.configPath, "omp-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(path.join(selectedDescriptor.configPath, "pi-family-extension-runtime.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(path.join(selectedDescriptor.configPath, "pi-family-extension-core.js"), "module.exports = {}\n", "utf8");
     const selected = runOne(selectedDescriptor, { homeDir, env: { OMP_PROFILE: "work" } });
     assert.strictEqual(selected.status, "ok", selected.detail);
     assert.match(selected.detail, /not managed here \(default\)/);

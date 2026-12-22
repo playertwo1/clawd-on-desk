@@ -664,11 +664,6 @@ function normalizeSlashes(value) {
   return String(value || "").replace(/\\/g, "/");
 }
 
-// The canonical source marker for an agent plugin: <root>/<pluginDirName>/index.mjs.
-function expectedSourceMarker(root, pluginDirName) {
-  return path.join(root, pluginDirName, "index.mjs");
-}
-
 // Structural owner-record validation (no filesystem liveness: a dead marker
 // still yields `owned` so callers can take over / diagnose it).
 //
@@ -1032,7 +1027,6 @@ module.exports = {
   releaseOwnerRecord,
   validateOwnerShape,
   isLiveSourceMarker,
-  expectedSourceMarker,
   materializeGeneration,
   quarantineGeneration,
   sleepSync,

@@ -822,12 +822,6 @@
       : "";
   }
 
-  function isNativeMigrationSelected() {
-    const s = migrationState();
-    return s === "NATIVE_ACTIVE"
-      || s === "TESTING_NATIVE";
-  }
-
   function isNativeMigrationActive() {
     const s = migrationState();
     const owner = migrationSnapshot && migrationSnapshot.ownerSnapshot

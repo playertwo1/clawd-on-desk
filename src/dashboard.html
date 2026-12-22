@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: file:">
 <title>Sessions</title>
+<link rel="stylesheet" href="a11y-base.css">
+<link rel="stylesheet" href="focus-tokens.css">
 <link rel="stylesheet" href="language-picker.css">
 <style>
 * { box-sizing: border-box; }
@@ -134,7 +136,9 @@ h1 {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 22px;
+  min-width: var(--a11y-target-min, 24px);
+  min-height: var(--a11y-target-min, 24px);
+  height: var(--a11y-target-min, 24px);
   margin-left: auto;
   padding: 0 8px;
   border: none;
@@ -188,6 +192,24 @@ h1 {
 
 @keyframes quota-refresh-spin {
   to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quota-refresh-button.is-refreshing .quota-refresh-icon {
+    animation: none;
+  }
+
+  .quota-refresh-button {
+    transition: none;
+  }
+}
+
+:root[data-reduced-motion="true"] .quota-refresh-button.is-refreshing .quota-refresh-icon {
+  animation: none;
+}
+
+:root[data-reduced-motion="true"] .quota-refresh-button {
+  transition: none;
 }
 
 .quota-empty-hint {
@@ -490,13 +512,17 @@ h1 {
   padding: 1px 5px;
   border: 1px solid var(--accent);
   border-radius: 5px;
-  outline: none;
   background: var(--surface-alt);
   color: var(--text);
   font: inherit;
   font-weight: 700;
   line-height: 1.35;
   user-select: text;
+}
+.session-title-input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 
 .meta,
@@ -847,11 +873,12 @@ button:disabled {
 
 .hide-session-button {
   position: absolute;
-  top: 5px;
-  right: 8px;
-  min-width: 22px;
-  width: 22px;
-  height: 22px;
+  top: 4px;
+  right: 6px;
+  min-width: var(--a11y-target-min, 24px);
+  min-height: var(--a11y-target-min, 24px);
+  width: var(--a11y-target-min, 24px);
+  height: var(--a11y-target-min, 24px);
   padding: 0;
   border-color: transparent;
   border-radius: 6px;

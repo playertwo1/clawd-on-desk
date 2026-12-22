@@ -3,13 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Clawd Permission Request</title>
+<link rel="stylesheet" href="a11y-base.css">
+<link rel="stylesheet" href="focus-tokens.css">
 <link rel="stylesheet" href="bubble.css">
 </head>
 <body>
-<div class="card" id="card">
+<main class="card" id="card">
   <div class="header">
     <div class="header-copy">
-      <span class="header-title">Permission Request</span>
+      <h1 class="header-title">Permission Request</h1>
       <span class="tool-pill" id="toolPill"><span class="tool-pill-text" id="toolPillText"></span></span>
     </div>
     <button class="collapse-button" id="btnCollapse" type="button" aria-label="Collapse">Collapse</button>
@@ -29,6 +32,7 @@
 
   <button class="btn-expand" id="btnExpand" type="button"></button>
   <div class="plan-feedback-form" id="planFeedbackForm">
+    <label class="sr-only" id="planFeedbackLabel" for="planFeedbackTextarea">Plan feedback</label>
     <textarea class="plan-feedback-textarea" id="planFeedbackTextarea" rows="3" maxlength="4000"></textarea>
     <div class="plan-feedback-actions">
       <button class="btn btn-deny plan-feedback-back" id="planFeedbackBack">Back</button>
@@ -42,7 +46,7 @@
   </div>
   <div class="suggestions" id="suggestions"></div>
   <div class="footer-secondary" id="footerSecondary"></div>
-</div>
+</main>
 
 <script src="bubble-format.js"></script>
 <script src="bubble-renderer.js"></script>

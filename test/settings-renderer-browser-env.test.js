@@ -101,15 +101,18 @@ function loadSettingsI18nForTest() {
   return loadSettingsI18nBundleForTest().STRINGS;
 }
 
-function loadSettingsCoreForTest(settingsAPI, {
-  document: documentOverride = null,
-  localStorage: localStorageOverride = null,
-  matchMedia = null,
-  requestAnimationFrame = (cb) => {
-    cb();
-    return 1;
-  },
-} = {}) {
+function loadSettingsCoreForTest(
+  settingsAPI,
+  {
+    document: documentOverride = null,
+    localStorage: localStorageOverride = null,
+    matchMedia = null,
+    requestAnimationFrame = (cb) => {
+      cb();
+      return 1;
+    },
+  } = {}
+) {
   const document = documentOverride || {
     body: { contains: () => false },
     getElementById: () => null,
@@ -195,8 +198,12 @@ function attachDisclosureForHarness({
   trigger.addEventListener("click", onClick);
   sync();
   return {
-    get expanded() { return isExpanded; },
-    dispose() { trigger.removeEventListener("click", onClick); },
+    get expanded() {
+      return isExpanded;
+    },
+    dispose() {
+      trigger.removeEventListener("click", onClick);
+    },
   };
 }
 
@@ -250,10 +257,13 @@ describe("recap metadata refresh", () => {
       body: { contains: () => false },
       getElementById: (id) => (id === "content" ? content : null),
     };
-    const core = loadSettingsCoreForTest({}, {
-      document,
-      requestAnimationFrame: raf.requestAnimationFrame,
-    });
+    const core = loadSettingsCoreForTest(
+      {},
+      {
+        document,
+        requestAnimationFrame: raf.requestAnimationFrame,
+      }
+    );
     core.state.activeTab = "recap";
     let renders = 0;
     core.ops.installRenderHooks({
@@ -261,7 +271,8 @@ describe("recap metadata refresh", () => {
       content: () => {
         renders += 1;
         maxScrollTop = 0;
-        content.scrollTop = content.scrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
         maxScrollTop = 2000;
       },
       modal: () => {},
@@ -294,15 +305,19 @@ describe("recap metadata refresh", () => {
       body: { contains: () => false },
       getElementById: (id) => (id === "content" ? content : null),
     };
-    const core = loadSettingsCoreForTest({}, {
-      document,
-      requestAnimationFrame: raf.requestAnimationFrame,
-    });
+    const core = loadSettingsCoreForTest(
+      {},
+      {
+        document,
+        requestAnimationFrame: raf.requestAnimationFrame,
+      }
+    );
     core.state.activeTab = "agents";
     core.ops.installRenderHooks({
       content: () => {
         maxScrollTop = 0;
-        content.scrollTop = content.scrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
         maxScrollTop = 2000;
       },
     });
@@ -332,10 +347,13 @@ describe("recap metadata refresh", () => {
         body: { contains: () => false },
         getElementById: (id) => (id === "content" ? content : null),
       };
-      const core = loadSettingsCoreForTest({}, {
-        document,
-        requestAnimationFrame: raf.requestAnimationFrame,
-      });
+      const core = loadSettingsCoreForTest(
+        {},
+        {
+          document,
+          requestAnimationFrame: raf.requestAnimationFrame,
+        }
+      );
       core.state.activeTab = tabId;
       core.state.snapshot = { soundMuted: false };
       core.tabs[tabId] = {};
@@ -343,7 +361,8 @@ describe("recap metadata refresh", () => {
         sidebar: () => {},
         content: () => {
           maxScrollTop = 0;
-          content.scrollTop = content.scrollTop;
+          const prevScrollTop = content.scrollTop;
+          content.scrollTop = prevScrollTop;
           maxScrollTop = 2000;
         },
       });
@@ -369,7 +388,11 @@ class FakeClassList {
   }
 
   _values() {
-    return new Set(String(this.el.className || "").split(/\s+/).filter(Boolean));
+    return new Set(
+      String(this.el.className || "")
+        .split(/\s+/)
+        .filter(Boolean)
+    );
   }
 
   add(...names) {
@@ -564,8 +587,7 @@ class FakeElement {
     this._innerHTML = html;
     const stack = [this];
     const tagRe = /<\/?([a-zA-Z][\w-]*)([^>]*)>/g;
-    let match;
-    while ((match = tagRe.exec(html)) !== null) {
+    for (const match of html.matchAll(tagRe)) {
       const full = match[0];
       const tagName = match[1];
       const attrSource = match[2] || "";
@@ -575,8 +597,7 @@ class FakeElement {
       }
       const child = new FakeElement(tagName);
       const attrRe = /([:\w-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-      let attrMatch;
-      while ((attrMatch = attrRe.exec(attrSource)) !== null) {
+      for (const attrMatch of attrSource.matchAll(attrRe)) {
         const attrName = attrMatch[1];
         if (attrName === "/") continue;
         const attrValue = (attrMatch[2] ?? attrMatch[3] ?? attrMatch[4] ?? "")
@@ -588,7 +609,8 @@ class FakeElement {
         child.setAttribute(attrName, attrValue);
       }
       stack[stack.length - 1].appendChild(child);
-      const voidTag = /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i.test(tagName);
+      const voidTag =
+        /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i.test(tagName);
       if (!full.endsWith("/>") && !voidTag) stack.push(child);
     }
   }
@@ -601,14 +623,19 @@ class FakeElement {
     if (selector.startsWith(".")) return this.classList.contains(selector.slice(1));
     const tagAttribute = /^([a-zA-Z][\w-]*)\[([:\w-]+)\]$/.exec(selector);
     if (tagAttribute) {
-      return this.tagName.toLowerCase() === tagAttribute[1].toLowerCase()
-        && Object.prototype.hasOwnProperty.call(this.attributes, tagAttribute[2]);
+      return (
+        this.tagName.toLowerCase() === tagAttribute[1].toLowerCase() &&
+        Object.prototype.hasOwnProperty.call(this.attributes, tagAttribute[2])
+      );
     }
     return this.tagName.toLowerCase() === selector.toLowerCase();
   }
 
   querySelectorAll(selector) {
-    const parts = String(selector || "").trim().split(/\s+/).filter(Boolean);
+    const parts = String(selector || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
     if (parts.length === 0) return [];
     const matches = [];
     const visit = (node) => {
@@ -628,7 +655,9 @@ class FakeElement {
 
   contains(target) {
     if (target === this) return true;
-    return this.children.some((child) => child && typeof child.contains === "function" && child.contains(target));
+    return this.children.some(
+      (child) => child && typeof child.contains === "function" && child.contains(target)
+    );
   }
 
   getBoundingClientRect() {
@@ -670,10 +699,11 @@ function buildFakeSettingRow(document, config = {}) {
   const labelElement = document.createElement("span");
   labelElement.className = "row-label";
   labelElement.id = `fake-row-label-${nextFakeSettingRowId++}`;
-  labelElement.textContent = config.label != null ? String(config.label) : (config.labelKey || "");
+  labelElement.textContent = config.label != null ? String(config.label) : config.labelKey || "";
   textElement.appendChild(labelElement);
   let descriptionElement = null;
-  const description = config.description != null ? String(config.description) : (config.descriptionKey || "");
+  const description =
+    config.description != null ? String(config.description) : config.descriptionKey || "";
   if (description) {
     descriptionElement = document.createElement("span");
     descriptionElement.className = "row-desc";
@@ -682,7 +712,9 @@ function buildFakeSettingRow(document, config = {}) {
     textElement.appendChild(descriptionElement);
   }
   const controlElement = document.createElement("div");
-  controlElement.className = ["row-control", config.controlClassName || ""].filter(Boolean).join(" ");
+  controlElement.className = ["row-control", config.controlClassName || ""]
+    .filter(Boolean)
+    .join(" ");
   element.appendChild(textElement);
   element.appendChild(controlElement);
   return { element, textElement, labelElement, descriptionElement, controlElement };
@@ -808,35 +840,42 @@ function sampleRecapView() {
     recordingStartedDate: "2026-08-29",
     recordingStartedLocalHour: 8,
     recordingEnabled: true,
-    days: [{
-      localDate: "2026-08-29",
-      coverage: { coverageMinutes, hourCapacities },
-      hourCapacities,
-      rows: [
-        {
-          agentId: "codex",
-          scope: "local",
-          scopeInstance: "local-1",
-          metrics: { sessionsStarted: null, turnsCompleted: 2, toolCalls: 4, activityEvents: 9 },
-          sessionsStartedPartial: true,
-          hours: codexHours,
-        },
-        {
-          agentId: "claude-code",
-          scope: "remote",
-          scopeInstance: "remote-1",
-          metrics: { sessionsStarted: 1, turnsCompleted: 1, toolCalls: 2, activityEvents: 3 },
-          sessionsStartedPartial: false,
-          hours: claudeHours,
-        },
-      ],
-    }],
+    days: [
+      {
+        localDate: "2026-08-29",
+        coverage: { coverageMinutes, hourCapacities },
+        hourCapacities,
+        rows: [
+          {
+            agentId: "codex",
+            scope: "local",
+            scopeInstance: "local-1",
+            metrics: { sessionsStarted: null, turnsCompleted: 2, toolCalls: 4, activityEvents: 9 },
+            sessionsStartedPartial: true,
+            hours: codexHours,
+          },
+          {
+            agentId: "claude-code",
+            scope: "remote",
+            scopeInstance: "remote-1",
+            metrics: { sessionsStarted: 1, turnsCompleted: 1, toolCalls: 2, activityEvents: 3 },
+            sessionsStartedPartial: false,
+            hours: claudeHours,
+          },
+        ],
+      },
+    ],
   };
 }
 
 function setFakeTextInputState(input, nextState = {}) {
-  const state = { disabled: false, pending: false, invalid: false, lockWhilePending: true,
-    ...(input._settingsTextInputState || {}) };
+  const state = {
+    disabled: false,
+    pending: false,
+    invalid: false,
+    lockWhilePending: true,
+    ...(input._settingsTextInputState || {}),
+  };
   for (const key of ["disabled", "pending", "invalid"]) {
     if (Object.prototype.hasOwnProperty.call(nextState, key)) state[key] = nextState[key] === true;
   }
@@ -860,11 +899,9 @@ function buildFakeTextInput(document, config = {}) {
   const input = document.createElement("input");
   const size = config.size === "compact" ? "compact" : "regular";
   input.type = config.type || "text";
-  input.className = [
-    "settings-text-input",
-    `settings-text-input-${size}`,
-    config.className || "",
-  ].filter(Boolean).join(" ");
+  input.className = ["settings-text-input", `settings-text-input-${size}`, config.className || ""]
+    .filter(Boolean)
+    .join(" ");
   if (config.value != null) input.value = String(config.value);
   if (config.placeholder != null) input.placeholder = String(config.placeholder);
   if (config.autocomplete != null) input.autocomplete = String(config.autocomplete);
@@ -875,11 +912,17 @@ function buildFakeTextInput(document, config = {}) {
   if (config.ariaLabel) input.setAttribute("aria-label", config.ariaLabel);
   if (config.describedBy) input.setAttribute("aria-describedby", config.describedBy);
   if (typeof config.onInput === "function") input.addEventListener("input", config.onInput);
-  if (config.stopPropagation === true) input.addEventListener("click", (event) => event.stopPropagation());
+  if (config.stopPropagation === true)
+    input.addEventListener("click", (event) => event.stopPropagation());
   input.addEventListener("keydown", (event) => {
     if (config.stopPropagation === true) event.stopPropagation();
-    if (event.key !== "Enter" || typeof config.onEnter !== "function"
-      || event.isComposing === true || event.keyCode === 229) return;
+    if (
+      event.key !== "Enter" ||
+      typeof config.onEnter !== "function" ||
+      event.isComposing === true ||
+      event.keyCode === 229
+    )
+      return;
     event.preventDefault();
     config.onEnter(event, input);
   });
@@ -916,10 +959,10 @@ function loadSharedLanguagePickerForTest({
     documentElement: { clientHeight: innerHeight, clientWidth: innerWidth },
     createElement(tagName) {
       const element = new FakeElement(tagName);
-      element.focus = (options = {}) => {
+      element.focus = (focusOptions = {}) => {
         element.focused = true;
         document.activeElement = element;
-        if (options.preventScroll !== true) boundary.scrollTop = 0;
+        if (focusOptions.preventScroll !== true) boundary.scrollTop = 0;
       };
       return element;
     },
@@ -1025,7 +1068,9 @@ function loadSharedLanguagePickerForTest({
     getPendingTimerCount: () => timers.size,
     getPendingTimerDelays: () => [...timerDelays.values()],
     getActiveElement: () => document.activeElement,
-    setActiveElement: (element) => { document.activeElement = element; },
+    setActiveElement: (element) => {
+      document.activeElement = element;
+    },
     body,
     getDocumentListenerCount: (type) => (documentListeners.get(type) || []).length,
     getWindowListenerCount: (type) => (windowListeners.get(type) || []).length,
@@ -1128,7 +1173,8 @@ function loadGeneralLanguageRowForTest({
   vm.runInContext(fs.readFileSync(LANGUAGE_PICKER_JS, "utf8"), context);
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
   vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
-  const generalSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-general.js"), "utf8")
+  const generalSource = fs
+    .readFileSync(path.join(SRC_DIR, "settings-tab-general.js"), "utf8")
     .replace(
       "root.ClawdSettingsTabGeneral = { init };",
       "root.ClawdSettingsTabGeneral = { init, __test: { buildLanguageRow } };"
@@ -1451,7 +1497,10 @@ function loadRemoteSshTabForTest({
   vm.runInContext(fs.readFileSync(LANGUAGE_PICKER_JS, "utf8"), context);
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
   vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-remote-ssh.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-remote-ssh.js"), "utf8"),
+    context
+  );
 
   const core = context.ClawdSettingsCore;
   core.state.snapshot = snapshot || { lang: "en", remoteSsh: { profiles: [] } };
@@ -1491,20 +1540,23 @@ function findAncestorByClass(el, className) {
 
 function choosePickerOption(picker, value) {
   picker.querySelector(".language-picker-trigger").dispatchEvent({ type: "click" });
-  const option = picker.querySelectorAll(".language-picker-option")
+  const option = picker
+    .querySelectorAll(".language-picker-option")
     .find((candidate) => candidate.dataset.lang === String(value));
   assert.ok(option, `picker option ${value} should exist`);
   option.dispatchEvent({ type: "click" });
 }
 
 function getSelectedPickerValue(picker) {
-  const selected = picker.querySelectorAll(".language-picker-option")
+  const selected = picker
+    .querySelectorAll(".language-picker-option")
     .find((option) => option.classList.contains("selected"));
   return selected ? selected.dataset.lang : null;
 }
 
 function chooseSegmentedOption(group, value) {
-  const option = group.querySelectorAll("button")
+  const option = group
+    .querySelectorAll("button")
     .find((candidate) => candidate.dataset.value === String(value));
   assert.ok(option, `segmented option ${value} should exist`);
   option.dispatchEvent({ type: "click" });
@@ -1571,7 +1623,8 @@ function loadThemeTabForTest({
             ? {
                 petTint: target.capabilities && target.capabilities.petTint === true,
                 accessories: target.capabilities && target.capabilities.accessories === true,
-                mouthAccessories: target.capabilities && target.capabilities.mouthAccessories === true,
+                mouthAccessories:
+                  target.capabilities && target.capabilities.mouthAccessories === true,
               }
             : null,
         });
@@ -1642,9 +1695,7 @@ function loadThemeTabForTest({
   core.runtime.officialThemeListFetched = Array.isArray(officialThemes);
   core.runtime.officialThemeCatalogStatus = officialCatalogStatus || "ok";
   core.runtime.petTintOptions = Array.isArray(petTintOptions) ? petTintOptions : [];
-  core.runtime.petAccessoryOptions = Array.isArray(petAccessoryOptions)
-    ? petAccessoryOptions
-    : [];
+  core.runtime.petAccessoryOptions = Array.isArray(petAccessoryOptions) ? petAccessoryOptions : [];
   core.runtime.petMouthAccessoryOptions = Array.isArray(petMouthAccessoryOptions)
     ? petMouthAccessoryOptions
     : [];
@@ -1711,7 +1762,8 @@ function loadAgentsTabForTest({
     console,
     navigator: { platform: "Win32", ...navigatorOverrides },
     localStorage: {
-      getItem: (key) => (Object.prototype.hasOwnProperty.call(localStorageData, key) ? localStorageData[key] : null),
+      getItem: (key) =>
+        Object.prototype.hasOwnProperty.call(localStorageData, key) ? localStorageData[key] : null,
       setItem: (key, value) => {
         localStorageData[key] = String(value);
       },
@@ -1762,12 +1814,14 @@ function loadAgentsTabForTest({
           agentGroupInfo: "Info",
           agentDescToggle: "Details",
           agentDisconnectLink: "Disconnect {agent}…",
-          agentDisconnectDetail: "Removes the hooks / plugin Clawd wrote into {agent}'s config; the card moves back to Discover and add.",
+          agentDisconnectDetail:
+            "Removes the hooks / plugin Clawd wrote into {agent}'s config; the card moves back to Discover and add.",
           agentRemoveCustomLink: "Remove {agent}…",
           agentRemoveCustomDetail: "Deletes this registration; Clawd stops receiving its state.",
           agentDiscoverBodyNote: "Once installed, its approval and alert settings appear here.",
           rowAgentEnableWithoutInstall: "Open the intake without installing local files",
-          rowAgentEnableWithoutInstallDesc: "Only for when it runs on an SSH host or in WSL and you installed the hooks yourself.",
+          rowAgentEnableWithoutInstallDesc:
+            "Only for when it runs on an SSH host or in WSL and you installed the hooks yourself.",
           agentInstallAllDetected: "Install all",
           agentDetectedEmpty: "No unconnected tools detected.",
           rowCodexNativeNotificationSoundNote: "Auto only",
@@ -1828,25 +1882,34 @@ function loadAgentsTabForTest({
           rowStartWithCodex: "Start with Codex",
           rowStartWithCodexDesc: "Start with Codex desc",
           rowCodexApprovalRouting: "Approval handling",
-          rowCodexApprovalRoutingAutoDesc: "Codex handles its own requests. Local human requests appear in Clawd, remote requests follow Permission request handling or return to Codex with a heads-up in Clawd.",
-          rowCodexApprovalRoutingInterceptDesc: "All Codex approvals go to Clawd first (see Advanced below).",
+          rowCodexApprovalRoutingAutoDesc:
+            "Codex handles its own requests. Local human requests appear in Clawd, remote requests follow Permission request handling or return to Codex with a heads-up in Clawd.",
+          rowCodexApprovalRoutingInterceptDesc:
+            "All Codex approvals go to Clawd first (see Advanced below).",
           rowCodexInterceptApprovals: "Send every approval to Clawd",
-          rowCodexInterceptApprovalsDesc: "Clawd answers first. Bubble switches and Permission request handling still apply. Start a new chat after switching.",
+          rowCodexInterceptApprovalsDesc:
+            "Clawd answers first. Bubble switches and Permission request handling still apply. Start a new chat after switching.",
           rowCodexNativeNotificationSound: "Native sound",
           rowCodexNativeNotificationSoundDesc: "Native sound desc",
           rowKiroReminder: "Show a reminder when confirmation is needed",
-          rowKiroReminderDesc: "Turning this off hides reminders. Pet animation and the waiting badge still show pending confirmations.",
-          kiroDesktopEnableHint: "Kiro runs hooks only in trusted workspaces. Confirm requests in Kiro.",
+          rowKiroReminderDesc:
+            "Turning this off hides reminders. Pet animation and the waiting badge still show pending confirmations.",
+          kiroDesktopEnableHint:
+            "Kiro runs hooks only in trusted workspaces. Confirm requests in Kiro.",
           traecodeEnableHint: "Enable hooks in Trae before they fire.",
           minimaxEnableHint: "Enable the Clawd plugin in MiniMax Code before hooks fire.",
           dshNoticeProfileWeb: "Web",
           dshNoticeProfileDesktop: "Desktop",
           dshNoticeLine: "{profile}: {text}",
-          dshNoticeRestartRequired: "The Clawd plugin was updated. Restart DeepSeek Harness desktop to load it.",
-          dshNoticeFirstInstall: "Installed in DeepSeek Harness desktop. It loads automatically while the app is open; no restart needed.",
-          dshNoticeManualCommand: "Run this in a terminal to finish. Clawd will not run it for you:",
+          dshNoticeRestartRequired:
+            "The Clawd plugin was updated. Restart DeepSeek Harness desktop to load it.",
+          dshNoticeFirstInstall:
+            "Installed in DeepSeek Harness desktop. It loads automatically while the app is open; no restart needed.",
+          dshNoticeManualCommand:
+            "Run this in a terminal to finish. Clawd will not run it for you:",
           dshNoticeInstallFailed: "Not installed: {message}",
-          dshNoticeGenerationConflict: "DeepSeek Harness moved to a new version family. The Clawd plugin keeps working. To switch it to the new family, click Uninstall and then Install here, then restart any running dsh web.",
+          dshNoticeGenerationConflict:
+            "DeepSeek Harness moved to a new version family. The Clawd plugin keeps working. To switch it to the new family, click Uninstall and then Install here, then restart any running dsh web.",
           dshNoticeUninstallFailed: "Not fully removed: {message}",
           dshNoticeOpenDoctor: "Open Doctor and click {fix}.",
           doctorFix: "Repair Now",
@@ -1866,9 +1929,12 @@ function loadAgentsTabForTest({
           agentIntegrationUninstallConfirm: "Confirm uninstall",
           agentIntegrationInstallSkipped: "No local installation was found for {agents}.",
           agentIntegrationInstallSkippedWithReason: "{agents} skipped: {detail}",
-          agentIntegrationInstallSkippedDetectorConflict: "Detected locally, but installer skipped {agents}: {detail}",
-          agentInstallSkippedDshDesktopUninitialized: "Open the DeepSeek Harness desktop app once to initialize its profile, then try Install again.",
-          agentInstallSkippedInstallerNotFound: "Clawd detected this tool locally, but the installer did not find an active profile or CLI to attach to.",
+          agentIntegrationInstallSkippedDetectorConflict:
+            "Detected locally, but installer skipped {agents}: {detail}",
+          agentInstallSkippedDshDesktopUninitialized:
+            "Open the DeepSeek Harness desktop app once to initialize its profile, then try Install again.",
+          agentInstallSkippedInstallerNotFound:
+            "Clawd detected this tool locally, but the installer did not find an active profile or CLI to attach to.",
           agentInstallSkippedTargetWebNotUsed: "not in use",
           agentInstallSkippedTargetDesktopUninitialized: "profile not initialized",
           agentInstallSkippedTargetDesktopNotInstalled: "app not installed",
@@ -1890,7 +1956,8 @@ function loadAgentsTabForTest({
           toastAgentInstallHintInstalled: "Recommended integrations installed.",
           toastAgentInstallHintSkipped: "No local installation was found for {agents}.",
           toastAgentInstallHintSkippedDetailed: "Skipped {agents}. See details under each tool.",
-          toastAgentInstallHintPartialSkippedDetailed: "{success} installed. Skipped {agents} (see details below).",
+          toastAgentInstallHintPartialSkippedDetailed:
+            "{success} installed. Skipped {agents} (see details below).",
           toastAgentInstallHintPartialSkipped: "{success} installed. Skipped {agents}.",
           toastAgentInstallHintPartial: "{success} installed, {failed} failed: {message}",
           toastAgentCleanupHintRemoved: "Missing integrations removed.",
@@ -1925,7 +1992,10 @@ function loadAgentsTabForTest({
   vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-agent-order.js"), "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-permissions.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-permissions.js"), "utf8"),
+    context
+  );
 
   const core = context.ClawdSettingsCore;
   core.state.snapshot = snapshot || { agents: {} };
@@ -1956,12 +2026,24 @@ function loadAgentsTabForTest({
   };
 }
 
-function createCodexApprovalHarness({ mode = "auto", enabled = true, collapsed = false, command } = {}) {
+function createCodexApprovalHarness({
+  mode = "auto",
+  enabled = true,
+  collapsed = false,
+  command,
+} = {}) {
   const harness = loadAgentsTabForTest({
-    snapshot: { agents: {
-      codex: { integrationInstalled: true, enabled, permissionMode: mode, nativeNotificationSoundEnabled: true },
-      "claude-code": { integrationInstalled: true, enabled: true },
-    } },
+    snapshot: {
+      agents: {
+        codex: {
+          integrationInstalled: true,
+          enabled,
+          permissionMode: mode,
+          nativeNotificationSoundEnabled: true,
+        },
+        "claude-code": { integrationInstalled: true, enabled: true },
+      },
+    },
     agentMetadata: [
       { id: "codex", name: "Codex", capabilities: { permissionApproval: true } },
       { id: "claude-code", name: "Claude Code", capabilities: { permissionApproval: true } },
@@ -1971,21 +2053,24 @@ function createCodexApprovalHarness({ mode = "auto", enabled = true, collapsed =
   });
   harness.core.ops.requestRender({ content: true });
   harness.raf.flush();
-  harness.soundSwitch = [...harness.core.state.mountedControls.agentSwitches.values()]
-    .find((meta) => meta.agentId === "codex" && meta.flag === "nativeNotificationSoundEnabled");
+  harness.soundSwitch = [...harness.core.state.mountedControls.agentSwitches.values()].find(
+    (meta) => meta.agentId === "codex" && meta.flag === "nativeNotificationSoundEnabled"
+  );
   harness.broadcastMode = (permissionMode, masterEnabled = enabled) => {
-    const agents = { ...harness.core.state.snapshot.agents, codex: {
-      ...harness.core.state.snapshot.agents.codex, permissionMode, enabled: masterEnabled,
-    } };
+    const agents = {
+      ...harness.core.state.snapshot.agents,
+      codex: {
+        ...harness.core.state.snapshot.agents.codex,
+        permissionMode,
+        enabled: masterEnabled,
+      },
+    };
     harness.core.ops.applyChanges({ changes: { agents }, snapshot: { agents } });
   };
   return harness;
 }
 
-function loadAnimMapTabForTest({
-  snapshot,
-  settingsAPI = {},
-} = {}) {
+function loadAnimMapTabForTest({ snapshot, settingsAPI = {} } = {}) {
   const body = new FakeElement("body");
   const content = new FakeElement("main");
   body.appendChild(content);
@@ -2040,7 +2125,10 @@ function loadAnimMapTabForTest({
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
   vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-map.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8"),
+    context
+  );
 
   const core = context.ClawdSettingsCore;
   core.state.snapshot = snapshot || { theme: "clawd", themeOverrides: {} };
@@ -2132,21 +2220,25 @@ function loadPermissionsTabForTest({
         return Promise.resolve({ status: "ok", configured: false, masked: "" });
       }
       if (name === "feishuApproval.status") {
-        return Promise.resolve({ status: "ok", state: { status: "stopped", secretsStored: false } });
+        return Promise.resolve({
+          status: "ok",
+          state: { status: "stopped", secretsStored: false },
+        });
       }
       if (name === "feishuApproval.secretInfo") {
         return Promise.resolve({ status: "ok", configured: false });
       }
       return Promise.resolve({ status: "ok" });
     },
-    getMobileConnectionInfo: () => Promise.resolve({
-      status: "ok",
-      port: 23380,
-      pairCode: "ABCD1234",
-      pairExpiresAt: 123456,
-      lanIp: "192.168.0.23",
-      pairUrl: "http://192.168.0.23:23380/mobile/?pair=ABCD1234",
-    }),
+    getMobileConnectionInfo: () =>
+      Promise.resolve({
+        status: "ok",
+        port: 23380,
+        pairCode: "ABCD1234",
+        pairExpiresAt: 123456,
+        lanIp: "192.168.0.23",
+        pairUrl: "http://192.168.0.23:23380/mobile/?pair=ABCD1234",
+      }),
     getMobileDevices: () => Promise.resolve({ status: "ok", devices: [], legacyActive: false }),
     refreshMobilePairCode: () => {
       commands.push({ name: "refreshMobilePairCode" });
@@ -2189,9 +2281,18 @@ function loadPermissionsTabForTest({
   vm.runInContext(fs.readFileSync(LANGUAGE_PICKER_JS, "utf8"), context);
   vm.runInContext(fs.readFileSync(FEISHU_APPROVAL_RECIPIENT, "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-mobile.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-telegram-approval.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-notifications.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-permissions.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-telegram-approval.js"), "utf8"),
+    context
+  );
+  vm.runInContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-notifications.js"), "utf8"),
+    context
+  );
+  vm.runInContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-permissions.js"), "utf8"),
+    context
+  );
   const buttonHelpers = loadSharedButtonHelpersForTest(document, api, () => core.helpers.t);
   const sharedCoreHelpers = loadSettingsCoreForTest(api, { document }).helpers;
 
@@ -2274,7 +2375,8 @@ function loadPermissionsTabForTest({
         controlElement.className = "row-control";
         const switchElement = document.createElement("div");
         switchElement.className = "switch";
-        if (core.state.snapshot && core.state.snapshot[key] === true) switchElement.classList.add("on");
+        if (core.state.snapshot && core.state.snapshot[key] === true)
+          switchElement.classList.add("on");
         if (disabled) {
           switchElement.classList.add("disabled");
           switchElement.setAttribute("aria-disabled", "true");
@@ -2290,7 +2392,10 @@ function loadPermissionsTabForTest({
             }
             if (Object.prototype.hasOwnProperty.call(patch, "disabled")) {
               switchElement.classList.toggle("disabled", patch.disabled === true);
-              switchElement.setAttribute("aria-disabled", patch.disabled === true ? "true" : "false");
+              switchElement.setAttribute(
+                "aria-disabled",
+                patch.disabled === true ? "true" : "false"
+              );
             }
           },
         };
@@ -2352,16 +2457,16 @@ function loadPermissionsTabForTest({
         if (id) group.dataset.groupId = id;
         const header = document.createElement("div");
         header.className = "collapsible-group-header";
-        const body = document.createElement("div");
-        body.className = "collapsible-group-body";
+        const groupBody = document.createElement("div");
+        groupBody.className = "collapsible-group-body";
         const applyCollapsedState = (nextCollapsed, { persist = true } = {}) => {
           const changed = collapsed !== nextCollapsed;
           collapsed = nextCollapsed;
           if (changed && persist) group.collapsedStateWrites += 1;
           group.classList.toggle("collapsed", collapsed);
           header.setAttribute("aria-expanded", collapsed ? "false" : "true");
-          body.setAttribute("aria-hidden", collapsed ? "true" : "false");
-          body.inert = collapsed;
+          groupBody.setAttribute("aria-hidden", collapsed ? "true" : "false");
+          groupBody.inert = collapsed;
         };
         header.addEventListener("click", () => {
           group.headerClickCount += 1;
@@ -2398,8 +2503,8 @@ function loadPermissionsTabForTest({
           header.appendChild(actionWrap);
         }
         group.appendChild(header);
-        for (const child of children) body.appendChild(child);
-        group.appendChild(body);
+        for (const child of children) groupBody.appendChild(child);
+        group.appendChild(groupBody);
         group.expand = (options = {}) => {
           const normalizedOptions = options || {};
           group.expandCalls.push(normalizedOptions);
@@ -2415,14 +2520,15 @@ function loadPermissionsTabForTest({
         return invert ? !raw : raw;
       },
       readAgentIntegrationInstalled(agentId) {
-        const entry = core.state.snapshot && core.state.snapshot.agents
-          && core.state.snapshot.agents[agentId];
+        const entry =
+          core.state.snapshot && core.state.snapshot.agents && core.state.snapshot.agents[agentId];
         return entry ? entry.integrationInstalled === true : true;
       },
       readAgentPermissionMode(agentId) {
-        const entry = core.state.snapshot && core.state.snapshot.agents
-          && core.state.snapshot.agents[agentId];
-        if (agentId === "codex" && entry && entry.permissionMode === "intercept") return "intercept";
+        const entry =
+          core.state.snapshot && core.state.snapshot.agents && core.state.snapshot.agents[agentId];
+        if (agentId === "codex" && entry && entry.permissionMode === "intercept")
+          return "intercept";
         return "auto";
       },
     },
@@ -2480,7 +2586,10 @@ function createFeishuCredentialDraftLifecycleHarness({
   const toasts = [];
   const consoleOutput = { log: [], info: [], warn: [], error: [] };
   const capturedConsole = Object.fromEntries(
-    Object.keys(consoleOutput).map((method) => [method, (...args) => consoleOutput[method].push(args)]),
+    Object.keys(consoleOutput).map((method) => [
+      method,
+      (...args) => consoleOutput[method].push(args),
+    ])
   );
   const harness = loadPermissionsTabForTest({
     console: capturedConsole,
@@ -2554,7 +2663,8 @@ async function openFeishuCredentialReplacementEditor(harness, prefix) {
   await Promise.resolve();
   harness.render();
   let card = harness.content.querySelector(".feishu-approval-channel-card");
-  card.querySelectorAll("button")
+  card
+    .querySelectorAll("button")
     .find((button) => button.textContent === "feishuApprovalReplaceSecrets")
     .dispatchEvent({ type: "click" });
   harness.render();
@@ -2673,7 +2783,10 @@ function createFeishuLookupPreflightHarness({
       command: (name, payload) => {
         commandCalls.push({ name, payload });
         if (name === "telegramApproval.status") {
-          return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
+          return Promise.resolve({
+            status: "ok",
+            state: { status: "stopped", tokenStored: false },
+          });
         }
         if (name === "telegramApproval.tokenInfo") {
           return Promise.resolve({ status: "ok", configured: false, masked: "" });
@@ -2704,7 +2817,9 @@ function createFeishuLookupPreflightHarness({
           });
         }
         if (name === "feishuApproval.saveApproverByEmail") {
-          return resolveResult instanceof Error ? Promise.reject(resolveResult) : Promise.resolve(resolveResult);
+          return resolveResult instanceof Error
+            ? Promise.reject(resolveResult)
+            : Promise.resolve(resolveResult);
         }
         return Promise.resolve({ status: "ok" });
       },
@@ -2731,20 +2846,29 @@ async function prepareFeishuLookupForm(harness, value) {
 function assertVisibleFeishuLookupPreflight(card, lookupButton, expectedMessage) {
   const status = card.querySelector(".feishu-approval-lookup-preflight-status");
   const input = card.querySelectorAll("input").at(-1);
-  const valueInvalid = expectedMessage === "feishuApprovalLookupInvalidEmail"
-    || expectedMessage === "feishuApprovalApproverInvalidId"
-    || expectedMessage === "feishuApprovalApproverEmpty";
+  const valueInvalid =
+    expectedMessage === "feishuApprovalLookupInvalidEmail" ||
+    expectedMessage === "feishuApprovalApproverInvalidId" ||
+    expectedMessage === "feishuApprovalApproverEmpty";
   assert.ok(status, "lookup preflight must render a visible status element");
-  assert.equal(status.getAttribute("hidden") == null, true, "the live region must never use a hidden attribute");
+  assert.equal(
+    status.getAttribute("hidden") == null,
+    true,
+    "the live region must never use a hidden attribute"
+  );
   assert.equal(status.textContent, expectedMessage);
   assert.equal(status.id, "feishu-approval-approver-preflight-status");
   assert.equal(status.getAttribute("role"), "status");
   assert.equal(status.getAttribute("aria-live"), "polite");
   assert.equal(status.getAttribute("aria-atomic"), "true");
-  const describedByIds = String(input.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+  const describedByIds = String(input.getAttribute("aria-describedby") || "")
+    .split(/\s+/)
+    .filter(Boolean);
   assert.ok(describedByIds.includes(status.id));
-  assert.ok(describedByIds.some((id) => id !== status.id),
-    "the field keeps its row description while adding preflight status");
+  assert.ok(
+    describedByIds.some((id) => id !== status.id),
+    "the field keeps its row description while adding preflight status"
+  );
   assert.equal(input.getAttribute("aria-invalid"), valueInvalid ? "true" : "false");
   assert.equal(lookupButton.getAttribute("aria-describedby"), status.id);
   assert.equal(lookupButton.title, "", "visible status must replace title-only feedback");
@@ -2778,12 +2902,13 @@ function loadAboutTabForTest({
     window: null,
     globalThis: null,
     settingsAPI: {
-      getAboutInfo: () => Promise.resolve({
-        version: "1.0.0",
-        autoUpdateCheck: snapshot.autoUpdateCheck !== false,
-        updateCheckSnapshot: { state: "idle" },
-        ...aboutInfo,
-      }),
+      getAboutInfo: () =>
+        Promise.resolve({
+          version: "1.0.0",
+          autoUpdateCheck: snapshot.autoUpdateCheck !== false,
+          updateCheckSnapshot: { state: "idle" },
+          ...aboutInfo,
+        }),
       update: (key, value) => {
         updateCalls.push({ key, value });
         return update ? update(key, value) : Promise.resolve({ status: "ok" });
@@ -2801,7 +2926,11 @@ function loadAboutTabForTest({
   context.globalThis = context;
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-about.js"), "utf8"), context);
-  const buttonHelpers = loadSharedButtonHelpersForTest(document, context.settingsAPI, () => core.helpers.t);
+  const buttonHelpers = loadSharedButtonHelpersForTest(
+    document,
+    context.settingsAPI,
+    () => core.helpers.t
+  );
 
   const core = {
     state: {
@@ -2893,7 +3022,10 @@ function loadAnimOverridesTabForTest({
   context.globalThis = context;
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "language-picker.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8"),
+    context
+  );
   const core = {
     state: { activeTab: "animOverrides", mountedControls: {} },
     runtime,
@@ -3026,8 +3158,12 @@ describe("settings renderer browser environment", () => {
   it("keeps recap chrome and chart mounted while a period query is pending", async () => {
     let finish;
     const harness = loadRecapTabForTest({
-      queryRecap: (period) => period === "today" ? Promise.resolve(sampleRecapView())
-        : new Promise((resolve) => { finish = resolve; }),
+      queryRecap: (period) =>
+        period === "today"
+          ? Promise.resolve(sampleRecapView())
+          : new Promise((resolve) => {
+              finish = resolve;
+            }),
     });
     await harness.settle();
     const header = harness.content.querySelector(".recap-page-header");
@@ -3035,16 +3171,25 @@ describe("settings renderer browser environment", () => {
     const renders = harness.renderRequests.length;
     header.querySelectorAll(".recap-period-button")[1].click();
     await harness.settle();
-    assert.strictEqual(harness.content.querySelector(".recap-page-header"), header,
-      "switching a period must not rebuild the page header");
-    assert.strictEqual(harness.content.querySelector(".recap-card"), chart,
-      "retain the chart geometry until replacement data is ready");
+    assert.strictEqual(
+      harness.content.querySelector(".recap-page-header"),
+      header,
+      "switching a period must not rebuild the page header"
+    );
+    assert.strictEqual(
+      harness.content.querySelector(".recap-card"),
+      chart,
+      "retain the chart geometry until replacement data is ready"
+    );
     assert.strictEqual(harness.renderRequests.length, renders);
     finish(sampleRecapView());
     await harness.settle();
     assert.strictEqual(harness.content.querySelector(".recap-page-header"), header);
     assert.notStrictEqual(harness.content.querySelector(".recap-card"), chart);
-    assert.strictEqual(harness.content.querySelector(".recap-grid").getAttribute("data-settings-focus-key"), "recap-grid-week");
+    assert.strictEqual(
+      harness.content.querySelector(".recap-grid").getAttribute("data-settings-focus-key"),
+      "recap-grid-week"
+    );
   });
 
   it("defers recap recovery queries while the Settings document is hidden", async () => {
@@ -3073,12 +3218,14 @@ describe("settings renderer browser environment", () => {
 
   it("keeps only the newest recap period result after rapid switches", async () => {
     const requests = new Map();
-    const harness = loadRecapTabForTest({ queryRecap: (period) => {
-      if (period === "today") return Promise.resolve(sampleRecapView());
-      const deferred = createDeferred();
-      requests.set(period, deferred);
-      return deferred.promise;
-    } });
+    const harness = loadRecapTabForTest({
+      queryRecap: (period) => {
+        if (period === "today") return Promise.resolve(sampleRecapView());
+        const deferred = createDeferred();
+        requests.set(period, deferred);
+        return deferred.promise;
+      },
+    });
     await harness.settle();
     const choices = harness.content.querySelectorAll(".recap-period-button");
     choices[1].click();
@@ -3094,9 +3241,15 @@ describe("settings renderer browser environment", () => {
     requests.get("week").resolve(sampleRecapView());
     await harness.settle();
     assert.strictEqual(harness.content.querySelector(".recap-card"), chart);
-    assert.equal(harness.content.querySelector(".recap-grid").getAttribute("data-settings-focus-key"), "recap-grid-year");
+    assert.equal(
+      harness.content.querySelector(".recap-grid").getAttribute("data-settings-focus-key"),
+      "recap-grid-year"
+    );
     assert.equal(harness.content.querySelector(".recap-data-body").inert, false);
-    assert.equal(harness.content.querySelector(".recap-data-body").getAttribute("aria-busy"), "false");
+    assert.equal(
+      harness.content.querySelector(".recap-data-body").getAttribute("aria-busy"),
+      "false"
+    );
     assert.equal(choices[3].getAttribute("aria-checked"), "true");
   });
 
@@ -3112,15 +3265,24 @@ describe("settings renderer browser environment", () => {
       const cells = grid.querySelectorAll(".recap-cell");
       const current = cells.find((cell) => cell.id === grid.getAttribute("aria-activedescendant"));
       assert.match(current.dataset.cellKey, /2026-08-29/, period);
-      assert.ok(cells.every((cell) => !cell.title), "native tooltips must not compete with the shared popover");
-      const empty = cells.find((cell) => cell.getAttribute("role") === "gridcell"
-        && !cell.classList.contains("recap-cell-activity"));
+      assert.ok(
+        cells.every((cell) => !cell.title),
+        "native tooltips must not compete with the shared popover"
+      );
+      const empty = cells.find(
+        (cell) =>
+          cell.getAttribute("role") === "gridcell" &&
+          !cell.classList.contains("recap-cell-activity")
+      );
       empty.dispatchEvent({ type: "mouseenter" });
       await new Promise((resolve) => setTimeout(resolve, 110));
       const popover = harness.content.querySelector(".recap-cell-popover");
       assert.ok(popover, `${period} empty cells use the rounded popover`);
-      assert.equal(`${popover.querySelector("strong").textContent}: ${popover.querySelector(".recap-cell-popover-note").textContent}`,
-        empty.getAttribute("aria-label"), "date and status occupy separate lines without losing meaning");
+      assert.equal(
+        `${popover.querySelector("strong").textContent}: ${popover.querySelector(".recap-cell-popover-note").textContent}`,
+        empty.getAttribute("aria-label"),
+        "date and status occupy separate lines without losing meaning"
+      );
       if (period === "month") {
         const today = grid.querySelectorAll(".recap-cell-current");
         assert.equal(today.length, 1);
@@ -3128,14 +3290,22 @@ describe("settings renderer browser environment", () => {
         assert.equal(today[0].getAttribute("aria-current"), "date");
       }
       if (period === "week") {
-        assert.deepEqual(grid.querySelector(".recap-week-hours").children.map((node) => node.textContent).filter(Boolean),
-          ["00", "06", "12", "18"]);
+        assert.deepEqual(
+          grid
+            .querySelector(".recap-week-hours")
+            .children.map((node) => node.textContent)
+            .filter(Boolean),
+          ["00", "06", "12", "18"]
+        );
       }
       empty.dispatchEvent({ type: "mouseleave" });
       assert.equal(harness.content.querySelector(".recap-cell-popover"), null);
       grid.dispatchEvent({ type: "keydown", key: "ArrowLeft", preventDefault() {} });
       await new Promise((resolve) => setTimeout(resolve, 110));
-      assert.ok(harness.content.querySelector(".recap-cell-popover"), "keyboard uses the same popover");
+      assert.ok(
+        harness.content.querySelector(".recap-cell-popover"),
+        "keyboard uses the same popover"
+      );
       grid.dispatchEvent({ type: "blur" });
       assert.equal(harness.content.querySelector(".recap-cell-popover"), null);
       harness.core.tabs.recap.onExit();
@@ -3144,10 +3314,12 @@ describe("settings renderer browser environment", () => {
 
   it("shows a local recap query failure and retries without replacing period controls", async () => {
     let fail = true;
-    const harness = loadRecapTabForTest({ queryRecap: async (period) => {
-      if (period === "week" && fail) throw new Error("query failed");
-      return sampleRecapView();
-    } });
+    const harness = loadRecapTabForTest({
+      queryRecap: async (period) => {
+        if (period === "week" && fail) throw new Error("query failed");
+        return sampleRecapView();
+      },
+    });
     await harness.settle();
     const header = harness.content.querySelector(".recap-page-header");
     header.querySelectorAll(".recap-period-button")[1].click();
@@ -3163,8 +3335,10 @@ describe("settings renderer browser environment", () => {
 
   it("ignores a recap query that completes after leaving the page", async () => {
     const pending = createDeferred();
-    const harness = loadRecapTabForTest({ queryRecap: (period) => period === "today"
-      ? Promise.resolve(sampleRecapView()) : pending.promise });
+    const harness = loadRecapTabForTest({
+      queryRecap: (period) =>
+        period === "today" ? Promise.resolve(sampleRecapView()) : pending.promise,
+    });
     await harness.settle();
     harness.content.querySelectorAll(".recap-period-button")[1].click();
     await harness.settle();
@@ -3179,17 +3353,22 @@ describe("settings renderer browser environment", () => {
     harness.content.innerHTML = "";
     harness.core.tabs.recap.render(harness.content);
     await harness.settle();
-    assert.equal(harness.content.querySelector(".recap-grid").getAttribute("data-settings-focus-key"), "recap-grid-week");
+    assert.equal(
+      harness.content.querySelector(".recap-grid").getAttribute("data-settings-focus-key"),
+      "recap-grid-week"
+    );
   });
 
   it("re-queues a background recap refresh that was dropped by leaving the page", async () => {
     const queries = [];
-    const harness = loadRecapTabForTest({ queryRecap: (period) => {
-      const deferred = createDeferred();
-      queries.push(deferred);
-      if (queries.length === 1) deferred.resolve(sampleRecapView());
-      return deferred.promise;
-    } });
+    const harness = loadRecapTabForTest({
+      queryRecap: (period) => {
+        const deferred = createDeferred();
+        queries.push(deferred);
+        if (queries.length === 1) deferred.resolve(sampleRecapView());
+        return deferred.promise;
+      },
+    });
     await harness.settle();
     assert.equal(queries.length, 1);
     harness.core.tabs.recap.applyDataChanged();
@@ -3247,7 +3426,7 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(retry.getAttribute("data-settings-focus-key"), "recap-retry-today");
     assert.strictEqual(
       retry.getAttribute("data-settings-focus-fallback-key"),
-      "recap-period-today",
+      "recap-period-today"
     );
 
     harness.core.tabs.recap.applyDataChanged();
@@ -3264,7 +3443,9 @@ describe("settings renderer browser environment", () => {
       queryRecap: () => {
         queryCount += 1;
         if (queryCount === 1) {
-          return new Promise((_resolve, reject) => { rejectInitial = reject; });
+          return new Promise((_resolve, reject) => {
+            rejectInitial = reject;
+          });
         }
         return Promise.resolve(sampleRecapView());
       },
@@ -3305,7 +3486,8 @@ describe("settings renderer browser environment", () => {
     await harness.settle();
 
     assert.strictEqual(queryCount, 3);
-    const codexRow = harness.content.querySelectorAll(".recap-agent-row")
+    const codexRow = harness.content
+      .querySelectorAll(".recap-agent-row")
       .find((row) => row.querySelector("strong").textContent === "codex");
     const codexMetrics = codexRow.querySelectorAll("dd");
     assert.strictEqual(codexMetrics[1].textContent, "5");
@@ -3334,16 +3516,23 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(grid.getAttribute("data-settings-focus-key"), "recap-grid-today");
     assert.strictEqual(grid.querySelectorAll(".recap-today-band").length, 1);
     assert.strictEqual(grid.querySelector(".recap-today-band").getAttribute("role"), "row");
-    assert.strictEqual(grid.querySelector(".recap-hour-labels").getAttribute("aria-hidden"), "true");
+    assert.strictEqual(
+      grid.querySelector(".recap-hour-labels").getAttribute("aria-hidden"),
+      "true"
+    );
     assert.strictEqual(grid.tabIndex, 0);
     assert.ok(cells.every((cell) => cell.tabIndex === undefined));
     assert.strictEqual(rows.length, 2);
     assert.ok(rows.every((row) => row.getAttribute("role") === "button" && row.tabIndex === 0));
     assert.ok(rows.every((row) => row.getAttribute("aria-pressed") === "false"));
-    assert.ok(rows.every((row) => row.getAttribute("data-settings-focus-key")
-      === `recap-agent-${row.dataset.rowKey}`));
+    assert.ok(
+      rows.every(
+        (row) => row.getAttribute("data-settings-focus-key") === `recap-agent-${row.dataset.rowKey}`
+      )
+    );
     assert.deepStrictEqual(
-      harness.content.querySelectorAll(".recap-period-button")
+      harness.content
+        .querySelectorAll(".recap-period-button")
         .map((button) => button.getAttribute("data-settings-focus-key")),
       ["recap-period-today", "recap-period-week", "recap-period-month", "recap-period-year"]
     );
@@ -3357,7 +3546,10 @@ describe("settings renderer browser environment", () => {
       clearButton.getAttribute("data-settings-focus-fallback-key"),
       "recap-recording-toggle"
     );
-    assert.match(rows[0].getAttribute("aria-label"), /Turns completed: .*Tool calls: .*Activity signals:/);
+    assert.match(
+      rows[0].getAttribute("aria-label"),
+      /Turns completed: .*Tool calls: .*Activity signals:/
+    );
     assert.doesNotMatch(rows[0].getAttribute("aria-label"), /Sessions started/);
 
     const firstActiveDescendant = grid.getAttribute("aria-activedescendant");
@@ -3367,7 +3559,10 @@ describe("settings renderer browser environment", () => {
 
     grid.dispatchEvent({ type: "keydown", key: "End", bubbles: false });
     const rowEnd = grid.getAttribute("aria-activedescendant");
-    assert.strictEqual(rowEnd, cells.filter((cell) => cell.getAttribute("role") === "gridcell").at(-1).id);
+    assert.strictEqual(
+      rowEnd,
+      cells.filter((cell) => cell.getAttribute("role") === "gridcell").at(-1).id
+    );
     grid.dispatchEvent({ type: "keydown", key: "Home", ctrlKey: true, bubbles: false });
     assert.strictEqual(grid.getAttribute("aria-activedescendant"), cells[0].id);
 
@@ -3377,12 +3572,14 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(weekGrid.querySelector(".recap-bar-fill"), null);
     weekGrid.dispatchEvent({ type: "keydown", key: "ArrowDown", bubbles: false });
     weekGrid.dispatchEvent({ type: "keydown", key: "End", bubbles: false });
-    let active = weekGrid.querySelectorAll(".recap-cell")
+    let active = weekGrid
+      .querySelectorAll(".recap-cell")
       .find((cell) => cell.id === weekGrid.getAttribute("aria-activedescendant"));
     assert.strictEqual(active.getAttribute("aria-rowindex"), "2");
     assert.strictEqual(active.getAttribute("aria-colindex"), "24");
     weekGrid.dispatchEvent({ type: "keydown", key: "End", ctrlKey: true, bubbles: false });
-    active = weekGrid.querySelectorAll(".recap-cell")
+    active = weekGrid
+      .querySelectorAll(".recap-cell")
       .find((cell) => cell.id === weekGrid.getAttribute("aria-activedescendant"));
     assert.strictEqual(active.getAttribute("aria-rowindex"), "7");
   });
@@ -3400,7 +3597,8 @@ describe("settings renderer browser environment", () => {
     await harness.settle();
 
     const rowByName = new Map(
-      harness.content.querySelectorAll(".recap-agent-row")
+      harness.content
+        .querySelectorAll(".recap-agent-row")
         .map((row) => [row.querySelector("strong").textContent, row])
     );
     const expectations = [
@@ -3414,7 +3612,10 @@ describe("settings renderer browser environment", () => {
         row.querySelectorAll("dt").map((dt) => dt.textContent),
         ["Turns completed", "Tool calls", "Activity signals"]
       );
-      assert.deepStrictEqual(row.querySelectorAll("dd").map((dd) => dd.textContent), values);
+      assert.deepStrictEqual(
+        row.querySelectorAll("dd").map((dd) => dd.textContent),
+        values
+      );
       const rowText = collectText(row);
       assert.doesNotMatch(rowText, /Sessions started/);
       assert.doesNotMatch(rowText, /partial/);
@@ -3433,7 +3634,8 @@ describe("settings renderer browser environment", () => {
     });
     await harness.settle();
 
-    const codexRow = harness.content.querySelectorAll(".recap-agent-row")
+    const codexRow = harness.content
+      .querySelectorAll(".recap-agent-row")
       .find((row) => row.querySelector("strong").textContent === "Codex");
     const count = codexRow.querySelectorAll("dd")[0];
     assert.strictEqual(count.textContent, "—");
@@ -3445,8 +3647,13 @@ describe("settings renderer browser environment", () => {
       count.getAttribute("aria-label"),
       "Turns completed: This agent does not provide a reliable boundary for this metric."
     );
-    assert.ok(codexRow.getAttribute("aria-label")
-      .includes("Turns completed: This agent does not provide a reliable boundary for this metric."));
+    assert.ok(
+      codexRow
+        .getAttribute("aria-label")
+        .includes(
+          "Turns completed: This agent does not provide a reliable boundary for this metric."
+        )
+    );
   });
 
   it("keeps every recap keyboard focus key stable across a live data refresh", async () => {
@@ -3460,13 +3667,14 @@ describe("settings renderer browser environment", () => {
     });
     await harness.settle();
 
-    const focusKeys = () => [
-      ...harness.content.querySelectorAll(".recap-period-button"),
-      ...harness.content.querySelectorAll(".recap-agent-row"),
-      harness.content.querySelector(".recap-grid"),
-      harness.content.querySelector(".switch"),
-      harness.content.querySelector(".soft-btn"),
-    ].map((element) => element.getAttribute("data-settings-focus-key"));
+    const focusKeys = () =>
+      [
+        ...harness.content.querySelectorAll(".recap-period-button"),
+        ...harness.content.querySelectorAll(".recap-agent-row"),
+        harness.content.querySelector(".recap-grid"),
+        harness.content.querySelector(".switch"),
+        harness.content.querySelector(".soft-btn"),
+      ].map((element) => element.getAttribute("data-settings-focus-key"));
     const before = focusKeys();
     assert.ok(before.every(Boolean));
     assert.strictEqual(new Set(before).size, before.length);
@@ -3484,19 +3692,37 @@ describe("settings renderer browser environment", () => {
     await monthHarness.settle();
     const monthGrid = monthHarness.content.querySelector(".recap-grid");
     const monthBlanks = monthHarness.content.querySelectorAll(".recap-cell-blank");
-    assert.strictEqual(monthGrid.querySelector(".recap-month-weekdays").getAttribute("aria-hidden"), "true");
-    assert.strictEqual(monthGrid.querySelector(".recap-month-grid").getAttribute("role"), "rowgroup");
+    assert.strictEqual(
+      monthGrid.querySelector(".recap-month-weekdays").getAttribute("aria-hidden"),
+      "true"
+    );
+    assert.strictEqual(
+      monthGrid.querySelector(".recap-month-grid").getAttribute("role"),
+      "rowgroup"
+    );
     assert.strictEqual(monthGrid.querySelectorAll(".recap-month-row").length, 6);
-    assert.ok(monthGrid.querySelectorAll(".recap-month-row")
-      .every((row) => row.getAttribute("role") === "row"));
+    assert.ok(
+      monthGrid
+        .querySelectorAll(".recap-month-row")
+        .every((row) => row.getAttribute("role") === "row")
+    );
     assert.strictEqual(monthBlanks.length, 5);
-    assert.ok(monthBlanks.every((cell) =>
-      cell.getAttribute("role") === "presentation"
-      && cell.getAttribute("aria-hidden") === "true"
-      && cell.getAttribute("aria-label") === undefined));
-    assert.strictEqual(monthHarness.content.querySelectorAll(".recap-cell")
-      .filter((cell) => cell.getAttribute("role") === "gridcell").length, 31);
-    const monthActive = monthHarness.content.querySelectorAll(".recap-cell")
+    assert.ok(
+      monthBlanks.every(
+        (cell) =>
+          cell.getAttribute("role") === "presentation" &&
+          cell.getAttribute("aria-hidden") === "true" &&
+          cell.getAttribute("aria-label") === undefined
+      )
+    );
+    assert.strictEqual(
+      monthHarness.content
+        .querySelectorAll(".recap-cell")
+        .filter((cell) => cell.getAttribute("role") === "gridcell").length,
+      31
+    );
+    const monthActive = monthHarness.content
+      .querySelectorAll(".recap-cell")
       .find((cell) => cell.id === monthGrid.getAttribute("aria-activedescendant"));
     assert.ok(monthActive);
     assert.notStrictEqual(monthActive.getAttribute("role"), "presentation");
@@ -3507,12 +3733,20 @@ describe("settings renderer browser environment", () => {
     await yearHarness.settle();
     const yearBlanks = yearHarness.content.querySelectorAll(".recap-cell-blank");
     assert.strictEqual(yearBlanks.length, 7);
-    assert.ok(yearBlanks.every((cell) =>
-      cell.getAttribute("role") === "presentation"
-      && cell.getAttribute("aria-hidden") === "true"
-      && cell.getAttribute("aria-label") === undefined));
-    assert.strictEqual(yearHarness.content.querySelectorAll(".recap-cell")
-      .filter((cell) => cell.getAttribute("role") === "gridcell").length, 365);
+    assert.ok(
+      yearBlanks.every(
+        (cell) =>
+          cell.getAttribute("role") === "presentation" &&
+          cell.getAttribute("aria-hidden") === "true" &&
+          cell.getAttribute("aria-label") === undefined
+      )
+    );
+    assert.strictEqual(
+      yearHarness.content
+        .querySelectorAll(".recap-cell")
+        .filter((cell) => cell.getAttribute("role") === "gridcell").length,
+      365
+    );
   });
 
   it("renders every Today bar on one linear scale and keeps longer periods as cells", async () => {
@@ -3590,12 +3824,16 @@ describe("settings renderer browser environment", () => {
     });
     await harness.settle();
     const activeCell = harness.content.querySelector(".recap-cell-activity");
-    const codexRow = harness.content.querySelectorAll(".recap-agent-row")
+    const codexRow = harness.content
+      .querySelectorAll(".recap-agent-row")
       .find((row) => collectText(row).includes("Codex"));
     codexRow.dispatchEvent({ type: "click", bubbles: false });
     assert.strictEqual(activeCell.style.getPropertyValue("--recap-bar-ratio"), "0.75");
     activeCell.dispatchEvent({ type: "mouseenter", bubbles: false });
-    assert.strictEqual(harness.content.querySelector(".recap-grid").classList.contains("recap-grid-dim"), true);
+    assert.strictEqual(
+      harness.content.querySelector(".recap-grid").classList.contains("recap-grid-dim"),
+      true
+    );
     assert.strictEqual(activeCell.classList.contains("recap-cell-hit"), true);
     assert.strictEqual(activeCell.classList.contains("recap-cell-peek"), true);
     assert.strictEqual(activeCell.style.getPropertyValue("--recap-bar-ratio"), "1");
@@ -3621,13 +3859,20 @@ describe("settings renderer browser environment", () => {
     const card = harness.content.querySelector(".feishu-approval-channel-card");
     const input = card.querySelectorAll("input").at(-1);
     const status = card.querySelector(".feishu-approval-lookup-preflight-status");
-    const saveButton = card.querySelectorAll("button")
+    const saveButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
 
     assert.equal(input.value, "");
     assert.equal(input.getAttribute("aria-invalid"), "false");
-    const initialDescriptionIds = String(input.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
-    assert.equal(initialDescriptionIds.length, 1, "the untouched field is described only by its row hint");
+    const initialDescriptionIds = String(input.getAttribute("aria-describedby") || "")
+      .split(/\s+/)
+      .filter(Boolean);
+    assert.equal(
+      initialDescriptionIds.length,
+      1,
+      "the untouched field is described only by its row hint"
+    );
     assert.notEqual(initialDescriptionIds[0], status.id);
     assert.equal(status.getAttribute("hidden") == null, true);
     assert.equal(status.textContent, "");
@@ -3638,21 +3883,29 @@ describe("settings renderer browser environment", () => {
     assert.equal(saveButton.disabled, true);
     assertVisibleFeishuLookupPreflight(card, saveButton, "feishuApprovalApproverEmpty");
     assert.equal(
-      harness.preflightCommandCalls.some((call) => call.name === "feishuApproval.saveApproverByEmail"),
-      false,
+      harness.preflightCommandCalls.some(
+        (call) => call.name === "feishuApproval.saveApproverByEmail"
+      ),
+      false
     );
   });
 
   it("preflights invalid automatic lookup email and sends zero resolve IPC calls", async () => {
     const harness = createFeishuLookupPreflightHarness();
     const { card } = await prepareFeishuLookupForm(harness, "not-an-email");
-    const lookupButton = card.querySelectorAll("button")
+    const lookupButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
 
     assert.equal(lookupButton.disabled, true);
     assertVisibleFeishuLookupPreflight(card, lookupButton, "feishuApprovalLookupInvalidEmail");
     lookupButton.dispatchEvent({ type: "click" });
-    assert.equal(harness.preflightCommandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail").length, 0);
+    assert.equal(
+      harness.preflightCommandCalls.filter(
+        (call) => call.name === "feishuApproval.saveApproverByEmail"
+      ).length,
+      0
+    );
   });
 
   it("preflights unsaved credential drafts without clearing the draft or sending resolve IPC", async () => {
@@ -3661,7 +3914,9 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     harness.render();
     let card = harness.content.querySelector(".feishu-approval-channel-card");
-    card.querySelectorAll("button").find((button) => button.textContent === "feishuApprovalReplaceSecrets")
+    card
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "feishuApprovalReplaceSecrets")
       .dispatchEvent({ type: "click" });
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
@@ -3674,12 +3929,22 @@ describe("settings renderer browser environment", () => {
     approverInput.value = "person@example.com";
     approverInput.dispatchEvent({ type: "input" });
 
-    const lookupButton = card.querySelectorAll("button")
+    const lookupButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     assert.equal(lookupButton.disabled, true);
-    assertVisibleFeishuLookupPreflight(card, lookupButton, "feishuApprovalLookupUnsavedCredentials");
+    assertVisibleFeishuLookupPreflight(
+      card,
+      lookupButton,
+      "feishuApprovalLookupUnsavedCredentials"
+    );
     lookupButton.dispatchEvent({ type: "click" });
-    assert.equal(harness.preflightCommandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail").length, 0);
+    assert.equal(
+      harness.preflightCommandCalls.filter(
+        (call) => call.name === "feishuApproval.saveApproverByEmail"
+      ).length,
+      0
+    );
     assert.equal(card.querySelectorAll("input")[0].value, "cli_draft");
     assert.equal(card.querySelectorAll("input")[1].value, "draft-secret");
   });
@@ -3692,12 +3957,22 @@ describe("settings renderer browser environment", () => {
       credentialPlatform: "unknown",
     });
     const { card } = await prepareFeishuLookupForm(harness, "person@example.com");
-    const lookupButton = card.querySelectorAll("button")
+    const lookupButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     assert.equal(lookupButton.disabled, true);
-    assertVisibleFeishuLookupPreflight(card, lookupButton, "feishuApprovalLookupMissingCredentials");
+    assertVisibleFeishuLookupPreflight(
+      card,
+      lookupButton,
+      "feishuApprovalLookupMissingCredentials"
+    );
     lookupButton.dispatchEvent({ type: "click" });
-    assert.equal(harness.preflightCommandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail").length, 0);
+    assert.equal(
+      harness.preflightCommandCalls.filter(
+        (call) => call.name === "feishuApproval.saveApproverByEmail"
+      ).length,
+      0
+    );
   });
 
   it("preflights unknown saved credential platform with stable provenance feedback", async () => {
@@ -3707,12 +3982,22 @@ describe("settings renderer browser environment", () => {
       credentialReason: "credential-provenance-unknown",
     });
     const { card } = await prepareFeishuLookupForm(harness, "person@example.com");
-    const lookupButton = card.querySelectorAll("button")
+    const lookupButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     assert.equal(lookupButton.disabled, true);
-    assertVisibleFeishuLookupPreflight(card, lookupButton, "feishuApprovalLookupCredentialProvenanceUnknown");
+    assertVisibleFeishuLookupPreflight(
+      card,
+      lookupButton,
+      "feishuApprovalLookupCredentialProvenanceUnknown"
+    );
     lookupButton.dispatchEvent({ type: "click" });
-    assert.equal(harness.preflightCommandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail").length, 0);
+    assert.equal(
+      harness.preflightCommandCalls.filter(
+        (call) => call.name === "feishuApproval.saveApproverByEmail"
+      ).length,
+      0
+    );
   });
 
   it("preflights saved Feishu credentials while Lark is selected", async () => {
@@ -3723,12 +4008,22 @@ describe("settings renderer browser environment", () => {
       credentialReason: "credential-platform-mismatch",
     });
     const { card } = await prepareFeishuLookupForm(harness, "person@example.com");
-    const lookupButton = card.querySelectorAll("button")
+    const lookupButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     assert.equal(lookupButton.disabled, true);
-    assertVisibleFeishuLookupPreflight(card, lookupButton, "feishuApprovalLookupCredentialPlatformMismatch");
+    assertVisibleFeishuLookupPreflight(
+      card,
+      lookupButton,
+      "feishuApprovalLookupCredentialPlatformMismatch"
+    );
     lookupButton.dispatchEvent({ type: "click" });
-    assert.equal(harness.preflightCommandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail").length, 0);
+    assert.equal(
+      harness.preflightCommandCalls.filter(
+        (call) => call.name === "feishuApproval.saveApproverByEmail"
+      ).length,
+      0
+    );
   });
 
   it("allows valid saved Lark identity lookup with no credential values in the renderer payload", async () => {
@@ -3738,11 +4033,14 @@ describe("settings renderer browser environment", () => {
       resolveResult: { status: "error", code: "lookup-failed" },
     });
     const { card } = await prepareFeishuLookupForm(harness, "person@example.com");
-    const lookupButton = card.querySelectorAll("button")
+    const lookupButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     assert.equal(lookupButton.disabled, false);
     lookupButton.dispatchEvent({ type: "click" });
-    const calls = harness.preflightCommandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail");
+    const calls = harness.preflightCommandCalls.filter(
+      (call) => call.name === "feishuApproval.saveApproverByEmail"
+    );
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0].payload, { email: "person@example.com" });
     assert.equal(JSON.stringify(calls[0].payload).includes("cli_"), false);
@@ -3754,13 +4052,14 @@ describe("settings renderer browser environment", () => {
       resolveResult: { status: "error", code: "lookup-failed" },
     });
     const prepared = await prepareFeishuLookupForm(harness, "invalid");
-    const lookupButton = prepared.card.querySelectorAll("button")
+    const lookupButton = prepared.card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     assert.equal(lookupButton.disabled, true);
     const status = assertVisibleFeishuLookupPreflight(
       prepared.card,
       lookupButton,
-      "feishuApprovalLookupInvalidEmail",
+      "feishuApprovalLookupInvalidEmail"
     );
     const input = prepared.input;
     const renderRequestCount = harness.renderRequests.length;
@@ -3770,7 +4069,10 @@ describe("settings renderer browser environment", () => {
     input.selectionEnd = 7;
     input.dispatchEvent({ type: "input" });
 
-    assert.strictEqual(harness.content.querySelector(".feishu-approval-channel-card"), prepared.card);
+    assert.strictEqual(
+      harness.content.querySelector(".feishu-approval-channel-card"),
+      prepared.card
+    );
     assert.strictEqual(prepared.card.querySelectorAll("input").at(-1), input);
     assert.strictEqual(harness.document.activeElement, input);
     assert.equal(input.selectionStart, 7);
@@ -3779,34 +4081,44 @@ describe("settings renderer browser environment", () => {
     assert.equal(lookupButton.disabled, false);
     assert.equal(status.getAttribute("hidden") == null, true);
     assert.equal(status.textContent, "");
-    assert.ok(input.getAttribute("aria-describedby"), "the field keeps its row hint after preflight clears");
+    assert.ok(
+      input.getAttribute("aria-describedby"),
+      "the field keeps its row hint after preflight clears"
+    );
     assert.notEqual(input.getAttribute("aria-describedby"), status.id);
     assert.equal(input.getAttribute("aria-invalid"), "false");
     assert.equal(lookupButton.getAttribute("aria-describedby"), undefined);
     lookupButton.dispatchEvent({ type: "click" });
-    assert.equal(harness.preflightCommandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail").length, 1);
+    assert.equal(
+      harness.preflightCommandCalls.filter(
+        (call) => call.name === "feishuApproval.saveApproverByEmail"
+      ).length,
+      1
+    );
   });
 
   it("rejects whitespace or invisible controls inside a manual approver ID without IPC", async () => {
     for (const approverId of ["ou_a\u00a0b", "ou_\u200b"]) {
       const harness = createFeishuLookupPreflightHarness();
       const prepared = await prepareFeishuLookupForm(harness, approverId);
-      const saveButton = prepared.card.querySelectorAll("button")
+      const saveButton = prepared.card
+        .querySelectorAll("button")
         .find((button) => button.textContent === "feishuApprovalSaveApprover");
 
       assert.equal(saveButton.disabled, true);
       assertVisibleFeishuLookupPreflight(
         prepared.card,
         saveButton,
-        "feishuApprovalApproverInvalidId",
+        "feishuApprovalApproverInvalidId"
       );
       saveButton.dispatchEvent({ type: "click" });
       assert.equal(
-        harness.preflightCommandCalls.some((call) => (
-          call.name === "feishuApproval.saveApproverByEmail"
-          || call.name === "feishuApproval.saveManualApprover"
-        )),
-        false,
+        harness.preflightCommandCalls.some(
+          (call) =>
+            call.name === "feishuApproval.saveApproverByEmail" ||
+            call.name === "feishuApproval.saveManualApprover"
+        ),
+        false
       );
     }
   });
@@ -3820,7 +4132,8 @@ describe("settings renderer browser environment", () => {
       requestAnimationFrame: raf.requestAnimationFrame,
     });
     const prepared = await prepareFeishuLookupForm(harness, "person@example.com");
-    prepared.card.querySelectorAll("button")
+    prepared.card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover")
       .dispatchEvent({ type: "click" });
     harness.render();
@@ -3828,28 +4141,39 @@ describe("settings renderer browser environment", () => {
     const pendingCard = harness.content.querySelector(".feishu-approval-channel-card");
     const pendingStatus = pendingCard.querySelector(".feishu-approval-lookup-preflight-status");
     const pendingInput = pendingCard.querySelectorAll("input").at(-1);
-    const cancelButton = pendingCard.querySelectorAll("button")
+    const cancelButton = pendingCard
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalLookupCancel");
     const renderRequestCount = harness.renderRequests.length;
     assert.equal(pendingStatus.textContent, "");
     pendingInput.dispatchEvent({ type: "input" });
-    assert.equal(cancelButton.disabled, false, "pending preflight refresh must keep Cancel available");
+    assert.equal(
+      cancelButton.disabled,
+      false,
+      "pending preflight refresh must keep Cancel available"
+    );
 
     lookup.resolve({ status: "error", code: "missing-contact-scope" });
     await new Promise((resolve) => setImmediate(resolve));
     assert.strictEqual(
       harness.content.querySelector(".feishu-approval-lookup-preflight-status"),
       pendingStatus,
-      "the existing live region must receive the announcement",
+      "the existing live region must receive the announcement"
     );
     assert.equal(pendingStatus.textContent, "feishuApprovalLookupMissingContactScope");
     assert.equal(pendingStatus.getAttribute("hidden") == null, true);
-    assert.ok(String(pendingInput.getAttribute("aria-describedby")).split(/\s+/).includes(pendingStatus.id));
+    assert.ok(
+      String(pendingInput.getAttribute("aria-describedby")).split(/\s+/).includes(pendingStatus.id)
+    );
     assert.equal(cancelButton.disabled, true);
     assert.equal(harness.renderRequests.length, renderRequestCount);
 
     raf.flushFrame();
-    assert.equal(harness.renderRequests.length, renderRequestCount, "one paint must retain the updated region");
+    assert.equal(
+      harness.renderRequests.length,
+      renderRequestCount,
+      "one paint must retain the updated region"
+    );
     raf.flushFrame();
     assert.equal(harness.renderRequests.length, renderRequestCount + 1);
   });
@@ -3864,18 +4188,20 @@ describe("settings renderer browser environment", () => {
     const oldInput = oldCard.querySelectorAll("input").at(-1);
     oldInput.value = "invalid";
     oldInput.dispatchEvent({ type: "input" });
-    const oldButton = oldCard.querySelectorAll("button")
+    const oldButton = oldCard
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     const oldStatus = assertVisibleFeishuLookupPreflight(
       oldCard,
       oldButton,
-      "feishuApprovalLookupInvalidEmail",
+      "feishuApprovalLookupInvalidEmail"
     );
 
     harness.render();
     const currentCard = harness.content.querySelector(".feishu-approval-channel-card");
     const currentInput = currentCard.querySelectorAll("input").at(-1);
-    const currentButton = currentCard.querySelectorAll("button")
+    const currentButton = currentCard
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     const currentStatus = currentCard.querySelector(".feishu-approval-lookup-preflight-status");
     currentInput.value = "person@example.com";
@@ -3896,7 +4222,9 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     harness.render();
     let card = harness.content.querySelector(".feishu-approval-channel-card");
-    card.querySelectorAll("button").find((button) => button.textContent === "feishuApprovalReplaceSecrets")
+    card
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "feishuApprovalReplaceSecrets")
       .dispatchEvent({ type: "click" });
     harness.render();
 
@@ -3904,7 +4232,8 @@ describe("settings renderer browser environment", () => {
     const inputs = card.querySelectorAll("input");
     const appIdInput = inputs[0];
     const approverInput = inputs.at(-1);
-    const lookupButton = card.querySelectorAll("button")
+    const lookupButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     approverInput.value = "person@example.com";
     approverInput.dispatchEvent({ type: "input" });
@@ -3924,7 +4253,11 @@ describe("settings renderer browser environment", () => {
     assert.equal(appIdInput.selectionEnd, 4);
     assert.equal(harness.renderRequests.length, renderRequestCount);
     assert.equal(lookupButton.disabled, true);
-    assertVisibleFeishuLookupPreflight(card, lookupButton, "feishuApprovalLookupUnsavedCredentials");
+    assertVisibleFeishuLookupPreflight(
+      card,
+      lookupButton,
+      "feishuApprovalLookupUnsavedCredentials"
+    );
   });
 
   it("distinguishes missing approver configuration from an email lookup miss", async () => {
@@ -3938,7 +4271,10 @@ describe("settings renderer browser environment", () => {
     harness.render();
 
     const card = harness.content.querySelector(".feishu-approval-channel-card");
-    assert.equal(card.querySelector(".settings-status-text").textContent, "feishuApprovalCardMissingApprover");
+    assert.equal(
+      card.querySelector(".settings-status-text").textContent,
+      "feishuApprovalCardMissingApprover"
+    );
     assert.ok(card.querySelector(".channel-setup"), "an unconfigured card shows the setup block");
     assert.equal(card.querySelector(".collapsible-group-header .switch"), null);
     assert.equal(collectText(card).includes("feishuApprovalLookupApproverNotFound"), false);
@@ -3947,14 +4283,22 @@ describe("settings renderer browser environment", () => {
     input.value = "person@example.com";
     input.dispatchEvent({ type: "input" });
     harness.render();
-    harness.content.querySelector(".feishu-approval-channel-card").querySelectorAll("button")
+    harness.content
+      .querySelector(".feishu-approval-channel-card")
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover")
       .dispatchEvent({ type: "click" });
     await Promise.resolve();
     await Promise.resolve();
 
-    assert.equal(toasts.some((toast) => toast.message === "feishuApprovalLookupApproverNotFound"), true);
-    assert.equal(toasts.some((toast) => toast.message === "feishuApprovalApproverNotConfigured"), false);
+    assert.equal(
+      toasts.some((toast) => toast.message === "feishuApprovalLookupApproverNotFound"),
+      true
+    );
+    assert.equal(
+      toasts.some((toast) => toast.message === "feishuApprovalApproverNotConfigured"),
+      false
+    );
   });
 
   it("uses authoritative setup readiness for Enable and keeps safe disabling available", async () => {
@@ -3977,23 +4321,28 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         command: (name, payload) => {
           commandCalls.push({ name, payload });
-          if (name === "feishuApproval.status") return Promise.resolve({
-            status: "ok",
-            state: {
-              status: "stopped",
-              enabled: false,
-              configured: false,
-              reason: "disabled",
-              credentialReady: true,
-              credentialReason: "",
-              configurationReady: true,
-              setupReason: "",
-              secretsStored: true,
-            },
-          });
-          if (name === "feishuApproval.secretInfo") return Promise.resolve({
-            status: "ok", configured: true, credentialPlatform: "lark", appId: "cli_......saved",
-          });
+          if (name === "feishuApproval.status")
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                status: "stopped",
+                enabled: false,
+                configured: false,
+                reason: "disabled",
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: true,
+                setupReason: "",
+                secretsStored: true,
+              },
+            });
+          if (name === "feishuApproval.secretInfo")
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "lark",
+              appId: "cli_......saved",
+            });
           return Promise.resolve({ status: "ok" });
         },
       },
@@ -4001,38 +4350,56 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     await Promise.resolve();
     harness.render();
-    const sw = harness.content.querySelector(".feishu-approval-channel-card").querySelector(".switch");
+    const sw = harness.content
+      .querySelector(".feishu-approval-channel-card")
+      .querySelector(".switch");
     assert.equal(sw.getAttribute("aria-disabled"), "false");
     sw.dispatchEvent({ type: "click" });
     await Promise.resolve();
     assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.updateConfig"))),
-      { name: "feishuApproval.updateConfig", payload: { enabled: true } },
+      JSON.parse(
+        JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.updateConfig"))
+      ),
+      { name: "feishuApproval.updateConfig", payload: { enabled: true } }
     );
-
   });
 
   it("guards invalid Enable setup on both mouse and keyboard paths", async () => {
     const harness = loadPermissionsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-        feishuApproval: { enabled: false, platform: "lark", idType: "open_id", approverId: "ou_legacy", connectionTimeoutSeconds: 15 },
+        feishuApproval: {
+          enabled: false,
+          platform: "lark",
+          idType: "open_id",
+          approverId: "ou_legacy",
+          connectionTimeoutSeconds: 15,
+        },
       },
       settingsAPI: {
         command: (name) => {
-          if (name === "feishuApproval.status") return Promise.resolve({
-            status: "ok",
-            state: {
-              status: "stopped", enabled: false, configured: false,
-              reason: "approver-provenance-unknown",
-              credentialReady: true, credentialReason: "",
-              configurationReady: false, setupReason: "approver-provenance-unknown",
-              secretsStored: true,
-            },
-          });
-          if (name === "feishuApproval.secretInfo") return Promise.resolve({
-            status: "ok", configured: true, credentialPlatform: "lark", appId: "cli_......saved",
-          });
+          if (name === "feishuApproval.status")
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                status: "stopped",
+                enabled: false,
+                configured: false,
+                reason: "approver-provenance-unknown",
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: false,
+                setupReason: "approver-provenance-unknown",
+                secretsStored: true,
+              },
+            });
+          if (name === "feishuApproval.secretInfo")
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "lark",
+              appId: "cli_......saved",
+            });
           return Promise.resolve({ status: "ok" });
         },
       },
@@ -4042,7 +4409,10 @@ describe("settings renderer browser environment", () => {
     harness.render();
     const card = harness.content.querySelector(".feishu-approval-channel-card");
     assert.equal(card.querySelector(".switch"), null, "an unusable config has no header switch");
-    assert.equal(card.querySelector(".settings-status-text").textContent, "feishuApprovalLookupApproverProvenanceUnknown");
+    assert.equal(
+      card.querySelector(".settings-status-text").textContent,
+      "feishuApprovalLookupApproverProvenanceUnknown"
+    );
     assert.ok(card.querySelector(".channel-setup"));
     assert.equal(harness.updates.length, 0);
   });
@@ -4071,18 +4441,28 @@ describe("settings renderer browser environment", () => {
         },
         settingsAPI: {
           command: (name) => {
-            if (name === "feishuApproval.status") return Promise.resolve({
-              status: "ok",
-              state: {
-                status: "stopped", enabled: false, configured: false,
-                credentialReady: true, credentialReason: "",
-                configurationReady: false, setupReason,
-                secretsStored: true, secretsConfigured: true,
-              },
-            });
-            if (name === "feishuApproval.secretInfo") return Promise.resolve({
-              status: "ok", configured: true, credentialPlatform: "lark", appId: "cli_......saved",
-            });
+            if (name === "feishuApproval.status")
+              return Promise.resolve({
+                status: "ok",
+                state: {
+                  status: "stopped",
+                  enabled: false,
+                  configured: false,
+                  credentialReady: true,
+                  credentialReason: "",
+                  configurationReady: false,
+                  setupReason,
+                  secretsStored: true,
+                  secretsConfigured: true,
+                },
+              });
+            if (name === "feishuApproval.secretInfo")
+              return Promise.resolve({
+                status: "ok",
+                configured: true,
+                credentialPlatform: "lark",
+                appId: "cli_......saved",
+              });
             return Promise.resolve({ status: "ok" });
           },
         },
@@ -4096,7 +4476,7 @@ describe("settings renderer browser environment", () => {
       assert.equal(
         card.querySelector(".settings-status-text").textContent,
         strings[expectedTitleKey].replaceAll("{brand}", "Lark"),
-        `${setupReason}: feedback must use the stable localized reason`,
+        `${setupReason}: feedback must use the stable localized reason`
       );
       assert.equal(harness.updates.length, 0, `${setupReason}: no update may be sent`);
     }
@@ -4119,18 +4499,28 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         command: (name, payload) => {
           commandCalls.push({ name, payload });
-          if (name === "feishuApproval.status") return Promise.resolve({
-            status: "ok",
-            state: {
-              status: "stopped", enabled: true, configured: false,
-              credentialReady: true, credentialReason: "",
-              configurationReady: false, setupReason: "approver-app-mismatch",
-              secretsStored: true, secretsConfigured: true,
-            },
-          });
-          if (name === "feishuApproval.secretInfo") return Promise.resolve({
-            status: "ok", configured: true, credentialPlatform: "lark", appId: "cli_......saved",
-          });
+          if (name === "feishuApproval.status")
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                status: "stopped",
+                enabled: true,
+                configured: false,
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: false,
+                setupReason: "approver-app-mismatch",
+                secretsStored: true,
+                secretsConfigured: true,
+              },
+            });
+          if (name === "feishuApproval.secretInfo")
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "lark",
+              appId: "cli_......saved",
+            });
           return Promise.resolve({ status: "ok" });
         },
       },
@@ -4139,12 +4529,18 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     harness.render();
     const sw = harness.content.querySelector(".feishu-approval-channel-card .switch");
-    assert.equal(sw.getAttribute("aria-disabled"), "false", "an invalid enabled setup must remain disable-able");
+    assert.equal(
+      sw.getAttribute("aria-disabled"),
+      "false",
+      "an invalid enabled setup must remain disable-able"
+    );
     sw.dispatchEvent({ type: "click" });
     await Promise.resolve();
     assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.updateConfig"))),
-      { name: "feishuApproval.updateConfig", payload: { enabled: false } },
+      JSON.parse(
+        JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.updateConfig"))
+      ),
+      { name: "feishuApproval.updateConfig", payload: { enabled: false } }
     );
   });
 
@@ -4175,7 +4571,10 @@ describe("settings renderer browser environment", () => {
         });
         const parent = new FakeElement("main");
         core.tabs.animOverrides.render(parent, core);
-        assert.strictEqual(parent.querySelector(".anim-override-trigger").textContent, expected[index]);
+        assert.strictEqual(
+          parent.querySelector(".anim-override-trigger").textContent,
+          expected[index]
+        );
       }
     }
   });
@@ -4196,7 +4595,10 @@ describe("settings renderer browser environment", () => {
     });
     const parent = new FakeElement("main");
     core.tabs.animOverrides.render(parent, core);
-    assert.strictEqual(parent.querySelector(".anim-override-trigger").textContent, "Agent activity / tool results (2+ sessions)");
+    assert.strictEqual(
+      parent.querySelector(".anim-override-trigger").textContent,
+      "Agent activity / tool results (2+ sessions)"
+    );
   });
 
   it("loads browser scripts in dependency order and keeps CommonJS helpers out of settings.html", () => {
@@ -4233,7 +4635,10 @@ describe("settings renderer browser environment", () => {
       const marker = `<script src="${scriptName}"></script>`;
       const nextIndex = html.indexOf(marker);
       assert.notStrictEqual(nextIndex, -1, `settings.html should load ${scriptName}`);
-      assert.ok(nextIndex > previousIndex, `${scriptName} should load after the previous dependency`);
+      assert.ok(
+        nextIndex > previousIndex,
+        `${scriptName} should load after the previous dependency`
+      );
       previousIndex = nextIndex;
     }
 
@@ -4258,18 +4663,32 @@ describe("settings renderer browser environment", () => {
     assert.ok(rendererSource.includes("settingsAPI.getPetTintOptions"));
     assert.ok(rendererSource.includes("settingsAPI.getPetAccessoryOptions"));
     assert.ok(rendererSource.includes("settingsAPI.getPetMouthAccessoryOptions"));
-    assert.ok(fs.readFileSync(PRELOAD_SETTINGS, "utf8").includes(
-      'getPetTintOptions: () => ipcRenderer.invoke("settings:get-pet-tint-options")'
-    ));
-    assert.ok(fs.readFileSync(PRELOAD_SETTINGS, "utf8").includes(
-      'getQuotaSourceCount: () => ipcRenderer.invoke("settings:get-quota-source-count")'
-    ));
-    assert.ok(fs.readFileSync(PRELOAD_SETTINGS, "utf8").includes(
-      'getPetAccessoryOptions: () => ipcRenderer.invoke("settings:get-pet-accessory-options")'
-    ));
-    assert.ok(fs.readFileSync(PRELOAD_SETTINGS, "utf8").includes(
-      'getPetMouthAccessoryOptions: () => ipcRenderer.invoke("settings:get-pet-mouth-accessory-options")'
-    ));
+    assert.ok(
+      fs
+        .readFileSync(PRELOAD_SETTINGS, "utf8")
+        .includes('getPetTintOptions: () => ipcRenderer.invoke("settings:get-pet-tint-options")')
+    );
+    assert.ok(
+      fs
+        .readFileSync(PRELOAD_SETTINGS, "utf8")
+        .includes(
+          'getQuotaSourceCount: () => ipcRenderer.invoke("settings:get-quota-source-count")'
+        )
+    );
+    assert.ok(
+      fs
+        .readFileSync(PRELOAD_SETTINGS, "utf8")
+        .includes(
+          'getPetAccessoryOptions: () => ipcRenderer.invoke("settings:get-pet-accessory-options")'
+        )
+    );
+    assert.ok(
+      fs
+        .readFileSync(PRELOAD_SETTINGS, "utf8")
+        .includes(
+          'getPetMouthAccessoryOptions: () => ipcRenderer.invoke("settings:get-pet-mouth-accessory-options")'
+        )
+    );
     assert.ok(rendererSource.includes("tab.refreshRuntimeStatus(payload)"));
     assert.ok(coreSource.includes("ClawdSettingsSizeSlider"));
     assert.ok(i18nSource.includes("globalThis"));
@@ -4286,19 +4705,41 @@ describe("settings renderer browser environment", () => {
 
     for (const file of TAB_MODULES) {
       const source = fs.readFileSync(file, "utf8");
-      assert.ok(!source.includes("require("), `${path.basename(file)} must stay browser-script friendly`);
-      assert.ok(!source.includes("module.exports"), `${path.basename(file)} must not use CommonJS exports`);
-      assert.ok(!source.includes("settingsAPI.onChanged"), `${path.basename(file)} must not subscribe to settingsAPI.onChanged`);
-      assert.ok(!source.includes("settingsAPI.onShortcutRecordKey"), `${path.basename(file)} must not subscribe to settingsAPI.onShortcutRecordKey`);
-      assert.ok(!source.includes("settingsAPI.onShortcutFailuresChanged"), `${path.basename(file)} must not subscribe to settingsAPI.onShortcutFailuresChanged`);
-      assert.ok(!source.includes("settingsAPI.onRemoteApprovalStatusChanged"), `${path.basename(file)} must not subscribe to remote approval status directly`);
+      assert.ok(
+        !source.includes("require("),
+        `${path.basename(file)} must stay browser-script friendly`
+      );
+      assert.ok(
+        !source.includes("module.exports"),
+        `${path.basename(file)} must not use CommonJS exports`
+      );
+      assert.ok(
+        !source.includes("settingsAPI.onChanged"),
+        `${path.basename(file)} must not subscribe to settingsAPI.onChanged`
+      );
+      assert.ok(
+        !source.includes("settingsAPI.onShortcutRecordKey"),
+        `${path.basename(file)} must not subscribe to settingsAPI.onShortcutRecordKey`
+      );
+      assert.ok(
+        !source.includes("settingsAPI.onShortcutFailuresChanged"),
+        `${path.basename(file)} must not subscribe to settingsAPI.onShortcutFailuresChanged`
+      );
+      assert.ok(
+        !source.includes("settingsAPI.onRemoteApprovalStatusChanged"),
+        `${path.basename(file)} must not subscribe to remote approval status directly`
+      );
     }
   });
 
   it("renders and saves the Discord animation mirror without dropping sibling privacy fields", async () => {
     const harness = loadDiscordPresenceTabForTest();
     const switches = harness.content.querySelectorAll(".switch");
-    assert.strictEqual(switches.length, 3, "enabled, animation mirror, and project switches should render");
+    assert.strictEqual(
+      switches.length,
+      3,
+      "enabled, animation mirror, and project switches should render"
+    );
     const mirror = switches[1];
     assert.strictEqual(mirror.getAttribute("role"), "switch");
     assert.strictEqual(mirror.getAttribute("aria-checked"), "false");
@@ -4315,7 +4756,10 @@ describe("settings renderer browser environment", () => {
       },
     });
     await Promise.resolve();
-    assert.ok(harness.renderRequests.length >= 2, "pending and settled saves should both request a render");
+    assert.ok(
+      harness.renderRequests.length >= 2,
+      "pending and settled saves should both request a render"
+    );
   });
 
   it("disables the Discord animation mirror while Presence is off or a save is pending", async () => {
@@ -4365,10 +4809,13 @@ describe("settings renderer browser environment", () => {
       body: { contains: () => false },
       getElementById: (id) => (id === "content" ? content : null),
     };
-    const core = loadSettingsCoreForTest({}, {
-      document,
-      requestAnimationFrame: raf.requestAnimationFrame,
-    });
+    const core = loadSettingsCoreForTest(
+      {},
+      {
+        document,
+        requestAnimationFrame: raf.requestAnimationFrame,
+      }
+    );
     core.state.activeTab = "remote-ssh";
     core.tabs["remote-ssh"] = {};
     core.tabs.theme = {};
@@ -4377,7 +4824,8 @@ describe("settings renderer browser environment", () => {
       modal: () => {},
       content: () => {
         maxScrollTop = core.state.activeTab === "theme" ? 398 : 2000;
-        content.scrollTop = content.scrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
       },
     });
 
@@ -4399,21 +4847,23 @@ describe("settings renderer browser environment", () => {
   it("restores the last Settings page and its scroll position after reopening", () => {
     const storageData = {};
     const localStorage = {
-      getItem: (key) => Object.prototype.hasOwnProperty.call(storageData, key)
-        ? storageData[key]
-        : null,
+      getItem: (key) =>
+        Object.prototype.hasOwnProperty.call(storageData, key) ? storageData[key] : null,
       setItem: (key, value) => {
         storageData[key] = String(value);
       },
     };
     const firstContent = { scrollTop: 0 };
-    const first = loadSettingsCoreForTest({}, {
-      document: {
-        body: { contains: () => false },
-        getElementById: (id) => (id === "content" ? firstContent : null),
-      },
-      localStorage,
-    });
+    const first = loadSettingsCoreForTest(
+      {},
+      {
+        document: {
+          body: { contains: () => false },
+          getElementById: (id) => (id === "content" ? firstContent : null),
+        },
+        localStorage,
+      }
+    );
     first.tabs.general = {};
     first.tabs.theme = {};
     first.ops.installRenderHooks({ sidebar: () => {}, content: () => {}, modal: () => {} });
@@ -4423,13 +4873,16 @@ describe("settings renderer browser environment", () => {
     first.ops.persistNavigationState();
 
     const secondContent = { scrollTop: 0 };
-    const second = loadSettingsCoreForTest({}, {
-      document: {
-        body: { contains: () => false },
-        getElementById: (id) => (id === "content" ? secondContent : null),
-      },
-      localStorage,
-    });
+    const second = loadSettingsCoreForTest(
+      {},
+      {
+        document: {
+          body: { contains: () => false },
+          getElementById: (id) => (id === "content" ? secondContent : null),
+        },
+        localStorage,
+      }
+    );
     second.tabs.general = {};
     second.tabs.theme = {};
     second.ops.installRenderHooks({ sidebar: () => {}, content: () => {}, modal: () => {} });
@@ -4444,17 +4897,23 @@ describe("settings renderer browser environment", () => {
   it("does not let a one-shot recap deep-link replace the user's last ordinary Settings tab", () => {
     const storageData = {};
     const localStorage = {
-      getItem: (key) => Object.prototype.hasOwnProperty.call(storageData, key) ? storageData[key] : null,
-      setItem: (key, value) => { storageData[key] = String(value); },
+      getItem: (key) =>
+        Object.prototype.hasOwnProperty.call(storageData, key) ? storageData[key] : null,
+      setItem: (key, value) => {
+        storageData[key] = String(value);
+      },
     };
     const content = { scrollTop: 0 };
-    const first = loadSettingsCoreForTest({}, {
-      document: {
-        body: { contains: () => false },
-        getElementById: (id) => (id === "content" ? content : null),
-      },
-      localStorage,
-    });
+    const first = loadSettingsCoreForTest(
+      {},
+      {
+        document: {
+          body: { contains: () => false },
+          getElementById: (id) => (id === "content" ? content : null),
+        },
+        localStorage,
+      }
+    );
     first.tabs.general = {};
     first.tabs.theme = {};
     first.tabs.recap = {};
@@ -4463,13 +4922,16 @@ describe("settings renderer browser environment", () => {
     first.ops.selectTab("recap", { persist: false });
     first.ops.persistNavigationState();
 
-    const second = loadSettingsCoreForTest({}, {
-      document: {
-        body: { contains: () => false },
-        getElementById: (id) => (id === "content" ? { scrollTop: 0 } : null),
-      },
-      localStorage,
-    });
+    const second = loadSettingsCoreForTest(
+      {},
+      {
+        document: {
+          body: { contains: () => false },
+          getElementById: (id) => (id === "content" ? { scrollTop: 0 } : null),
+        },
+        localStorage,
+      }
+    );
     second.tabs.general = {};
     second.tabs.theme = {};
     second.tabs.recap = {};
@@ -4483,8 +4945,8 @@ describe("settings renderer browser environment", () => {
     const deleteIndex = source.indexOf('await callCommand("remoteSsh.delete", profile.id)');
     assert.ok(cleanupIndex >= 0, "delete flow must await remote cleanup");
     assert.ok(deleteIndex > cleanupIndex, "profile removal must happen after cleanup resolves");
-    assert.ok(source.includes('cleanup.uninstalled !== false'));
-    assert.ok(source.includes('remoteSshDeleteCleanupFailedConfirm'));
+    assert.ok(source.includes("cleanup.uninstalled !== false"));
+    assert.ok(source.includes("remoteSshDeleteCleanupFailedConfirm"));
   });
 
   it("keeps remote profile deletion single-flight across runtime rerenders", async () => {
@@ -4516,7 +4978,11 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(confirmCalls, 1);
 
     const pendingDelete = harness.content.querySelector(".remote-ssh-btn-danger");
-    assert.notStrictEqual(pendingDelete, originalDelete, "starting cleanup rebuilds the detail view");
+    assert.notStrictEqual(
+      pendingDelete,
+      originalDelete,
+      "starting cleanup rebuilds the detail view"
+    );
     assert.strictEqual(pendingDelete.disabled, true);
     assert.strictEqual(pendingDelete.classList.contains("pending"), true);
     assert.strictEqual(pendingDelete.getAttribute("aria-busy"), "true");
@@ -4524,7 +4990,11 @@ describe("settings renderer browser environment", () => {
     harness.emitStatus({ profileId: profile.id, status: "idle" });
     const afterStatusRerender = harness.content.querySelector(".remote-ssh-btn-danger");
     assert.notStrictEqual(afterStatusRerender, pendingDelete);
-    assert.strictEqual(afterStatusRerender.disabled, true, "runtime status repaint preserves pending state");
+    assert.strictEqual(
+      afterStatusRerender.disabled,
+      true,
+      "runtime status repaint preserves pending state"
+    );
     assert.strictEqual(afterStatusRerender.classList.contains("pending"), true);
     assert.strictEqual(afterStatusRerender.getAttribute("aria-busy"), "true");
 
@@ -4536,7 +5006,9 @@ describe("settings renderer browser environment", () => {
 
     cleanupDeferred.resolve({ status: "ok", uninstalled: true });
     await new Promise((resolve) => setImmediate(resolve));
-    assert.deepStrictEqual(harness.commandCalls, [{ action: "remoteSsh.delete", payload: profile.id }]);
+    assert.deepStrictEqual(harness.commandCalls, [
+      { action: "remoteSsh.delete", payload: profile.id },
+    ]);
     assert.strictEqual(harness.content.querySelector(".remote-ssh-detail"), null);
   });
 
@@ -4596,15 +5068,28 @@ describe("settings renderer browser environment", () => {
     });
 
     const cards = harness.content.querySelectorAll(".remote-ssh-card");
-    const conflictConnect = cards[1].querySelectorAll("button")
+    const conflictConnect = cards[1]
+      .querySelectorAll("button")
       .find((button) => button.textContent === "Connect");
     assert.ok(conflictConnect);
     assert.strictEqual(conflictConnect.disabled, true);
-    const detailButtons = harness.content.querySelector(".remote-ssh-detail").querySelectorAll("button");
-    for (const text of ["Edit", "Delete", "Authenticate", "Open Terminal", "Deploy / Repair Hooks"]) {
+    const detailButtons = harness.content
+      .querySelector(".remote-ssh-detail")
+      .querySelectorAll("button");
+    for (const text of [
+      "Edit",
+      "Delete",
+      "Authenticate",
+      "Open Terminal",
+      "Deploy / Repair Hooks",
+    ]) {
       const button = detailButtons.find((candidate) => candidate.textContent === text);
       assert.ok(button, `${text} button should exist`);
-      assert.strictEqual(button.disabled, true, `${text} must be disabled for a conflicting profile`);
+      assert.strictEqual(
+        button.disabled,
+        true,
+        `${text} must be disabled for a conflicting profile`
+      );
     }
 
     harness.emitStatus({
@@ -4614,11 +5099,21 @@ describe("settings renderer browser environment", () => {
       transportOwnerProfileId: null,
       conflictingProfileIds: [],
     });
-    const releasedConnect = harness.content.querySelectorAll(".remote-ssh-card")[1]
-      .querySelectorAll("button").find((button) => button.textContent === "Connect");
+    const releasedConnect = harness.content
+      .querySelectorAll(".remote-ssh-card")[1]
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "Connect");
     assert.strictEqual(releasedConnect.disabled, false);
-    const releasedDetailButtons = harness.content.querySelector(".remote-ssh-detail").querySelectorAll("button");
-    for (const text of ["Edit", "Delete", "Authenticate", "Open Terminal", "Deploy / Repair Hooks"]) {
+    const releasedDetailButtons = harness.content
+      .querySelector(".remote-ssh-detail")
+      .querySelectorAll("button");
+    for (const text of [
+      "Edit",
+      "Delete",
+      "Authenticate",
+      "Open Terminal",
+      "Deploy / Repair Hooks",
+    ]) {
       const button = releasedDetailButtons.find((candidate) => candidate.textContent === text);
       assert.strictEqual(button.disabled, false, `${text} must recover after release`);
     }
@@ -4647,17 +5142,21 @@ describe("settings renderer browser environment", () => {
     });
     listed.resolve({
       status: "ok",
-      statuses: [{
-        profileId: profile.id,
-        status: "idle",
-        transportPhase: "idle",
-        transportOwnerProfileId: null,
-        conflictingProfileIds: [],
-      }],
+      statuses: [
+        {
+          profileId: profile.id,
+          status: "idle",
+          transportPhase: "idle",
+          transportOwnerProfileId: null,
+          conflictingProfileIds: [],
+        },
+      ],
     });
     await new Promise((resolve) => setImmediate(resolve));
 
-    const connect = harness.content.querySelector(".remote-ssh-card").querySelectorAll("button")
+    const connect = harness.content
+      .querySelector(".remote-ssh-card")
+      .querySelectorAll("button")
       .find((button) => button.textContent === "Connect");
     assert.ok(connect);
     assert.strictEqual(connect.disabled, true);
@@ -4667,7 +5166,8 @@ describe("settings renderer browser environment", () => {
     const harness = loadRemoteSshTabForTest({
       snapshot: { lang: "en", remoteSsh: { profiles: [] } },
     });
-    const addButton = harness.content.querySelectorAll("button")
+    const addButton = harness.content
+      .querySelectorAll("button")
       .find((button) => button.textContent === "+ Add profile");
     assert.ok(addButton);
     addButton.dispatchEvent({ type: "click" });
@@ -4681,28 +5181,42 @@ describe("settings renderer browser environment", () => {
     assert.ok(portHint, "remote forward port should explain its availability requirement");
     assert.equal(
       portHint.textContent,
-      "Loopback port on the remote host used by reverse forwarding or Jump host mode. It is not exposed publicly; choose another value if it is occupied.",
+      "Loopback port on the remote host used by reverse forwarding or Jump host mode. It is not exposed publicly; choose another value if it is occupied."
     );
     assert.equal(getSelectedPickerValue(portPicker), "23333");
     choosePickerOption(portPicker, "23336");
 
     const cards = harness.content.querySelectorAll(".remote-ssh-option-card");
     assert.equal(cards.length, 3);
-    assert.deepStrictEqual(cards.map((card) => card.getAttribute("role")), ["switch", "switch", "switch"]);
-    assert.deepStrictEqual(cards.map((card) => card.getAttribute("aria-checked")), ["false", "false", "false"]);
+    assert.deepStrictEqual(
+      cards.map((card) => card.getAttribute("role")),
+      ["switch", "switch", "switch"]
+    );
+    assert.deepStrictEqual(
+      cards.map((card) => card.getAttribute("aria-checked")),
+      ["false", "false", "false"]
+    );
     assert.ok(cards.every((card) => card.getAttribute("aria-labelledby")));
     assert.ok(cards.every((card) => card.getAttribute("aria-describedby")));
-    assert.ok(cards.every((card) => card.querySelector(".switch").getAttribute("aria-hidden") === "true"));
-    assert.ok(cards.every((card) => card.querySelector(".switch").getAttribute("role") === undefined));
+    assert.ok(
+      cards.every((card) => card.querySelector(".switch").getAttribute("aria-hidden") === "true")
+    );
+    assert.ok(
+      cards.every((card) => card.querySelector(".switch").getAttribute("role") === undefined)
+    );
     cards[0].dispatchEvent({ type: "click" });
     cards[2].dispatchEvent(createKeyboardEventForTest(" "));
-    assert.deepStrictEqual(cards.map((card) => card.getAttribute("aria-checked")), ["true", "false", "true"]);
+    assert.deepStrictEqual(
+      cards.map((card) => card.getAttribute("aria-checked")),
+      ["true", "false", "true"]
+    );
     assert.deepStrictEqual(harness.commandCalls, [], "draft edits must not persist before Save");
 
     const inputs = harness.content.querySelectorAll("input");
     inputs[1].value = "builder.example.com";
     inputs[1].dispatchEvent({ type: "input" });
-    const saveButton = harness.content.querySelectorAll("button")
+    const saveButton = harness.content
+      .querySelectorAll("button")
       .find((button) => button.textContent === "Save");
     saveButton.dispatchEvent({ type: "click" });
     await Promise.resolve();
@@ -4728,7 +5242,10 @@ describe("settings renderer browser environment", () => {
     assert.ok(!css.includes(".about-contributors-list.collapsed"));
 
     for (const login of VERIFIED_GITHUB_CONTRIBUTORS) {
-      assert.ok(i18nBundle.CONTRIBUTORS.includes(login), `About contributors should include ${login}`);
+      assert.ok(
+        i18nBundle.CONTRIBUTORS.includes(login),
+        `About contributors should include ${login}`
+      );
     }
   });
 
@@ -4757,24 +5274,39 @@ describe("settings renderer browser environment", () => {
 
     harness.core.state.snapshot.autoUpdateCheck = true;
     assert.equal(harness.core.tabs.about.patchInPlace({ autoUpdateCheck: true }), true);
-    assert.strictEqual(harness.content.querySelector(".about-auto-update-switch"), autoUpdateSwitch);
+    assert.strictEqual(
+      harness.content.querySelector(".about-auto-update-switch"),
+      autoUpdateSwitch
+    );
     assert.equal(autoUpdateSwitch.getAttribute("aria-checked"), "true");
   });
 
   it("rolls a cancelled consent switch back without a failure toast", async () => {
     const body = new FakeElement("body");
-    const core = loadSettingsCoreForTest({}, { document: {
-      body, getElementById: () => null,
-      createElement: () => { throw new Error("cancellation must not create a toast"); },
-    } });
+    const core = loadSettingsCoreForTest(
+      {},
+      {
+        document: {
+          body,
+          getElementById: () => null,
+          createElement: () => {
+            throw new Error("cancellation must not create a toast");
+          },
+        },
+      }
+    );
     const sw = new FakeElement("button");
     let transient = null;
     const control = core.helpers.buildSwitch({ element: sw, ariaLabel: "Collect Claude usage" });
     core.helpers.attachOptimisticSwitch(control, {
       getCommittedVisual: () => false,
       getTransientState: () => transient,
-      setTransientState: (value) => { transient = value; },
-      clearTransientState: () => { transient = null; },
+      setTransientState: (value) => {
+        transient = value;
+      },
+      clearTransientState: () => {
+        transient = null;
+      },
       invoke: () => ({ status: "error", cancelled: true }),
     });
     sw.dispatchEvent({ type: "click" });
@@ -4848,7 +5380,7 @@ describe("settings renderer browser environment", () => {
     assert.equal(
       detailsTrigger.getAttribute("aria-expanded"),
       "true",
-      "replacing the error card must dispose the detached disclosure trigger",
+      "replacing the error card must dispose the detached disclosure trigger"
     );
     assert.equal(harness.content.querySelector(".about-check-update-btn").disabled, true);
     harness.core.tabs.about.applyUpdateCheckStatus({ state: "error", error: report });
@@ -4880,11 +5412,7 @@ describe("settings renderer browser environment", () => {
     assert.deepStrictEqual(SUPPORTED_LANGS, ["en", "zh", "zh-TW", "ko", "ja", "pt-BR", "es"]);
     for (const lang of SUPPORTED_LANGS) {
       for (const key of keys) {
-        assert.equal(
-          typeof strings[lang][key],
-          "string",
-          `${lang}.${key} must exist`,
-        );
+        assert.equal(typeof strings[lang][key], "string", `${lang}.${key} must exist`);
         assert.notEqual(strings[lang][key].trim(), "", `${lang}.${key} must not be empty`);
       }
     }
@@ -4953,53 +5481,75 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(
       harness.content.querySelector(".tg-approval-channel-card").classList.contains("collapsed"),
       false,
-      "a migration-required Telegram card must start expanded",
+      "a migration-required Telegram card must start expanded"
     );
     assert.equal(
       gate.querySelector(".tg-native-migration-gate-title").textContent,
-      "telegramLegacyRetiredTitle",
+      "telegramLegacyRetiredTitle"
     );
     assert.equal(
       harness.content.querySelector(".switch").getAttribute("aria-disabled"),
       "true",
-      "the ordinary enable switch must not bypass migration verification",
+      "the ordinary enable switch must not bypass migration verification"
     );
     const card = harness.content.querySelector(".tg-approval-channel-card");
-    assert.equal(card.querySelector(".channel-foot-link"), null,
-      "ordinary Send test must not become a second migration entry");
+    assert.equal(
+      card.querySelector(".channel-foot-link"),
+      null,
+      "ordinary Send test must not become a second migration entry"
+    );
     assert.ok(card.querySelector(".channel-foot-hint"));
     const body = card.querySelector(".collapsible-group-body");
     const bodyChildren = body.children;
-    assert.ok(bodyChildren.indexOf(gate) < bodyChildren.findIndex((child) => (
-      child.classList.contains("settings-detail-group")
-    )), "the migration gate comes before the connection groups");
+    assert.ok(
+      bodyChildren.indexOf(gate) <
+        bodyChildren.findIndex((child) => child.classList.contains("settings-detail-group")),
+      "the migration gate comes before the connection groups"
+    );
     const buttons = gate.querySelectorAll("button");
     const verify = buttons.find((button) => button.textContent === "telegramNativeMigrationVerify");
     assert.ok(verify);
     assert.equal(
       buttons.some((button) => /Later|legacy|rollback/i.test(button.textContent)),
       false,
-      "the retired runtime must not expose Later, rollback, or enable-legacy actions",
+      "the retired runtime must not expose Later, rollback, or enable-legacy actions"
     );
 
     verify.dispatchEvent({ type: "click" });
     await Promise.resolve();
-    const dispatch = commandCalls.find((call) =>
-      call.name === "telegramMigration.dispatch"
-      && call.payload
-      && call.payload.type === "USER_TEST_NATIVE");
+    const dispatch = commandCalls.find(
+      (call) =>
+        call.name === "telegramMigration.dispatch" &&
+        call.payload &&
+        call.payload.type === "USER_TEST_NATIVE"
+    );
     assert.deepStrictEqual(
       JSON.parse(JSON.stringify(dispatch && dispatch.payload)),
       { type: "USER_TEST_NATIVE" },
-      "renderer must not attach timestamps, tokens, or arbitrary fields",
+      "renderer must not attach timestamps, tokens, or arbitrary fields"
     );
   });
 
   it("renders actionable native migration failures and hides the gate elsewhere", async () => {
     for (const [outcome, errorClass, statusKey, gateKey] of [
-      ["failed", "401", "telegramApprovalVerificationInvalidToken", "telegramNativeMigrationFailed"],
-      ["timeout", undefined, "telegramApprovalVerificationTimeout", "telegramNativeMigrationTimeout"],
-      ["native-start-failed", "apply-failed", "telegramApprovalVerificationApplyFailed", "telegramNativeMigrationStartFailed"],
+      [
+        "failed",
+        "401",
+        "telegramApprovalVerificationInvalidToken",
+        "telegramNativeMigrationFailed",
+      ],
+      [
+        "timeout",
+        undefined,
+        "telegramApprovalVerificationTimeout",
+        "telegramNativeMigrationTimeout",
+      ],
+      [
+        "native-start-failed",
+        "apply-failed",
+        "telegramApprovalVerificationApplyFailed",
+        "telegramNativeMigrationStartFailed",
+      ],
     ]) {
       const harness = loadPermissionsTabForTest({
         snapshot: {
@@ -5049,18 +5599,26 @@ describe("settings renderer browser environment", () => {
       await Promise.resolve();
       harness.render();
       const statusText = harness.content.querySelector(".settings-status-text").textContent;
-      const gateText = harness.content.querySelector(".tg-native-migration-gate-result").textContent;
+      const gateText = harness.content.querySelector(
+        ".tg-native-migration-gate-result"
+      ).textContent;
       assert.equal(statusText, statusKey);
-      assert.equal(
+      assert.equal(gateText, gateKey);
+      assert.notEqual(
+        statusText,
         gateText,
-        gateKey,
+        "the gate should supplement, not repeat, the status row"
       );
-      assert.notEqual(statusText, gateText, "the gate should supplement, not repeat, the status row");
     }
 
     for (const migrationSnapshot of [
       { state: "IDLE", transport: "off", revision: 1, ownerSnapshot: {} },
-      { state: "NATIVE_ACTIVE", transport: "native", revision: 1, ownerSnapshot: { nativePolling: true } },
+      {
+        state: "NATIVE_ACTIVE",
+        transport: "native",
+        revision: 1,
+        ownerSnapshot: { nativePolling: true },
+      },
     ]) {
       const harness = loadPermissionsTabForTest({
         settingsAPI: {
@@ -5144,10 +5702,7 @@ describe("settings renderer browser environment", () => {
       harness.render();
 
       assert.equal(harness.content.querySelector(".tg-native-migration-gate"), null);
-      assert.equal(
-        harness.content.querySelector(".settings-status-text").textContent,
-        expectedKey,
-      );
+      assert.equal(harness.content.querySelector(".settings-status-text").textContent, expectedKey);
     }
   });
 
@@ -5201,7 +5756,7 @@ describe("settings renderer browser environment", () => {
 
     assert.equal(
       harness.content.querySelector(".settings-status-text").textContent,
-      "telegramApprovalCardMissingRecipient",
+      "telegramApprovalCardMissingRecipient"
     );
   });
 
@@ -5245,7 +5800,7 @@ describe("settings renderer browser environment", () => {
     harness.render();
     assert.equal(
       harness.content.querySelector(".settings-status-text").textContent,
-      "telegramApprovalVerificationInvalidToken",
+      "telegramApprovalVerificationInvalidToken"
     );
     await Promise.resolve();
     await Promise.resolve();
@@ -5255,11 +5810,14 @@ describe("settings renderer browser environment", () => {
     harness.core.tabs.permissions.refreshRuntimeStatus({ channel: "telegram" });
     await Promise.resolve();
     await Promise.resolve();
-    assert.ok(harness.renderRequests.length > before, "Telegram status push should force a content render");
+    assert.ok(
+      harness.renderRequests.length > before,
+      "Telegram status push should force a content render"
+    );
     harness.render();
     assert.equal(
       harness.content.querySelector(".settings-status-text").textContent,
-      "telegramApprovalVerificationForbidden",
+      "telegramApprovalVerificationForbidden"
     );
   });
 
@@ -5289,7 +5847,12 @@ describe("settings renderer browser environment", () => {
           if (name === "telegramApproval.status") {
             return Promise.resolve({
               status: "ok",
-              state: { status: "stopped", transport: "native", configured: true, tokenStored: true },
+              state: {
+                status: "stopped",
+                transport: "native",
+                configured: true,
+                tokenStored: true,
+              },
             });
           }
           if (name === "telegramApproval.tokenInfo") {
@@ -5305,11 +5868,11 @@ describe("settings renderer browser environment", () => {
 
     assert.equal(
       harness.content.querySelector(".tg-native-migration-gate-title").textContent,
-      "telegramNativeReverifyTitle",
+      "telegramNativeReverifyTitle"
     );
     assert.equal(
       harness.content.querySelector(".tg-native-migration-gate-body").textContent,
-      "telegramNativeReverifyBody",
+      "telegramNativeReverifyBody"
     );
   });
 
@@ -5356,7 +5919,9 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     await Promise.resolve();
     harness.render();
-    const beforeSnapshots = commandCalls.filter((call) => call.name === "telegramMigration.snapshot").length;
+    const beforeSnapshots = commandCalls.filter(
+      (call) => call.name === "telegramMigration.snapshot"
+    ).length;
     revision = 2;
 
     assert.equal(
@@ -5364,19 +5929,20 @@ describe("settings renderer browser environment", () => {
         channel: "telegram",
         revision: 2,
       }),
-      true,
+      true
     );
     await Promise.resolve();
     await Promise.resolve();
     assert.ok(
-      commandCalls.filter((call) => call.name === "telegramMigration.snapshot").length > beforeSnapshots,
-      "the scoped signal must pull a fresh secret-free snapshot",
+      commandCalls.filter((call) => call.name === "telegramMigration.snapshot").length >
+        beforeSnapshots,
+      "the scoped signal must pull a fresh secret-free snapshot"
     );
     assert.ok(harness.renderRequests.some((request) => request.content === true));
     harness.render();
     assert.equal(
       harness.content.querySelector(".tg-native-migration-gate-result").textContent,
-      "telegramNativeMigrationTimeout",
+      "telegramNativeMigrationTimeout"
     );
   });
 
@@ -5428,9 +5994,13 @@ describe("settings renderer browser environment", () => {
 
     assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), []);
     assert.ok(
-      commandCalls.some((c) => c.name === "telegramMigration.dispatch"
-        && c.payload && c.payload.type === "USER_TEST_NATIVE"),
-      "turning on should use the native migration test flow",
+      commandCalls.some(
+        (c) =>
+          c.name === "telegramMigration.dispatch" &&
+          c.payload &&
+          c.payload.type === "USER_TEST_NATIVE"
+      ),
+      "turning on should use the native migration test flow"
     );
 
     await Promise.resolve();
@@ -5466,7 +6036,11 @@ describe("settings renderer browser environment", () => {
           if (name === "telegramMigration.snapshot") {
             return Promise.resolve({
               status: "ok",
-              snapshot: { state: "NATIVE_ACTIVE", transport: "native", ownerSnapshot: { nativePolling: true } },
+              snapshot: {
+                state: "NATIVE_ACTIVE",
+                transport: "native",
+                ownerSnapshot: { nativePolling: true },
+              },
             });
           }
           if (name === "telegramApproval.status") {
@@ -5488,21 +6062,25 @@ describe("settings renderer browser environment", () => {
 
     harness.content.querySelector(".switch").dispatchEvent({ type: "click" });
 
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), [{
-      key: "tgApproval",
-      value: {
-        enabled: false,
-        allowedTgUserId: "123456789",
-        targetSessionKey: "telegram:123456789",
-        notifyOnComplete: false,
-        completionOutputMode: "off",
-        r3DirectSendEnabled: false,
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), [
+      {
+        key: "tgApproval",
+        value: {
+          enabled: false,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:123456789",
+          notifyOnComplete: false,
+          completionOutputMode: "off",
+          r3DirectSendEnabled: false,
+        },
       },
-    }]);
+    ]);
     assert.ok(
-      commandCalls.some((c) => c.name === "telegramMigration.dispatch"
-        && c.payload && c.payload.type === "USER_DISABLE"),
-      "turning off should dispatch USER_DISABLE",
+      commandCalls.some(
+        (c) =>
+          c.name === "telegramMigration.dispatch" && c.payload && c.payload.type === "USER_DISABLE"
+      ),
+      "turning off should dispatch USER_DISABLE"
     );
   });
 
@@ -5523,7 +6101,11 @@ describe("settings renderer browser environment", () => {
           if (name === "telegramMigration.snapshot") {
             return Promise.resolve({
               status: "ok",
-              snapshot: { state: "NATIVE_ACTIVE", transport: "native", ownerSnapshot: { nativePolling: true } },
+              snapshot: {
+                state: "NATIVE_ACTIVE",
+                transport: "native",
+                ownerSnapshot: { nativePolling: true },
+              },
             });
           }
           if (name === "telegramApproval.status") {
@@ -5546,21 +6128,24 @@ describe("settings renderer browser environment", () => {
     const input = harness.content.querySelectorAll("input")[0];
     input.value = "987654321";
     input.dispatchEvent({ type: "input" });
-    const saveButton = harness.content.querySelectorAll("button")
+    const saveButton = harness.content
+      .querySelectorAll("button")
       .find((button) => button.textContent === "telegramApprovalSaveRecipient");
     saveButton.dispatchEvent({ type: "click" });
 
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), [{
-      key: "tgApproval",
-      value: {
-        enabled: true,
-        allowedTgUserId: "987654321",
-        targetSessionKey: "987654321",
-        notifyOnComplete: true,
-        completionOutputMode: "off",
-        r3DirectSendEnabled: true,
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), [
+      {
+        key: "tgApproval",
+        value: {
+          enabled: true,
+          allowedTgUserId: "987654321",
+          targetSessionKey: "987654321",
+          notifyOnComplete: true,
+          completionOutputMode: "off",
+          r3DirectSendEnabled: true,
+        },
       },
-    }]);
+    ]);
   });
 
   it("dispatches USER_DISABLE when the enabled switch is turned off (zombie-switch fix)", async () => {
@@ -5579,7 +6164,11 @@ describe("settings renderer browser environment", () => {
           if (name === "telegramMigration.snapshot") {
             return Promise.resolve({
               status: "ok",
-              snapshot: { state: "NATIVE_ACTIVE", transport: "native", ownerSnapshot: { nativePolling: true } },
+              snapshot: {
+                state: "NATIVE_ACTIVE",
+                transport: "native",
+                ownerSnapshot: { nativePolling: true },
+              },
             });
           }
           if (name === "telegramApproval.status") {
@@ -5602,23 +6191,27 @@ describe("settings renderer browser environment", () => {
     harness.content.querySelector(".switch").dispatchEvent({ type: "click" });
 
     // The native switch writes tgApproval.enabled = false…
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), [{
-      key: "tgApproval",
-      value: {
-        enabled: false,
-        allowedTgUserId: "123456789",
-        targetSessionKey: "telegram:123456789",
-        notifyOnComplete: false,
-        completionOutputMode: "off",
-        r3DirectSendEnabled: false,
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), [
+      {
+        key: "tgApproval",
+        value: {
+          enabled: false,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:123456789",
+          notifyOnComplete: false,
+          completionOutputMode: "off",
+          r3DirectSendEnabled: false,
+        },
       },
-    }]);
+    ]);
     // …and turning OFF must ALSO stop the native transport, otherwise the poller
     // + completion notifications keep running (the zombie-switch bug).
     assert.ok(
-      commandCalls.some((c) => c.name === "telegramMigration.dispatch"
-        && c.payload && c.payload.type === "USER_DISABLE"),
-      "turning the switch off should dispatch USER_DISABLE",
+      commandCalls.some(
+        (c) =>
+          c.name === "telegramMigration.dispatch" && c.payload && c.payload.type === "USER_DISABLE"
+      ),
+      "turning the switch off should dispatch USER_DISABLE"
     );
   });
 
@@ -5652,26 +6245,30 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(confirmCalls)), [{
-      title: "telegramApprovalCompletionOutputFullConfirmTitle",
-      detail: "telegramApprovalCompletionOutputFullConfirm",
-      actions: [
-        {
-          id: "cancel",
-          label: "telegramApprovalCancel",
-          tone: "neutral",
-          defaultFocus: true,
-        },
-        {
-          id: "confirm",
-          label: "telegramApprovalCompletionOutputFullConfirmAction",
-          tone: "danger",
-        },
-      ],
-    }]);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(confirmCalls)), [
+      {
+        title: "telegramApprovalCompletionOutputFullConfirmTitle",
+        detail: "telegramApprovalCompletionOutputFullConfirm",
+        actions: [
+          {
+            id: "cancel",
+            label: "telegramApprovalCancel",
+            tone: "neutral",
+            defaultFocus: true,
+          },
+          {
+            id: "confirm",
+            label: "telegramApprovalCompletionOutputFullConfirmAction",
+            tone: "danger",
+          },
+        ],
+      },
+    ]);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), []);
     await new Promise((resolve) => setImmediate(resolve));
-    const offButton = select.querySelectorAll("button").find((button) => button.dataset.value === "off");
+    const offButton = select
+      .querySelectorAll("button")
+      .find((button) => button.dataset.value === "off");
     assert.equal(offButton.getAttribute("aria-checked"), "true");
 
     const confirmed = loadPermissionsTabForTest({
@@ -5695,17 +6292,19 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(confirmed.updates)), [{
-      key: "tgApproval",
-      value: {
-        enabled: true,
-        allowedTgUserId: "123456789",
-        targetSessionKey: "telegram:123456789",
-        notifyOnComplete: true,
-        completionOutputMode: "full",
-        r3DirectSendEnabled: false,
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(confirmed.updates)), [
+      {
+        key: "tgApproval",
+        value: {
+          enabled: true,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:123456789",
+          notifyOnComplete: true,
+          completionOutputMode: "full",
+          r3DirectSendEnabled: false,
+        },
       },
-    }]);
+    ]);
   });
 
   it("toggles Telegram completion replies without changing the approval transport", async () => {
@@ -5760,21 +6359,23 @@ describe("settings renderer browser environment", () => {
     assert.equal(sw.getAttribute("aria-checked"), "false");
     sw.dispatchEvent({ type: "click" });
 
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), [{
-      key: "tgApproval",
-      value: {
-        enabled: false,
-        allowedTgUserId: "123456789",
-        targetSessionKey: "telegram:123456789",
-        notifyOnComplete: false,
-        completionOutputMode: "full",
-        r3DirectSendEnabled: true,
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), [
+      {
+        key: "tgApproval",
+        value: {
+          enabled: false,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:123456789",
+          notifyOnComplete: false,
+          completionOutputMode: "full",
+          r3DirectSendEnabled: true,
+        },
       },
-    }]);
+    ]);
     assert.equal(
       commandCalls.some((c) => c.name === "telegramMigration.dispatch"),
       false,
-      "direct-send toggle should not start or stop the Telegram transport",
+      "direct-send toggle should not start or stop the Telegram transport"
     );
   });
 
@@ -5830,9 +6431,11 @@ describe("settings renderer browser environment", () => {
 
     assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), []);
     assert.ok(
-      commandCalls.some((c) => c.name === "telegramMigration.dispatch"
-        && c.payload && c.payload.type === "USER_DISABLE"),
-      "turning off native-active approval should dispatch USER_DISABLE",
+      commandCalls.some(
+        (c) =>
+          c.name === "telegramMigration.dispatch" && c.payload && c.payload.type === "USER_DISABLE"
+      ),
+      "turning off native-active approval should dispatch USER_DISABLE"
     );
   });
 
@@ -5883,9 +6486,11 @@ describe("settings renderer browser environment", () => {
     sw.dispatchEvent({ type: "click" });
 
     assert.ok(
-      commandCalls.some((c) => c.name === "telegramMigration.dispatch"
-        && c.payload && c.payload.type === "USER_DISABLE"),
-      "turning off native-running approval should not wait for the migration snapshot",
+      commandCalls.some(
+        (c) =>
+          c.name === "telegramMigration.dispatch" && c.payload && c.payload.type === "USER_DISABLE"
+      ),
+      "turning off native-running approval should not wait for the migration snapshot"
     );
   });
 
@@ -5929,16 +6534,22 @@ describe("settings renderer browser environment", () => {
 
     assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), []);
     assert.equal(
-      commandCalls.some((c) => c.name === "telegramMigration.dispatch"
-        && c.payload && c.payload.type === "USER_TEST_NATIVE"),
+      commandCalls.some(
+        (c) =>
+          c.name === "telegramMigration.dispatch" &&
+          c.payload &&
+          c.payload.type === "USER_TEST_NATIVE"
+      ),
       true,
-      "turning the switch on should dispatch the native test flow",
+      "turning the switch on should dispatch the native test flow"
     );
     assert.equal(
-      commandCalls.some((c) => c.name === "telegramMigration.dispatch"
-        && c.payload && c.payload.type === "USER_DISABLE"),
+      commandCalls.some(
+        (c) =>
+          c.name === "telegramMigration.dispatch" && c.payload && c.payload.type === "USER_DISABLE"
+      ),
       false,
-      "turning the switch on should not dispatch USER_DISABLE",
+      "turning the switch on should not dispatch USER_DISABLE"
     );
   });
 
@@ -5990,9 +6601,13 @@ describe("settings renderer browser environment", () => {
 
     sw.dispatchEvent({ type: "click" });
     assert.ok(
-      commandCalls.some((c) => c.name === "telegramMigration.dispatch"
-        && c.payload && c.payload.type === "USER_TEST_NATIVE"),
-      "turning on from broken native setup should retry the native test flow",
+      commandCalls.some(
+        (c) =>
+          c.name === "telegramMigration.dispatch" &&
+          c.payload &&
+          c.payload.type === "USER_TEST_NATIVE"
+      ),
+      "turning on from broken native setup should retry the native test flow"
     );
   });
 
@@ -6041,8 +6656,14 @@ describe("settings renderer browser environment", () => {
 
     const card = harness.content.querySelector(".tg-approval-channel-card");
     assert.equal(card.querySelector(".channel-foot-link"), null);
-    assert.equal(card.querySelector(".channel-foot-hint").textContent, "telegramApprovalTestAfterEnable");
-    assert.equal(commandCalls.some((call) => call.name === "telegramApproval.test"), false);
+    assert.equal(
+      card.querySelector(".channel-foot-hint").textContent,
+      "telegramApprovalTestAfterEnable"
+    );
+    assert.equal(
+      commandCalls.some((call) => call.name === "telegramApproval.test"),
+      false
+    );
   });
 
   it("disables Telegram approval test until runtime status is ready", async () => {
@@ -6083,8 +6704,14 @@ describe("settings renderer browser environment", () => {
     harness.render();
     const card = harness.content.querySelector(".tg-approval-channel-card");
     assert.equal(card.querySelector(".channel-foot-link"), null);
-    assert.equal(card.querySelector(".channel-foot-hint").textContent, "telegramApprovalTestAfterEnable");
-    assert.equal(commandCalls.some((call) => call.name === "telegramApproval.test"), false);
+    assert.equal(
+      card.querySelector(".channel-foot-hint").textContent,
+      "telegramApprovalTestAfterEnable"
+    );
+    assert.equal(
+      commandCalls.some((call) => call.name === "telegramApproval.test"),
+      false
+    );
   });
 
   it("renders Feishu approval setup and saves secrets outside prefs", async () => {
@@ -6107,7 +6734,10 @@ describe("settings renderer browser environment", () => {
         command: (name, payload) => {
           commandCalls.push({ name, payload });
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: false, masked: "" });
@@ -6133,22 +6763,34 @@ describe("settings renderer browser environment", () => {
     inputs[1].value = "app_secret";
     inputs[2].value = "verify";
     inputs[3].value = "encrypt";
-    feishuCard.querySelectorAll("button")
+    feishuCard
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveSecrets")
       .dispatchEvent({ type: "click" });
 
-    assert.equal(inputs.slice(0, 4).every((input) => input.disabled), true);
+    assert.equal(
+      inputs.slice(0, 4).every((input) => input.disabled),
+      true
+    );
     await Promise.resolve();
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.setSecrets"))), {
-      name: "feishuApproval.setSecrets",
-      payload: {
-        appId: "cli_123",
-        appSecret: "app_secret",
-        verificationToken: "verify",
-        encryptKey: "encrypt",
-      },
-    });
-    assert.equal(harness.updates.some((call) => call.key === "feishuApproval"), false);
+    assert.deepStrictEqual(
+      JSON.parse(
+        JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.setSecrets"))
+      ),
+      {
+        name: "feishuApproval.setSecrets",
+        payload: {
+          appId: "cli_123",
+          appSecret: "app_secret",
+          verificationToken: "verify",
+          encryptKey: "encrypt",
+        },
+      }
+    );
+    assert.equal(
+      harness.updates.some((call) => call.key === "feishuApproval"),
+      false
+    );
   });
 
   it("saves an approver email with one final command and never renders the open_id", async () => {
@@ -6176,7 +6818,10 @@ describe("settings renderer browser environment", () => {
         command: (name, payload) => {
           commandCalls.push({ name, payload });
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: false, masked: "" });
@@ -6197,7 +6842,12 @@ describe("settings renderer browser environment", () => {
             });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "lark", appId: "cli_......saved" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "lark",
+              appId: "cli_......saved",
+            });
           }
           if (name === "feishuApproval.saveApproverByEmail") return lookup.promise;
           return Promise.resolve({ status: "ok" });
@@ -6214,35 +6864,70 @@ describe("settings renderer browser environment", () => {
     const approverInput = inputs[inputs.length - 1];
     approverInput.value = "  person@example.com  ";
     approverInput.dispatchEvent({ type: "input" });
-    const lookupButton = card.querySelectorAll("button")
+    const lookupButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     lookupButton.dispatchEvent({ type: "click" });
     lookupButton.dispatchEvent({ type: "click" });
 
     assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(commandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail"))),
-      [{ name: "feishuApproval.saveApproverByEmail", payload: { email: "person@example.com" } }],
+      JSON.parse(
+        JSON.stringify(
+          commandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail")
+        )
+      ),
+      [{ name: "feishuApproval.saveApproverByEmail", payload: { email: "person@example.com" } }]
     );
 
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
-    assert.equal(card.querySelectorAll("button").filter((button) => button.dataset.platform).every((button) => button.disabled), true);
-    assert.equal(card.querySelectorAll("button").find((button) => button.textContent === "feishuApprovalReplaceSecrets").disabled, true);
-    assert.equal(card.querySelectorAll("button").filter((button) => button.dataset.idType).every((button) => button.disabled), true);
-    assert.equal(card.querySelectorAll("input").every((input) => input.disabled), true);
-    assert.equal(card.querySelector(".switch"), null, "an unconfigured Feishu card has no header switch");
+    assert.equal(
+      card
+        .querySelectorAll("button")
+        .filter((button) => button.dataset.platform)
+        .every((button) => button.disabled),
+      true
+    );
+    assert.equal(
+      card
+        .querySelectorAll("button")
+        .find((button) => button.textContent === "feishuApprovalReplaceSecrets").disabled,
+      true
+    );
+    assert.equal(
+      card
+        .querySelectorAll("button")
+        .filter((button) => button.dataset.idType)
+        .every((button) => button.disabled),
+      true
+    );
+    assert.equal(
+      card.querySelectorAll("input").every((input) => input.disabled),
+      true
+    );
+    assert.equal(
+      card.querySelector(".switch"),
+      null,
+      "an unconfigured Feishu card has no header switch"
+    );
     assert.equal(card.querySelector(".feishu-approval-timeout-select"), null);
     assert.equal(card.querySelector(".channel-foot-link"), null);
 
     const header = card.querySelector(".collapsible-group-header");
     header.dispatchEvent({ type: "click" });
     header.dispatchEvent({ type: "click" });
-    assert.equal(commandCalls.some((call) => call.name === "feishuApproval.cancelApproverLookup"), false);
+    assert.equal(
+      commandCalls.some((call) => call.name === "feishuApproval.cancelApproverLookup"),
+      false
+    );
 
     lookup.resolve({ status: "ok", approverId: "ou_must_not_escape" });
     await Promise.resolve();
     await Promise.resolve();
-    assert.equal(commandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail").length, 1);
+    assert.equal(
+      commandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail").length,
+      1
+    );
     assert.equal(collectText(harness.content).includes("ou_resolved"), false);
     assert.equal(collectText(harness.content).includes("ou_must_not_escape"), false);
 
@@ -6250,7 +6935,10 @@ describe("settings renderer browser environment", () => {
     card = harness.content.querySelector(".feishu-approval-channel-card");
     assert.equal(card.querySelectorAll("input").at(-1).value, "  person@example.com  ");
     assert.equal(harness.updates.length, 0);
-    assert.equal(toasts.some((toast) => toast.message === "feishuApprovalConfigSaved"), false);
+    assert.equal(
+      toasts.some((toast) => toast.message === "feishuApprovalConfigSaved"),
+      false
+    );
 
     authoritativeSnapshot.resolve({
       ...initialSnapshot,
@@ -6263,7 +6951,10 @@ describe("settings renderer browser environment", () => {
       },
     });
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(toasts.some((toast) => toast.message === "feishuApprovalConfigSaved"), true);
+    assert.equal(
+      toasts.some((toast) => toast.message === "feishuApprovalConfigSaved"),
+      true
+    );
     assert.equal(harness.core.state.snapshot.feishuApproval.approverId, "ou_authoritative");
   });
 
@@ -6303,16 +6994,22 @@ describe("settings renderer browser environment", () => {
               return Promise.resolve({
                 status: "ok",
                 state: {
-                  status: "stopped", secretsStored: true, secretsConfigured: true,
-                  credentialReady: true, credentialReason: "",
-                  configurationReady: false, setupReason: "missing-approver",
+                  status: "stopped",
+                  secretsStored: true,
+                  secretsConfigured: true,
+                  credentialReady: true,
+                  credentialReason: "",
+                  configurationReady: false,
+                  setupReason: "missing-approver",
                 },
               });
             }
             if (name === "feishuApproval.secretInfo") {
               return Promise.resolve({
-                status: "ok", configured: true,
-                credentialPlatform: "feishu", appId: "cli_......saved",
+                status: "ok",
+                configured: true,
+                credentialPlatform: "feishu",
+                appId: "cli_......saved",
               });
             }
             if (name === "feishuApproval.saveApproverByEmail") {
@@ -6330,7 +7027,8 @@ describe("settings renderer browser environment", () => {
       const input = card.querySelectorAll("input").at(-1);
       input.value = "person@example.com";
       input.dispatchEvent({ type: "input" });
-      card.querySelectorAll("button")
+      card
+        .querySelectorAll("button")
         .find((button) => button.textContent === "feishuApprovalSaveApprover")
         .dispatchEvent({ type: "click" });
       await new Promise((resolve) => setImmediate(resolve));
@@ -6339,11 +7037,14 @@ describe("settings renderer browser environment", () => {
       assert.deepStrictEqual(
         JSON.parse(JSON.stringify(toasts)),
         [{ message: expectedMessage, options: { error: true } }],
-        code,
+        code
       );
       const updatedCard = harness.content.querySelector(".feishu-approval-channel-card");
       assert.equal(updatedCard.querySelectorAll("input").at(-1).value, "person@example.com");
-      assert.equal(commandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail").length, 1);
+      assert.equal(
+        commandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail").length,
+        1
+      );
       assert.equal(collectText(harness.content).includes(rawMessage), false);
       assert.equal(collectText(harness.content).includes("ou_must_not_render"), false);
     }
@@ -6371,14 +7072,23 @@ describe("settings renderer browser environment", () => {
               return Promise.resolve({
                 status: "ok",
                 state: {
-                  status: "stopped", secretsStored: true, secretsConfigured: true,
-                  credentialReady: true, credentialReason: "",
-                  configurationReady: false, setupReason: "missing-approver",
+                  status: "stopped",
+                  secretsStored: true,
+                  secretsConfigured: true,
+                  credentialReady: true,
+                  credentialReason: "",
+                  configurationReady: false,
+                  setupReason: "missing-approver",
                 },
               });
             }
             if (name === "feishuApproval.secretInfo") {
-              return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......saved" });
+              return Promise.resolve({
+                status: "ok",
+                configured: true,
+                credentialPlatform: "feishu",
+                appId: "cli_......saved",
+              });
             }
             if (name === "feishuApproval.saveApproverByEmail") return lookup.promise;
             return Promise.resolve({ status: "ok" });
@@ -6392,25 +7102,34 @@ describe("settings renderer browser environment", () => {
       const input = card.querySelectorAll("input").at(-1);
       input.value = "leave@example.com";
       input.dispatchEvent({ type: "input" });
-      card.querySelectorAll("button")
+      card
+        .querySelectorAll("button")
         .find((button) => button.textContent === "feishuApprovalSaveApprover")
         .dispatchEvent({ type: "click" });
       assert.deepStrictEqual(
-        JSON.parse(JSON.stringify(calls.find((call) => call.name === "feishuApproval.saveApproverByEmail"))),
-        { name: "feishuApproval.saveApproverByEmail", payload: { email: "leave@example.com" } },
+        JSON.parse(
+          JSON.stringify(calls.find((call) => call.name === "feishuApproval.saveApproverByEmail"))
+        ),
+        { name: "feishuApproval.saveApproverByEmail", payload: { email: "leave@example.com" } }
       );
 
       if (navigate === "tab-exit") {
         harness.core.tabs.permissions.onExit();
       } else {
-        harness.content.querySelectorAll("button")
-          .find((button) => button.textContent === (navigate === "lan"
-            ? "permissionsSubtabLan" : "permissionsSubtabLocal"))
+        harness.content
+          .querySelectorAll("button")
+          .find(
+            (button) =>
+              button.textContent ===
+              (navigate === "lan" ? "permissionsSubtabLan" : "permissionsSubtabLocal")
+          )
           .dispatchEvent({ type: "click" });
       }
       assert.deepStrictEqual(
-        JSON.parse(JSON.stringify(calls.find((call) => call.name === "feishuApproval.cancelApproverLookup"))),
-        { name: "feishuApproval.cancelApproverLookup" },
+        JSON.parse(
+          JSON.stringify(calls.find((call) => call.name === "feishuApproval.cancelApproverLookup"))
+        ),
+        { name: "feishuApproval.cancelApproverLookup" }
       );
       await Promise.resolve();
       await Promise.resolve();
@@ -6421,11 +7140,12 @@ describe("settings renderer browser environment", () => {
       assert.equal(
         harness.renderRequests.length,
         renderRequestCountAfterLeave,
-        "a stale lookup result must not request another render",
+        "a stale lookup result must not request another render"
       );
 
       if (navigate !== "tab-exit") {
-        harness.content.querySelectorAll("button")
+        harness.content
+          .querySelectorAll("button")
           .find((button) => button.textContent === "permissionsSubtabChannels")
           .dispatchEvent({ type: "click" });
       }
@@ -6435,7 +7155,8 @@ describe("settings renderer browser environment", () => {
       const returnedStatus = returnedCard.querySelector(".feishu-approval-lookup-preflight-status");
       assert.equal(returnedInput.value, "");
       const returnedDescriptionIds = String(returnedInput.getAttribute("aria-describedby") || "")
-        .split(/\s+/).filter(Boolean);
+        .split(/\s+/)
+        .filter(Boolean);
       assert.equal(returnedDescriptionIds.length, 1);
       assert.notEqual(returnedDescriptionIds[0], returnedStatus.id);
       assert.equal(returnedStatus.textContent, "");
@@ -6462,14 +7183,26 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         command: (name) => {
           if (name === "feishuApproval.status") {
-            return Promise.resolve({ status: "ok", state: {
-              status: "running", configured: true, secretsStored: true,
-              credentialReady: true, credentialReason: "",
-              configurationReady: true, setupReason: "",
-            } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                status: "running",
+                configured: true,
+                secretsStored: true,
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: true,
+                setupReason: "",
+              },
+            });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......saved" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_......saved",
+            });
           }
           if (name === "feishuApproval.test") {
             testCalls += 1;
@@ -6484,19 +7217,43 @@ describe("settings renderer browser environment", () => {
     await new Promise((resolve) => setImmediate(resolve));
     harness.render();
     let card = harness.content.querySelector(".feishu-approval-channel-card");
-    const testButton = card.querySelectorAll("button")
+    const testButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSendTest");
     testButton.dispatchEvent({ type: "click" });
     testButton.dispatchEvent({ type: "click" });
     assert.equal(testCalls, 1);
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
-    assert.equal(card.querySelectorAll("button").filter((button) => button.dataset.platform).every((button) => button.disabled), true);
-    assert.equal(card.querySelectorAll("button").find((button) => button.textContent === "feishuApprovalReplaceSecrets").disabled, true);
-    assert.equal(card.querySelectorAll("button").filter((button) => button.dataset.idType).every((button) => button.disabled), true);
-    assert.equal(card.querySelectorAll("input").every((input) => input.disabled), true);
+    assert.equal(
+      card
+        .querySelectorAll("button")
+        .filter((button) => button.dataset.platform)
+        .every((button) => button.disabled),
+      true
+    );
+    assert.equal(
+      card
+        .querySelectorAll("button")
+        .find((button) => button.textContent === "feishuApprovalReplaceSecrets").disabled,
+      true
+    );
+    assert.equal(
+      card
+        .querySelectorAll("button")
+        .filter((button) => button.dataset.idType)
+        .every((button) => button.disabled),
+      true
+    );
+    assert.equal(
+      card.querySelectorAll("input").every((input) => input.disabled),
+      true
+    );
     assert.equal(card.querySelector(".switch").getAttribute("aria-disabled"), "true");
-    assert.equal(card.querySelector(".feishu-approval-timeout-select .language-picker-trigger").disabled, true);
+    assert.equal(
+      card.querySelector(".feishu-approval-timeout-select .language-picker-trigger").disabled,
+      true
+    );
     testCall.resolve({ status: "ok", decision: "deny" });
     await Promise.resolve();
   });
@@ -6537,7 +7294,10 @@ describe("settings renderer browser environment", () => {
         command: (name, payload) => {
           commandCalls.push({ name, payload });
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: false, masked: "" });
@@ -6557,7 +7317,12 @@ describe("settings renderer browser environment", () => {
             });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......saved" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_......saved",
+            });
           }
           if (name === "feishuApproval.saveApproverByEmail") {
             return Promise.resolve({ status: "error", code: "missing-contact-scope" });
@@ -6578,24 +7343,35 @@ describe("settings renderer browser environment", () => {
     const approverInput = inputs[inputs.length - 1];
     approverInput.value = "person@example.com";
     approverInput.dispatchEvent({ type: "input" });
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === strings.feishuApprovalSaveApprover)
       .dispatchEvent({ type: "click" });
 
     await Promise.resolve();
     await Promise.resolve();
-    const lookupCall = commandCalls.find((call) => call.name === "feishuApproval.saveApproverByEmail");
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(lookupCall.payload)), { email: "person@example.com" });
+    const lookupCall = commandCalls.find(
+      (call) => call.name === "feishuApproval.saveApproverByEmail"
+    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(lookupCall.payload)), {
+      email: "person@example.com",
+    });
     assert.equal(harness.updates.length, 0);
     assert.equal(approverInput.value, "person@example.com");
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [{
-      message: strings.feishuApprovalLookupMissingContactScope.split("{brand}").join("Feishu"),
-      options: { error: true },
-    }]);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [
+      {
+        message: strings.feishuApprovalLookupMissingContactScope.split("{brand}").join("Feishu"),
+        options: { error: true },
+      },
+    ]);
     harness.render();
     const guide = harness.content.querySelector(".feishu-approval-api-explorer-guide");
     assert.ok(guide, "email lookup fallback guide should render");
-    assert.equal(guide.classList.contains("collapsed"), false, "missing scope should expand fallback help");
+    assert.equal(
+      guide.classList.contains("collapsed"),
+      false,
+      "missing scope should expand fallback help"
+    );
   });
 
   it("uses a one-shot expand for lookup-failed fallback without persistence", async () => {
@@ -6614,15 +7390,22 @@ describe("settings renderer browser environment", () => {
     let guide = harness.content.querySelector(".feishu-approval-api-explorer-guide");
     assert.ok(guide, "fallback guide should render before lookup failure");
     assert.equal(guide.classList.contains("collapsed"), true);
-    assert.equal(guide.querySelector(".collapsible-group-header").getAttribute("aria-expanded"), "false");
-    assert.equal(guide.querySelector(".collapsible-group-body").getAttribute("aria-hidden"), "true");
+    assert.equal(
+      guide.querySelector(".collapsible-group-header").getAttribute("aria-expanded"),
+      "false"
+    );
+    assert.equal(
+      guide.querySelector(".collapsible-group-body").getAttribute("aria-hidden"),
+      "true"
+    );
 
     const card = harness.content.querySelector(".feishu-approval-channel-card");
     const approverInput = card.querySelectorAll("input").at(-1);
     approverInput.value = "person@example.com";
     approverInput.dispatchEvent({ type: "input" });
     harness.render();
-    harness.content.querySelectorAll("button")
+    harness.content
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover")
       .dispatchEvent({ type: "click" });
 
@@ -6663,11 +7446,10 @@ describe("settings renderer browser environment", () => {
     assert.equal(freshBody.inert, false);
     assert.equal(harness.updates.length, 0);
     assert.equal(
-      harness.preflightCommandCalls.some(({ name }) => [
-        "feishuApproval.updateConfig",
-        "feishuApproval.saveManualApprover",
-      ].includes(name)),
-      false,
+      harness.preflightCommandCalls.some(({ name }) =>
+        ["feishuApproval.updateConfig", "feishuApproval.saveManualApprover"].includes(name)
+      ),
+      false
     );
   });
 
@@ -6678,7 +7460,8 @@ describe("settings renderer browser environment", () => {
       resolveResult: new Error("raw rejected lookup detail must not render"),
     });
     const prepared = await prepareFeishuLookupForm(harness, "person@example.com");
-    prepared.card.querySelectorAll("button")
+    prepared.card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover")
       .dispatchEvent({ type: "click" });
 
@@ -6686,15 +7469,21 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     harness.render();
     const card = harness.content.querySelector(".feishu-approval-channel-card");
-    const saveButton = card.querySelectorAll("button")
+    const saveButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover");
     assertVisibleFeishuLookupPreflight(card, saveButton, "feishuApprovalLookupFailed");
     assert.equal(
-      card.querySelectorAll("button").find((button) => button.dataset.idType === "open_id")
+      card
+        .querySelectorAll("button")
+        .find((button) => button.dataset.idType === "open_id")
         .classList.contains("active"),
-      true,
+      true
     );
-    assert.equal(collectText(harness.content).includes("raw rejected lookup detail must not render"), false);
+    assert.equal(
+      collectText(harness.content).includes("raw rejected lookup detail must not render"),
+      false
+    );
     assert.equal(harness.updates.length, 0);
   });
 
@@ -6731,7 +7520,12 @@ describe("settings renderer browser environment", () => {
               });
             }
             if (name === "feishuApproval.secretInfo") {
-              return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......saved" });
+              return Promise.resolve({
+                status: "ok",
+                configured: true,
+                credentialPlatform: "feishu",
+                appId: "cli_......saved",
+              });
             }
             if (name === "feishuApproval.saveApproverByEmail") {
               return Promise.resolve({
@@ -6750,13 +7544,16 @@ describe("settings renderer browser environment", () => {
       const approverInput = inputs[inputs.length - 1];
       approverInput.value = approverId;
       approverInput.dispatchEvent({ type: "input" });
-      card.querySelectorAll("button")
+      card
+        .querySelectorAll("button")
         .find((button) => button.textContent === "feishuApprovalSaveApprover")
         .dispatchEvent({ type: "click" });
       await Promise.resolve();
       await Promise.resolve();
 
-      const lookup = commandCalls.find((call) => call.name === "feishuApproval.saveApproverByEmail");
+      const lookup = commandCalls.find(
+        (call) => call.name === "feishuApproval.saveApproverByEmail"
+      );
       assert.equal(lookup, undefined);
       assert.equal(harness.updates.length, 0, `${approverId} must not be persisted`);
       assert.equal(toasts[0].message, "feishuApprovalLookupInvalidEmail");
@@ -6785,14 +7582,23 @@ describe("settings renderer browser environment", () => {
             return Promise.resolve({
               status: "ok",
               state: {
-                status: "stopped", secretsStored: true, secretsConfigured: true,
-                credentialReady: true, credentialReason: "",
-                configurationReady: false, setupReason: "missing-approver",
+                status: "stopped",
+                secretsStored: true,
+                secretsConfigured: true,
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: false,
+                setupReason: "missing-approver",
               },
             });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......saved" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_......saved",
+            });
           }
           if (name === "feishuApproval.saveApproverByEmail") return lookup.promise;
           return Promise.resolve({ status: "ok" });
@@ -6806,21 +7612,27 @@ describe("settings renderer browser environment", () => {
     const approverInput = inputs[inputs.length - 1];
     approverInput.value = "first@example.com";
     approverInput.dispatchEvent({ type: "input" });
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover")
       .dispatchEvent({ type: "click" });
 
     harness.render();
     const pendingCard = harness.content.querySelector(".feishu-approval-channel-card");
-    const cancel = pendingCard.querySelectorAll("button")
+    const cancel = pendingCard
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalLookupCancel");
     assert.ok(cancel);
     cancel.dispatchEvent({ type: "click" });
     await Promise.resolve();
     await Promise.resolve();
     assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.cancelApproverLookup"))),
-      { name: "feishuApproval.cancelApproverLookup" },
+      JSON.parse(
+        JSON.stringify(
+          commandCalls.find((call) => call.name === "feishuApproval.cancelApproverLookup")
+        )
+      ),
+      { name: "feishuApproval.cancelApproverLookup" }
     );
 
     lookup.resolve({ status: "error", code: "lookup-cancelled", approverId: "ou_too_late" });
@@ -6834,9 +7646,10 @@ describe("settings renderer browser environment", () => {
     const rerenderedInputs = rerenderedCard.querySelectorAll("input");
     assert.equal(rerenderedInputs[rerenderedInputs.length - 1].value, "first@example.com");
     assert.equal(
-      rerenderedCard.querySelectorAll("button")
+      rerenderedCard
+        .querySelectorAll("button")
         .find((button) => button.textContent === "feishuApprovalSaveApprover").disabled,
-      false,
+      false
     );
   });
 
@@ -6862,7 +7675,10 @@ describe("settings renderer browser environment", () => {
           command: (name, payload) => {
             commandCalls.push({ name, payload });
             if (name === "feishuApproval.status") {
-              return Promise.resolve({ status: "ok", state: { status: "stopped", secretsStored: false } });
+              return Promise.resolve({
+                status: "ok",
+                state: { status: "stopped", secretsStored: false },
+              });
             }
             if (name === "feishuApproval.secretInfo") {
               return Promise.resolve({ status: "ok", configured: false });
@@ -6876,15 +7692,23 @@ describe("settings renderer browser environment", () => {
       const approverInput = inputs[inputs.length - 1];
       approverInput.value = approverId;
       approverInput.dispatchEvent({ type: "input" });
-      card.querySelectorAll("button")
+      card
+        .querySelectorAll("button")
         .find((button) => button.textContent === "feishuApprovalSaveApprover")
         .dispatchEvent({ type: "click" });
       await Promise.resolve();
 
-      assert.equal(commandCalls.some((call) => call.name === "feishuApproval.saveApproverByEmail"), false);
+      assert.equal(
+        commandCalls.some((call) => call.name === "feishuApproval.saveApproverByEmail"),
+        false
+      );
       assert.deepStrictEqual(
-        JSON.parse(JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.saveManualApprover"))),
-        { name: "feishuApproval.saveManualApprover", payload: { idType, approverId } },
+        JSON.parse(
+          JSON.stringify(
+            commandCalls.find((call) => call.name === "feishuApproval.saveManualApprover")
+          )
+        ),
+        { name: "feishuApproval.saveManualApprover", payload: { idType, approverId } }
       );
       assert.equal(harness.updates.length, 0);
     }
@@ -6944,19 +7768,22 @@ describe("settings renderer browser environment", () => {
       const approverInput = inputs[inputs.length - 1];
       approverInput.value = "ou_admin@example.com";
       approverInput.dispatchEvent({ type: "input" });
-      card.querySelectorAll("button")
+      card
+        .querySelectorAll("button")
         .find((button) => button.textContent === "feishuApprovalSaveApprover")
         .dispatchEvent({ type: "click" });
       await Promise.resolve();
       await Promise.resolve();
 
-      const lookupCalls = commandCalls.filter((call) => call.name === "feishuApproval.saveApproverByEmail");
+      const lookupCalls = commandCalls.filter(
+        (call) => call.name === "feishuApproval.saveApproverByEmail"
+      );
       assert.equal(lookupCalls.length, 1, idType);
       assert.equal(lookupCalls[0].payload.email, "ou_admin@example.com");
       assert.equal(
         commandCalls.some((call) => call.name === "feishuApproval.saveManualApprover"),
         false,
-        idType,
+        idType
       );
       assert.equal(harness.updates.length, 0, idType);
     }
@@ -6992,14 +7819,23 @@ describe("settings renderer browser environment", () => {
                 return Promise.resolve({
                   status: "ok",
                   state: {
-                    status: "stopped", secretsStored: true, secretsConfigured: true,
-                    credentialReady: true, credentialReason: "",
-                    configurationReady: false, setupReason: "missing-approver",
+                    status: "stopped",
+                    secretsStored: true,
+                    secretsConfigured: true,
+                    credentialReady: true,
+                    credentialReason: "",
+                    configurationReady: false,
+                    setupReason: "missing-approver",
                   },
                 });
               }
               if (name === "feishuApproval.secretInfo") {
-                return Promise.resolve({ status: "ok", configured: true, credentialPlatform: platform, appId: "cli_......saved" });
+                return Promise.resolve({
+                  status: "ok",
+                  configured: true,
+                  credentialPlatform: platform,
+                  appId: "cli_......saved",
+                });
               }
               if (name === "feishuApproval.saveApproverByEmail") {
                 return Promise.resolve({
@@ -7013,8 +7849,8 @@ describe("settings renderer browser environment", () => {
           },
         });
         harness.core.helpers.t = (key) => (key in strings ? strings[key] : key);
-        harness.core.helpers.openExternalSafe = (url) => {
-          openExternalCalls.push(url);
+        harness.core.helpers.openExternalSafe = (targetUrl) => {
+          openExternalCalls.push(targetUrl);
           return Promise.resolve({ status: "ok" });
         };
         await Promise.resolve();
@@ -7025,7 +7861,8 @@ describe("settings renderer browser environment", () => {
         const approverInput = inputs[inputs.length - 1];
         approverInput.value = "person@example.com";
         approverInput.dispatchEvent({ type: "input" });
-        card.querySelectorAll("button")
+        card
+          .querySelectorAll("button")
           .find((button) => button.textContent === strings.feishuApprovalSaveApprover)
           .dispatchEvent({ type: "click" });
         await Promise.resolve();
@@ -7033,17 +7870,22 @@ describe("settings renderer browser environment", () => {
         harness.render();
 
         const resultCard = harness.content.querySelector(".feishu-approval-channel-card");
-        const retryButton = resultCard.querySelectorAll("button")
+        const retryButton = resultCard
+          .querySelectorAll("button")
           .find((button) => button.textContent === strings.feishuApprovalSaveApprover);
         const resultStatus = assertVisibleFeishuLookupPreflight(
           resultCard,
           retryButton,
-          resultMessageByCode[code].split("{brand}").join(platform === "lark" ? "Lark" : "Feishu"),
+          resultMessageByCode[code].split("{brand}").join(platform === "lark" ? "Lark" : "Feishu")
         );
         assert.equal(retryButton.disabled, false, `${platform}/${code} should remain retryable`);
         const guide = harness.content.querySelector(".feishu-approval-api-explorer-guide");
         assert.ok(guide);
-        assert.equal(guide.classList.contains("collapsed"), false, `${platform}/${code} should expand help`);
+        assert.equal(
+          guide.classList.contains("collapsed"),
+          false,
+          `${platform}/${code} should expand help`
+        );
         const links = guide.querySelectorAll("a");
         assert.equal(links.length, 1);
         const renderedUrl = links[0].getAttribute("href");
@@ -7092,9 +7934,13 @@ describe("settings renderer browser environment", () => {
             return Promise.resolve({
               status: "ok",
               state: {
-                status: "stopped", secretsStored: true, secretsConfigured: true,
-                credentialReady: true, credentialReason: "",
-                configurationReady: false, setupReason: "missing-approver",
+                status: "stopped",
+                secretsStored: true,
+                secretsConfigured: true,
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: false,
+                setupReason: "missing-approver",
               },
             });
           }
@@ -7124,7 +7970,8 @@ describe("settings renderer browser environment", () => {
     let input = card.querySelectorAll("input").at(-1);
     input.value = "person@example.com";
     input.dispatchEvent({ type: "input" });
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover")
       .dispatchEvent({ type: "click" });
     await Promise.resolve();
@@ -7132,9 +7979,11 @@ describe("settings renderer browser environment", () => {
     harness.render();
 
     card = harness.content.querySelector(".feishu-approval-channel-card");
-    const openIdButton = card.querySelectorAll("button")
+    const openIdButton = card
+      .querySelectorAll("button")
       .find((button) => button.dataset.idType === "open_id");
-    const userIdButton = card.querySelectorAll("button")
+    const userIdButton = card
+      .querySelectorAll("button")
       .find((button) => button.dataset.idType === "user_id");
     assert.equal(openIdButton.classList.contains("active"), true);
     assert.equal(userIdButton.classList.contains("active"), false);
@@ -7143,17 +7992,22 @@ describe("settings renderer browser environment", () => {
     input = card.querySelectorAll("input").at(-1);
     input.value = "ou_from_api_explorer";
     input.dispatchEvent({ type: "input" });
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover")
       .dispatchEvent({ type: "click" });
     await Promise.resolve();
 
     assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.saveManualApprover"))),
+      JSON.parse(
+        JSON.stringify(
+          commandCalls.find((call) => call.name === "feishuApproval.saveManualApprover")
+        )
+      ),
       {
         name: "feishuApproval.saveManualApprover",
         payload: { idType: "open_id", approverId: "ou_from_api_explorer" },
-      },
+      }
     );
   });
 
@@ -7201,21 +8055,28 @@ describe("settings renderer browser environment", () => {
   it("keeps the credential draft when replacement confirmation is cancelled", async () => {
     const { harness, allCommandCalls, modalCalls, toasts, consoleOutput } =
       createFeishuCredentialDraftLifecycleHarness({
-        setSecrets: () => Promise.resolve({
-          status: "error",
-          code: "credentials-replace-confirmation-required",
-        }),
+        setSecrets: () =>
+          Promise.resolve({
+            status: "error",
+            code: "credentials-replace-confirmation-required",
+          }),
         showConfirmModal: () => Promise.resolve("cancel"),
       });
     const { card, values } = await openFeishuCredentialReplacementEditor(harness, "cancel_replace");
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveSecrets")
       .dispatchEvent({ type: "click" });
     await new Promise((resolve) => setImmediate(resolve));
 
-    const setSecretsCalls = allCommandCalls.filter((call) => call.name === "feishuApproval.setSecrets");
+    const setSecretsCalls = allCommandCalls.filter(
+      (call) => call.name === "feishuApproval.setSecrets"
+    );
     assert.equal(setSecretsCalls.length, 1);
-    assert.equal(Object.prototype.hasOwnProperty.call(setSecretsCalls[0].payload, "confirmReplace"), false);
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(setSecretsCalls[0].payload, "confirmReplace"),
+      false
+    );
     assert.equal(modalCalls.length, 1);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(modalCalls[0])), {
       title: "feishuApprovalCredentialsReplaceConfirmTitle",
@@ -7230,9 +8091,12 @@ describe("settings renderer browser environment", () => {
 
     harness.render();
     assert.deepStrictEqual(
-      harness.content.querySelector(".feishu-approval-channel-card").querySelectorAll("input")
-        .slice(0, 4).map((input) => input.value),
-      Object.values(values),
+      harness.content
+        .querySelector(".feishu-approval-channel-card")
+        .querySelectorAll("input")
+        .slice(0, 4)
+        .map((input) => input.value),
+      Object.values(values)
     );
   });
 
@@ -7242,29 +8106,39 @@ describe("settings renderer browser environment", () => {
       createFeishuCredentialDraftLifecycleHarness({
         setSecrets: () => {
           attempts += 1;
-          return Promise.resolve(attempts === 1
-            ? { status: "error", code: "credentials-replace-confirmation-required" }
-            : { status: "ok", secretsStored: true });
+          return Promise.resolve(
+            attempts === 1
+              ? { status: "error", code: "credentials-replace-confirmation-required" }
+              : { status: "ok", secretsStored: true }
+          );
         },
         showConfirmModal: () => Promise.resolve("confirm"),
       });
-    const { card, values } = await openFeishuCredentialReplacementEditor(harness, "confirm_replace");
-    card.querySelectorAll("button")
+    const { card, values } = await openFeishuCredentialReplacementEditor(
+      harness,
+      "confirm_replace"
+    );
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveSecrets")
       .dispatchEvent({ type: "click" });
     await new Promise((resolve) => setImmediate(resolve));
     await new Promise((resolve) => setImmediate(resolve));
 
-    const setSecretsCalls = allCommandCalls.filter((call) => call.name === "feishuApproval.setSecrets");
+    const setSecretsCalls = allCommandCalls.filter(
+      (call) => call.name === "feishuApproval.setSecrets"
+    );
     assert.deepStrictEqual(JSON.parse(JSON.stringify(setSecretsCalls)), [
       { name: "feishuApproval.setSecrets", payload: values },
       { name: "feishuApproval.setSecrets", payload: { ...values, confirmReplace: true } },
     ]);
     assert.equal(modalCalls.length, 1);
     assert.equal(toasts.length, 1);
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [{
-      message: "feishuApprovalSecretsSaved",
-    }]);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [
+      {
+        message: "feishuApprovalSecretsSaved",
+      },
+    ]);
     assert.equal(Object.values(consoleOutput).flat().length, 0);
     for (const value of Object.values(values)) {
       assert.equal(JSON.stringify(modalCalls).includes(value), false);
@@ -7274,9 +8148,10 @@ describe("settings renderer browser environment", () => {
 
     harness.render();
     assert.equal(
-      harness.content.querySelector(".feishu-approval-channel-card")
+      harness.content
+        .querySelector(".feishu-approval-channel-card")
         .querySelector(".feishu-approval-secrets-row"),
-      null,
+      null
     );
   });
 
@@ -7286,14 +8161,17 @@ describe("settings renderer browser environment", () => {
       createFeishuCredentialDraftLifecycleHarness({
         setSecrets: () => {
           attempts += 1;
-          return Promise.resolve(attempts === 1
-            ? { status: "error", code: "credentials-replace-confirmation-required" }
-            : { status: "error", code: "write-failed", message: "raw writer detail" });
+          return Promise.resolve(
+            attempts === 1
+              ? { status: "error", code: "credentials-replace-confirmation-required" }
+              : { status: "error", code: "write-failed", message: "raw writer detail" }
+          );
         },
         showConfirmModal: () => Promise.resolve("confirm"),
       });
     const { card, values } = await openFeishuCredentialReplacementEditor(harness, "failed_replace");
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveSecrets")
       .dispatchEvent({ type: "click" });
     await new Promise((resolve) => setImmediate(resolve));
@@ -7301,19 +8179,24 @@ describe("settings renderer browser environment", () => {
 
     assert.equal(
       allCommandCalls.filter((call) => call.name === "feishuApproval.setSecrets").length,
-      2,
+      2
     );
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [{
-      message: "feishuApprovalSecretsSaveFailed",
-      options: { error: true },
-    }]);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [
+      {
+        message: "feishuApprovalSecretsSaveFailed",
+        options: { error: true },
+      },
+    ]);
     assert.equal(JSON.stringify(toasts).includes("raw writer detail"), false);
     assert.equal(Object.values(consoleOutput).flat().length, 0);
     harness.render();
     assert.deepStrictEqual(
-      harness.content.querySelector(".feishu-approval-channel-card").querySelectorAll("input")
-        .slice(0, 4).map((input) => input.value),
-      Object.values(values),
+      harness.content
+        .querySelector(".feishu-approval-channel-card")
+        .querySelectorAll("input")
+        .slice(0, 4)
+        .map((input) => input.value),
+      Object.values(values)
     );
   });
 
@@ -7321,27 +8204,35 @@ describe("settings renderer browser environment", () => {
     const modal = createDeferred();
     const { harness, allCommandCalls, modalCalls, toasts, consoleOutput } =
       createFeishuCredentialDraftLifecycleHarness({
-        setSecrets: () => Promise.resolve({
-          status: "error",
-          code: "credentials-replace-confirmation-required",
-        }),
+        setSecrets: () =>
+          Promise.resolve({
+            status: "error",
+            code: "credentials-replace-confirmation-required",
+          }),
         showConfirmModal: () => modal.promise,
       });
-    const { card, values } = await openFeishuCredentialReplacementEditor(harness, "pending_replace");
+    const { card, values } = await openFeishuCredentialReplacementEditor(
+      harness,
+      "pending_replace"
+    );
     const inputs = card.querySelectorAll("input").slice(0, 4);
-    const save = card.querySelectorAll("button")
+    const save = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveSecrets");
     save.dispatchEvent({ type: "click" });
     await new Promise((resolve) => setImmediate(resolve));
 
     assert.equal(modalCalls.length, 1);
-    assert.equal(inputs.every((input) => input.disabled), true);
+    assert.equal(
+      inputs.every((input) => input.disabled),
+      true
+    );
     assert.equal(save.disabled, true);
     save.dispatchEvent({ type: "click" });
     await Promise.resolve();
     assert.equal(
       allCommandCalls.filter((call) => call.name === "feishuApproval.setSecrets").length,
-      1,
+      1
     );
     assert.equal(modalCalls.length, 1);
 
@@ -7349,9 +8240,12 @@ describe("settings renderer browser environment", () => {
     await new Promise((resolve) => setImmediate(resolve));
     harness.render();
     assert.deepStrictEqual(
-      harness.content.querySelector(".feishu-approval-channel-card").querySelectorAll("input")
-        .slice(0, 4).map((input) => input.value),
-      Object.values(values),
+      harness.content
+        .querySelector(".feishu-approval-channel-card")
+        .querySelectorAll("input")
+        .slice(0, 4)
+        .map((input) => input.value),
+      Object.values(values)
     );
     assert.equal(toasts.length, 0);
     assert.equal(Object.values(consoleOutput).flat().length, 0);
@@ -7364,26 +8258,32 @@ describe("settings renderer browser environment", () => {
     harness.render();
 
     let card = harness.content.querySelector(".feishu-approval-channel-card");
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalReplaceSecrets")
       .dispatchEvent({ type: "click" });
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
     fillFeishuCredentialDraft(card, "cancelled");
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "telegramApprovalCancel")
       .dispatchEvent({ type: "click" });
 
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalReplaceSecrets")
       .dispatchEvent({ type: "click" });
     harness.render();
     assert.deepStrictEqual(
-      harness.content.querySelector(".feishu-approval-channel-card").querySelectorAll("input")
-        .slice(0, 4).map((input) => input.value),
-      ["", "", "", ""],
+      harness.content
+        .querySelector(".feishu-approval-channel-card")
+        .querySelectorAll("input")
+        .slice(0, 4)
+        .map((input) => input.value),
+      ["", "", "", ""]
     );
   });
 
@@ -7393,39 +8293,55 @@ describe("settings renderer browser environment", () => {
       { from: "lark", to: "feishu", prefix: "lark_to_feishu" },
     ]) {
       const platformSave = createDeferred();
-      const { harness, allCommandCalls, toasts, consoleOutput } = createFeishuCredentialDraftLifecycleHarness({
-        currentPlatform: from,
-        maskedAppId: `cli_......${from}`,
-        updateConfigResult: platformSave.promise,
-      });
-      const feishuCommandCalls = () => allCommandCalls.filter((call) => call.name.startsWith("feishuApproval."));
+      const { harness, allCommandCalls, toasts, consoleOutput } =
+        createFeishuCredentialDraftLifecycleHarness({
+          currentPlatform: from,
+          maskedAppId: `cli_......${from}`,
+          updateConfigResult: platformSave.promise,
+        });
+      const feishuCommandCalls = () =>
+        allCommandCalls.filter((call) => call.name.startsWith("feishuApproval."));
       await Promise.resolve();
       await Promise.resolve();
       harness.render();
 
       let card = harness.content.querySelector(".feishu-approval-channel-card");
-      assert.ok(card.querySelector(".tg-approval-token-stored-row"), `${from}: saved credentials should be masked`);
-      card.querySelectorAll("button")
+      assert.ok(
+        card.querySelector(".tg-approval-token-stored-row"),
+        `${from}: saved credentials should be masked`
+      );
+      card
+        .querySelectorAll("button")
         .find((button) => button.textContent === "feishuApprovalReplaceSecrets")
         .dispatchEvent({ type: "click" });
       harness.render();
       const draftValues = fillFeishuCredentialDraft(
         harness.content.querySelector(".feishu-approval-channel-card"),
-        prefix,
+        prefix
       );
 
-      const beforeUpdateConfigCount = feishuCommandCalls().filter((call) => call.name === "feishuApproval.updateConfig").length;
+      const beforeUpdateConfigCount = feishuCommandCalls().filter(
+        (call) => call.name === "feishuApproval.updateConfig"
+      ).length;
       const beforeToastCount = toasts.length;
       const beforeConsoleCount = Object.values(consoleOutput).flat().length;
       card = harness.content.querySelector(".feishu-approval-channel-card");
-      card.querySelectorAll("button")
+      card
+        .querySelectorAll("button")
         .find((button) => button.dataset.platform === to)
         .dispatchEvent({ type: "click" });
 
       harness.render();
       card = harness.content.querySelector(".feishu-approval-channel-card");
-      assert.equal(card.querySelector(".feishu-approval-secrets-row"), null, `${from} → ${to}: editor hidden`);
-      assert.ok(card.querySelector(".tg-approval-token-stored-row"), `${from} → ${to}: masked row shown`);
+      assert.equal(
+        card.querySelector(".feishu-approval-secrets-row"),
+        null,
+        `${from} → ${to}: editor hidden`
+      );
+      assert.ok(
+        card.querySelector(".tg-approval-token-stored-row"),
+        `${from} → ${to}: masked row shown`
+      );
       for (const value of Object.values(draftValues)) {
         assert.equal(collectText(card).includes(value), false, `${from} → ${to}: draft cleared`);
       }
@@ -7435,100 +8351,165 @@ describe("settings renderer browser environment", () => {
       harness.render();
       card = harness.content.querySelector(".feishu-approval-channel-card");
 
-      const updateConfigCommands = feishuCommandCalls().filter((call) => call.name === "feishuApproval.updateConfig");
+      const updateConfigCommands = feishuCommandCalls().filter(
+        (call) => call.name === "feishuApproval.updateConfig"
+      );
       assert.equal(
         updateConfigCommands.length - beforeUpdateConfigCount,
         1,
-        `${from} → ${to}: platform command delta`,
+        `${from} → ${to}: platform command delta`
       );
       assert.deepStrictEqual(JSON.parse(JSON.stringify(updateConfigCommands.at(-1))), {
         name: "feishuApproval.updateConfig",
         payload: { platform: to },
       });
-      assert.equal(card.querySelector(".feishu-approval-secrets-row"), null, `${from} → ${to}: editor remains hidden`);
-      assert.ok(card.querySelector(".tg-approval-token-stored-row"), `${from} → ${to}: masked row remains`);
+      assert.equal(
+        card.querySelector(".feishu-approval-secrets-row"),
+        null,
+        `${from} → ${to}: editor remains hidden`
+      );
+      assert.ok(
+        card.querySelector(".tg-approval-token-stored-row"),
+        `${from} → ${to}: masked row remains`
+      );
       assert.equal(toasts.length - beforeToastCount, 1, `${from} → ${to}: one success toast`);
       assert.equal(
         Object.values(consoleOutput).flat().length - beforeConsoleCount,
         0,
-        `${from} → ${to}: no console output`,
+        `${from} → ${to}: no console output`
       );
       for (const value of Object.values(draftValues)) {
-        assert.equal(JSON.stringify(allCommandCalls).includes(value), false, `${from} → ${to}: command redaction`);
-        assert.equal(JSON.stringify(toasts).includes(value), false, `${from} → ${to}: toast redaction`);
+        assert.equal(
+          JSON.stringify(allCommandCalls).includes(value),
+          false,
+          `${from} → ${to}: command redaction`
+        );
+        assert.equal(
+          JSON.stringify(toasts).includes(value),
+          false,
+          `${from} → ${to}: toast redaction`
+        );
         for (const method of ["log", "info", "warn", "error"]) {
-          assert.equal(JSON.stringify(consoleOutput[method]).includes(value), false, `${from} → ${to}: console redaction`);
+          assert.equal(
+            JSON.stringify(consoleOutput[method]).includes(value),
+            false,
+            `${from} → ${to}: console redaction`
+          );
         }
-        assert.equal(collectText(card).includes(value), false, `${from} → ${to}: rendered redaction`);
+        assert.equal(
+          collectText(card).includes(value),
+          false,
+          `${from} → ${to}: rendered redaction`
+        );
       }
     }
   });
 
   it("keeps credential drafts cleared when a platform save fails", async () => {
-    const { harness, allCommandCalls, toasts, consoleOutput } = createFeishuCredentialDraftLifecycleHarness({
-      configured: true,
-      updateConfigResult: { status: "error", message: "platform write failed" },
-    });
-    const feishuCommandCalls = () => allCommandCalls.filter((call) => call.name.startsWith("feishuApproval."));
+    const { harness, allCommandCalls, toasts, consoleOutput } =
+      createFeishuCredentialDraftLifecycleHarness({
+        configured: true,
+        updateConfigResult: { status: "error", message: "platform write failed" },
+      });
+    const feishuCommandCalls = () =>
+      allCommandCalls.filter((call) => call.name.startsWith("feishuApproval."));
     await Promise.resolve();
     await Promise.resolve();
     harness.render();
 
     let card = harness.content.querySelector(".feishu-approval-channel-card");
-    assert.ok(card.querySelector(".tg-approval-token-stored-row"), "saved credentials should be masked before replacement");
-    card.querySelectorAll("button")
+    assert.ok(
+      card.querySelector(".tg-approval-token-stored-row"),
+      "saved credentials should be masked before replacement"
+    );
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalReplaceSecrets")
       .dispatchEvent({ type: "click" });
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
     const draftValues = fillFeishuCredentialDraft(card, "failed_platform");
-    const beforeUpdateConfigCount = feishuCommandCalls().filter((call) => call.name === "feishuApproval.updateConfig").length;
+    const beforeUpdateConfigCount = feishuCommandCalls().filter(
+      (call) => call.name === "feishuApproval.updateConfig"
+    ).length;
     const beforeToastCount = toasts.length;
     const beforeConsoleCount = Object.values(consoleOutput).flat().length;
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.dataset.platform === "lark")
       .dispatchEvent({ type: "click" });
     await new Promise((resolve) => setImmediate(resolve));
 
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
-    const updateConfigCommands = feishuCommandCalls().filter((call) => call.name === "feishuApproval.updateConfig");
-    assert.equal(updateConfigCommands.length - beforeUpdateConfigCount, 1, "failed platform command delta");
+    const updateConfigCommands = feishuCommandCalls().filter(
+      (call) => call.name === "feishuApproval.updateConfig"
+    );
+    assert.equal(
+      updateConfigCommands.length - beforeUpdateConfigCount,
+      1,
+      "failed platform command delta"
+    );
     assert.deepStrictEqual(JSON.parse(JSON.stringify(updateConfigCommands.at(-1))), {
       name: "feishuApproval.updateConfig",
       payload: { platform: "lark" },
     });
-    assert.equal(card.querySelector(".feishu-approval-secrets-row"), null, "failed save keeps editor hidden");
-    assert.ok(card.querySelector(".tg-approval-token-stored-row"), "failed save keeps the masked row");
+    assert.equal(
+      card.querySelector(".feishu-approval-secrets-row"),
+      null,
+      "failed save keeps editor hidden"
+    );
+    assert.ok(
+      card.querySelector(".tg-approval-token-stored-row"),
+      "failed save keeps the masked row"
+    );
     assert.equal(toasts.length - beforeToastCount, 1, "failed save produces one toast");
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts.slice(beforeToastCount))), [{
-      message: "feishuApprovalPersistenceFailed",
-      options: { error: true },
-    }]);
-    assert.equal(JSON.stringify(toasts).includes("platform write failed"), false, "raw failure detail stays hidden");
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts.slice(beforeToastCount))), [
+      {
+        message: "feishuApprovalPersistenceFailed",
+        options: { error: true },
+      },
+    ]);
+    assert.equal(
+      JSON.stringify(toasts).includes("platform write failed"),
+      false,
+      "raw failure detail stays hidden"
+    );
     assert.equal(
       Object.values(consoleOutput).flat().length - beforeConsoleCount,
       0,
-      "failed save produces no console output",
+      "failed save produces no console output"
     );
     for (const value of Object.values(draftValues)) {
-      assert.equal(JSON.stringify(allCommandCalls).includes(value), false, "draft must not enter commands");
+      assert.equal(
+        JSON.stringify(allCommandCalls).includes(value),
+        false,
+        "draft must not enter commands"
+      );
       assert.equal(JSON.stringify(toasts).includes(value), false, "draft must not enter toasts");
       for (const method of ["log", "info", "warn", "error"]) {
-        assert.equal(JSON.stringify(consoleOutput[method]).includes(value), false, "draft must not enter console");
+        assert.equal(
+          JSON.stringify(consoleOutput[method]).includes(value),
+          false,
+          "draft must not enter console"
+        );
       }
       assert.equal(collectText(card).includes(value), false, "draft must not enter rendered text");
     }
 
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalReplaceSecrets")
       .dispatchEvent({ type: "click" });
     harness.render();
     assert.deepStrictEqual(
-      harness.content.querySelector(".feishu-approval-channel-card").querySelectorAll("input")
-        .slice(0, 4).map((input) => input.value),
+      harness.content
+        .querySelector(".feishu-approval-channel-card")
+        .querySelectorAll("input")
+        .slice(0, 4)
+        .map((input) => input.value),
       ["", "", "", ""],
-      "failed save leaves all credential drafts cleared",
+      "failed save leaves all credential drafts cleared"
     );
   });
 
@@ -7539,74 +8520,96 @@ describe("settings renderer browser environment", () => {
     harness.render();
 
     let card = harness.content.querySelector(".feishu-approval-channel-card");
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalReplaceSecrets")
       .dispatchEvent({ type: "click" });
     harness.render();
     const draftValues = fillFeishuCredentialDraft(
       harness.content.querySelector(".feishu-approval-channel-card"),
-      "exit",
+      "exit"
     );
 
     harness.core.tabs.permissions.onExit();
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
-    assert.ok(card.querySelector(".tg-approval-token-stored-row"), "saved credentials should return to the masked row");
+    assert.ok(
+      card.querySelector(".tg-approval-token-stored-row"),
+      "saved credentials should return to the masked row"
+    );
     assert.ok(collectText(card).includes("cli_......saved"));
     for (const value of Object.values(draftValues)) {
       assert.equal(collectText(card).includes(value), false);
     }
-    assert.equal(allCommandCalls.some((call) => call.name === "feishuApproval.setSecrets"), false);
+    assert.equal(
+      allCommandCalls.some((call) => call.name === "feishuApproval.setSecrets"),
+      false
+    );
   });
 
   it("clears credential drafts before Channels to LAN navigation", async () => {
-    const { harness, allCommandCalls } = createFeishuCredentialDraftLifecycleHarness({ currentPlatform: "lark" });
+    const { harness, allCommandCalls } = createFeishuCredentialDraftLifecycleHarness({
+      currentPlatform: "lark",
+    });
     await Promise.resolve();
     await Promise.resolve();
     harness.render();
 
     let card = harness.content.querySelector(".feishu-approval-channel-card");
-    card.querySelectorAll("button")
+    card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalReplaceSecrets")
       .dispatchEvent({ type: "click" });
     harness.render();
     const draftValues = fillFeishuCredentialDraft(
       harness.content.querySelector(".feishu-approval-channel-card"),
-      "lan",
+      "lan"
     );
 
-    harness.content.querySelectorAll("button")
+    harness.content
+      .querySelectorAll("button")
       .find((button) => button.textContent === "permissionsSubtabLan")
       .dispatchEvent({ type: "click" });
     harness.render();
-    harness.content.querySelectorAll("button")
+    harness.content
+      .querySelectorAll("button")
       .find((button) => button.textContent === "permissionsSubtabChannels")
       .dispatchEvent({ type: "click" });
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
-    assert.ok(card.querySelector(".tg-approval-token-stored-row"), "saved credentials should return to the masked row");
+    assert.ok(
+      card.querySelector(".tg-approval-token-stored-row"),
+      "saved credentials should return to the masked row"
+    );
     assert.ok(collectText(card).includes("cli_......saved"));
     for (const value of Object.values(draftValues)) {
       assert.equal(collectText(card).includes(value), false);
     }
-    assert.equal(allCommandCalls.some((call) => call.name === "feishuApproval.setSecrets"), false);
+    assert.equal(
+      allCommandCalls.some((call) => call.name === "feishuApproval.setSecrets"),
+      false
+    );
   });
 
   it("clears an unconfigured credential draft locally while keeping the editor open", async () => {
-    const { harness, allCommandCalls, toasts, consoleOutput } = createFeishuCredentialDraftLifecycleHarness({ configured: false });
+    const { harness, allCommandCalls, toasts, consoleOutput } =
+      createFeishuCredentialDraftLifecycleHarness({ configured: false });
     await Promise.resolve();
     await Promise.resolve();
     harness.render();
 
     let card = harness.content.querySelector(".feishu-approval-channel-card");
     assert.ok(
-      card.querySelectorAll("button").some((button) => button.textContent === "feishuApprovalClearSecretsDraft"),
-      "an unconfigured credential editor should provide Clear",
+      card
+        .querySelectorAll("button")
+        .some((button) => button.textContent === "feishuApprovalClearSecretsDraft"),
+      "an unconfigured credential editor should provide Clear"
     );
     const draftValues = fillFeishuCredentialDraft(card, "clear");
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
-    const clearButton = card.querySelectorAll("button")
+    const clearButton = card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalClearSecretsDraft");
     assert.ok(clearButton, "an unconfigured credential editor should keep Clear visible");
     const beforeCommandCount = allCommandCalls.length;
@@ -7615,22 +8618,47 @@ describe("settings renderer browser environment", () => {
     const beforeConsoleCount = Object.values(consoleOutput).flat().length;
 
     clearButton.dispatchEvent({ type: "click" });
-    assert.equal(allCommandCalls.length, beforeCommandCount, "Clear sends no command IPC before rerender");
-    assert.equal(harness.updates.length, beforeUpdateCount, "Clear sends no update IPC before rerender");
+    assert.equal(
+      allCommandCalls.length,
+      beforeCommandCount,
+      "Clear sends no command IPC before rerender"
+    );
+    assert.equal(
+      harness.updates.length,
+      beforeUpdateCount,
+      "Clear sends no update IPC before rerender"
+    );
 
     harness.render();
     card = harness.content.querySelector(".feishu-approval-channel-card");
-    assert.ok(card.querySelector(".feishu-approval-secrets-row"), "the unconfigured editor remains present");
-    assert.ok(card.querySelectorAll("button").some((button) => button.textContent === "feishuApprovalClearSecretsDraft"));
-    assert.deepStrictEqual(card.querySelectorAll("input").slice(0, 4).map((input) => input.value), ["", "", "", ""]);
+    assert.ok(
+      card.querySelector(".feishu-approval-secrets-row"),
+      "the unconfigured editor remains present"
+    );
+    assert.ok(
+      card
+        .querySelectorAll("button")
+        .some((button) => button.textContent === "feishuApprovalClearSecretsDraft")
+    );
+    assert.deepStrictEqual(
+      card
+        .querySelectorAll("input")
+        .slice(0, 4)
+        .map((input) => input.value),
+      ["", "", "", ""]
+    );
     assert.equal(toasts.length, beforeToastCount, "Clear shows no toast");
     assert.equal(
       Object.values(consoleOutput).flat().length,
       beforeConsoleCount,
-      "Clear produces no console output",
+      "Clear produces no console output"
     );
     for (const value of Object.values(draftValues)) {
-      assert.equal(JSON.stringify(allCommandCalls).includes(value), false, "Clear draft must not enter command IPC");
+      assert.equal(
+        JSON.stringify(allCommandCalls).includes(value),
+        false,
+        "Clear draft must not enter command IPC"
+      );
     }
   });
 
@@ -7654,7 +8682,10 @@ describe("settings renderer browser environment", () => {
         command: (name, payload) => {
           commandCalls.push({ name, payload });
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: false, masked: "" });
@@ -7663,14 +8694,23 @@ describe("settings renderer browser environment", () => {
             return Promise.resolve({
               status: "ok",
               state: {
-                status: "running", configured: true, secretsStored: true,
-                credentialReady: true, credentialReason: "",
-                configurationReady: true, setupReason: "",
+                status: "running",
+                configured: true,
+                secretsStored: true,
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: true,
+                setupReason: "",
               },
             });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......abcd" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_......abcd",
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -7685,20 +8725,25 @@ describe("settings renderer browser environment", () => {
     const approverInput = inputs[inputs.length - 1];
     approverInput.value = "ou_f1a6f7f520883298be9b9fb9488c1aef";
     approverInput.dispatchEvent({ type: "input" });
-    feishuCard.querySelectorAll("button")
+    feishuCard
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover")
       .dispatchEvent({ type: "click" });
 
     await Promise.resolve();
     assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.saveManualApprover"))),
+      JSON.parse(
+        JSON.stringify(
+          commandCalls.find((call) => call.name === "feishuApproval.saveManualApprover")
+        )
+      ),
       {
         name: "feishuApproval.saveManualApprover",
         payload: {
           idType: "open_id",
           approverId: "ou_f1a6f7f520883298be9b9fb9488c1aef",
         },
-      },
+      }
     );
     assert.equal(harness.updates.length, 0);
 
@@ -7712,12 +8757,16 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     await new Promise((resolve) => setImmediate(resolve));
     harness.render();
-    const testButton = harness.content.querySelector(".feishu-approval-channel-card")
+    const testButton = harness.content
+      .querySelector(".feishu-approval-channel-card")
       .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSendTest");
     assert.equal(testButton.disabled, false);
     testButton.dispatchEvent({ type: "click" });
-    assert.equal(commandCalls.some((call) => call.name === "feishuApproval.test"), true);
+    assert.equal(
+      commandCalls.some((call) => call.name === "feishuApproval.test"),
+      true
+    );
   });
 
   it("saves Feishu long connection timeout from settings", async () => {
@@ -7740,7 +8789,10 @@ describe("settings renderer browser environment", () => {
         command: (name, payload) => {
           commandCalls.push({ name, payload });
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: false, masked: "" });
@@ -7749,14 +8801,23 @@ describe("settings renderer browser environment", () => {
             return Promise.resolve({
               status: "ok",
               state: {
-                status: "running", configured: true, secretsStored: true,
-                credentialReady: true, credentialReason: "",
-                configurationReady: true, setupReason: "",
+                status: "running",
+                configured: true,
+                secretsStored: true,
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: true,
+                setupReason: "",
               },
             });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......abcd" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_......abcd",
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -7771,20 +8832,37 @@ describe("settings renderer browser environment", () => {
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.match(css, /\.feishu-approval-timeout-row \.row-control\s*\{[^}]*margin-left:\s*auto;/s);
     assert.match(css, /\.feishu-approval-timeout-select\s*\{[^}]*width:\s*168px;/s);
-    assert.match(css, /@media \(max-width:\s*980px\)\s*\{\s*\.feishu-approval-timeout-row\s*\{[^}]*flex-direction:\s*column;[^}]*align-items:\s*stretch;/s);
-    assert.match(css, /@media \(max-width:\s*980px\)\s*\{\s*\.feishu-approval-timeout-row\s*\{[^}]*\}\s*\.feishu-approval-timeout-row \.row-control\s*\{[^}]*width:\s*100%;[^}]*margin-left:\s*0;/s);
-    assert.match(css, /@media \(max-width:\s*980px\)\s*\{\s*\.feishu-approval-timeout-row\s*\{[^}]*\}\s*\.feishu-approval-timeout-row \.row-control\s*\{[^}]*\}\s*\.feishu-approval-timeout-select\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*max-width:\s*none;/s);
+    assert.match(
+      css,
+      /@media \(max-width:\s*980px\)\s*\{\s*\.feishu-approval-timeout-row\s*\{[^}]*flex-direction:\s*column;[^}]*align-items:\s*stretch;/s
+    );
+    assert.match(
+      css,
+      /@media \(max-width:\s*980px\)\s*\{\s*\.feishu-approval-timeout-row\s*\{[^}]*\}\s*\.feishu-approval-timeout-row \.row-control\s*\{[^}]*width:\s*100%;[^}]*margin-left:\s*0;/s
+    );
+    assert.match(
+      css,
+      /@media \(max-width:\s*980px\)\s*\{\s*\.feishu-approval-timeout-row\s*\{[^}]*\}\s*\.feishu-approval-timeout-row \.row-control\s*\{[^}]*\}\s*\.feishu-approval-timeout-select\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*max-width:\s*none;/s
+    );
     assert.equal(getSelectedPickerValue(select), "15");
     const renderRequestCount = harness.renderRequests.length;
     const previousSnapshot = JSON.parse(JSON.stringify(harness.core.state.snapshot));
     choosePickerOption(select, "30");
 
     await Promise.resolve();
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.updateConfig"))), {
-      name: "feishuApproval.updateConfig",
-      payload: { connectionTimeoutSeconds: 30 },
-    });
-    assert.equal(harness.updates.some((call) => call.key === "feishuApproval"), false);
+    assert.deepStrictEqual(
+      JSON.parse(
+        JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.updateConfig"))
+      ),
+      {
+        name: "feishuApproval.updateConfig",
+        payload: { connectionTimeoutSeconds: 30 },
+      }
+    );
+    assert.equal(
+      harness.updates.some((call) => call.key === "feishuApproval"),
+      false
+    );
     await Promise.resolve();
     await Promise.resolve();
     assert.equal(
@@ -7801,26 +8879,36 @@ describe("settings renderer browser environment", () => {
       },
     };
     harness.core.state.snapshot = nextSnapshot;
-    assert.equal(harness.core.tabs.permissions.patchInPlace(
-      { feishuApproval: nextSnapshot.feishuApproval },
-      { previousSnapshot, snapshot: nextSnapshot }
-    ), true);
+    assert.equal(
+      harness.core.tabs.permissions.patchInPlace(
+        { feishuApproval: nextSnapshot.feishuApproval },
+        { previousSnapshot, snapshot: nextSnapshot }
+      ),
+      true
+    );
     assert.strictEqual(harness.content.querySelector(".feishu-approval-timeout-select"), select);
     assert.equal(getSelectedPickerValue(select), "30");
 
     const renderRequestsBefore = harness.renderRequests.length;
-    assert.equal(harness.core.tabs.permissions.patchInPlace(
-      { feishuApproval: { ...nextSnapshot.feishuApproval, enabled: false } },
-      {
-        previousSnapshot: nextSnapshot,
-        snapshot: {
-          ...nextSnapshot,
-          feishuApproval: { ...nextSnapshot.feishuApproval, enabled: false },
-        },
-      }
-    ), true, "the remote module claims its own config changes before applyChanges repaints");
-    assert.equal(harness.renderRequests.length, renderRequestsBefore + 1,
-      "the claim still rebuilds the card");
+    assert.equal(
+      harness.core.tabs.permissions.patchInPlace(
+        { feishuApproval: { ...nextSnapshot.feishuApproval, enabled: false } },
+        {
+          previousSnapshot: nextSnapshot,
+          snapshot: {
+            ...nextSnapshot,
+            feishuApproval: { ...nextSnapshot.feishuApproval, enabled: false },
+          },
+        }
+      ),
+      true,
+      "the remote module claims its own config changes before applyChanges repaints"
+    );
+    assert.equal(
+      harness.renderRequests.length,
+      renderRequestsBefore + 1,
+      "the claim still rebuilds the card"
+    );
     assert.deepEqual(
       JSON.parse(JSON.stringify(harness.renderRequests.at(-1))),
       { content: true, preserveScroll: true },
@@ -7855,14 +8943,24 @@ describe("settings renderer browser environment", () => {
             return Promise.resolve({
               status: "ok",
               state: {
-                status: "stopped", configured: true, secretsStored: true,
-                secretsConfigured: true, credentialReady: true, credentialReason: "",
-                configurationReady: true, setupReason: "",
+                status: "stopped",
+                configured: true,
+                secretsStored: true,
+                secretsConfigured: true,
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: true,
+                setupReason: "",
               },
             });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_saved" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_saved",
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -7872,20 +8970,33 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     harness.render();
 
-    harness.content.querySelector(".feishu-approval-channel-card .switch")
+    harness.content
+      .querySelector(".feishu-approval-channel-card .switch")
       .dispatchEvent({ type: "click" });
     await Promise.resolve();
 
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.updateConfig"))), {
-      name: "feishuApproval.updateConfig",
-      payload: { enabled: true },
-    });
-    assert.equal(harness.updates.some((call) => call.key === "feishuApproval"), false);
+    assert.deepStrictEqual(
+      JSON.parse(
+        JSON.stringify(commandCalls.find((call) => call.name === "feishuApproval.updateConfig"))
+      ),
+      {
+        name: "feishuApproval.updateConfig",
+        payload: { enabled: true },
+      }
+    );
+    assert.equal(
+      harness.updates.some((call) => call.key === "feishuApproval"),
+      false
+    );
   });
 
   it("renders the Feishu event subscription guide and maps test failure codes to localized toasts", async () => {
     const testResults = [
-      { status: "error", code: "no-button-response", message: "Feishu test did not receive a button response" },
+      {
+        status: "error",
+        code: "no-button-response",
+        message: "Feishu test did not receive a button response",
+      },
       { status: "error", code: "not-connected", message: "Feishu approval client is not running" },
       { status: "error", code: "card-send-failed", message: "invalid receive_id" },
     ];
@@ -7906,7 +9017,10 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         command: (name) => {
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: false, masked: "" });
@@ -7915,14 +9029,23 @@ describe("settings renderer browser environment", () => {
             return Promise.resolve({
               status: "ok",
               state: {
-                status: "running", configured: true, secretsStored: true,
-                credentialReady: true, credentialReason: "",
-                configurationReady: true, setupReason: "",
+                status: "running",
+                configured: true,
+                secretsStored: true,
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: true,
+                setupReason: "",
               },
             });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......abcd" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_......abcd",
+            });
           }
           if (name === "feishuApproval.test") {
             return Promise.resolve(testResults.shift());
@@ -7945,9 +9068,13 @@ describe("settings renderer browser environment", () => {
     // The subscription can only be saved after the long connection is up, so
     // the guide must live in the same step section as the test button, after
     // the enable switch — not before it (#493 review).
-    const testButton = feishuCard.querySelectorAll("button")
+    const testButton = feishuCard
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSendTest");
-    assert.ok(guideRow.parentNode.contains(testButton), "guide and test button share the step-4 section");
+    assert.ok(
+      guideRow.parentNode.contains(testButton),
+      "guide and test button share the step-4 section"
+    );
 
     const toasts = [];
     harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
@@ -7969,14 +9096,28 @@ describe("settings renderer browser environment", () => {
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
         // A pre-platform config, exactly as an upgrading Feishu user has it.
-        feishuApproval: { enabled: true, idType: "open_id", approverId: "ou_1", connectionTimeoutSeconds: 15 },
+        feishuApproval: {
+          enabled: true,
+          idType: "open_id",
+          approverId: "ou_1",
+          connectionTimeoutSeconds: 15,
+        },
       },
     });
     harness.render();
 
-    const buttons = harness.content.querySelector(".feishu-approval-platform").querySelectorAll("button");
-    assert.deepStrictEqual(buttons.map((b) => b.dataset.platform), ["feishu", "lark"]);
-    assert.equal(buttons[0].classList.contains("active"), true, "an old config must render as Feishu");
+    const buttons = harness.content
+      .querySelector(".feishu-approval-platform")
+      .querySelectorAll("button");
+    assert.deepStrictEqual(
+      buttons.map((b) => b.dataset.platform),
+      ["feishu", "lark"]
+    );
+    assert.equal(
+      buttons[0].classList.contains("active"),
+      true,
+      "an old config must render as Feishu"
+    );
     assert.equal(buttons[1].classList.contains("active"), false);
 
     buttons[1].dispatchEvent({ type: "click" });
@@ -7984,18 +9125,32 @@ describe("settings renderer browser environment", () => {
 
     // Ordinary platform saves use the authoritative field-level command, not
     // a renderer-captured full approval snapshot.
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.commands.find((call) => call.name === "feishuApproval.updateConfig"))), {
-      name: "feishuApproval.updateConfig",
-      payload: { platform: "lark" },
-    });
-    assert.equal(harness.updates.some((call) => call.key === "feishuApproval"), false);
+    assert.deepStrictEqual(
+      JSON.parse(
+        JSON.stringify(harness.commands.find((call) => call.name === "feishuApproval.updateConfig"))
+      ),
+      {
+        name: "feishuApproval.updateConfig",
+        payload: { platform: "lark" },
+      }
+    );
+    assert.equal(
+      harness.updates.some((call) => call.key === "feishuApproval"),
+      false
+    );
 
     // Clicking the already-active platform must not churn a save.
     const before = harness.commands.length;
-    harness.content.querySelector(".feishu-approval-platform").querySelectorAll("button")[0]
+    harness.content
+      .querySelector(".feishu-approval-platform")
+      .querySelectorAll("button")[0]
       .dispatchEvent({ type: "click" });
     await Promise.resolve();
-    assert.equal(harness.commands.length, before, "re-selecting the current platform should be a no-op");
+    assert.equal(
+      harness.commands.length,
+      before,
+      "re-selecting the current platform should be a no-op"
+    );
   });
 
   it("keeps the Lark platform selected across re-render and shows Lark brand copy", async () => {
@@ -8003,14 +9158,22 @@ describe("settings renderer browser environment", () => {
     const harness = loadPermissionsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-        feishuApproval: { enabled: true, platform: "lark", idType: "open_id", approverId: "ou_1", connectionTimeoutSeconds: 15 },
+        feishuApproval: {
+          enabled: true,
+          platform: "lark",
+          idType: "open_id",
+          approverId: "ou_1",
+          connectionTimeoutSeconds: 15,
+        },
       },
     });
     harness.core.helpers.t = (key) => (key in strings ? strings[key] : key);
     harness.render();
     harness.render();
 
-    const buttons = harness.content.querySelector(".feishu-approval-platform").querySelectorAll("button");
+    const buttons = harness.content
+      .querySelector(".feishu-approval-platform")
+      .querySelectorAll("button");
     assert.equal(buttons[1].classList.contains("active"), true, "Lark must survive a re-render");
 
     const text = collectText(harness.content.querySelector(".feishu-approval-channel-card"));
@@ -8032,11 +9195,21 @@ describe("settings renderer browser environment", () => {
 
   it("shows the extra-permission note for user_id only", async () => {
     const strings = loadSettingsI18nForTest().en;
-    for (const [idType, shouldShow] of [["open_id", false], ["union_id", false], ["user_id", true]]) {
+    for (const [idType, shouldShow] of [
+      ["open_id", false],
+      ["union_id", false],
+      ["user_id", true],
+    ]) {
       const harness = loadPermissionsTabForTest({
         snapshot: {
           tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-          feishuApproval: { enabled: true, platform: "lark", idType, approverId: "ou_1", connectionTimeoutSeconds: 15 },
+          feishuApproval: {
+            enabled: true,
+            platform: "lark",
+            idType,
+            approverId: "ou_1",
+            connectionTimeoutSeconds: 15,
+          },
         },
       });
       harness.core.helpers.t = (key) => (key in strings ? strings[key] : key);
@@ -8061,12 +9234,23 @@ describe("settings renderer browser environment", () => {
     const harness = loadPermissionsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-        feishuApproval: { enabled: true, platform: "lark", idType: "open_id", approverId: "ou_1", connectionTimeoutSeconds: 15 },
+        feishuApproval: {
+          enabled: true,
+          platform: "lark",
+          idType: "open_id",
+          approverId: "ou_1",
+          connectionTimeoutSeconds: 15,
+        },
       },
       settingsAPI: {
         command: (name) => {
-          if (name === "telegramApproval.status") return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
-          if (name === "telegramApproval.tokenInfo") return Promise.resolve({ status: "ok", configured: false, masked: "" });
+          if (name === "telegramApproval.status")
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
+          if (name === "telegramApproval.tokenInfo")
+            return Promise.resolve({ status: "ok", configured: false, masked: "" });
           if (name === "feishuApproval.status") {
             return Promise.resolve({
               status: "ok",
@@ -8086,7 +9270,13 @@ describe("settings renderer browser environment", () => {
               },
             });
           }
-          if (name === "feishuApproval.secretInfo") return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "lark", appId: "not-......d-id" });
+          if (name === "feishuApproval.secretInfo")
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "lark",
+              appId: "not-......d-id",
+            });
           return Promise.resolve({ status: "ok" });
         },
       },
@@ -8103,14 +9293,24 @@ describe("settings renderer browser environment", () => {
       "The saved Lark App ID must start with cli_.",
       "the card must report the blocking reason"
     );
-    assert.ok(!statusText.includes("Flip the switch"), "must not claim the setup is ready to enable");
+    assert.ok(
+      !statusText.includes("Flip the switch"),
+      "must not claim the setup is ready to enable"
+    );
     assert.ok(!statusText.includes("Feishu"), "a Lark user must not be shown Feishu copy");
 
     // The footer explains the same reason instead of offering a dead test.
-    assert.equal(card.querySelector(".channel-foot-link"), null, "an unusable config must not offer a test");
+    assert.equal(
+      card.querySelector(".channel-foot-link"),
+      null,
+      "an unusable config must not offer a test"
+    );
     const hint = card.querySelector(".channel-foot-hint").textContent;
     assert.equal(hint, statusText);
-    assert.ok(!hint.includes("App ID format is invalid"), "the raw English diagnostic must not surface");
+    assert.ok(
+      !hint.includes("App ID format is invalid"),
+      "the raw English diagnostic must not surface"
+    );
   });
 
   it("shows a fixed localized secrets-save failure without raw rejection detail", async () => {
@@ -8118,18 +9318,45 @@ describe("settings renderer browser environment", () => {
     const harness = loadPermissionsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-        feishuApproval: { enabled: false, platform: "lark", idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
+        feishuApproval: {
+          enabled: false,
+          platform: "lark",
+          idType: "open_id",
+          approverId: "",
+          connectionTimeoutSeconds: 15,
+        },
       },
       settingsAPI: {
         command: (name) => {
-          if (name === "telegramApproval.status") return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
-          if (name === "telegramApproval.tokenInfo") return Promise.resolve({ status: "ok", configured: false, masked: "" });
+          if (name === "telegramApproval.status")
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
+          if (name === "telegramApproval.tokenInfo")
+            return Promise.resolve({ status: "ok", configured: false, masked: "" });
           if (name === "feishuApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", enabled: false, platform: "lark", configured: false, reason: "disabled", secretsStored: false, secretsConfigured: false } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                status: "stopped",
+                enabled: false,
+                platform: "lark",
+                configured: false,
+                reason: "disabled",
+                secretsStored: false,
+                secretsConfigured: false,
+              },
+            });
           }
-          if (name === "feishuApproval.secretInfo") return Promise.resolve({ status: "ok", configured: false });
+          if (name === "feishuApproval.secretInfo")
+            return Promise.resolve({ status: "ok", configured: false });
           if (name === "feishuApproval.setSecrets") {
-            return Promise.resolve({ status: "error", code: "write-failed", message: "Secrets write failed: EACCES: permission denied, mkdir" });
+            return Promise.resolve({
+              status: "error",
+              code: "write-failed",
+              message: "Secrets write failed: EACCES: permission denied, mkdir",
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -8150,19 +9377,21 @@ describe("settings renderer browser environment", () => {
     inputs[1].value = "app-secret";
     inputs[2].value = "";
     inputs[3].value = "";
-    card.querySelectorAll("button").find((b) => b.textContent === strings.feishuApprovalSaveSecrets)
+    card
+      .querySelectorAll("button")
+      .find((b) => b.textContent === strings.feishuApprovalSaveSecrets)
       .dispatchEvent({ type: "click" });
     await Promise.resolve();
     await Promise.resolve();
     await Promise.resolve();
 
     assert.equal(toasts.length, 1);
-    assert.equal(
-      toasts[0].message,
-      "Could not save Lark secrets."
-    );
+    assert.equal(toasts[0].message, "Could not save Lark secrets.");
     assert.ok(!toasts[0].message.includes("EACCES"));
-    assert.ok(!toasts[0].message.includes("Feishu"), "a Lark user must not be shown Feishu branding");
+    assert.ok(
+      !toasts[0].message.includes("Feishu"),
+      "a Lark user must not be shown Feishu branding"
+    );
   });
 
   it("treats a half-written secrets file as incomplete, not ready", async () => {
@@ -8175,25 +9404,63 @@ describe("settings renderer browser environment", () => {
       [
         "app id only",
         { configured: false, appId: "cli_......abcd", appSecret: "" },
-        { status: "stopped", enabled: false, platform: "lark", configured: false, reason: "missing-secret", message: "App ID and App Secret are not configured", secretsStored: true, secretsConfigured: false, credentialReady: false, credentialReason: "missing-credentials", configurationReady: false, setupReason: "missing-credentials" },
+        {
+          status: "stopped",
+          enabled: false,
+          platform: "lark",
+          configured: false,
+          reason: "missing-secret",
+          message: "App ID and App Secret are not configured",
+          secretsStored: true,
+          secretsConfigured: false,
+          credentialReady: false,
+          credentialReason: "missing-credentials",
+          configurationReady: false,
+          setupReason: "missing-credentials",
+        },
       ],
       [
         "verification token only",
         { configured: false, appId: "", appSecret: "" },
-        { status: "stopped", enabled: false, platform: "lark", configured: false, reason: "missing-secret", message: "App ID and App Secret are not configured", secretsStored: true, secretsConfigured: false, credentialReady: false, credentialReason: "missing-credentials", configurationReady: false, setupReason: "missing-credentials" },
+        {
+          status: "stopped",
+          enabled: false,
+          platform: "lark",
+          configured: false,
+          reason: "missing-secret",
+          message: "App ID and App Secret are not configured",
+          secretsStored: true,
+          secretsConfigured: false,
+          credentialReady: false,
+          credentialReason: "missing-credentials",
+          configurationReady: false,
+          setupReason: "missing-credentials",
+        },
       ],
     ]) {
       const harness = loadPermissionsTabForTest({
         snapshot: {
           tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-          feishuApproval: { enabled: false, platform: "lark", idType: "open_id", approverId: "ou_1", connectionTimeoutSeconds: 15 },
+          feishuApproval: {
+            enabled: false,
+            platform: "lark",
+            idType: "open_id",
+            approverId: "ou_1",
+            connectionTimeoutSeconds: 15,
+          },
         },
         settingsAPI: {
           command: (name) => {
-            if (name === "telegramApproval.status") return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
-            if (name === "telegramApproval.tokenInfo") return Promise.resolve({ status: "ok", configured: false, masked: "" });
+            if (name === "telegramApproval.status")
+              return Promise.resolve({
+                status: "ok",
+                state: { status: "stopped", tokenStored: false },
+              });
+            if (name === "telegramApproval.tokenInfo")
+              return Promise.resolve({ status: "ok", configured: false, masked: "" });
             if (name === "feishuApproval.status") return Promise.resolve({ status: "ok", state });
-            if (name === "feishuApproval.secretInfo") return Promise.resolve({ status: "ok", ...secretInfo });
+            if (name === "feishuApproval.secretInfo")
+              return Promise.resolve({ status: "ok", ...secretInfo });
             return Promise.resolve({ status: "ok" });
           },
         },
@@ -8208,10 +9475,17 @@ describe("settings renderer browser environment", () => {
       assert.equal(
         statusText,
         strings.feishuApprovalCardMissingSecrets.replace("{brand}", "Lark"),
-        `${label}: card must ask for credentials`,
+        `${label}: card must ask for credentials`
       );
-      assert.ok(!statusText.includes("Flip the switch"), `${label}: must not claim ready to enable`);
-      assert.equal(card.querySelector(".switch"), null, `${label}: no enable switch before setup is complete`);
+      assert.ok(
+        !statusText.includes("Flip the switch"),
+        `${label}: must not claim ready to enable`
+      );
+      assert.equal(
+        card.querySelector(".switch"),
+        null,
+        `${label}: no enable switch before setup is complete`
+      );
       assert.ok(card.querySelector(".channel-setup"), `${label}: the setup block renders`);
     }
   });
@@ -8224,19 +9498,48 @@ describe("settings renderer browser environment", () => {
     const harness = loadPermissionsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-        feishuApproval: { enabled: false, platform: "feishu", idType: "open_id", approverId: "ou_1", connectionTimeoutSeconds: 15 },
+        feishuApproval: {
+          enabled: false,
+          platform: "feishu",
+          idType: "open_id",
+          approverId: "ou_1",
+          connectionTimeoutSeconds: 15,
+        },
       },
       settingsAPI: {
         command: (name) => {
-          if (name === "telegramApproval.status") return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
-          if (name === "telegramApproval.tokenInfo") return Promise.resolve({ status: "ok", configured: false, masked: "" });
+          if (name === "telegramApproval.status")
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
+          if (name === "telegramApproval.tokenInfo")
+            return Promise.resolve({ status: "ok", configured: false, masked: "" });
           if (name === "feishuApproval.status") {
             return Promise.resolve({
               status: "ok",
-              state: { status: "stopped", enabled: false, platform: "feishu", configured: false, reason: "disabled", message: "", secretsStored: true, credentialReady: true, credentialReason: "", configurationReady: true, setupReason: "" },
+              state: {
+                status: "stopped",
+                enabled: false,
+                platform: "feishu",
+                configured: false,
+                reason: "disabled",
+                message: "",
+                secretsStored: true,
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: true,
+                setupReason: "",
+              },
             });
           }
-          if (name === "feishuApproval.secretInfo") return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......abcd" });
+          if (name === "feishuApproval.secretInfo")
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_......abcd",
+            });
           return Promise.resolve({ status: "ok" });
         },
       },
@@ -8246,7 +9549,8 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     harness.render();
 
-    const statusText = harness.content.querySelector(".feishu-approval-channel-card")
+    const statusText = harness.content
+      .querySelector(".feishu-approval-channel-card")
       .querySelector(".settings-status-text").textContent;
     assert.equal(statusText, strings.feishuApprovalCardReadyToEnable);
   });
@@ -8258,7 +9562,13 @@ describe("settings renderer browser environment", () => {
       const harness = loadPushChannelsTabForTest({
         snapshot: {
           tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-          feishuApproval: { enabled: false, platform: "feishu", idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
+          feishuApproval: {
+            enabled: false,
+            platform: "feishu",
+            idType: "open_id",
+            approverId: "",
+            connectionTimeoutSeconds: 15,
+          },
           slackNotify: {
             enabled: false,
             channelId: "",
@@ -8271,8 +9581,10 @@ describe("settings renderer browser environment", () => {
         },
         settingsAPI: {
           command: (name) => {
-            if (name === "slackNotify.status") return Promise.resolve({ status: "ok", state: status });
-            if (name === "slackNotify.secretInfo") return Promise.resolve({ status: "ok", ...secretInfo });
+            if (name === "slackNotify.status")
+              return Promise.resolve({ status: "ok", state: status });
+            if (name === "slackNotify.secretInfo")
+              return Promise.resolve({ status: "ok", ...secretInfo });
             return Promise.resolve({ status: "ok" });
           },
         },
@@ -8335,10 +9647,16 @@ describe("settings renderer browser environment", () => {
       tokenWithoutChannel.card.querySelector(".settings-status-text").textContent,
       strings.slackNotifyCardMissingSecret
     );
-    assert.equal(tokenWithoutChannel.card.querySelector(".switch"), null,
-      "an unconfigured Slack card has no header switch");
-    assert.equal(tokenWithoutChannel.card.querySelector(".channel-foot-link"), null,
-      "bot-without-channel cannot send a test either");
+    assert.equal(
+      tokenWithoutChannel.card.querySelector(".switch"),
+      null,
+      "an unconfigured Slack card has no header switch"
+    );
+    assert.equal(
+      tokenWithoutChannel.card.querySelector(".channel-foot-link"),
+      null,
+      "bot-without-channel cannot send a test either"
+    );
     assert.ok(tokenWithoutChannel.card.querySelector(".channel-setup"));
 
     const invalidButEnabled = await renderSlack({
@@ -8355,8 +9673,11 @@ describe("settings renderer browser environment", () => {
       secretInfo: { configured: true, webhookUrl: "", botToken: "xoxb-…" },
     });
     const recoverySwitch = invalidButEnabled.card.querySelectorAll(".switch")[0];
-    assert.equal(recoverySwitch.classList.contains("disabled"), false,
-      "a stale invalid enabled setting must remain switchable off");
+    assert.equal(
+      recoverySwitch.classList.contains("disabled"),
+      false,
+      "a stale invalid enabled setting must remain switchable off"
+    );
     recoverySwitch.dispatchEvent({ type: "click" });
     await Promise.resolve();
     assert.equal(
@@ -8387,13 +9708,29 @@ describe("settings renderer browser environment", () => {
     const harness = loadPushChannelsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-        feishuApproval: { enabled: false, platform: "feishu", idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
-        slackNotify: { enabled: false, channelId: "", notifyOnDone: true, notifyOnError: true, notifyOnPermission: true, outputMode: "off" },
+        feishuApproval: {
+          enabled: false,
+          platform: "feishu",
+          idType: "open_id",
+          approverId: "",
+          connectionTimeoutSeconds: 15,
+        },
+        slackNotify: {
+          enabled: false,
+          channelId: "",
+          notifyOnDone: true,
+          notifyOnError: true,
+          notifyOnPermission: true,
+          outputMode: "off",
+        },
       },
       settingsAPI: {
         command: (name) => {
           if (name === "slackNotify.status") {
-            return Promise.resolve({ status: "ok", state: { enabled: false, configured: false, transport: "webhook" } });
+            return Promise.resolve({
+              status: "ok",
+              state: { enabled: false, configured: false, transport: "webhook" },
+            });
           }
           return Promise.resolve({ status: "ok", configured: false });
         },
@@ -8405,7 +9742,8 @@ describe("settings renderer browser environment", () => {
     harness.render();
 
     assert.equal(
-      harness.content.querySelector(".slack-notify-channel-card")
+      harness.content
+        .querySelector(".slack-notify-channel-card")
         .querySelector(".settings-status-text").textContent,
       strings.slackNotifyCardReadyToEnable
     );
@@ -8417,21 +9755,48 @@ describe("settings renderer browser environment", () => {
     const harness = loadPushChannelsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-        feishuApproval: { enabled: false, platform: "feishu", idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
-        slackNotify: { enabled: false, channelId: "C123", notifyOnDone: true, notifyOnError: true, notifyOnPermission: true, outputMode: "off" },
+        feishuApproval: {
+          enabled: false,
+          platform: "feishu",
+          idType: "open_id",
+          approverId: "",
+          connectionTimeoutSeconds: 15,
+        },
+        slackNotify: {
+          enabled: false,
+          channelId: "C123",
+          notifyOnDone: true,
+          notifyOnError: true,
+          notifyOnPermission: true,
+          outputMode: "off",
+        },
       },
       settingsAPI: {
         command: (name) => {
           if (name === "slackNotify.status") {
-            return Promise.resolve({ status: "ok", state: {
-              enabled: false, ready: false, configured: false, transportConfigured: true,
-              transport: "bot", credentialsPresent: true, secretsStored: true,
-            } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                enabled: false,
+                ready: false,
+                configured: false,
+                transportConfigured: true,
+                transport: "bot",
+                credentialsPresent: true,
+                secretsStored: true,
+              },
+            });
           }
           if (name === "slackNotify.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, webhookUrl: "", botToken: "xoxb-…" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              webhookUrl: "",
+              botToken: "xoxb-…",
+            });
           }
-          if (name === "slackNotify.test") return Promise.resolve({ status: "error", code: testCode });
+          if (name === "slackNotify.test")
+            return Promise.resolve({ status: "error", code: testCode });
           return Promise.resolve({ status: "ok" });
         },
       },
@@ -8449,7 +9814,8 @@ describe("settings renderer browser environment", () => {
     ]) {
       testCode = code;
       harness.render();
-      const sendTest = harness.content.querySelector(".slack-notify-channel-card")
+      const sendTest = harness.content
+        .querySelector(".slack-notify-channel-card")
         .querySelectorAll("button")
         .find((button) => button.textContent === strings.slackNotifySendTest);
       sendTest.dispatchEvent({ type: "click" });
@@ -8469,28 +9835,61 @@ describe("settings renderer browser environment", () => {
     const harness = loadPushChannelsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-        feishuApproval: { enabled: false, platform: "feishu", idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
-        slackNotify: { enabled: false, channelId: "C-saved", notifyOnDone: true, notifyOnError: true, notifyOnPermission: true, outputMode: "off" },
+        feishuApproval: {
+          enabled: false,
+          platform: "feishu",
+          idType: "open_id",
+          approverId: "",
+          connectionTimeoutSeconds: 15,
+        },
+        slackNotify: {
+          enabled: false,
+          channelId: "C-saved",
+          notifyOnDone: true,
+          notifyOnError: true,
+          notifyOnPermission: true,
+          outputMode: "off",
+        },
       },
       settingsAPI: {
         update: (key, value) => {
           updateCalls.push({ key, value });
-          if (updateMode === "defer") return new Promise((resolve) => { resolveUpdate = resolve; });
-          return Promise.resolve(updateMode === "ok" ? { status: "ok" } : { status: "error", message: "save failed" });
+          if (updateMode === "defer")
+            return new Promise((resolve) => {
+              resolveUpdate = resolve;
+            });
+          return Promise.resolve(
+            updateMode === "ok" ? { status: "ok" } : { status: "error", message: "save failed" }
+          );
         },
         command: (name, payload) => {
           if (name === "slackNotify.status") {
-            return Promise.resolve({ status: "ok", state: {
-              enabled: false, ready: false, configured: false, transportConfigured: true,
-              transport: "webhook", credentialsPresent: true, secretsStored: true,
-            } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                enabled: false,
+                ready: false,
+                configured: false,
+                transportConfigured: true,
+                transport: "webhook",
+                credentialsPresent: true,
+                secretsStored: true,
+              },
+            });
           }
           if (name === "slackNotify.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, webhookUrl: "https://hooks.slack.com/…", botToken: "" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              webhookUrl: "https://hooks.slack.com/…",
+              botToken: "",
+            });
           }
           if (name === "slackNotify.setSecrets") {
             if (deferClear && payload && payload.webhookUrl === "") {
-              return new Promise((resolve) => { resolveClear = resolve; });
+              return new Promise((resolve) => {
+                resolveClear = resolve;
+              });
             }
             return Promise.resolve(secretWriteResult);
           }
@@ -8511,17 +9910,24 @@ describe("settings renderer browser environment", () => {
       return {
         card,
         secretInputs: secretGrid.querySelectorAll("input"),
-        secretSave: secretGrid.querySelectorAll("button").find((button) => button.textContent === strings.slackNotifySaveSecrets),
+        secretSave: secretGrid
+          .querySelectorAll("button")
+          .find((button) => button.textContent === strings.slackNotifySaveSecrets),
         channelInput: card.querySelector(".slack-notify-channel-row").querySelector("input"),
-        channelSave: card.querySelector(".slack-notify-channel-row .row-control").querySelector("button"),
+        channelSave: card
+          .querySelector(".slack-notify-channel-row .row-control")
+          .querySelector("button"),
       };
     };
 
     let current = controls();
     harness.core.state.snapshot.slackNotify.channelId = "C-refreshed";
     harness.render();
-    assert.equal(controls().channelInput.value, "C-refreshed",
-      "a pristine channel field follows the settings store");
+    assert.equal(
+      controls().channelInput.value,
+      "C-refreshed",
+      "a pristine channel field follows the settings store"
+    );
     harness.core.state.snapshot.slackNotify.channelId = "C-saved";
     harness.render();
     current = controls();
@@ -8539,27 +9945,45 @@ describe("settings renderer browser environment", () => {
     assert.equal(current.channelInput.value, " C-draft ");
 
     updateMode = "ok";
-    const doneRow = current.card.querySelectorAll(".row")
+    const doneRow = current.card
+      .querySelectorAll(".row")
       .find((row) => collectText(row).includes(strings.slackNotifyEventDone));
     doneRow.querySelector(".switch").dispatchEvent({ type: "click" });
     await Promise.resolve();
     await Promise.resolve();
     harness.render();
     current = controls();
-    assert.equal(updateCalls[updateCalls.length - 1].value.channelId, "C-saved",
-      "an event toggle never silently commits an unsaved channel draft");
-    assert.equal(current.channelInput.value, " C-draft ",
-      "the unsaved channel draft remains visible after an unrelated save");
+    assert.equal(
+      updateCalls[updateCalls.length - 1].value.channelId,
+      "C-saved",
+      "an event toggle never silently commits an unsaved channel draft"
+    );
+    assert.equal(
+      current.channelInput.value,
+      " C-draft ",
+      "the unsaved channel draft remains visible after an unrelated save"
+    );
     updateMode = "fail";
 
     current.secretSave.dispatchEvent({ type: "click" });
     for (let i = 0; i < 4; i += 1) await Promise.resolve();
     harness.render();
     current = controls();
-    assert.equal(current.secretInputs[0].value, "https://hooks.slack.com/services/new", "failed secret writes retain the webhook draft");
-    assert.equal(current.secretInputs[1].value, "xoxb-new-token", "failed secret writes retain the token draft");
-    assert.equal(toasts[toasts.length - 1].message, strings.slackNotifySecretsSaveFailed,
-      "write-failed uses the localized credential-save copy, not a test-send error");
+    assert.equal(
+      current.secretInputs[0].value,
+      "https://hooks.slack.com/services/new",
+      "failed secret writes retain the webhook draft"
+    );
+    assert.equal(
+      current.secretInputs[1].value,
+      "xoxb-new-token",
+      "failed secret writes retain the token draft"
+    );
+    assert.equal(
+      toasts[toasts.length - 1].message,
+      strings.slackNotifySecretsSaveFailed,
+      "write-failed uses the localized credential-save copy, not a test-send error"
+    );
     assert.ok(!toasts[toasts.length - 1].message.includes("raw fs detail"));
 
     secretWriteResult = { status: "ok" };
@@ -8573,21 +9997,26 @@ describe("settings renderer browser environment", () => {
     current.secretInputs[0].value = "typed-before-clear";
     current.secretInputs[0].dispatchEvent({ type: "input" });
     harness.render();
-    const clearWebhook = controls().card.querySelectorAll("button")
+    const clearWebhook = controls()
+      .card.querySelectorAll("button")
       .find((button) => button.textContent === strings.slackNotifyClear);
     assert.ok(clearWebhook, "the refreshed masked webhook offers Remove");
     clearWebhook.dispatchEvent({ type: "click" });
     for (let i = 0; i < 4; i += 1) await Promise.resolve();
     harness.render();
-    assert.equal(controls().secretInputs[0].value, "typed-before-clear",
-      "clearing the stored webhook does not discard its unsaved replacement draft");
+    assert.equal(
+      controls().secretInputs[0].value,
+      "typed-before-clear",
+      "clearing the stored webhook does not discard its unsaved replacement draft"
+    );
 
     current = controls();
     current.secretInputs[0].value = "typed-before-slow-clear";
     current.secretInputs[0].dispatchEvent({ type: "input" });
     harness.render();
     deferClear = true;
-    const slowClear = controls().card.querySelectorAll("button")
+    const slowClear = controls()
+      .card.querySelectorAll("button")
       .find((button) => button.textContent === strings.slackNotifyClear);
     slowClear.dispatchEvent({ type: "click" });
     harness.render();
@@ -8597,8 +10026,11 @@ describe("settings renderer browser environment", () => {
     resolveClear({ status: "ok" });
     for (let i = 0; i < 4; i += 1) await Promise.resolve();
     harness.render();
-    assert.equal(controls().secretInputs[0].value, "typed-after-slow-clear",
-      "an older clear callback cannot erase a newer replacement draft");
+    assert.equal(
+      controls().secretInputs[0].value,
+      "typed-after-slow-clear",
+      "an older clear callback cannot erase a newer replacement draft"
+    );
     deferClear = false;
 
     current = controls();
@@ -8606,7 +10038,11 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     await Promise.resolve();
     harness.render();
-    assert.equal(controls().channelInput.value, " C-draft ", "failed config writes retain the exact channel draft");
+    assert.equal(
+      controls().channelInput.value,
+      " C-draft ",
+      "failed config writes retain the exact channel draft"
+    );
 
     current = controls();
     current.channelInput.value = "C-earlier";
@@ -8619,7 +10055,11 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     await Promise.resolve();
     harness.render();
-    assert.equal(controls().channelInput.value, "C-newer", "an older async save cannot overwrite newer typing");
+    assert.equal(
+      controls().channelInput.value,
+      "C-newer",
+      "an older async save cannot overwrite newer typing"
+    );
     assert.equal(updateCalls[updateCalls.length - 1].value.channelId, "C-earlier");
   });
 
@@ -8641,10 +10081,21 @@ describe("settings renderer browser environment", () => {
         },
         settingsAPI: {
           command: (name) => {
-            if (name === "telegramApproval.status") return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
-            if (name === "telegramApproval.tokenInfo") return Promise.resolve({ status: "ok", configured: false, masked: "" });
+            if (name === "telegramApproval.status")
+              return Promise.resolve({
+                status: "ok",
+                state: { status: "stopped", tokenStored: false },
+              });
+            if (name === "telegramApproval.tokenInfo")
+              return Promise.resolve({ status: "ok", configured: false, masked: "" });
             if (name === "feishuApproval.status") return Promise.resolve({ status: "ok", state });
-            if (name === "feishuApproval.secretInfo") return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "lark", appId: "cli_......abcd" });
+            if (name === "feishuApproval.secretInfo")
+              return Promise.resolve({
+                status: "ok",
+                configured: true,
+                credentialPlatform: "lark",
+                appId: "cli_......abcd",
+              });
             return Promise.resolve({ status: "ok" });
           },
         },
@@ -8653,7 +10104,8 @@ describe("settings renderer browser environment", () => {
       await Promise.resolve();
       await Promise.resolve();
       harness.render();
-      return harness.content.querySelector(".feishu-approval-channel-card")
+      return harness.content
+        .querySelector(".feishu-approval-channel-card")
         .querySelector(".settings-status-text").textContent;
     }
 
@@ -8665,24 +10117,40 @@ describe("settings renderer browser environment", () => {
       platform: "lark",
       configured: true,
       errorCode: "connection-timeout",
-      message: "Long connection timed out after 15000ms. Check app credentials, long connection event subscription, and network.",
+      message:
+        "Long connection timed out after 15000ms. Check app credentials, long connection event subscription, and network.",
       connectionTimeoutSeconds: 15,
       secretsStored: true,
     });
-    assert.equal(timeout, "Could not reach Lark within 15s. Check that the platform above matches your app, then the App ID / App Secret and your network.");
+    assert.equal(
+      timeout,
+      "Could not reach Lark within 15s. Check that the platform above matches your app, then the App ID / App Secret and your network."
+    );
     assert.ok(!timeout.includes("15000ms"), "the raw English diagnostic must not surface");
 
     const reconnect = await statusText({
-      status: "failed", enabled: true, platform: "feishu", configured: true,
-      errorCode: "reconnect-timeout", message: "Long reconnect timed out after 30000ms.", connectionTimeoutSeconds: 30, secretsStored: true,
+      status: "failed",
+      enabled: true,
+      platform: "feishu",
+      configured: true,
+      errorCode: "reconnect-timeout",
+      message: "Long reconnect timed out after 30000ms.",
+      connectionTimeoutSeconds: 30,
+      secretsStored: true,
     });
     assert.match(reconnect, /Lost the Feishu long connection and could not reconnect within 30s/);
 
     // An SDK failure has no code; showing the upstream string beats hiding the
     // only clue the user has.
     const sdk = await statusText({
-      status: "failed", enabled: true, platform: "lark", configured: true,
-      errorCode: "", message: "app ticket is invalid", connectionTimeoutSeconds: 15, secretsStored: true,
+      status: "failed",
+      enabled: true,
+      platform: "lark",
+      configured: true,
+      errorCode: "",
+      message: "app ticket is invalid",
+      connectionTimeoutSeconds: 15,
+      secretsStored: true,
     });
     assert.equal(sdk, "app ticket is invalid");
   });
@@ -8693,23 +10161,56 @@ describe("settings renderer browser environment", () => {
     const strings = loadSettingsI18nForTest().en;
     const testResults = [
       { status: "error", code: "invalid-secret", message: "App ID format is invalid" },
-      { status: "error", code: "missing-secret", message: "App ID and App Secret are not configured" },
+      {
+        status: "error",
+        code: "missing-secret",
+        message: "App ID and App Secret are not configured",
+      },
       { status: "error", code: "invalid-config", message: "Approver id is not configured" },
       { status: "error", code: "disabled", message: "Remote approval is disabled" },
     ];
     const harness = loadPermissionsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-        feishuApproval: { enabled: true, platform: "lark", idType: "open_id", approverId: "ou_1", connectionTimeoutSeconds: 15 },
+        feishuApproval: {
+          enabled: true,
+          platform: "lark",
+          idType: "open_id",
+          approverId: "ou_1",
+          connectionTimeoutSeconds: 15,
+        },
       },
       settingsAPI: {
         command: (name) => {
-          if (name === "telegramApproval.status") return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
-          if (name === "telegramApproval.tokenInfo") return Promise.resolve({ status: "ok", configured: false, masked: "" });
+          if (name === "telegramApproval.status")
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
+          if (name === "telegramApproval.tokenInfo")
+            return Promise.resolve({ status: "ok", configured: false, masked: "" });
           if (name === "feishuApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "running", configured: true, secretsStored: true, platform: "lark", credentialReady: true, credentialReason: "", configurationReady: true, setupReason: "" } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                status: "running",
+                configured: true,
+                secretsStored: true,
+                platform: "lark",
+                credentialReady: true,
+                credentialReason: "",
+                configurationReady: true,
+                setupReason: "",
+              },
+            });
           }
-          if (name === "feishuApproval.secretInfo") return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "lark", appId: "cli_......abcd" });
+          if (name === "feishuApproval.secretInfo")
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "lark",
+              appId: "cli_......abcd",
+            });
           if (name === "feishuApproval.test") return Promise.resolve(testResults.shift());
           return Promise.resolve({ status: "ok" });
         },
@@ -8722,7 +10223,8 @@ describe("settings renderer browser environment", () => {
 
     const toasts = [];
     harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
-    const testButton = harness.content.querySelector(".feishu-approval-channel-card")
+    const testButton = harness.content
+      .querySelector(".feishu-approval-channel-card")
       .querySelectorAll("button")
       .find((button) => button.textContent === strings.feishuApprovalSendTest);
     for (let i = 0; i < 4; i += 1) {
@@ -8731,19 +10233,24 @@ describe("settings renderer browser environment", () => {
       await Promise.resolve();
     }
 
-    assert.deepStrictEqual(toasts.map((toast) => toast.message), [
-      "That App ID does not look like a self-built app id — Lark self-built app ids start with cli_.",
-      "App ID and App Secret are not saved yet.",
-      "The Lark approval config is incomplete — check the approver user id.",
-      "Lark approval is turned off.",
-    ]);
+    assert.deepStrictEqual(
+      toasts.map((toast) => toast.message),
+      [
+        "That App ID does not look like a self-built app id — Lark self-built app ids start with cli_.",
+        "App ID and App Secret are not saved yet.",
+        "The Lark approval config is incomplete — check the approver user id.",
+        "Lark approval is turned off.",
+      ]
+    );
     for (const toast of toasts) {
       assert.deepStrictEqual(JSON.parse(JSON.stringify(toast.options)), { error: true });
-      assert.ok(!toast.message.includes("Feishu"), `Lark user must not be shown Feishu copy: ${toast.message}`);
+      assert.ok(
+        !toast.message.includes("Feishu"),
+        `Lark user must not be shown Feishu copy: ${toast.message}`
+      );
       assert.ok(!toast.message.includes("{brand}"), "no raw token may reach the user");
     }
   });
-
 
   it("derives every Telegram channel status sentence and tone", async () => {
     const cases = [
@@ -8800,8 +10307,11 @@ describe("settings renderer browser environment", () => {
         cfg: { allowedTgUserId: "123456789", targetSessionKey: "telegram:123456789" },
         tokenInfo: { configured: true, masked: "1234" },
         state: {
-          status: "failed", configured: true, tokenStored: true,
-          errorCode: "401", failureOutcome: "failed",
+          status: "failed",
+          configured: true,
+          tokenStored: true,
+          errorCode: "401",
+          failureOutcome: "failed",
         },
         tone: "bad",
         text: "telegramApprovalVerificationInvalidToken",
@@ -8812,8 +10322,10 @@ describe("settings renderer browser environment", () => {
         snapshot: { tgApproval: { enabled: false, ...entry.cfg } },
         settingsAPI: {
           command: (name) => {
-            if (name === "telegramApproval.status") return Promise.resolve({ status: "ok", state: entry.state });
-            if (name === "telegramApproval.tokenInfo") return Promise.resolve({ status: "ok", ...entry.tokenInfo });
+            if (name === "telegramApproval.status")
+              return Promise.resolve({ status: "ok", state: entry.state });
+            if (name === "telegramApproval.tokenInfo")
+              return Promise.resolve({ status: "ok", ...entry.tokenInfo });
             return Promise.resolve({ status: "ok" });
           },
         },
@@ -8824,7 +10336,11 @@ describe("settings renderer browser environment", () => {
       const card = harness.content.querySelector(".tg-approval-channel-card");
       const status = card.querySelector(".settings-status");
       assert.equal(status.classList.contains(entry.tone), true, `${entry.name}: tone`);
-      assert.equal(card.querySelector(".settings-status-text").textContent, entry.text, `${entry.name}: text`);
+      assert.equal(
+        card.querySelector(".settings-status-text").textContent,
+        entry.text,
+        `${entry.name}: text`
+      );
       assert.equal(card.querySelector(".tg-approval-channel-status-row"), null);
     }
   });
@@ -8835,7 +10351,13 @@ describe("settings renderer browser environment", () => {
         name: "missing both",
         cfg: { approverId: "" },
         secretInfo: { configured: false },
-        state: { status: "stopped", configured: false, configurationReady: false, setupReason: "missing-credentials", secretsConfigured: false },
+        state: {
+          status: "stopped",
+          configured: false,
+          configurationReady: false,
+          setupReason: "missing-credentials",
+          secretsConfigured: false,
+        },
         tone: "off",
         text: "feishuApprovalCardMissingBoth",
       },
@@ -8843,7 +10365,13 @@ describe("settings renderer browser environment", () => {
         name: "missing secrets",
         cfg: { approverId: "ou_1" },
         secretInfo: { configured: false },
-        state: { status: "stopped", configured: false, configurationReady: false, setupReason: "missing-credentials", secretsConfigured: false },
+        state: {
+          status: "stopped",
+          configured: false,
+          configurationReady: false,
+          setupReason: "missing-credentials",
+          secretsConfigured: false,
+        },
         tone: "off",
         text: "feishuApprovalCardMissingSecrets",
       },
@@ -8851,7 +10379,13 @@ describe("settings renderer browser environment", () => {
         name: "missing approver",
         cfg: { approverId: "" },
         secretInfo: { configured: true },
-        state: { status: "stopped", configured: false, configurationReady: false, setupReason: "missing-approver", secretsConfigured: true },
+        state: {
+          status: "stopped",
+          configured: false,
+          configurationReady: false,
+          setupReason: "missing-approver",
+          secretsConfigured: true,
+        },
         tone: "off",
         text: "feishuApprovalCardMissingApprover",
       },
@@ -8859,7 +10393,12 @@ describe("settings renderer browser environment", () => {
         name: "blocking reason",
         cfg: { approverId: "ou_1" },
         secretInfo: { configured: true },
-        state: { status: "stopped", configured: false, configurationReady: false, setupReason: "invalid-app-id" },
+        state: {
+          status: "stopped",
+          configured: false,
+          configurationReady: false,
+          setupReason: "invalid-app-id",
+        },
         tone: "off",
         text: "feishuApprovalLookupInvalidAppId",
       },
@@ -8884,8 +10423,11 @@ describe("settings renderer browser environment", () => {
         cfg: { approverId: "ou_1" },
         secretInfo: { configured: true },
         state: {
-          status: "failed", configured: true, configurationReady: true,
-          errorCode: "connection-timeout", connectionTimeoutSeconds: 15,
+          status: "failed",
+          configured: true,
+          configurationReady: true,
+          errorCode: "connection-timeout",
+          connectionTimeoutSeconds: 15,
         },
         tone: "bad",
         text: "feishuApprovalErrorConnectionTimeout",
@@ -8904,7 +10446,8 @@ describe("settings renderer browser environment", () => {
         },
         settingsAPI: {
           command: (name) => {
-            if (name === "feishuApproval.status") return Promise.resolve({ status: "ok", state: entry.state });
+            if (name === "feishuApproval.status")
+              return Promise.resolve({ status: "ok", state: entry.state });
             if (name === "feishuApproval.secretInfo") {
               return Promise.resolve({ status: "ok", ...entry.secretInfo });
             }
@@ -8926,19 +10469,35 @@ describe("settings renderer browser environment", () => {
     const locked = loadPermissionsTabForTest({
       snapshot: {
         feishuApproval: {
-          enabled: false, platform: "lark", idType: "open_id",
-          approverId: "ou_1", connectionTimeoutSeconds: 15,
+          enabled: false,
+          platform: "lark",
+          idType: "open_id",
+          approverId: "ou_1",
+          connectionTimeoutSeconds: 15,
         },
       },
       settingsAPI: {
         command: (name) => {
-          if (name === "feishuApproval.status") return Promise.resolve({ status: "ok", state: {
-            status: "stopped", enabled: false, configured: false,
-            configurationReady: false, reason: "disabled",
-            setupReason: "credential-platform-mismatch", secretsConfigured: true,
-          } });
+          if (name === "feishuApproval.status")
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                status: "stopped",
+                enabled: false,
+                configured: false,
+                configurationReady: false,
+                reason: "disabled",
+                setupReason: "credential-platform-mismatch",
+                secretsConfigured: true,
+              },
+            });
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "lark", appId: "cli_saved" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "lark",
+              appId: "cli_saved",
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -8950,7 +10509,7 @@ describe("settings renderer browser environment", () => {
     const lockedCard = locked.content.querySelector(".feishu-approval-channel-card");
     assert.equal(
       lockedCard.querySelector(".settings-status-text").textContent,
-      "feishuApprovalLookupCredentialPlatformMismatch",
+      "feishuApprovalLookupCredentialPlatformMismatch"
     );
     assert.equal(lockedCard.querySelector(".collapsible-group-header-action"), null);
 
@@ -8981,16 +10540,26 @@ describe("settings renderer browser environment", () => {
       const harness = loadPushChannelsTabForTest({
         snapshot: {
           slackNotify: {
-            enabled: false, channelId: "C1", notifyOnDone: true,
-            notifyOnError: true, notifyOnPermission: true, outputMode: "off",
+            enabled: false,
+            channelId: "C1",
+            notifyOnDone: true,
+            notifyOnError: true,
+            notifyOnPermission: true,
+            outputMode: "off",
             ...entry.cfg,
           },
         },
         settingsAPI: {
           command: (name) => {
-            if (name === "slackNotify.status") return Promise.resolve({ status: "ok", state: entry.state });
+            if (name === "slackNotify.status")
+              return Promise.resolve({ status: "ok", state: entry.state });
             if (name === "slackNotify.secretInfo") {
-              return Promise.resolve({ status: "ok", configured: true, webhookUrl: "hooks", botToken: "" });
+              return Promise.resolve({
+                status: "ok",
+                configured: true,
+                webhookUrl: "hooks",
+                botToken: "",
+              });
             }
             return Promise.resolve({ status: "ok" });
           },
@@ -9000,8 +10569,16 @@ describe("settings renderer browser environment", () => {
       await Promise.resolve();
       harness.render();
       const card = harness.content.querySelector(".slack-notify-channel-card");
-      assert.equal(card.querySelector(".settings-status").classList.contains(entry.tone), true, `${entry.name}: tone`);
-      assert.equal(card.querySelector(".settings-status-text").textContent, entry.text, `${entry.name}: text`);
+      assert.equal(
+        card.querySelector(".settings-status").classList.contains(entry.tone),
+        true,
+        `${entry.name}: tone`
+      );
+      assert.equal(
+        card.querySelector(".settings-status-text").textContent,
+        entry.text,
+        `${entry.name}: text`
+      );
     }
   });
 
@@ -9013,7 +10590,10 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         command: (name) => {
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", configured: false, tokenStored: false } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", configured: false, tokenStored: false },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: false, masked: "" });
@@ -9026,18 +10606,27 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     unconfigured.render();
     assert.equal(
-      unconfigured.content.querySelector(".tg-approval-channel-card .collapsible-group-header-action"),
-      null,
+      unconfigured.content.querySelector(
+        ".tg-approval-channel-card .collapsible-group-header-action"
+      ),
+      null
     );
 
     const configured = loadPermissionsTabForTest({
       snapshot: {
-        tgApproval: { enabled: false, allowedTgUserId: "123456789", targetSessionKey: "telegram:123456789" },
+        tgApproval: {
+          enabled: false,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:123456789",
+        },
       },
       settingsAPI: {
         command: (name) => {
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", configured: true, tokenStored: true } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", configured: true, tokenStored: true },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: true, masked: "1234" });
@@ -9062,19 +10651,33 @@ describe("settings renderer browser environment", () => {
     const feishu = loadPermissionsTabForTest({
       snapshot: {
         feishuApproval: {
-          enabled: false, platform: "feishu", idType: "open_id",
-          approverId: "ou_1", connectionTimeoutSeconds: 15,
+          enabled: false,
+          platform: "feishu",
+          idType: "open_id",
+          approverId: "ou_1",
+          connectionTimeoutSeconds: 15,
         },
       },
       settingsAPI: {
         command: (name) => {
           if (name === "feishuApproval.status") {
-            return Promise.resolve({ status: "ok", state: {
-              status: "stopped", configured: true, configurationReady: true, setupReason: "",
-            } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                status: "stopped",
+                configured: true,
+                configurationReady: true,
+                setupReason: "",
+              },
+            });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_saved" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_saved",
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -9089,7 +10692,7 @@ describe("settings renderer browser environment", () => {
     assert.ok(feishuSwitch);
     assert.equal(
       feishuSwitch.getAttribute("aria-label"),
-      headerStrings.feishuApprovalToggle.replace("{brand}", "Feishu"),
+      headerStrings.feishuApprovalToggle.replace("{brand}", "Feishu")
     );
     const feishuDescribedBy = feishuSwitch.getAttribute("aria-describedby");
     assert.ok(feishuDescribedBy);
@@ -9098,19 +10701,34 @@ describe("settings renderer browser environment", () => {
     const slack = loadPushChannelsTabForTest({
       snapshot: {
         slackNotify: {
-          enabled: false, channelId: "C1", notifyOnDone: true,
-          notifyOnError: true, notifyOnPermission: true, outputMode: "off",
+          enabled: false,
+          channelId: "C1",
+          notifyOnDone: true,
+          notifyOnError: true,
+          notifyOnPermission: true,
+          outputMode: "off",
         },
       },
       settingsAPI: {
         command: (name) => {
           if (name === "slackNotify.status") {
-            return Promise.resolve({ status: "ok", state: {
-              enabled: false, ready: false, transportConfigured: true, transport: "webhook",
-            } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                enabled: false,
+                ready: false,
+                transportConfigured: true,
+                transport: "webhook",
+              },
+            });
           }
           if (name === "slackNotify.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, webhookUrl: "hooks", botToken: "" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              webhookUrl: "hooks",
+              botToken: "",
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -9132,8 +10750,21 @@ describe("settings renderer browser environment", () => {
     const harness = loadPermissionsTabForTest({
       snapshot: {
         tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-        feishuApproval: { enabled: false, platform: "feishu", idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
-        slackNotify: { enabled: false, channelId: "", notifyOnDone: true, notifyOnError: true, notifyOnPermission: true, outputMode: "off" },
+        feishuApproval: {
+          enabled: false,
+          platform: "feishu",
+          idType: "open_id",
+          approverId: "",
+          connectionTimeoutSeconds: 15,
+        },
+        slackNotify: {
+          enabled: false,
+          channelId: "",
+          notifyOnDone: true,
+          notifyOnError: true,
+          notifyOnPermission: true,
+          outputMode: "off",
+        },
       },
       settingsAPI: {
         command: (name) => {
@@ -9141,7 +10772,10 @@ describe("settings renderer browser environment", () => {
             return Promise.resolve({ status: "ok", configured: true, masked: "1234" });
           }
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", configured: false, tokenStored: true } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", configured: false, tokenStored: true },
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -9153,8 +10787,15 @@ describe("settings renderer browser environment", () => {
 
     const telegram = harness.content.querySelector(".tg-approval-channel-card");
     assert.equal(telegram.querySelectorAll(".channel-setup-step").length, 2);
-    assert.equal(telegram.querySelector(".channel-setup-step .tg-approval-token-stored-row") !== null, true);
-    assert.ok(telegram.querySelectorAll("button").some((button) => button.textContent === "telegramApprovalReplaceToken"));
+    assert.equal(
+      telegram.querySelector(".channel-setup-step .tg-approval-token-stored-row") !== null,
+      true
+    );
+    assert.ok(
+      telegram
+        .querySelectorAll("button")
+        .some((button) => button.textContent === "telegramApprovalReplaceToken")
+    );
     assert.equal(telegram.querySelector(".settings-detail-group"), null);
     assert.equal(telegram.querySelector(".tg-approval-completion-output"), null);
     assert.equal(telegram.querySelector(".tg-approval-direct-send-row"), null);
@@ -9162,7 +10803,10 @@ describe("settings renderer browser environment", () => {
 
     const feishu = harness.content.querySelector(".feishu-approval-channel-card");
     assert.equal(feishu.querySelectorAll(".channel-setup-step").length, 2);
-    assert.ok(feishu.querySelector(".feishu-approval-event-sub-row"), "the guide stays after the setup block");
+    assert.ok(
+      feishu.querySelector(".feishu-approval-event-sub-row"),
+      "the guide stays after the setup block"
+    );
     assert.equal(feishu.querySelector(".settings-detail-group"), null);
     assert.equal(feishu.querySelector(".feishu-approval-timeout-select"), null);
     assert.equal(feishu.querySelector(".channel-foot-link"), null);
@@ -9186,39 +10830,75 @@ describe("settings renderer browser environment", () => {
   it("renders grouped channels with connection, notifications and advanced groups", async () => {
     const harness = loadPermissionsTabForTest({
       snapshot: {
-        tgApproval: { enabled: false, allowedTgUserId: "123456789", targetSessionKey: "telegram:123456789" },
+        tgApproval: {
+          enabled: false,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:123456789",
+        },
         feishuApproval: {
-          enabled: false, platform: "feishu", idType: "open_id",
-          approverId: "ou_1", connectionTimeoutSeconds: 15,
+          enabled: false,
+          platform: "feishu",
+          idType: "open_id",
+          approverId: "ou_1",
+          connectionTimeoutSeconds: 15,
         },
         slackNotify: {
-          enabled: false, channelId: "C1", notifyOnDone: true,
-          notifyOnError: true, notifyOnPermission: true, outputMode: "off",
+          enabled: false,
+          channelId: "C1",
+          notifyOnDone: true,
+          notifyOnError: true,
+          notifyOnPermission: true,
+          outputMode: "off",
         },
       },
       settingsAPI: {
         command: (name) => {
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", configured: true, tokenStored: true } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", configured: true, tokenStored: true },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: true, masked: "1234" });
           }
           if (name === "feishuApproval.status") {
-            return Promise.resolve({ status: "ok", state: {
-              status: "stopped", configured: true, configurationReady: true, setupReason: "",
-            } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                status: "stopped",
+                configured: true,
+                configurationReady: true,
+                setupReason: "",
+              },
+            });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_saved" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_saved",
+            });
           }
           if (name === "slackNotify.status") {
-            return Promise.resolve({ status: "ok", state: {
-              enabled: false, ready: false, transportConfigured: true, transport: "webhook",
-            } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                enabled: false,
+                ready: false,
+                transportConfigured: true,
+                transport: "webhook",
+              },
+            });
           }
           if (name === "slackNotify.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, webhookUrl: "hooks", botToken: "" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              webhookUrl: "hooks",
+              botToken: "",
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -9228,43 +10908,70 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     harness.render();
 
-    const groupLabels = (card) => card.querySelectorAll(".settings-detail-group-label")
-      .map((label) => label.textContent);
+    const groupLabels = (card) =>
+      card.querySelectorAll(".settings-detail-group-label").map((label) => label.textContent);
     const telegram = harness.content.querySelector(".tg-approval-channel-card");
-    assert.deepStrictEqual(groupLabels(telegram), ["settingsGroupConnection", "settingsGroupNotifications"]);
+    assert.deepStrictEqual(groupLabels(telegram), [
+      "settingsGroupConnection",
+      "settingsGroupNotifications",
+    ]);
     assert.equal(telegram.querySelector(".channel-setup"), null);
     const completion = telegram.querySelector(".tg-approval-completion-output");
     assert.equal(completion.querySelector(".settings-segmented-radio-description"), null);
     assert.deepStrictEqual(
       completion.querySelectorAll("button").map((button) => button.textContent),
-      ["telegramApprovalCompletionOutput_off", "telegramApprovalCompletionOutput_full"],
+      ["telegramApprovalCompletionOutput_off", "telegramApprovalCompletionOutput_full"]
     );
 
     const feishu = harness.content.querySelector(".feishu-approval-channel-card");
-    assert.deepStrictEqual(groupLabels(feishu), ["settingsGroupConnection", "settingsGroupAdvanced"]);
-    assert.ok(feishu.querySelector(".feishu-approval-timeout-select"), "the timeout select lives in Advanced");
+    assert.deepStrictEqual(groupLabels(feishu), [
+      "settingsGroupConnection",
+      "settingsGroupAdvanced",
+    ]);
+    assert.ok(
+      feishu.querySelector(".feishu-approval-timeout-select"),
+      "the timeout select lives in Advanced"
+    );
     const feishuChildren = feishu.querySelector(".collapsible-group-body").children;
-    const guideIndex = feishuChildren.findIndex((child) => child.classList.contains("feishu-approval-event-sub-row"));
-    const lastGroupIndex = feishuChildren.map((child) => child.classList.contains("settings-detail-group"))
+    const guideIndex = feishuChildren.findIndex((child) =>
+      child.classList.contains("feishu-approval-event-sub-row")
+    );
+    const lastGroupIndex = feishuChildren
+      .map((child) => child.classList.contains("settings-detail-group"))
       .lastIndexOf(true);
     assert.ok(guideIndex > lastGroupIndex, "the subscription guide follows the groups");
 
     const slackHarness = loadPushChannelsTabForTest({
       snapshot: {
         slackNotify: {
-          enabled: false, channelId: "C1", notifyOnDone: true,
-          notifyOnError: true, notifyOnPermission: true, outputMode: "off",
+          enabled: false,
+          channelId: "C1",
+          notifyOnDone: true,
+          notifyOnError: true,
+          notifyOnPermission: true,
+          outputMode: "off",
         },
       },
       settingsAPI: {
         command: (name) => {
           if (name === "slackNotify.status") {
-            return Promise.resolve({ status: "ok", state: {
-              enabled: false, ready: false, transportConfigured: true, transport: "webhook",
-            } });
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                enabled: false,
+                ready: false,
+                transportConfigured: true,
+                transport: "webhook",
+              },
+            });
           }
           if (name === "slackNotify.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, webhookUrl: "hooks", botToken: "" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              webhookUrl: "hooks",
+              botToken: "",
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -9274,31 +10981,47 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     slackHarness.render();
     const slack = slackHarness.content.querySelector(".slack-notify-channel-card");
-    assert.deepStrictEqual(groupLabels(slack), ["settingsGroupConnection", "settingsGroupNotifications"]);
+    assert.deepStrictEqual(groupLabels(slack), [
+      "settingsGroupConnection",
+      "settingsGroupNotifications",
+    ]);
     const slackSwitches = slack.querySelectorAll(".settings-detail-group-rows .row .switch");
     assert.equal(slackSwitches.length, 4);
-    assert.deepStrictEqual(slackSwitches.map((control) => {
-      const label = control.parentNode.parentNode.querySelector(".row-label");
-      const toggle = label.querySelector(".row-desc-toggle");
-      return toggle ? label.textContent.slice(0, -toggle.textContent.length) : label.textContent;
-    }), [
-      "slackNotifyEventDone",
-      "slackNotifyEventError",
-      "slackNotifyEventPermission",
-      "slackNotifyOutputMode",
-    ]);
-    assert.equal(slack.querySelector(".settings-detail-group-rows .row .row-desc-collapsed") !== null, true);
+    assert.deepStrictEqual(
+      slackSwitches.map((control) => {
+        const label = control.parentNode.parentNode.querySelector(".row-label");
+        const toggle = label.querySelector(".row-desc-toggle");
+        return toggle ? label.textContent.slice(0, -toggle.textContent.length) : label.textContent;
+      }),
+      [
+        "slackNotifyEventDone",
+        "slackNotifyEventError",
+        "slackNotifyEventPermission",
+        "slackNotifyOutputMode",
+      ]
+    );
+    assert.equal(
+      slack.querySelector(".settings-detail-group-rows .row .row-desc-collapsed") !== null,
+      true
+    );
   });
 
   it("folds grouped descriptions behind one disclosure and leaves setup rows open", async () => {
     const harness = loadPermissionsTabForTest({
       snapshot: {
-        tgApproval: { enabled: false, allowedTgUserId: "123456789", targetSessionKey: "telegram:123456789" },
+        tgApproval: {
+          enabled: false,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:123456789",
+        },
       },
       settingsAPI: {
         command: (name) => {
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", configured: true, tokenStored: true } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", configured: true, tokenStored: true },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: true, masked: "1234" });
@@ -9338,17 +11061,26 @@ describe("settings renderer browser environment", () => {
       snapshot: { permissionAutomationMode: "off" },
     });
     harness.renderContent();
-    const row = harness.content.querySelectorAll(".row")
-      .find((candidate) => collectText(candidate).includes(harness.core.helpers.t("rowDestructiveActionReminder")));
+    const row = harness.content
+      .querySelectorAll(".row")
+      .find((candidate) =>
+        collectText(candidate).includes(harness.core.helpers.t("rowDestructiveActionReminder"))
+      );
     assert.ok(row);
     const toggle = row.querySelector(".row-desc-toggle");
     assert.ok(toggle);
     const ids = String(toggle.getAttribute("aria-controls")).split(/\s+/).filter(Boolean);
     assert.equal(ids.length, 2);
     const descs = row.querySelectorAll(".row-desc");
-    assert.equal(descs.every((desc) => desc.classList.contains("row-desc-collapsed")), true);
+    assert.equal(
+      descs.every((desc) => desc.classList.contains("row-desc-collapsed")),
+      true
+    );
     toggle.dispatchEvent({ type: "click" });
-    assert.equal(descs.every((desc) => desc.classList.contains("row-desc-collapsed")), false);
+    assert.equal(
+      descs.every((desc) => desc.classList.contains("row-desc-collapsed")),
+      false
+    );
   });
 
   it("hides the per-tool block when Codex is not installed", () => {
@@ -9359,8 +11091,10 @@ describe("settings renderer browser environment", () => {
     harness.renderContent();
     assert.equal(harness.content.querySelector(".codex-approval-owner-row"), null);
     assert.equal(
-      harness.content.querySelectorAll(".section-title").some((title) => title.textContent === harness.core.helpers.t("sectionPermissionPerTool")),
-      false,
+      harness.content
+        .querySelectorAll(".section-title")
+        .some((title) => title.textContent === harness.core.helpers.t("sectionPermissionPerTool")),
+      false
     );
   });
 
@@ -9378,12 +11112,23 @@ describe("settings renderer browser environment", () => {
     assert.equal(card.querySelector(".channel-header-row") !== null, true);
     assert.equal(card.querySelector(".channel-beta-tag").textContent, "Beta");
     assert.equal(card.querySelector(".settings-status-text").textContent, "mobileStatusOff");
-    assert.equal(card.querySelector(".collapsible-group-header .switch").classList.contains("on"), false);
-    assert.equal(card.querySelector(".settings-detail-group-rows .switch").classList.contains("disabled"), true);
+    assert.equal(
+      card.querySelector(".collapsible-group-header .switch").classList.contains("on"),
+      false
+    );
+    assert.equal(
+      card.querySelector(".settings-detail-group-rows .switch").classList.contains("disabled"),
+      true
+    );
     assert.equal(card.querySelector(".channel-foot-hint").textContent, "mobilePairingHint");
     assert.equal(card.querySelector(".mobile-conn-row"), null);
-    assert.equal(card.querySelectorAll("div").some((node) => node.id === "mobile-devices"), false);
-    const groupingLabels = card.querySelectorAll(".settings-detail-group-label").map((label) => label.textContent);
+    assert.equal(
+      card.querySelectorAll("div").some((node) => node.id === "mobile-devices"),
+      false
+    );
+    const groupingLabels = card
+      .querySelectorAll(".settings-detail-group-label")
+      .map((label) => label.textContent);
     assert.deepStrictEqual(groupingLabels, ["mobileGroupPhoneShows"]);
     assert.equal(groupingLabels.includes("mobileGroupPairing"), false);
 
@@ -9400,7 +11145,7 @@ describe("settings renderer browser environment", () => {
     assert.equal(card.querySelector(".settings-status-text").textContent, "mobileStatusRunning");
     assert.deepStrictEqual(
       card.querySelectorAll(".settings-detail-group-label").map((label) => label.textContent),
-      ["mobileGroupPhoneShows", "mobileGroupPairing", "mobileGroupDevices"],
+      ["mobileGroupPhoneShows", "mobileGroupPairing", "mobileGroupDevices"]
     );
     const deviceList = card.querySelectorAll("div").find((node) => node.id === "mobile-devices");
     assert.equal(deviceList.textContent, "mobileDevicesEmpty");
@@ -9408,7 +11153,13 @@ describe("settings renderer browser environment", () => {
     assert.equal(rows.length, 5);
     assert.deepStrictEqual(
       rows.map((row) => row.querySelector(".row-label").textContent),
-      ["mobileConnLanIp", "mobileConnPort", "mobileConnPairCode", "mobileConnPairExpires", "mobileConnUrl"],
+      [
+        "mobileConnLanIp",
+        "mobileConnPort",
+        "mobileConnPairCode",
+        "mobileConnPairExpires",
+        "mobileConnUrl",
+      ]
     );
     const copy = rows[0].querySelector(".mobile-copy");
     copy.dispatchEvent({ type: "click" });
@@ -9421,17 +11172,28 @@ describe("settings renderer browser environment", () => {
     assert.ok(refresh && reset);
     assert.equal(reset.classList.contains("danger"), true);
     reset.dispatchEvent({ type: "click" });
-    assert.equal(enabled.commands.some((call) => call.name === "refreshMobilePairCode"), false);
-    assert.equal(enabled.commands.some((call) => call.name === "resetMobileAccess"), false);
+    assert.equal(
+      enabled.commands.some((call) => call.name === "refreshMobilePairCode"),
+      false
+    );
+    assert.equal(
+      enabled.commands.some((call) => call.name === "resetMobileAccess"),
+      false
+    );
 
     confirmResult = true;
     refresh.dispatchEvent({ type: "click" });
     reset.dispatchEvent({ type: "click" });
     await Promise.resolve();
-    assert.equal(enabled.commands.some((call) => call.name === "refreshMobilePairCode"), true);
-    assert.equal(enabled.commands.some((call) => call.name === "resetMobileAccess"), true);
+    assert.equal(
+      enabled.commands.some((call) => call.name === "refreshMobilePairCode"),
+      true
+    );
+    assert.equal(
+      enabled.commands.some((call) => call.name === "resetMobileAccess"),
+      true
+    );
   });
-
 
   it("offers Copy for pairing values except the expiry time", async () => {
     const harness = loadPermissionsTabForTest({
@@ -9465,7 +11227,13 @@ describe("settings renderer browser environment", () => {
   });
 
   it("gates the Telegram test footer on ready, runtime and native readiness", async () => {
-    async function renderTelegram({ allowedTgUserId = "123456789", tokenConfigured = true, state, migration, testCommand }) {
+    async function renderTelegram({
+      allowedTgUserId = "123456789",
+      tokenConfigured = true,
+      state,
+      migration,
+      testCommand,
+    }) {
       const calls = [];
       const harness = loadPermissionsTabForTest({
         snapshot: {
@@ -9480,7 +11248,11 @@ describe("settings renderer browser environment", () => {
             calls.push(name);
             if (name === "telegramApproval.status") return Promise.resolve({ status: "ok", state });
             if (name === "telegramApproval.tokenInfo") {
-              return Promise.resolve({ status: "ok", configured: tokenConfigured, masked: tokenConfigured ? "1234" : "" });
+              return Promise.resolve({
+                status: "ok",
+                configured: tokenConfigured,
+                masked: tokenConfigured ? "1234" : "",
+              });
             }
             if (name === "telegramMigration.snapshot") {
               return Promise.resolve({ status: "ok", snapshot: migration });
@@ -9498,7 +11270,11 @@ describe("settings renderer browser environment", () => {
       return { harness, card: harness.content.querySelector(".tg-approval-channel-card"), calls };
     }
 
-    const migrationActive = { state: "NATIVE_ACTIVE", transport: "native", ownerSnapshot: { nativePolling: true } };
+    const migrationActive = {
+      state: "NATIVE_ACTIVE",
+      transport: "native",
+      ownerSnapshot: { nativePolling: true },
+    };
     const unavailableCases = [
       {
         name: "not ready",
@@ -9526,8 +11302,16 @@ describe("settings renderer browser environment", () => {
     ];
     for (const entry of unavailableCases) {
       const rendered = await renderTelegram(entry.args);
-      assert.equal(rendered.card.querySelector(".channel-foot-link"), null, `${entry.name}: no link`);
-      assert.equal(rendered.card.querySelector(".channel-foot-hint").textContent, "telegramApprovalTestAfterEnable", `${entry.name}: hint`);
+      assert.equal(
+        rendered.card.querySelector(".channel-foot-link"),
+        null,
+        `${entry.name}: no link`
+      );
+      assert.equal(
+        rendered.card.querySelector(".channel-foot-hint").textContent,
+        "telegramApprovalTestAfterEnable",
+        `${entry.name}: hint`
+      );
     }
 
     let testCalls = 0;
@@ -9557,8 +11341,9 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     assert.equal(pendingCalls, 1);
     pending.harness.render();
-    const pendingLink = pending.harness.content
-      .querySelector(".tg-approval-channel-card .channel-foot-link");
+    const pendingLink = pending.harness.content.querySelector(
+      ".tg-approval-channel-card .channel-foot-link"
+    );
     assert.ok(pendingLink, "pending keeps the test link mounted");
     assert.equal(pendingLink.disabled, true);
     assert.equal(pendingLink.textContent, "telegramApprovalTesting");
@@ -9615,8 +11400,12 @@ describe("settings renderer browser environment", () => {
     }
 
     const readyState = {
-      status: "running", configured: true, configurationReady: true, setupReason: "",
-      credentialReady: true, credentialReason: "",
+      status: "running",
+      configured: true,
+      configurationReady: true,
+      setupReason: "",
+      credentialReady: true,
+      credentialReason: "",
     };
     let testCalls = 0;
     const available = await renderFeishu({
@@ -9638,8 +11427,9 @@ describe("settings renderer browser environment", () => {
     pendingByTest.card.querySelector(".channel-foot-link").dispatchEvent({ type: "click" });
     await Promise.resolve();
     pendingByTest.harness.render();
-    const testPendingLink = pendingByTest.harness.content
-      .querySelector(".feishu-approval-channel-card .channel-foot-link");
+    const testPendingLink = pendingByTest.harness.content.querySelector(
+      ".feishu-approval-channel-card .channel-foot-link"
+    );
     assert.ok(testPendingLink);
     assert.equal(testPendingLink.disabled, true, "testPending disables the link");
 
@@ -9651,13 +11441,15 @@ describe("settings renderer browser environment", () => {
     const approverInput = pendingByLookup.card.querySelectorAll("input").at(-1);
     approverInput.value = "person@example.com";
     approverInput.dispatchEvent({ type: "input" });
-    pendingByLookup.card.querySelectorAll("button")
+    pendingByLookup.card
+      .querySelectorAll("button")
       .find((button) => button.textContent === "feishuApprovalSaveApprover")
       .dispatchEvent({ type: "click" });
     await Promise.resolve();
     pendingByLookup.harness.render();
-    const lookupPendingLink = pendingByLookup.harness.content
-      .querySelector(".feishu-approval-channel-card .channel-foot-link");
+    const lookupPendingLink = pendingByLookup.harness.content.querySelector(
+      ".feishu-approval-channel-card .channel-foot-link"
+    );
     assert.ok(lookupPendingLink);
     assert.equal(lookupPendingLink.disabled, true, "networkLookupPending disables the link");
     lookupPending.resolve({ status: "error", code: "lookup-cancelled" });
@@ -9669,12 +11461,14 @@ describe("settings renderer browser environment", () => {
       state: readyState,
       updateCommand: () => updatePending.promise,
     });
-    pendingByUpdate.card.querySelector(".collapsible-group-header-action .switch")
+    pendingByUpdate.card
+      .querySelector(".collapsible-group-header-action .switch")
       .dispatchEvent({ type: "click" });
     await Promise.resolve();
     pendingByUpdate.harness.render();
-    const updatePendingLink = pendingByUpdate.harness.content
-      .querySelector(".feishu-approval-channel-card .channel-foot-link");
+    const updatePendingLink = pendingByUpdate.harness.content.querySelector(
+      ".feishu-approval-channel-card .channel-foot-link"
+    );
     assert.ok(updatePendingLink);
     assert.equal(updatePendingLink.disabled, true, "configPersistencePending disables the link");
     updatePending.resolve({ status: "ok" });
@@ -9686,16 +11480,24 @@ describe("settings renderer browser environment", () => {
         name: "platform mismatch",
         config: { enabled: true },
         state: {
-          status: "stopped", configured: false, configurationReady: false,
+          status: "stopped",
+          configured: false,
+          configurationReady: false,
           setupReason: "credential-platform-mismatch",
         },
-        expected: strings.feishuApprovalLookupCredentialPlatformMismatch.replace("{brand}", "Feishu"),
+        expected: strings.feishuApprovalLookupCredentialPlatformMismatch.replace(
+          "{brand}",
+          "Feishu"
+        ),
       },
       {
         name: "invalid secret",
         state: {
-          status: "stopped", configured: false, configurationReady: true,
-          setupReason: "", reason: "invalid-secret",
+          status: "stopped",
+          configured: false,
+          configurationReady: true,
+          setupReason: "",
+          reason: "invalid-secret",
         },
         expected: strings.feishuApprovalErrorInvalidSecret.replace("{brand}", "Feishu"),
       },
@@ -9703,25 +11505,36 @@ describe("settings renderer browser environment", () => {
         name: "missing approver beats blocking reason",
         config: { enabled: true, approverId: "" },
         state: {
-          status: "stopped", configured: false, configurationReady: false,
-          setupReason: "missing-approver", reason: "missing-approver",
+          status: "stopped",
+          configured: false,
+          configurationReady: false,
+          setupReason: "missing-approver",
+          reason: "missing-approver",
         },
         expected: strings.feishuApprovalCardMissingApprover,
       },
       {
         name: "blocking reason beats failed connection",
         state: {
-          status: "failed", configured: false, configurationReady: true,
-          setupReason: "", reason: "invalid-secret",
-          errorCode: "connection-timeout", connectionTimeoutSeconds: 15,
+          status: "failed",
+          configured: false,
+          configurationReady: true,
+          setupReason: "",
+          reason: "invalid-secret",
+          errorCode: "connection-timeout",
+          connectionTimeoutSeconds: 15,
         },
         expected: strings.feishuApprovalErrorInvalidSecret.replace("{brand}", "Feishu"),
       },
       {
         name: "failed connection",
         state: {
-          status: "failed", configured: false, configurationReady: true,
-          setupReason: "", errorCode: "connection-timeout", connectionTimeoutSeconds: 15,
+          status: "failed",
+          configured: false,
+          configurationReady: true,
+          setupReason: "",
+          errorCode: "connection-timeout",
+          connectionTimeoutSeconds: 15,
         },
         expected: strings.feishuApprovalErrorConnectionTimeout
           .replace("{brand}", "Feishu")
@@ -9730,8 +11543,11 @@ describe("settings renderer browser environment", () => {
       {
         name: "configured but disabled",
         state: {
-          status: "stopped", configured: false, configurationReady: true,
-          setupReason: "", reason: "disabled",
+          status: "stopped",
+          configured: false,
+          configurationReady: true,
+          setupReason: "",
+          reason: "disabled",
         },
         expected: strings.feishuApprovalTestAfterEnable,
       },
@@ -9742,8 +11558,16 @@ describe("settings renderer browser environment", () => {
         state: entry.state,
         realStrings: true,
       });
-      assert.equal(rendered.card.querySelector(".channel-foot-link"), null, `${entry.name}: no link`);
-      assert.equal(rendered.card.querySelector(".channel-foot-hint").textContent, entry.expected, `${entry.name}: hint`);
+      assert.equal(
+        rendered.card.querySelector(".channel-foot-link"),
+        null,
+        `${entry.name}: no link`
+      );
+      assert.equal(
+        rendered.card.querySelector(".channel-foot-hint").textContent,
+        entry.expected,
+        `${entry.name}: hint`
+      );
     }
   });
 
@@ -9787,7 +11611,10 @@ describe("settings renderer browser environment", () => {
       secretInfo: configuredSecret,
     });
     assert.equal(brokenTransport.card.querySelector(".channel-foot-link"), null);
-    assert.equal(brokenTransport.card.querySelector(".channel-foot-hint").textContent, "slackNotifyCardMissingSecret");
+    assert.equal(
+      brokenTransport.card.querySelector(".channel-foot-hint").textContent,
+      "slackNotifyCardMissingSecret"
+    );
 
     let testCalls = 0;
     const available = await renderSlack({
@@ -9798,7 +11625,10 @@ describe("settings renderer browser environment", () => {
         return Promise.resolve({ status: "ok" });
       },
     });
-    assert.equal(available.card.querySelector(".channel-foot-note").textContent, "slackNotifyTransportWebhook");
+    assert.equal(
+      available.card.querySelector(".channel-foot-note").textContent,
+      "slackNotifyTransportWebhook"
+    );
     available.card.querySelector(".channel-foot-link").dispatchEvent({ type: "click" });
     await Promise.resolve();
     assert.equal(testCalls, 1, "one click sends exactly one Slack test");
@@ -9812,8 +11642,9 @@ describe("settings renderer browser environment", () => {
     pending.card.querySelector(".channel-foot-link").dispatchEvent({ type: "click" });
     await Promise.resolve();
     pending.harness.render();
-    const pendingLink = pending.harness.content
-      .querySelector(".slack-notify-channel-card .channel-foot-link");
+    const pendingLink = pending.harness.content.querySelector(
+      ".slack-notify-channel-card .channel-foot-link"
+    );
     assert.ok(pendingLink);
     assert.equal(pendingLink.disabled, true);
     pendingTest.resolve({ status: "ok" });
@@ -9838,7 +11669,12 @@ describe("settings renderer browser environment", () => {
     core.helpers.attachDescriptionDisclosure(row.element, { includeExtra: true });
     assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), true);
     assert.equal(extra.classList.contains("row-desc-collapsed"), true);
-    assert.equal(String(row.element.querySelector(".row-desc-toggle").getAttribute("aria-controls")).split(/\s+/).length, 2);
+    assert.equal(
+      String(row.element.querySelector(".row-desc-toggle").getAttribute("aria-controls")).split(
+        /\s+/
+      ).length,
+      2
+    );
 
     assert.equal(core.helpers.buildDetailGroup("Empty", []), null);
     const group = core.helpers.buildDetailGroup("Group", [row.element]);
@@ -9873,7 +11709,9 @@ describe("settings renderer browser environment", () => {
     assert.equal(svg.getAttribute("viewBox"), "0 0 14 14");
 
     toggle.dispatchEvent({ type: "mouseenter" });
-    const tooltip = document.body.children.find((child) => child.classList.contains("settings-tooltip"));
+    const tooltip = document.body.children.find((child) =>
+      child.classList.contains("settings-tooltip")
+    );
     assert.ok(tooltip, "hovering the disclosure mounts the shared tooltip");
     assert.equal(tooltip.textContent, "Folded description");
     assert.equal(tooltip.classList.contains("visible"), true);
@@ -9905,18 +11743,31 @@ describe("settings renderer browser environment", () => {
     assert.equal(label.children.length, 0);
 
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    assert.match(css, /\.settings-confirm-actions:has\(>\s*:nth-child\(3\)\)\s*\{[\s\S]*?display:\s*flex;/);
-    assert.match(css, /\.settings-confirm-actions:has\(>\s*:nth-child\(3\)\)\s+\.soft-btn\s*\{[\s\S]*?white-space:\s*nowrap;/);
+    assert.match(
+      css,
+      /\.settings-confirm-actions:has\(>\s*:nth-child\(3\)\)\s*\{[\s\S]*?display:\s*flex;/
+    );
+    assert.match(
+      css,
+      /\.settings-confirm-actions:has\(>\s*:nth-child\(3\)\)\s+\.soft-btn\s*\{[\s\S]*?white-space:\s*nowrap;/
+    );
   });
 
   it("removes the legacy channel markup from source and CSS", () => {
-    const telegram = fs.readFileSync(path.join(SRC_DIR, "settings-tab-telegram-approval.js"), "utf8");
+    const telegram = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-telegram-approval.js"),
+      "utf8"
+    );
     const mobile = fs.readFileSync(path.join(SRC_DIR, "settings-tab-mobile.js"), "utf8");
     const agents = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     for (const token of [
-      "buildChannelStatusRow", "buildPrerequisitesRow", "buildFeishuPrerequisitesRow",
-      "buildSlackPrerequisitesRow", "buildSlackOneWayNoticeRow", "telegramApprovalCardKind_",
+      "buildChannelStatusRow",
+      "buildPrerequisitesRow",
+      "buildFeishuPrerequisitesRow",
+      "buildSlackPrerequisitesRow",
+      "buildSlackOneWayNoticeRow",
+      "telegramApprovalCardKind_",
       "tg-approval-channel-badge",
     ]) {
       assert.equal(telegram.includes(token), false, token);
@@ -9925,8 +11776,12 @@ describe("settings renderer browser environment", () => {
     assert.equal(mobile.includes("innerHTML +="), false);
     assert.equal(agents.includes("function attachDescriptionDisclosure"), false);
     for (const token of [
-      ".tg-approval-channel-badge", ".channel-beta-note", ".tg-approval-prereq-row",
-      ".slack-notify-oneway-row", ".tg-approval-output-choice", ".mobile-action-btn",
+      ".tg-approval-channel-badge",
+      ".channel-beta-note",
+      ".tg-approval-prereq-row",
+      ".slack-notify-oneway-row",
+      ".tg-approval-output-choice",
+      ".mobile-action-btn",
     ]) {
       assert.equal(css.includes(token), false, token);
     }
@@ -9954,7 +11809,8 @@ describe("settings renderer browser environment", () => {
       "[html <b>label</b>](https://open.feishu.cn/lbl)",
     ].join(" ");
     const originalT = harness.core.helpers.t;
-    harness.core.helpers.t = (key) => (key === "feishuApprovalEventSubStep1Html" ? probe : originalT(key));
+    harness.core.helpers.t = (key) =>
+      key === "feishuApprovalEventSubStep1Html" ? probe : originalT(key);
     harness.render();
 
     const guideRow = harness.content.querySelector(".feishu-approval-event-sub-row");
@@ -9968,9 +11824,18 @@ describe("settings renderer browser environment", () => {
 
     // The source whitelist must keep both official hosts, each with its dots
     // escaped — an unescaped "." is what would admit open-larksuite.com.
-    const approvalTabSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-telegram-approval.js"), "utf8");
-    assert.ok(approvalTabSource.includes("open\\.feishu\\.cn"), "escapeWithLink whitelist should allow open.feishu.cn");
-    assert.ok(approvalTabSource.includes("open\\.larksuite\\.com"), "escapeWithLink whitelist should allow open.larksuite.com");
+    const approvalTabSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-telegram-approval.js"),
+      "utf8"
+    );
+    assert.ok(
+      approvalTabSource.includes("open\\.feishu\\.cn"),
+      "escapeWithLink whitelist should allow open.feishu.cn"
+    );
+    assert.ok(
+      approvalTabSource.includes("open\\.larksuite\\.com"),
+      "escapeWithLink whitelist should allow open.larksuite.com"
+    );
   });
 
   it("points the guide at the official console of the selected platform only", async () => {
@@ -9984,7 +11849,13 @@ describe("settings renderer browser environment", () => {
       const harness = loadPermissionsTabForTest({
         snapshot: {
           tgApproval: { enabled: false, allowedTgUserId: "", targetSessionKey: "" },
-          feishuApproval: { enabled: false, platform, idType: "open_id", approverId: "", connectionTimeoutSeconds: 15 },
+          feishuApproval: {
+            enabled: false,
+            platform,
+            idType: "open_id",
+            approverId: "",
+            connectionTimeoutSeconds: 15,
+          },
         },
       });
       // Use the real strings so the {consoleUrl}/{brand} tokens are exercised.
@@ -9995,13 +11866,22 @@ describe("settings renderer browser environment", () => {
       const guideRow = harness.content.querySelector(".feishu-approval-event-sub-row");
       const hrefs = guideRow.querySelectorAll("a").map((a) => a.getAttribute("href"));
       assert.equal(hrefs.length, 1, `${platform}: guide should render exactly one console link`);
-      assert.ok(hrefs[0].startsWith(expected), `${platform}: guide link must be on ${expected}, got ${hrefs[0]}`);
-      assert.ok(!hrefs[0].includes(forbidden), `${platform}: guide link must not point at ${forbidden}`);
+      assert.ok(
+        hrefs[0].startsWith(expected),
+        `${platform}: guide link must be on ${expected}, got ${hrefs[0]}`
+      );
+      assert.ok(
+        !hrefs[0].includes(forbidden),
+        `${platform}: guide link must not point at ${forbidden}`
+      );
 
       // No unresolved token may reach the user.
       const guideText = collectText(guideRow);
       assert.ok(guideText.length > 0, `${platform}: sanity: the guide must render some text`);
-      assert.ok(!guideText.includes("{consoleUrl}"), `${platform}: {consoleUrl} must be interpolated`);
+      assert.ok(
+        !guideText.includes("{consoleUrl}"),
+        `${platform}: {consoleUrl} must be interpolated`
+      );
       assert.ok(!guideText.includes("{brand}"), `${platform}: {brand} must be interpolated`);
     }
   });
@@ -10025,7 +11905,10 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         command: (name) => {
           if (name === "telegramApproval.status") {
-            return Promise.resolve({ status: "ok", state: { status: "stopped", tokenStored: false } });
+            return Promise.resolve({
+              status: "ok",
+              state: { status: "stopped", tokenStored: false },
+            });
           }
           if (name === "telegramApproval.tokenInfo") {
             return Promise.resolve({ status: "ok", configured: false, masked: "" });
@@ -10034,13 +11917,24 @@ describe("settings renderer browser environment", () => {
             feishuStatusCalls += 1;
             return Promise.resolve({
               status: "ok",
-              state: feishuStatusCalls === 1
-                ? { status: "starting", configured: true, secretsStored: true }
-                : { status: "failed", configured: true, secretsStored: true, message: "connection timeout" },
+              state:
+                feishuStatusCalls === 1
+                  ? { status: "starting", configured: true, secretsStored: true }
+                  : {
+                      status: "failed",
+                      configured: true,
+                      secretsStored: true,
+                      message: "connection timeout",
+                    },
             });
           }
           if (name === "feishuApproval.secretInfo") {
-            return Promise.resolve({ status: "ok", configured: true, credentialPlatform: "feishu", appId: "cli_......abcd" });
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              credentialPlatform: "feishu",
+              appId: "cli_......abcd",
+            });
           }
           return Promise.resolve({ status: "ok" });
         },
@@ -10057,7 +11951,10 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     await Promise.resolve();
     assert.equal(feishuStatusCalls, 2);
-    assert.equal(harness.renderRequests.some((payload) => payload && payload.content === true), true);
+    assert.equal(
+      harness.renderRequests.some((payload) => payload && payload.content === true),
+      true
+    );
   });
 
   it("repaints Telegram approval after forced status refresh overlaps pending status", async () => {
@@ -10187,7 +12084,11 @@ describe("settings renderer browser environment", () => {
     assert.ok(doctorModalSource.includes("renderAgentIntegrationCheck"));
     assert.ok(doctorModalSource.includes("doctor-agent-collapsible"));
     assert.ok(doctorModalSource.includes("doctor-agent-chevron"));
-    assert.ok(/doctor-agent-chevron[\s\S]*doctor-check-label[\s\S]*doctor-check-summary[\s\S]*doctor-check-status/.test(doctorModalSource));
+    assert.ok(
+      /doctor-agent-chevron[\s\S]*doctor-check-label[\s\S]*doctor-check-summary[\s\S]*doctor-check-status/.test(
+        doctorModalSource
+      )
+    );
     assert.ok(doctorModalSource.includes("doctor-agent-body"));
     assert.ok(doctorModalSource.includes("doctor-agent-body-inner"));
     assert.ok(doctorModalSource.includes('data-action="toggle-check"'));
@@ -10216,8 +12117,8 @@ describe("settings renderer browser environment", () => {
     assert.ok(doctorModalSource.includes("if (runId !== state.connectionRunId) return;"));
     assert.ok(doctorModalSource.includes("state.connectionTesting = false"));
     assert.ok(doctorModalSource.includes("state.connectionTest = null"));
-    assert.ok(doctorModalSource.includes('state.checksLoading = true'));
-    assert.ok(doctorModalSource.includes('state.checksLoading = false'));
+    assert.ok(doctorModalSource.includes("state.checksLoading = true"));
+    assert.ok(doctorModalSource.includes("state.checksLoading = false"));
     assert.ok(doctorModalSource.includes("formatCheckedDateTime"));
     assert.ok(doctorModalSource.includes('year: "numeric"'));
     assert.ok(doctorModalSource.includes('month: "2-digit"'));
@@ -10262,9 +12163,17 @@ describe("settings renderer browser environment", () => {
     assert.ok(css.includes(".doctor-action-notice"));
     assert.ok(!css.includes(".doctor-action-notice::after"));
     assert.ok(css.includes(".doctor-action-notice-icon"));
-    assert.ok(/@media \(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*\.doctor-action-notice\.ok[\s\S]*color:\s*#8ce99a;[\s\S]*\.doctor-action-notice\.error[\s\S]*color:\s*#fca5a5;/.test(css));
+    assert.ok(
+      /@media \(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*\.doctor-action-notice\.ok[\s\S]*color:\s*#8ce99a;[\s\S]*\.doctor-action-notice\.error[\s\S]*color:\s*#fca5a5;/.test(
+        css
+      )
+    );
     assert.ok(css.includes("@keyframes doctor-notice-in"));
-    assert.ok(/\.doctor-modal\s*\{[\s\S]*width:\s*min\(728px,\s*100%\);[\s\S]*max-height:\s*calc\(100vh \/ var\(--clawd-text-zoom, 1\) - 32px\);/.test(css));
+    assert.ok(
+      /\.doctor-modal\s*\{[\s\S]*width:\s*min\(728px,\s*100%\);[\s\S]*max-height:\s*calc\(100vh \/ var\(--clawd-text-zoom, 1\) - 32px\);/.test(
+        css
+      )
+    );
     assert.ok(/\.doctor-modal\s*\{[\s\S]*gap:\s*8px;[\s\S]*padding:\s*14px;/.test(css));
     assert.ok(css.includes(".doctor-modal-entering"));
     assert.ok(css.includes("@keyframes doctor-modal-in"));
@@ -10283,28 +12192,78 @@ describe("settings renderer browser environment", () => {
     assert.ok(css.includes(".doctor-connection-progress"));
     assert.ok(/\.doctor-action-bar\s*\{[\s\S]*align-items:\s*center;/.test(css));
     assert.ok(/\.doctor-action-notice-slot\s*\{[\s\S]*min-height:\s*24px;/.test(css));
-    assert.ok(/\.doctor-check-row\.pass\s*\{[\s\S]*border-left-color:\s*rgba\(var\(--doctor-pass-rgb\),\s*0\.72\);/.test(css));
-    assert.ok(/\.doctor-check-row\.warning\s*\{[\s\S]*border-left-color:\s*rgba\(var\(--doctor-warning-rgb\),\s*0\.78\);/.test(css));
-    assert.ok(/\.doctor-check-row\.critical\s*\{[\s\S]*border-left-color:\s*rgba\(var\(--doctor-critical-rgb\),\s*0\.78\);/.test(css));
-    assert.ok(/\.doctor-agent-toggle\s*\{[\s\S]*grid-template-columns:\s*auto auto auto minmax\(0,\s*1fr\) auto;/.test(css));
-    assert.ok(/\.settings-disclosure-body\s*\{[\s\S]*grid-template-rows:\s*1fr;[\s\S]*var\(--settings-disclosure-duration\)/.test(css));
-    assert.ok(/\.settings-disclosure\.collapsed\s*>\s*\.settings-disclosure-body\s*\{[\s\S]*grid-template-rows:\s*0fr;/.test(css));
-    assert.ok(/\.doctor-agent-body\s*\{[\s\S]*transition-duration:\s*var\(--settings-disclosure-duration\),\s*var\(--settings-disclosure-shift-duration\);/.test(css));
+    assert.ok(
+      /\.doctor-check-row\.pass\s*\{[\s\S]*border-left-color:\s*rgba\(var\(--doctor-pass-rgb\),\s*0\.72\);/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.doctor-check-row\.warning\s*\{[\s\S]*border-left-color:\s*rgba\(var\(--doctor-warning-rgb\),\s*0\.78\);/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.doctor-check-row\.critical\s*\{[\s\S]*border-left-color:\s*rgba\(var\(--doctor-critical-rgb\),\s*0\.78\);/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.doctor-agent-toggle\s*\{[\s\S]*grid-template-columns:\s*auto auto auto minmax\(0,\s*1fr\) auto;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.settings-disclosure-body\s*\{[\s\S]*grid-template-rows:\s*1fr;[\s\S]*var\(--settings-disclosure-duration\)/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.settings-disclosure\.collapsed\s*>\s*\.settings-disclosure-body\s*\{[\s\S]*grid-template-rows:\s*0fr;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.doctor-agent-body\s*\{[\s\S]*transition-duration:\s*var\(--settings-disclosure-duration\),\s*var\(--settings-disclosure-shift-duration\);/.test(
+        css
+      )
+    );
     assert.ok(!css.includes("grid-template-rows 0.24s"));
     assert.ok(/\.doctor-check-row\s*\{[\s\S]*border-left-width:\s*3px;/.test(css));
     assert.ok(/\.doctor-check-status\s*\{[\s\S]*border-radius:\s*999px;/.test(css));
-    assert.ok(/\.doctor-close:hover\s*\{[\s\S]*background:\s*rgba\(217,\s*119,\s*87,\s*0\.1\);[\s\S]*transform:\s*scale\(1\.04\);/.test(css));
-    assert.ok(/\.doctor-close:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--accent\);/.test(css));
-    assert.ok(/\.doctor-agent-toggle:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--accent\);/.test(css));
-    assert.ok(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.doctor-modal-entering[\s\S]*animation:\s*none;/.test(css));
-    assert.ok(/@media \(max-width:\s*720px\)\s*\{[\s\S]*\.doctor-action-bar\s*\{[\s\S]*flex-direction:\s*column;/.test(css));
+    assert.ok(
+      /\.doctor-close:hover\s*\{[\s\S]*background:\s*rgba\(217,\s*119,\s*87,\s*0\.1\);[\s\S]*transform:\s*scale\(1\.04\);/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.doctor-close:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--accent\);/.test(css)
+    );
+    assert.ok(
+      /\.doctor-agent-toggle:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--accent\);/.test(
+        css
+      )
+    );
+    assert.ok(
+      /@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.doctor-modal-entering[\s\S]*animation:\s*none;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /@media \(max-width:\s*720px\)\s*\{[\s\S]*\.doctor-action-bar\s*\{[\s\S]*flex-direction:\s*column;/.test(
+        css
+      )
+    );
     // Regression guard: agent list must not introduce its own scroll viewport.
     // The outer .doctor-check-list owns scrolling so users get a single scrollbar.
     // [^}]*? keeps the match scoped to this rule body so unrelated max-height
     // declarations elsewhere in settings.css don't trip the assertion.
     assert.ok(!/\.doctor-agent-list\s*\{[^}]*?max-height:/.test(css));
     assert.ok(!/\.doctor-agent-list\s*\{[^}]*?overflow-y:\s*auto/.test(css));
-    assert.ok(/\.doctor-agent-item \+ \.doctor-agent-item\s*\{[\s\S]*border-top:\s*1px solid var\(--row-border\);/.test(css));
+    assert.ok(
+      /\.doctor-agent-item \+ \.doctor-agent-item\s*\{[\s\S]*border-top:\s*1px solid var\(--row-border\);/.test(
+        css
+      )
+    );
     assert.ok(preloadSource.includes('contextBridge.exposeInMainWorld("doctor"'));
     assert.ok(preloadSource.includes('ipcRenderer.invoke("doctor:run-checks")'));
     assert.ok(preloadSource.includes('ipcRenderer.invoke("doctor:get-report")'));
@@ -10325,7 +12284,11 @@ describe("settings renderer browser environment", () => {
     assert.ok(doctorIpcSource.includes("openClawdLog"));
     assert.ok(doctorIpcSource.includes("formatDiagnosticReport"));
     assert.ok(doctorIpcSource.includes("getDoctorRedactionOptions"));
-    assert.ok(doctorIpcSource.includes("redactDoctorResult(await runDedupedDoctorChecks(), getDoctorRedactionOptions(app))"));
+    assert.ok(
+      doctorIpcSource.includes(
+        "redactDoctorResult(await runDedupedDoctorChecks(), getDoctorRedactionOptions(app))"
+      )
+    );
     assert.ok(i18nSource.includes("doctorRunFailed"));
     assert.ok(i18nSource.includes("doctorFixApplied"));
     assert.ok(i18nSource.includes("doctorFixConfirmCodexDetail"));
@@ -10353,17 +12316,17 @@ describe("settings renderer browser environment", () => {
     assert.match(
       css,
       /\.collapsible-group-header\s*\{[^}]*border-radius:\s*inherit;/,
-      "the full-card disclosure trigger must inherit the card radius so its inset focus outline is not clipped into white corners",
+      "the full-card disclosure trigger must inherit the card radius so its inset focus outline is not clipped into white corners"
     );
     assert.match(
       css,
       /\.collapsible-group-disclosure\s*\{[^}]*border-radius:\s*inherit;/,
-      "a disclosure beside a header action must inherit the header radius for the same reason",
+      "a disclosure beside a header action must inherit the header radius for the same reason"
     );
     assert.match(
       css,
       /\.collapsible-group:not\(\.collapsed\)\s*>\s*\.collapsible-group-header\s*\{[^}]*border-bottom-left-radius:\s*0;[^}]*border-bottom-right-radius:\s*0;/,
-      "an expanded trigger must keep square bottom corners where its body continues",
+      "an expanded trigger must keep square bottom corners where its body continues"
     );
   });
 
@@ -10393,7 +12356,12 @@ describe("settings renderer browser environment", () => {
       sizeSliderExports: require("../src/settings-size-slider"),
       settingsAPI: {
         getSizeContext: () => Promise.resolve(context),
-        onSizeContextChanged: (cb) => { notify = cb; return () => { notify = null; }; },
+        onSizeContextChanged: (cb) => {
+          notify = cb;
+          return () => {
+            notify = null;
+          };
+        },
       },
     });
     harness.renderContent();
@@ -10422,7 +12390,10 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         getSizeContext: () => Promise.resolve({ ui: 100, overMax: true, synced: false }),
         beginSizePreview: async () => ({ status: "ok" }),
-        previewSize: async (key) => { previewCalls.push(key); return { status: "ok" }; },
+        previewSize: async (key) => {
+          previewCalls.push(key);
+          return { status: "ok" };
+        },
         endSizePreview: async () => ({ status: "ok" }),
       },
     });
@@ -10462,7 +12433,10 @@ describe("settings renderer browser environment", () => {
           return Promise.resolve({ ui: 100, overMax: true, synced: false });
         },
         beginSizePreview: async () => ({ status: "ok" }),
-        endSizePreview: async (key) => { commits.push(key); return { status: "ok" }; },
+        endSizePreview: async (key) => {
+          commits.push(key);
+          return { status: "ok" };
+        },
       },
     });
     harness.renderContent();
@@ -10490,7 +12464,7 @@ describe("settings renderer browser environment", () => {
     for (const ending of ["pointerup", "pointercancel", "blur"]) {
       let contextCalls = 0;
       const harness = loadGeneralTabForTest({
-      tab: "pet",
+        tab: "pet",
         snapshot: makeGeneralSnapshot({ size: "P:10.5" }),
         sizeSliderExports: require("../src/settings-size-slider"),
         settingsAPI: {
@@ -10526,9 +12500,12 @@ describe("settings renderer browser environment", () => {
       snapshot: makeGeneralSnapshot({ size: "P:10.5" }),
       sizeSliderExports: require("../src/settings-size-slider"),
       settingsAPI: {
-        getSizeContext: () => ++calls === 1
-          ? Promise.resolve({ ui: 70, overMax: false, synced: false }) : late.promise,
-        onSizeContextChanged: (cb) => { notify = cb; return () => {}; },
+        getSizeContext: () =>
+          ++calls === 1 ? Promise.resolve({ ui: 70, overMax: false, synced: false }) : late.promise,
+        onSizeContextChanged: (cb) => {
+          notify = cb;
+          return () => {};
+        },
         beginSizePreview: async () => ({ status: "ok" }),
         previewSize: async () => ({ status: "ok" }),
         endSizePreview: () => end.promise,
@@ -10568,10 +12545,15 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         getSizeContext: () => {
           calls++;
-          return calls === 1 ? Promise.resolve({ ui: 70, overMax: false, synced: false })
-            : calls === 2 ? stale.promise : fresh.promise;
+          return calls === 1
+            ? Promise.resolve({ ui: 70, overMax: false, synced: false })
+            : calls === 2
+              ? stale.promise
+              : fresh.promise;
         },
-        onSizeContextChanged: (cb) => { return () => {}; },
+        onSizeContextChanged: (cb) => {
+          return () => {};
+        },
       },
     });
     harness.renderContent();
@@ -10584,10 +12566,12 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.core.tabs.pet.patchInPlace({ size: "P:21.3" }), true);
     assert.strictEqual(slider.value, "71");
     stale.resolve({ ui: 70, overMax: false, synced: false });
-    await Promise.resolve(); await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
     assert.strictEqual(slider.value, "71");
     fresh.resolve({ ui: 71, overMax: false, synced: true });
-    await Promise.resolve(); await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
     assert.strictEqual(slider.value, "71");
     harness.core.state.snapshot.keepSizeAcrossDisplays = false;
     assert.strictEqual(harness.core.tabs.pet.patchInPlace({ keepSizeAcrossDisplays: false }), true);
@@ -10601,11 +12585,12 @@ describe("settings renderer browser environment", () => {
       snapshot: makeGeneralSnapshot({ size: "P:10.5", keepSizeAcrossDisplays: true }),
       sizeSliderExports: require("../src/settings-size-slider"),
       settingsAPI: {
-        getSizeContext: () => Promise.resolve({
-          ui: ++contextCalls === 1 ? 70 : 60,
-          overMax: false,
-          synced: false,
-        }),
+        getSizeContext: () =>
+          Promise.resolve({
+            ui: ++contextCalls === 1 ? 70 : 60,
+            overMax: false,
+            synced: false,
+          }),
       },
     });
     harness.renderContent();
@@ -10632,11 +12617,20 @@ describe("settings renderer browser environment", () => {
       snapshot: makeGeneralSnapshot({ size: "P:10.5" }),
       sizeSliderExports: require("../src/settings-size-slider"),
       settingsAPI: {
-        getSizeContext: () => Promise.resolve(saved
-          ? { ui: 71, overMax: false, synced: true }
-          : { ui: 70, overMax: false, synced: false }),
-        beginSizePreview: async () => { calls.push("begin"); return { status: "ok" }; },
-        previewSize: async (key) => { calls.push(key); return { status: "ok" }; },
+        getSizeContext: () =>
+          Promise.resolve(
+            saved
+              ? { ui: 71, overMax: false, synced: true }
+              : { ui: 70, overMax: false, synced: false }
+          ),
+        beginSizePreview: async () => {
+          calls.push("begin");
+          return { status: "ok" };
+        },
+        previewSize: async (key) => {
+          calls.push(key);
+          return { status: "ok" };
+        },
         endSizePreview: async (key) => {
           calls.push(key);
           saved = true;
@@ -10671,7 +12665,10 @@ describe("settings renderer browser environment", () => {
       sizeSliderExports: require("../src/settings-size-slider"),
       settingsAPI: {
         getSizeContext: () => Promise.resolve({ ui: 70, overMax: false, synced: false }),
-        endSizePreview: async (key) => { calls.push(key); return { status: "ok" }; },
+        endSizePreview: async (key) => {
+          calls.push(key);
+          return { status: "ok" };
+        },
       },
     });
     harness.renderContent();
@@ -10714,7 +12711,12 @@ describe("settings renderer browser environment", () => {
       sizeSliderExports: require("../src/settings-size-slider"),
       settingsAPI: {
         getSizeContext: () => Promise.reject(new Error("unavailable")),
-        onSizeContextChanged: (cb) => { notify = cb; return () => { notify = null; }; },
+        onSizeContextChanged: (cb) => {
+          notify = cb;
+          return () => {
+            notify = null;
+          };
+        },
       },
     });
     harness.renderContent();
@@ -10742,7 +12744,10 @@ describe("settings renderer browser environment", () => {
       sizeSliderExports: require("../src/settings-size-slider"),
       settingsAPI: {
         getSizeContext: () => Promise.resolve(result),
-        onSizeContextChanged: (cb) => { notify = cb; return () => {}; },
+        onSizeContextChanged: (cb) => {
+          notify = cb;
+          return () => {};
+        },
       },
     });
     harness.renderContent();
@@ -10767,7 +12772,11 @@ describe("settings renderer browser environment", () => {
     const mainSource = fs.readFileSync(MAIN_PROCESS, "utf8");
     const bare = css.match(/\d+(?:\.\d+)?v[hw]\b(?!\s*\/\s*var\(--clawd-text-zoom)/g) || [];
     assert.deepStrictEqual(bare, [], "settings.css has uncompensated viewport units");
-    assert.doesNotMatch(dashboardHtml, /\d+(?:\.\d+)?v[hw]\b/, "dashboard.html must not use viewport units");
+    assert.doesNotMatch(
+      dashboardHtml,
+      /\d+(?:\.\d+)?v[hw]\b/,
+      "dashboard.html must not use viewport units"
+    );
     assert.match(mainSource, /height:calc\(100vh \/ \$\{resumeScale\}\)/);
   });
 
@@ -10777,8 +12786,12 @@ describe("settings renderer browser environment", () => {
     // The committed percent is per-display and lives main-side; a window move
     // never produces a settings-changed broadcast, so the row must subscribe
     // to the context-changed poke from the settings-window runtime…
-    assert.ok(/onTextScaleContextChanged\(\(\) => \{\s*if \(!previewLive\) syncFromContext\(\);/.test(tabSource),
-      "text-scale row must re-pull context on display change, gated on previewLive");
+    assert.ok(
+      /onTextScaleContextChanged\(\(\) => \{\s*if \(!previewLive\) syncFromContext\(\);/.test(
+        tabSource
+      ),
+      "text-scale row must re-pull context on display change, gated on previewLive"
+    );
     // …and must not repaint to the committed value mid-drag (the preview
     // itself triggers pokes via applyTextScaleNow).
     assert.ok(/previewLive = true;/.test(tabSource));
@@ -10789,15 +12802,21 @@ describe("settings renderer browser environment", () => {
     // Full re-renders must dispose the row (unsubscribe + roll back a
     // stranded transient preview) — see clearMountedControls.
     assert.ok(/unsubscribeContextChanged\(\);/.test(tabSource));
-    assert.ok(/mountedControls\.textScale && typeof state\.mountedControls\.textScale\.dispose === "function"/.test(uiCoreSource),
-      "clearMountedControls must dispose the text-scale control");
+    assert.ok(
+      /mountedControls\.textScale && typeof state\.mountedControls\.textScale\.dispose === "function"/.test(
+        uiCoreSource
+      ),
+      "clearMountedControls must dispose the text-scale control"
+    );
     assert.ok(/state\.mountedControls\.textScale = null;/.test(uiCoreSource));
     // Renderer-side rollback rides IPC and can't be trusted during window
     // teardown — main must clear the transient preview when settings closes,
     // or a mid-drag ⌘W pins the preview scale to the display until restart.
     const mainSource = fs.readFileSync(MAIN_PROCESS, "utf8");
-    assert.ok(/onBeforeClosed: \(\) => \{[^}]*endTextScalePreview\(\);/.test(mainSource),
-      "settings onBeforeClosed must end a live text-scale preview");
+    assert.ok(
+      /onBeforeClosed: \(\) => \{[^}]*endTextScalePreview\(\);/.test(mainSource),
+      "settings onBeforeClosed must end a live text-scale preview"
+    );
   });
 
   it("keeps text-scale pointer drags stable while the Settings page live-zooms", async () => {
@@ -10886,14 +12905,30 @@ describe("settings renderer browser environment", () => {
     assert.ok(switchRule, "settings.css should define the switch track");
     assert.ok(knobRule, "settings.css should define the switch knob");
     assert.ok(onKnobRule, "settings.css should define the on-state knob transform");
-    assert.ok(/transition:\s*background 0\.26s ease,\s*box-shadow 0\.26s ease,\s*transform 0\.16s ease;/.test(switchRule[1]));
+    assert.ok(
+      /transition:\s*background 0\.26s ease,\s*box-shadow 0\.26s ease,\s*transform 0\.16s ease;/.test(
+        switchRule[1]
+      )
+    );
     assert.ok(/transform:\s*translateX\(0\)\s+scale\(1\);/.test(knobRule[1]));
     assert.ok(!/transition:\s*left\b/.test(knobRule[1]));
-    assert.ok(/transition:\s*transform 0\.28s cubic-bezier\(0\.2,\s*0\.8,\s*0\.2,\s*1\),\s*box-shadow 0\.2s ease;/.test(knobRule[1]));
+    assert.ok(
+      /transition:\s*transform 0\.28s cubic-bezier\(0\.2,\s*0\.8,\s*0\.2,\s*1\),\s*box-shadow 0\.2s ease;/.test(
+        knobRule[1]
+      )
+    );
     assert.ok(/transform:\s*translateX\(16px\)\s+scale\(1\);/.test(onKnobRule[1]));
     assert.ok(!css.includes(".switch.on::after { left: 18px; }"));
-    assert.ok(/\.switch:not\(\.disabled\):active::after\s*\{[\s\S]*transform:\s*translateX\(var\(--switch-knob-x,\s*0\)\)\s+scale\(0\.94\);/.test(css));
-    assert.ok(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.switch,[\s\S]*\.switch::after\s*\{[\s\S]*transition:\s*none;/.test(css));
+    assert.ok(
+      /\.switch:not\(\.disabled\):active::after\s*\{[\s\S]*transform:\s*translateX\(var\(--switch-knob-x,\s*0\)\)\s+scale\(0\.94\);/.test(
+        css
+      )
+    );
+    assert.ok(
+      /@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.switch,[\s\S]*\.switch::after\s*\{[\s\S]*transition:\s*none;/.test(
+        css
+      )
+    );
   });
 
   it("renders the Settings language picker as a dropdown over all supported langs", () => {
@@ -10904,11 +12939,13 @@ describe("settings renderer browser environment", () => {
     const settingsHtml = fs.readFileSync(SETTINGS_HTML, "utf8");
     const settingsCss = fs.readFileSync(SETTINGS_CSS, "utf8");
 
-    assert.ok(new RegExp(
-      String.raw`const LANGUAGE_OPTIONS = \[` +
-      SUPPORTED_LANGS.map((lang) => String.raw`"${lang}"`).join(String.raw`,\s*`) +
-      String.raw`\];`
-    ).test(generalSource));
+    assert.ok(
+      new RegExp(
+        String.raw`const LANGUAGE_OPTIONS = \[` +
+          SUPPORTED_LANGS.map((lang) => String.raw`"${lang}"`).join(String.raw`,\s*`) +
+          String.raw`\];`
+      ).test(generalSource)
+    );
     assert.ok(generalSource.includes("helpers.buildSettingsSelect"));
     assert.ok(generalSource.includes('className: "settings-language-select"'));
     assert.ok(!generalSource.includes("createLanguagePicker"));
@@ -10921,31 +12958,66 @@ describe("settings renderer browser environment", () => {
     assert.ok(pickerSource.includes(`role", "option"`));
     assert.ok(settingsHtml.includes(`href="language-picker.css"`));
     assert.ok(settingsHtml.includes(`src="language-picker.js"`));
-    assert.match(settingsHtml, /<main class="content" id="content" data-language-picker-boundary><\/main>/);
-    assert.match(settingsCss, /\.content\s*\{[^}]*overflow-y:\s*auto;[^}]*scrollbar-gutter:\s*stable;/);
-    assert.match(settingsCss, /\.settings-language-select\s*\{[^}]*min-width:\s*128px;[^}]*width:\s*128px;/);
+    assert.match(
+      settingsHtml,
+      /<main class="content" id="content" data-language-picker-boundary><\/main>/
+    );
+    assert.match(
+      settingsCss,
+      /\.content\s*\{[^}]*overflow-y:\s*auto;[^}]*scrollbar-gutter:\s*stable;/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-language-select\s*\{[^}]*min-width:\s*128px;[^}]*width:\s*128px;/
+    );
     assert.ok(!generalSource.includes("language-segmented"));
     assert.ok(!generalSource.includes("runtime.languageTransition"));
     assert.ok(!generalSource.includes("--language-active-index"));
     assert.ok(!coreSource.includes("languageTransition"));
     assert.ok(/\.language-picker-menu\s*\{[\s\S]*box-shadow:/.test(pickerCss));
     assert.ok(/\.language-picker-menu\s*\{[\s\S]*display:\s*none;/.test(pickerCss));
-    assert.ok(/\.language-picker\.menu-mounted \.language-picker-menu\s*\{[\s\S]*display:\s*block;/.test(pickerCss));
+    assert.ok(
+      /\.language-picker\.menu-mounted \.language-picker-menu\s*\{[\s\S]*display:\s*block;/.test(
+        pickerCss
+      )
+    );
     assert.ok(/\.language-picker-option:hover\s*\{[\s\S]*background:/.test(pickerCss));
-    assert.ok(/\.language-picker-option:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--text-primary,\s*var\(--text\)\);[\s\S]*outline-offset:\s*-2px;[\s\S]*background:/.test(pickerCss));
-    assert.ok(/\.language-picker-option\.selected\s*\{[\s\S]*color:\s*var\(--accent\);/.test(pickerCss));
-    assert.ok(/@media \(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*\.language-picker-menu/.test(pickerCss));
-    assert.ok(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.language-picker-trigger,[\s\S]*\.language-picker-chevron,[\s\S]*\.language-picker-menu[\s\S]*transition:\s*none;/.test(pickerCss));
-    assert.ok(/@media \(forced-colors:\s*active\)\s*\{[\s\S]*\.language-picker-trigger:focus-visible,[\s\S]*\.language-picker-option:focus-visible\s*\{[\s\S]*outline-color:\s*Highlight;/.test(pickerCss));
+    assert.ok(
+      /\.language-picker-option:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--text-primary,\s*var\(--text\)\);[\s\S]*outline-offset:\s*-2px;[\s\S]*background:/.test(
+        pickerCss
+      )
+    );
+    assert.ok(
+      /\.language-picker-option\.selected\s*\{[\s\S]*color:\s*var\(--accent\);/.test(pickerCss)
+    );
+    assert.ok(
+      /@media \(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*\.language-picker-menu/.test(pickerCss)
+    );
+    assert.ok(
+      /@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.language-picker-trigger,[\s\S]*\.language-picker-chevron,[\s\S]*\.language-picker-menu[\s\S]*transition:\s*none;/.test(
+        pickerCss
+      )
+    );
+    assert.ok(
+      /@media \(forced-colors:\s*active\)\s*\{[\s\S]*\.language-picker-trigger:focus-visible,[\s\S]*\.language-picker-option:focus-visible\s*\{[\s\S]*outline-color:\s*Highlight;/.test(
+        pickerCss
+      )
+    );
     assert.ok(!pickerCss.includes(".language-segmented"));
   });
 
   it("lets a mounted language picker finish closing outside clipped settings cards", () => {
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const sectionRowsRule = css.match(/\.section-rows\s*\{([^}]*)\}/);
-    const mountedSectionRule = css.match(/\.section:has\(\.language-picker\.menu-mounted\)\s*\{([^}]*)\}/);
-    const mountedRowsRule = css.match(/\.section-rows:has\(\.language-picker\.menu-mounted\)\s*\{([^}]*)\}/);
-    const mountedCollapsibleRule = css.match(/\.collapsible-group:not\(\.collapsed\):has\(\.language-picker\.menu-mounted\)\s*>\s*\.collapsible-group-body,\s*\.collapsible-group:not\(\.collapsed\):has\(\.language-picker\.menu-mounted\)\s*>\s*\.collapsible-group-body\s*>\s*\.collapsible-group-body-inner\s*\{([^}]*)\}/);
+    const mountedSectionRule = css.match(
+      /\.section:has\(\.language-picker\.menu-mounted\)\s*\{([^}]*)\}/
+    );
+    const mountedRowsRule = css.match(
+      /\.section-rows:has\(\.language-picker\.menu-mounted\)\s*\{([^}]*)\}/
+    );
+    const mountedCollapsibleRule = css.match(
+      /\.collapsible-group:not\(\.collapsed\):has\(\.language-picker\.menu-mounted\)\s*>\s*\.collapsible-group-body,\s*\.collapsible-group:not\(\.collapsed\):has\(\.language-picker\.menu-mounted\)\s*>\s*\.collapsible-group-body\s*>\s*\.collapsible-group-body-inner\s*\{([^}]*)\}/
+    );
 
     assert.ok(sectionRowsRule, "settings cards should retain their base clipping rule");
     assert.match(sectionRowsRule[1], /overflow:\s*hidden;/);
@@ -11060,7 +13132,10 @@ describe("settings renderer browser environment", () => {
 
     const locked = harness.core.helpers.buildSettingsSelect({
       value: "a",
-      options: [{ value: "a", label: "A" }, { value: "b", label: "B" }],
+      options: [
+        { value: "a", label: "A" },
+        { value: "b", label: "B" },
+      ],
       lockWhilePending: true,
     });
     harness.content.appendChild(locked.element);
@@ -11133,7 +13208,10 @@ describe("settings renderer browser environment", () => {
     assert.equal(buttons[0].getAttribute("aria-checked"), "true");
     assert.equal(buttons[0].tabIndex, 0);
     assert.equal(buttons[1].tabIndex, -1);
-    assert.equal(control.element.querySelectorAll(".settings-segmented-radio-description").length, 2);
+    assert.equal(
+      control.element.querySelectorAll(".settings-segmented-radio-description").length,
+      2
+    );
 
     buttons[0].dispatchEvent(createKeyboardEventForTest("ArrowRight"));
     await Promise.resolve();
@@ -11165,15 +13243,32 @@ describe("settings renderer browser environment", () => {
       getElementById: () => null,
     };
     const core = loadSettingsCoreForTest({}, { document });
-    const options = [{ value: "a", label: "A" }, { value: "b", label: "B" }];
+    const options = [
+      { value: "a", label: "A" },
+      { value: "b", label: "B" },
+    ];
     const clickWithProbe = (button) => {
       let stopped = false;
-      button.eventListeners.click[0]({ currentTarget: button, stopPropagation: () => { stopped = true; } });
+      button.eventListeners.click[0]({
+        currentTarget: button,
+        stopPropagation: () => {
+          stopped = true;
+        },
+      });
       return stopped;
     };
-    const plain = core.helpers.buildSegmentedRadio({ value: "a", ariaLabel: "Plain", options, onChange: () => true });
+    const plain = core.helpers.buildSegmentedRadio({
+      value: "a",
+      ariaLabel: "Plain",
+      options,
+      onChange: () => true,
+    });
     const isolated = core.helpers.buildSegmentedRadio({
-      value: "a", ariaLabel: "Isolated", options, stopPropagation: true, onChange: () => true,
+      value: "a",
+      ariaLabel: "Isolated",
+      options,
+      stopPropagation: true,
+      onChange: () => true,
     });
     const tabs = core.helpers.buildTabs({
       id: "probe-tabs",
@@ -11212,22 +13307,32 @@ describe("settings renderer browser environment", () => {
         return this.createElement(tagName);
       },
       getElementById: (id) => (id === "modalRoot" ? modalRoot : null),
-      addEventListener(type, listener) { listeners.set(type, listener); },
-      removeEventListener(type) { listeners.delete(type); },
+      addEventListener(type, listener) {
+        listeners.set(type, listener);
+      },
+      removeEventListener(type) {
+        listeners.delete(type);
+      },
     };
     const core = loadSettingsCoreForTest({}, { document });
     const control = core.helpers.buildSegmentedRadio({
       value: "off",
       ariaLabel: "Automation",
-      options: [{ value: "off", label: "Off" }, { value: "auto", label: "Auto" }],
-      onChange: () => core.helpers.showSettingsConfirmModal({
-        title: "Enable automation?",
-        detail: "Review the risk first.",
-        actions: [
-          { id: "cancel", label: "Cancel", defaultFocus: true },
-          { id: "confirm", label: "Enable", tone: "danger" },
-        ],
-      }).then((actionId) => actionId === "confirm"),
+      options: [
+        { value: "off", label: "Off" },
+        { value: "auto", label: "Auto" },
+      ],
+      onChange: () =>
+        core.helpers
+          .showSettingsConfirmModal({
+            title: "Enable automation?",
+            detail: "Review the risk first.",
+            actions: [
+              { id: "cancel", label: "Cancel", defaultFocus: true },
+              { id: "confirm", label: "Enable", tone: "danger" },
+            ],
+          })
+          .then((actionId) => actionId === "confirm"),
     });
     body.appendChild(control.element);
     const source = control.element.querySelectorAll("button")[1];
@@ -11443,16 +13548,20 @@ describe("settings renderer browser environment", () => {
       activeElement: body,
       getElementById: (id) => (id === "content" ? content : null),
     };
-    const core = loadSettingsCoreForTest({}, {
-      document,
-      requestAnimationFrame: raf.requestAnimationFrame,
-    });
+    const core = loadSettingsCoreForTest(
+      {},
+      {
+        document,
+        requestAnimationFrame: raf.requestAnimationFrame,
+      }
+    );
     core.state.activeTab = "recap";
     core.tabs.recap = {};
     core.ops.installRenderHooks({
       content() {
         maxScrollTop = 0;
-        content.scrollTop = content.scrollTop;
+        const prevScrollTop = content.scrollTop;
+        content.scrollTop = prevScrollTop;
         maxScrollTop = 2000;
       },
     });
@@ -11546,12 +13655,12 @@ describe("settings renderer browser environment", () => {
     const core = loadSettingsCoreForTest({}, { document });
     assert.throws(
       () => core.helpers.buildButton({ label: "Invalid", icon: "not-a-node" }),
-      /icon must be a DOM Node/,
+      /icon must be a DOM Node/
     );
     const rawButton = document.createElement("button");
     assert.throws(
       () => core.helpers.setButtonState(rawButton, { pending: true }),
-      /requires a button built by buildButton/,
+      /requires a button built by buildButton/
     );
   });
 
@@ -11614,7 +13723,11 @@ describe("settings renderer browser environment", () => {
     const passive = core.helpers.buildTextInput({ ariaLabel: "Passive field" });
     const passiveEnter = { type: "keydown", key: "Enter" };
     passive.dispatchEvent(passiveEnter);
-    assert.notEqual(passiveEnter.defaultPrevented, true, "Enter remains untouched without an onEnter callback");
+    assert.notEqual(
+      passiveEnter.defaultPrevented,
+      true,
+      "Enter remains untouched without an onEnter callback"
+    );
 
     const canonical = core.helpers.buildTextInput({
       ariaLabel: "Canonical description",
@@ -11626,23 +13739,30 @@ describe("settings renderer browser environment", () => {
       ariaDescribedBy: "",
       describedBy: "legacy-help",
     });
-    assert.ok(!canonicalEmpty.getAttribute("aria-describedby"),
-      "an explicit empty canonical value must not fall back to the compatibility alias");
+    assert.ok(
+      !canonicalEmpty.getAttribute("aria-describedby"),
+      "an explicit empty canonical value must not fall back to the compatibility alias"
+    );
     const canonicalEmptyLabel = core.helpers.buildTextInput({
       ariaLabel: "Canonical empty label relationship",
       ariaLabelledBy: "",
       labelledBy: "legacy-label",
     });
-    assert.ok(!canonicalEmptyLabel.getAttribute("aria-labelledby"),
-      "an explicit empty canonical label relationship must not fall back to the compatibility alias");
+    assert.ok(
+      !canonicalEmptyLabel.getAttribute("aria-labelledby"),
+      "an explicit empty canonical label relationship must not fall back to the compatibility alias"
+    );
     const compatibility = core.helpers.buildTextInput({
       ariaLabel: "Compatibility description",
       describedBy: "compatibility-help",
     });
     assert.equal(compatibility.getAttribute("aria-describedby"), "compatibility-help");
     core.helpers.setTextInputState(compatibility, { describedBy: "" });
-    assert.equal(compatibility.getAttribute("aria-describedby"), null,
-      "an explicit empty compatibility value clears the relationship");
+    assert.equal(
+      compatibility.getAttribute("aria-describedby"),
+      null,
+      "an explicit empty compatibility value clears the relationship"
+    );
   });
 
   it("builds a controlled Settings switch with unified input and accessibility state", () => {
@@ -11681,7 +13801,11 @@ describe("settings renderer browser environment", () => {
     assert.equal(control.element.getAttribute("aria-busy"), "true");
     assert.equal(control.element.tabIndex, 0, "pending switches should retain keyboard focus");
     control.element.dispatchEvent({ type: "click" });
-    assert.deepStrictEqual(toggles, [true, true, true], "pending switches must ignore duplicate activation");
+    assert.deepStrictEqual(
+      toggles,
+      [true, true, true],
+      "pending switches must ignore duplicate activation"
+    );
 
     control.setState({ disabled: true, ariaLabel: "Enable translated feature" });
     assert.equal(control.element.classList.contains("pending"), true);
@@ -11741,7 +13865,10 @@ describe("settings renderer browser environment", () => {
       getElementById: () => null,
     };
     const core = loadSettingsCoreForTest({}, { document });
-    assert.throws(() => core.helpers.buildSwitch({ checked: false }), /requires ariaLabel or ariaLabelledBy/);
+    assert.throws(
+      () => core.helpers.buildSwitch({ checked: false }),
+      /requires ariaLabel or ariaLabelledBy/
+    );
   });
 
   it("builds Setting rows with stable label and description relationships", () => {
@@ -11767,7 +13894,11 @@ describe("settings renderer browser environment", () => {
     assert.equal(first.controlElement.classList.contains("row-control"), true);
     assert.equal(first.controlElement.classList.contains("remote-control"), true);
     assert.notEqual(first.labelElement.id, second.labelElement.id);
-    assert.equal(second.descriptionElement, null, "description-less rows do not mount an empty node");
+    assert.equal(
+      second.descriptionElement,
+      null,
+      "description-less rows do not mount an empty node"
+    );
   });
 
   it("controls Form Field state axes, validation relationships, callbacks, and disposal independently", () => {
@@ -11805,22 +13936,38 @@ describe("settings renderer browser environment", () => {
     assert.equal(field.element.getAttribute("aria-invalid"), "true");
     assert.equal(field.validationElement.textContent, "Host is required");
     assert.equal(field.validationElement.hidden, false);
-    assert.equal(field.element.getAttribute("aria-describedby"), `field-help ${field.validationElement.id}`);
-    assert.equal(document.body.contains(field.validationElement), true,
-      "validation messages must be mounted so aria-describedby resolves");
+    assert.equal(
+      field.element.getAttribute("aria-describedby"),
+      `field-help ${field.validationElement.id}`
+    );
+    assert.equal(
+      document.body.contains(field.validationElement),
+      true,
+      "validation messages must be mounted so aria-describedby resolves"
+    );
 
     field.element.value = "new draft";
     field.setState({ invalid: false });
-    assert.equal(field.getValue(), "new draft", "unspecified value does not overwrite an active draft");
+    assert.equal(
+      field.getValue(),
+      "new draft",
+      "unspecified value does not overwrite an active draft"
+    );
     field.element.dispatchEvent({ type: "input" });
     assert.deepStrictEqual(calls, ["new draft"]);
     field.setState({ validationMessage: "" });
-    assert.equal(field.element.getAttribute("aria-describedby"), "field-help",
-      "clearing validation keeps the row description relationship");
+    assert.equal(
+      field.element.getAttribute("aria-describedby"),
+      "field-help",
+      "clearing validation keeps the row description relationship"
+    );
 
     field.dispose();
-    assert.equal(document.body.contains(field.validationElement), false,
-      "disposed fields remove their validation node");
+    assert.equal(
+      document.body.contains(field.validationElement),
+      false,
+      "disposed fields remove their validation node"
+    );
     field.element.value = "ignored";
     field.element.dispatchEvent({ type: "input" });
     assert.deepStrictEqual(calls, ["new draft"], "disposed fields remove their callbacks");
@@ -11829,9 +13976,15 @@ describe("settings renderer browser environment", () => {
     assert.equal(core.state.mountedControls.formFields.size, 1);
     core.ops.clearMountedControls();
     rerenderedField.element.dispatchEvent({ type: "input" });
-    assert.equal(core.state.mountedControls.formFields.size, 0,
-      "Settings rerenders dispose every mounted Form Field controller");
-    assert.throws(() => core.helpers.buildFormField({ type: "text" }), /ariaLabel or ariaLabelledBy/);
+    assert.equal(
+      core.state.mountedControls.formFields.size,
+      0,
+      "Settings rerenders dispose every mounted Form Field controller"
+    );
+    assert.throws(
+      () => core.helpers.buildFormField({ type: "text" }),
+      /ariaLabel or ariaLabelledBy/
+    );
   });
 
   it("routes every Settings single-line text surface through the shared primitive", () => {
@@ -11844,14 +13997,23 @@ describe("settings renderer browser environment", () => {
     ];
     for (const file of files) {
       const source = fs.readFileSync(path.join(SRC_DIR, file), "utf8");
-      assert.ok(source.includes("buildTextInput({"), `${file} should use the compatibility adapter`);
-      assert.doesNotMatch(source, /document\.createElement\("input"\)/, `${file} should not create raw inputs`);
+      assert.ok(
+        source.includes("buildTextInput({"),
+        `${file} should use the compatibility adapter`
+      );
+      assert.doesNotMatch(
+        source,
+        /document\.createElement\("input"\)/,
+        `${file} should not create raw inputs`
+      );
     }
     const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
     assert.ok(coreSource.includes("function buildFormField(config = {})"));
     assert.ok(coreSource.includes("function buildSettingRow(config = {})"));
-    assert.ok(coreSource.includes("const control = buildFormField({"),
-      "the compatibility adapter must route through the Form Field controller");
+    assert.ok(
+      coreSource.includes("const control = buildFormField({"),
+      "the compatibility adapter must route through the Form Field controller"
+    );
     assert.ok(coreSource.includes("state.mountedControls.formFields.add(control)"));
     assert.ok(coreSource.includes("state.mountedControls.formFields.delete(control)"));
     for (const file of [
@@ -11860,23 +14022,38 @@ describe("settings renderer browser environment", () => {
       "settings-tab-telegram-approval.js",
     ]) {
       const source = fs.readFileSync(path.join(SRC_DIR, file), "utf8");
-      assert.ok(source.includes("buildSettingRow({"), `${file} should compose standard fields with Setting Row`);
+      assert.ok(
+        source.includes("buildSettingRow({"),
+        `${file} should compose standard fields with Setting Row`
+      );
     }
-    const animSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8");
-    assert.match(animSource, /const range = document\.createElement\("input"\);[\s\S]*range\.type = "range";/,
-      "Range remains a documented P2 exception");
-    assert.match(animSource, /const number = document\.createElement\("input"\);[\s\S]*number\.type = "number";/,
-      "the number input paired with Range remains in the Range contract");
+    const animSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
+      "utf8"
+    );
+    assert.match(
+      animSource,
+      /const range = document\.createElement\("input"\);[\s\S]*range\.type = "range";/,
+      "Range remains a documented P2 exception"
+    );
+    assert.match(
+      animSource,
+      /const number = document\.createElement\("input"\);[\s\S]*number\.type = "number";/,
+      "the number input paired with Range remains in the Range contract"
+    );
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    assert.match(css, /\.settings-text-input\s*\{[\s\S]*border-radius:\s*8px;[\s\S]*background:\s*var\(--panel-bg\);/);
+    assert.match(
+      css,
+      /\.settings-text-input\s*\{[\s\S]*border-radius:\s*8px;[\s\S]*background:\s*var\(--panel-bg\);/
+    );
     assert.match(css, /\.settings-text-input:focus\s*\{[\s\S]*var\(--accent\)/);
     assert.match(css, /\.settings-text-input\.invalid/);
   });
 
-
   it("keeps interactive Settings switch DOM and semantics owned by the shared primitive", () => {
     const allowedOwner = "settings-ui-core.js";
-    const sourceFiles = fs.readdirSync(SRC_DIR)
+    const sourceFiles = fs
+      .readdirSync(SRC_DIR)
       .filter((name) => name.endsWith(".js") && name.startsWith("settings"));
     const forbidden = [
       /role=["']switch["']/,
@@ -11909,8 +14086,12 @@ describe("settings renderer browser environment", () => {
       activeElement: launchButton,
       createElement: (tagName) => new FakeElement(tagName),
       getElementById: (id) => (id === "modalRoot" ? modalRoot : null),
-      addEventListener(type, listener) { listeners.set(type, listener); },
-      removeEventListener(type) { listeners.delete(type); },
+      addEventListener(type, listener) {
+        listeners.set(type, listener);
+      },
+      removeEventListener(type) {
+        listeners.delete(type);
+      },
     };
     const core = loadSettingsCoreForTest({}, { document });
     const resultPromise = core.helpers.showSettingsConfirmModal({
@@ -11974,18 +14155,12 @@ describe("settings renderer browser environment", () => {
 
   it("keeps LAN mobile reset visually dangerous while token regeneration stays neutral", () => {
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    assert.match(
-      css,
-      /\.channel-foot-link\.danger\s*\{[^}]*color:\s*var\(--text-tertiary\);/s
-    );
+    assert.match(css, /\.channel-foot-link\.danger\s*\{[^}]*color:\s*var\(--text-tertiary\);/s);
     assert.match(
       css,
       /\.channel-foot-link\.danger:hover\s*\{[^}]*color:\s*var\(--danger-action\);/s
     );
-    assert.match(
-      css,
-      /\.channel-foot-link:hover\s*\{[^}]*color:\s*var\(--accent\);/s
-    );
+    assert.match(css, /\.channel-foot-link:hover\s*\{[^}]*color:\s*var\(--accent\);/s);
     assert.ok(!css.includes(".mobile-action-btn"));
   });
 
@@ -12058,11 +14233,19 @@ describe("settings renderer browser environment", () => {
 
     saves[0].resolve(false);
     await new Promise((resolve) => setImmediate(resolve));
-    assert.strictEqual(harness.valueElement.textContent, "JA", "stale failure keeps the latest optimistic value");
+    assert.strictEqual(
+      harness.valueElement.textContent,
+      "JA",
+      "stale failure keeps the latest optimistic value"
+    );
 
     saves[1].resolve(false);
     await new Promise((resolve) => setImmediate(resolve));
-    assert.strictEqual(harness.valueElement.textContent, "EN", "latest failure restores the committed value");
+    assert.strictEqual(
+      harness.valueElement.textContent,
+      "EN",
+      "latest failure restores the committed value"
+    );
   });
 
   it("advances the rollback baseline after a concurrent language save succeeds", async () => {
@@ -12082,11 +14265,19 @@ describe("settings renderer browser environment", () => {
 
     saves[0].resolve(true);
     await new Promise((resolve) => setImmediate(resolve));
-    assert.strictEqual(harness.valueElement.textContent, "JA", "newer optimistic choice remains visible");
+    assert.strictEqual(
+      harness.valueElement.textContent,
+      "JA",
+      "newer optimistic choice remains visible"
+    );
 
     saves[1].resolve(false);
     await new Promise((resolve) => setImmediate(resolve));
-    assert.strictEqual(harness.valueElement.textContent, "ZH", "failed latest choice restores the successful save");
+    assert.strictEqual(
+      harness.valueElement.textContent,
+      "ZH",
+      "failed latest choice restores the successful save"
+    );
   });
 
   it("flips and bounds the tutorial picker at minimum-size enlarged-text geometry", () => {
@@ -12107,8 +14298,14 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.menu.style.maxHeight, "162px");
     assert.ok(parseInt(harness.menu.style.maxHeight, 10) < harness.menu.scrollHeight);
     const css = fs.readFileSync(LANGUAGE_PICKER_CSS, "utf8");
-    assert.match(css, /\.language-picker\.menu-scrollable \.language-picker-menu\s*\{[\s\S]*overflow-y:\s*auto;/);
-    assert.match(css, /\.language-picker\.open-up \.language-picker-menu\s*\{[\s\S]*bottom:\s*calc\(100% \+ 6px\);/);
+    assert.match(
+      css,
+      /\.language-picker\.menu-scrollable \.language-picker-menu\s*\{[\s\S]*overflow-y:\s*auto;/
+    );
+    assert.match(
+      css,
+      /\.language-picker\.open-up \.language-picker-menu\s*\{[\s\S]*bottom:\s*calc\(100% \+ 6px\);/
+    );
   });
 
   it("opens downward for the captured three-line pt-BR/es default-window geometry", () => {
@@ -12170,7 +14367,7 @@ describe("settings renderer browser environment", () => {
 
       assert.ok(
         harness.trigger.getBoundingClientRect().top > layout.boundaryBottom,
-        `${layout.scale}: regression setup must start with the trigger behind the footer`,
+        `${layout.scale}: regression setup must start with the trigger behind the footer`
       );
 
       harness.control.ensureVisible();
@@ -12178,14 +14375,14 @@ describe("settings renderer browser environment", () => {
       assert.ok(visibleTrigger.top >= 52, `${layout.scale}: trigger top stays inside the body`);
       assert.ok(
         visibleTrigger.bottom <= layout.boundaryBottom,
-        `${layout.scale}: trigger bottom stays inside the body`,
+        `${layout.scale}: trigger bottom stays inside the body`
       );
 
       harness.trigger.dispatchEvent({ type: "click" });
       assert.strictEqual(
         harness.picker.classList.contains("open-up"),
         true,
-        `${layout.scale}: menu flips upward`,
+        `${layout.scale}: menu flips upward`
       );
       const menuBottom = visibleTrigger.top - 6;
       const menuTop = menuBottom - parseInt(harness.menu.style.maxHeight, 10);
@@ -12194,7 +14391,7 @@ describe("settings renderer browser environment", () => {
       assert.ok(firstOption.top >= 52, `${layout.scale}: first option stays inside the body`);
       assert.ok(
         lastOption.bottom <= layout.boundaryBottom,
-        `${layout.scale}: last option stays inside the body`,
+        `${layout.scale}: last option stays inside the body`
       );
     }
   });
@@ -12204,7 +14401,8 @@ describe("settings renderer browser environment", () => {
       const harness = loadSharedLanguagePickerForTest({ revealWhenClosed });
       harness.boundary.getBoundingClientRect = () => ({ top: 50, bottom: 300 });
       harness.trigger.getBoundingClientRect = () => ({
-        top: 500 - harness.boundary.scrollTop, bottom: 526 - harness.boundary.scrollTop,
+        top: 500 - harness.boundary.scrollTop,
+        bottom: 526 - harness.boundary.scrollTop,
       });
       harness.dispatchWindowEvent("resize");
       harness.flushAnimationFrames();
@@ -12251,7 +14449,7 @@ describe("settings renderer browser environment", () => {
     layout.triggerBottom = 352.6;
     assert.ok(
       harness.trigger.getBoundingClientRect().top > layout.boundaryBottom,
-      "regression setup must put the trigger behind the fixed footer",
+      "regression setup must put the trigger behind the fixed footer"
     );
 
     harness.dispatchWindowEvent("resize");
@@ -12259,7 +14457,7 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(
       harness.getPendingAnimationFrameCount(),
       1,
-      "resize work is coalesced into one animation frame",
+      "resize work is coalesced into one animation frame"
     );
     harness.flushAnimationFrames();
 
@@ -12325,7 +14523,10 @@ describe("settings renderer browser environment", () => {
 
   it("converts viewport-fixed theme picker DOMRects to unzoomed CSS lengths", () => {
     const css = fs.readFileSync(LANGUAGE_PICKER_CSS, "utf8");
-    assert.match(css, /\.language-picker\.viewport-fixed\s+\.language-picker-menu\s*\{\s*position:\s*fixed;/);
+    assert.match(
+      css,
+      /\.language-picker\.viewport-fixed\s+\.language-picker-menu\s*\{\s*position:\s*fixed;/
+    );
 
     for (const scale of [0.8, 1, 1.25, 1.5, 1.6]) {
       const tint = loadSharedLanguagePickerForTest({
@@ -12336,10 +14537,17 @@ describe("settings renderer browser environment", () => {
         innerWidth: 1000 * scale,
       });
       tint.boundary.getBoundingClientRect = () => ({
-        top: 38 * scale, bottom: 690 * scale, left: 250 * scale, right: 982 * scale,
+        top: 38 * scale,
+        bottom: 690 * scale,
+        left: 250 * scale,
+        right: 982 * scale,
       });
       tint.trigger.getBoundingClientRect = () => ({
-        top: 220 * scale, bottom: 268 * scale, left: 690 * scale, right: 910 * scale, width: 220 * scale,
+        top: 220 * scale,
+        bottom: 268 * scale,
+        left: 690 * scale,
+        right: 910 * scale,
+        width: 220 * scale,
       });
       // Chromium reports unzoomed scroll/offset heights under root CSS zoom.
       const tintHeight = 190;
@@ -12364,7 +14572,11 @@ describe("settings renderer browser environment", () => {
       });
       accessory.boundary.getBoundingClientRect = tint.boundary.getBoundingClientRect;
       accessory.trigger.getBoundingClientRect = () => ({
-        top: 450 * scale, bottom: 498 * scale, left: 690 * scale, right: 910 * scale, width: 220 * scale,
+        top: 450 * scale,
+        bottom: 498 * scale,
+        left: 690 * scale,
+        right: 910 * scale,
+        width: 220 * scale,
       });
       const accessoryHeight = 240;
       Object.defineProperty(accessory.menu, "scrollHeight", { value: accessoryHeight });
@@ -12374,7 +14586,9 @@ describe("settings renderer browser environment", () => {
       accessory.trigger.dispatchEvent({ type: "click" });
       assert.strictEqual(accessory.picker.classList.contains("open-up"), true);
       assert.ok(parseInt(accessory.menu.style.top, 10) >= 50);
-      assert.ok(parseInt(accessory.menu.style.top, 10) + parseInt(accessory.menu.style.maxHeight, 10) <= 444);
+      assert.ok(
+        parseInt(accessory.menu.style.top, 10) + parseInt(accessory.menu.style.maxHeight, 10) <= 444
+      );
       assert.ok(parseInt(accessory.menu.style.maxHeight, 10) <= 240);
     }
   });
@@ -12384,9 +14598,18 @@ describe("settings renderer browser environment", () => {
       viewportPlacement: "down",
       innerHeight: 280,
     });
-    preferDown.boundary.getBoundingClientRect = () => ({ top: 0, bottom: 280, left: 0, right: 500 });
+    preferDown.boundary.getBoundingClientRect = () => ({
+      top: 0,
+      bottom: 280,
+      left: 0,
+      right: 500,
+    });
     preferDown.trigger.getBoundingClientRect = () => ({
-      top: 190, bottom: 238, left: 240, right: 368, width: 128,
+      top: 190,
+      bottom: 238,
+      left: 240,
+      right: 368,
+      width: 128,
     });
     Object.defineProperty(preferDown.menu, "scrollHeight", { value: 180 });
     Object.defineProperty(preferDown.menu, "offsetHeight", { value: 182 });
@@ -12401,14 +14624,20 @@ describe("settings renderer browser environment", () => {
     });
     preferUp.boundary.getBoundingClientRect = preferDown.boundary.getBoundingClientRect;
     preferUp.trigger.getBoundingClientRect = () => ({
-      top: 28, bottom: 76, left: 240, right: 368, width: 128,
+      top: 28,
+      bottom: 76,
+      left: 240,
+      right: 368,
+      width: 128,
     });
     Object.defineProperty(preferUp.menu, "scrollHeight", { value: 180 });
     Object.defineProperty(preferUp.menu, "offsetHeight", { value: 182 });
     Object.defineProperty(preferUp.menu, "clientHeight", { value: 180 });
     preferUp.trigger.dispatchEvent({ type: "click" });
     assert.strictEqual(preferUp.picker.classList.contains("open-up"), false);
-    assert.ok(parseInt(preferUp.menu.style.top, 10) + parseInt(preferUp.menu.style.maxHeight, 10) <= 268);
+    assert.ok(
+      parseInt(preferUp.menu.style.top, 10) + parseInt(preferUp.menu.style.maxHeight, 10) <= 268
+    );
   });
 
   it("cleans fixed-menu geometry and scroll listeners across repeated opens and closes", () => {
@@ -12418,7 +14647,11 @@ describe("settings renderer browser environment", () => {
     });
     harness.boundary.getBoundingClientRect = () => ({ top: 0, bottom: 600, left: 250, right: 982 });
     const triggerRect = {
-      top: 390, bottom: 438, left: 690, right: 910, width: 220,
+      top: 390,
+      bottom: 438,
+      left: 690,
+      right: 910,
+      width: 220,
     };
     harness.trigger.getBoundingClientRect = () => ({ ...triggerRect });
     Object.defineProperty(harness.menu, "scrollHeight", { value: 310 });
@@ -12446,10 +14679,16 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.getActiveElement(), harness.optionElements[0]);
     harness.boundary.dispatchEvent({ type: "scroll", bubbles: false });
     assert.strictEqual(harness.picker.classList.contains("open"), false);
-    assert.strictEqual(harness.getActiveElement(), harness.trigger,
-      "scroll-close restores focus when an option owned focus");
-    assert.strictEqual(harness.boundary.scrollTop, 180,
-      "focus restoration must not change the user's scroll position");
+    assert.strictEqual(
+      harness.getActiveElement(),
+      harness.trigger,
+      "scroll-close restores focus when an option owned focus"
+    );
+    assert.strictEqual(
+      harness.boundary.scrollTop,
+      180,
+      "focus restoration must not change the user's scroll position"
+    );
     assert.strictEqual((harness.boundary.eventListeners.scroll || []).length, 0);
 
     harness.trigger.dispatchEvent({ type: "click" });
@@ -12457,8 +14696,11 @@ describe("settings renderer browser environment", () => {
     harness.body.appendChild(externalControl);
     harness.setActiveElement(externalControl);
     harness.boundary.dispatchEvent({ type: "scroll", bubbles: false });
-    assert.strictEqual(harness.getActiveElement(), externalControl,
-      "scroll-close does not steal focus from another control");
+    assert.strictEqual(
+      harness.getActiveElement(),
+      externalControl,
+      "scroll-close does not steal focus from another control"
+    );
   });
 
   it("reveals selected and keyboard-focused options in a scrollable picker", () => {
@@ -12499,7 +14741,11 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.menu.scrollTop, 0, "closed menu clears stale overflow geometry");
 
     harness.trigger.dispatchEvent({ type: "click" });
-    assert.strictEqual(harness.menu.scrollTop, 125, "reopening scrolls the current choice back into view");
+    assert.strictEqual(
+      harness.menu.scrollTop,
+      125,
+      "reopening scrolls the current choice back into view"
+    );
     assert.strictEqual(selected.focused, true);
 
     harness.trigger.dispatchEvent({ type: "keydown", key: "Home" });
@@ -12607,7 +14853,9 @@ describe("settings renderer browser environment", () => {
     harness.getLangTrigger().dispatchEvent({ type: "click" });
     harness.dispatchDocumentEvent("keydown", {
       key: "Escape",
-      preventDefault() { this.defaultPrevented = true; },
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
     });
     assert.strictEqual(harness.getLangPicker().classList.contains("open"), false);
     assert.strictEqual(harness.getLangPicker().classList.contains("menu-mounted"), false);
@@ -12629,18 +14877,21 @@ describe("settings renderer browser environment", () => {
   });
 
   it("exposes aggregate and split bubble controls in the Notifications tab", () => {
-    const notificationsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-notifications.js"), "utf8");
+    const notificationsSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-notifications.js"),
+      "utf8"
+    );
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.ok(notificationsSource.includes('key: "hideBubbles"'));
     assert.ok(notificationsSource.includes("rowHideBubbles"));
     assert.ok(notificationsSource.includes("setAllBubblesHidden"));
-    assert.ok(notificationsSource.includes('{ hidden: nextRaw }'));
+    assert.ok(notificationsSource.includes("{ hidden: nextRaw }"));
     assert.ok(notificationsSource.includes('keys.includes("hideBubbles")'));
     assert.ok(notificationsSource.includes("setBubbleCategoryEnabled"));
     assert.ok(notificationsSource.includes("state.mountedControls.bubblePolicyControls"));
     assert.ok(notificationsSource.includes("confirmDisableUpdateBubbles"));
-    assert.ok(notificationsSource.includes("category === \"update\" && next === 0"));
+    assert.ok(notificationsSource.includes('category === "update" && next === 0'));
     assert.ok(notificationsSource.includes("notificationBubbleAutoCloseSeconds"));
     assert.ok(notificationsSource.includes("updateBubbleAutoCloseSeconds"));
     assert.ok(notificationsSource.includes("bubble-policy-prefix"));
@@ -12660,8 +14911,14 @@ describe("settings renderer browser environment", () => {
   it("renders bubble placement as independent conditional controls and patches it in place", async () => {
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.match(css, /\.bubble-placement-group \.row\[hidden\]\s*\{\s*display:\s*none;/);
-    assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*\.bubble-fixed-corner-segmented\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,/);
-    assert.match(css, /\.bubble-placement-group \.settings-segmented-radio button\s*\{[\s\S]*white-space:\s*normal;/);
+    assert.match(
+      css,
+      /@media \(max-width:\s*760px\)[\s\S]*\.bubble-fixed-corner-segmented\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,/
+    );
+    assert.match(
+      css,
+      /\.bubble-placement-group \.settings-segmented-radio button\s*\{[\s\S]*white-space:\s*normal;/
+    );
     const updateCalls = [];
     const initialSnapshot = makeGeneralSnapshot({
       bubbleFollowPet: true,
@@ -12686,9 +14943,12 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(placement.cornerRow.hidden, true);
     assert.strictEqual(placement.followControl.getValue(), "left");
     assert.strictEqual(placement.cornerControl.getValue(), "top-right");
-    assert.ok(placement.cornerControl.element.querySelectorAll("button").every((button) => button.disabled));
+    assert.ok(
+      placement.cornerControl.element.querySelectorAll("button").every((button) => button.disabled)
+    );
 
-    const fixedButton = placement.modeControl.element.querySelectorAll("button")
+    const fixedButton = placement.modeControl.element
+      .querySelectorAll("button")
       .find((button) => button.dataset.value === "fixed");
     fixedButton.dispatchEvent({ type: "click" });
     for (let i = 0; i < 6; i++) await Promise.resolve();
@@ -12726,7 +14986,11 @@ describe("settings renderer browser environment", () => {
         hideBubbles: true,
       },
     });
-    for (const control of [placement.modeControl, placement.followControl, placement.cornerControl]) {
+    for (const control of [
+      placement.modeControl,
+      placement.followControl,
+      placement.cornerControl,
+    ]) {
       assert.ok(control.element.querySelectorAll("button").every((button) => button.disabled));
     }
 
@@ -12769,23 +15033,51 @@ describe("settings renderer browser environment", () => {
     for (const key of ["rowTestReactions", "rowTestReactionsDesc"]) {
       const matches = i18nSource.match(new RegExp(`\\b${key}:`, "g"));
       const matchCount = matches ? matches.length : 0;
-      assert.strictEqual(matchCount, SUPPORTED_LANGS.length,
-        `${key} should appear in all ${SUPPORTED_LANGS.length} supported languages`);
+      assert.strictEqual(
+        matchCount,
+        SUPPORTED_LANGS.length,
+        `${key} should appear in all ${SUPPORTED_LANGS.length} supported languages`
+      );
     }
   });
 
   const idleBehaviorCases = [
-    { mode: "none", freeRoam: false, idleActivities: false, description: "Stay in place, look around, and doze." },
-    { mode: "roam", freeRoam: true, idleActivities: false, description: "Wander freely around the desktop when idle. Movement stops when you move the mouse." },
-    { mode: "activities", freeRoam: false, idleActivities: true, description: "While no agent is active, occasionally play another animation from the theme." },
-    { mode: "roam", freeRoam: true, idleActivities: true, description: "Wander freely around the desktop when idle. Movement stops when you move the mouse." },
+    {
+      mode: "none",
+      freeRoam: false,
+      idleActivities: false,
+      description: "Stay in place, look around, and doze.",
+    },
+    {
+      mode: "roam",
+      freeRoam: true,
+      idleActivities: false,
+      description:
+        "Wander freely around the desktop when idle. Movement stops when you move the mouse.",
+    },
+    {
+      mode: "activities",
+      freeRoam: false,
+      idleActivities: true,
+      description: "While no agent is active, occasionally play another animation from the theme.",
+    },
+    {
+      mode: "roam",
+      freeRoam: true,
+      idleActivities: true,
+      description:
+        "Wander freely around the desktop when idle. Movement stops when you move the mouse.",
+    },
   ];
 
   function assertIdleBehavior(harness, scenario) {
     const group = harness.content.querySelector(".idle-behavior-group");
     const control = harness.core.state.mountedControls.idleBehavior.modeControl;
     assert.strictEqual(control.getValue(), scenario.mode);
-    assert.strictEqual(group.querySelector(".idle-behavior-mode-row .row-desc").textContent, scenario.description);
+    assert.strictEqual(
+      group.querySelector(".idle-behavior-mode-row .row-desc").textContent,
+      scenario.description
+    );
     for (const [selector, visible] of [
       [".roam-movement-style-row", scenario.mode === "roam"],
       [".roam-area-row", scenario.mode === "roam"],
@@ -12802,14 +15094,22 @@ describe("settings renderer browser environment", () => {
 
   for (const scenario of idleBehaviorCases) {
     it(`renders idle behavior ${scenario.mode} for roam=${scenario.freeRoam}, activities=${scenario.idleActivities}`, () => {
-      const harness = loadGeneralTabForTest({ tab: "pet", snapshot: makeGeneralSnapshot(scenario) });
+      const harness = loadGeneralTabForTest({
+        tab: "pet",
+        snapshot: makeGeneralSnapshot(scenario),
+      });
       harness.renderContent();
       const control = harness.core.state.mountedControls.idleBehavior.modeControl;
-      assert.strictEqual(control.element.querySelector("button").getAttribute("data-settings-choice-group"), "idle-behavior-mode");
+      assert.strictEqual(
+        control.element.querySelector("button").getAttribute("data-settings-choice-group"),
+        "idle-behavior-mode"
+      );
       assert.strictEqual(control.element.getAttribute("role"), "radiogroup");
       assert.strictEqual(control.element.getAttribute("aria-label"), "When idle");
-      assert.deepStrictEqual(control.element.querySelectorAll("button").map((button) => button.textContent),
-        ["Stay put", "Free roam", "Idle activities"]);
+      assert.deepStrictEqual(
+        control.element.querySelectorAll("button").map((button) => button.textContent),
+        ["Stay put", "Free roam", "Idle activities"]
+      );
       assert.strictEqual(harness.getSwitch("freeRoam"), null);
       assert.strictEqual(harness.getSwitch("idleActivities"), null);
       assertIdleBehavior(harness, scenario);
@@ -12819,17 +15119,33 @@ describe("settings renderer browser environment", () => {
   it("lays out idle behavior choices at full width and hides inactive detail rows", () => {
     const css = fs.readFileSync(path.join(SRC_DIR, "settings.css"), "utf8").replace(/\r\n/g, "\n");
     assert.match(css, /\.idle-behavior-group \.row\[hidden\]\s*\{\s*display: none;/);
-    assert.match(css, /\.idle-behavior-mode-segmented\s*\{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    assert.match(
+      css,
+      /\.idle-behavior-mode-segmented\s*\{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/
+    );
     assert.match(css, /\.idle-behavior-group \.settings-segmented-radio\s*\{\s*width: 100%/);
-    assert.match(css, /\.idle-behavior-group \.settings-segmented-radio button\s*\{[^}]*white-space: normal/);
+    assert.match(
+      css,
+      /\.idle-behavior-group \.settings-segmented-radio button\s*\{[^}]*white-space: normal/
+    );
   });
 
   it("saves each idle behavior through the paired command and keeps detail values", async () => {
     const calls = [];
     const harness = loadGeneralTabForTest({
       tab: "pet",
-      snapshot: makeGeneralSnapshot({ freeRoam: false, idleActivities: false, roamConstrainAxis: true, idleActivityFrequency: "high" }),
-      settingsAPI: { command: async (name, payload) => { calls.push({ name, payload: { mode: payload.mode } }); return { status: "ok" }; } },
+      snapshot: makeGeneralSnapshot({
+        freeRoam: false,
+        idleActivities: false,
+        roamConstrainAxis: true,
+        idleActivityFrequency: "high",
+      }),
+      settingsAPI: {
+        command: async (name, payload) => {
+          calls.push({ name, payload: { mode: payload.mode } });
+          return { status: "ok" };
+        },
+      },
     });
     harness.renderContent();
     const mounted = harness.core.state.mountedControls;
@@ -12839,14 +15155,23 @@ describe("settings renderer browser environment", () => {
     const before = harness.getContentRenderCount();
     for (const index of [1, 2, 0, 2, 1]) {
       const scenario = idleBehaviorCases[index];
-      mode.element.querySelectorAll("button").find((button) => button.dataset.value === scenario.mode)
+      mode.element
+        .querySelectorAll("button")
+        .find((button) => button.dataset.value === scenario.mode)
         .dispatchEvent({ type: "click", bubbles: false });
       await new Promise((resolve) => setImmediate(resolve));
-      assert.deepStrictEqual(calls.at(-1), { name: "setIdleBehavior", payload: { mode: scenario.mode } });
+      assert.deepStrictEqual(calls.at(-1), {
+        name: "setIdleBehavior",
+        payload: { mode: scenario.mode },
+      });
       assertIdleBehavior(harness, scenario);
       harness.core.ops.applyChanges({
         changes: { freeRoam: scenario.freeRoam, idleActivities: scenario.idleActivities },
-        snapshot: { ...harness.core.state.snapshot, freeRoam: scenario.freeRoam, idleActivities: scenario.idleActivities },
+        snapshot: {
+          ...harness.core.state.snapshot,
+          freeRoam: scenario.freeRoam,
+          idleActivities: scenario.idleActivities,
+        },
       });
       assert.strictEqual(movement.getValue(), "axis");
       assert.strictEqual(frequency.getValue(), "high");
@@ -12858,21 +15183,42 @@ describe("settings renderer browser environment", () => {
   });
 
   for (const scenario of [
-    { name: "an error result", message: "disk full", reply: () => ({ status: "error", message: "disk full" }) },
-    { name: "a rejected promise", message: "IPC unavailable", reply: () => Promise.reject(new Error("IPC unavailable")) },
+    {
+      name: "an error result",
+      message: "disk full",
+      reply: () => ({ status: "error", message: "disk full" }),
+    },
+    {
+      name: "a rejected promise",
+      message: "IPC unavailable",
+      reply: () => Promise.reject(new Error("IPC unavailable")),
+    },
   ]) {
     it(`rolls back the idle behavior choice and shows a toast on ${scenario.name}`, async () => {
-      const calls = [], toasts = [];
+      const calls = [],
+        toasts = [];
       const harness = loadGeneralTabForTest({
-        tab: "pet", snapshot: makeGeneralSnapshot(idleBehaviorCases[1]),
-        settingsAPI: { command: (name, payload) => { calls.push({ name, payload: { mode: payload.mode } }); return scenario.reply(); } },
+        tab: "pet",
+        snapshot: makeGeneralSnapshot(idleBehaviorCases[1]),
+        settingsAPI: {
+          command: (name, payload) => {
+            calls.push({ name, payload: { mode: payload.mode } });
+            return scenario.reply();
+          },
+        },
       });
       harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
       harness.renderContent();
       const control = harness.core.state.mountedControls.idleBehavior.modeControl;
-      control.element.querySelectorAll("button").find((button) => button.dataset.value === "activities")
+      control.element
+        .querySelectorAll("button")
+        .find((button) => button.dataset.value === "activities")
         .dispatchEvent({ type: "click", bubbles: false });
-      assert.strictEqual(control.getValue(), "activities", "choice changes optimistically before the reply");
+      assert.strictEqual(
+        control.getValue(),
+        "activities",
+        "choice changes optimistically before the reply"
+      );
       await new Promise((resolve) => setImmediate(resolve));
       assertIdleBehavior(harness, idleBehaviorCases[1]);
       assert.deepStrictEqual(calls, [{ name: "setIdleBehavior", payload: { mode: "activities" } }]);
@@ -12885,8 +15231,14 @@ describe("settings renderer browser environment", () => {
   it("patches idle behavior broadcasts in place, including mixed and hidden detail updates", async () => {
     const calls = [];
     const harness = loadGeneralTabForTest({
-      tab: "pet", snapshot: makeGeneralSnapshot(idleBehaviorCases[0]),
-      settingsAPI: { update: async (key, value) => { calls.push({ key, value }); return { status: "ok" }; } },
+      tab: "pet",
+      snapshot: makeGeneralSnapshot(idleBehaviorCases[0]),
+      settingsAPI: {
+        update: async (key, value) => {
+          calls.push({ key, value });
+          return { status: "ok" };
+        },
+      },
     });
     harness.renderContent();
     const mounted = harness.core.state.mountedControls;
@@ -12896,7 +15248,10 @@ describe("settings renderer browser environment", () => {
     const frequency = mounted.idleActivityFrequency;
     const before = harness.getContentRenderCount();
     function apply(changes) {
-      harness.core.ops.applyChanges({ changes, snapshot: { ...harness.core.state.snapshot, ...changes } });
+      harness.core.ops.applyChanges({
+        changes,
+        snapshot: { ...harness.core.state.snapshot, ...changes },
+      });
       assert.strictEqual(harness.getContentRenderCount(), before);
       assert.strictEqual(harness.content.querySelector(".idle-behavior-group"), group);
       assert.strictEqual(mounted.idleBehavior.modeControl, mode);
@@ -12908,20 +15263,28 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(frequency.getValue(), "high");
     for (const index of [1, 2, 0, 1]) {
       const scenario = idleBehaviorCases[index];
-      apply({ freeRoam: scenario.freeRoam, idleActivities: scenario.idleActivities, allowEdgePinning: false });
+      apply({
+        freeRoam: scenario.freeRoam,
+        idleActivities: scenario.idleActivities,
+        allowEdgePinning: false,
+      });
       assertIdleBehavior(harness, scenario);
       assert.strictEqual(harness.getSwitch("allowEdgePinning").classList.contains("on"), false);
       assert.strictEqual(movement.getValue(), "axis");
       assert.strictEqual(frequency.getValue(), "high");
     }
-    movement.element.querySelectorAll("button").find((button) => button.dataset.value === "natural")
+    movement.element
+      .querySelectorAll("button")
+      .find((button) => button.dataset.value === "natural")
       .dispatchEvent({ type: "click", bubbles: false });
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepStrictEqual(calls.at(-1), { key: "roamConstrainAxis", value: false });
     apply({ roamConstrainAxis: false });
     assert.strictEqual(movement.getValue(), "natural");
     apply({ freeRoam: false, idleActivities: true });
-    frequency.element.querySelectorAll("button").find((button) => button.dataset.value === "low")
+    frequency.element
+      .querySelectorAll("button")
+      .find((button) => button.dataset.value === "low")
       .dispatchEvent({ type: "click", bubbles: false });
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepStrictEqual(calls.at(-1), { key: "idleActivityFrequency", value: "low" });
@@ -12932,13 +15295,21 @@ describe("settings renderer browser environment", () => {
   it("uses snapshot mode changes when a broadcast arrives before the optimistic save resolves", async () => {
     let resolveSave;
     const harness = loadGeneralTabForTest({
-      tab: "pet", snapshot: makeGeneralSnapshot(idleBehaviorCases[0]),
-      settingsAPI: { command: () => new Promise((resolve) => { resolveSave = resolve; }) },
+      tab: "pet",
+      snapshot: makeGeneralSnapshot(idleBehaviorCases[0]),
+      settingsAPI: {
+        command: () =>
+          new Promise((resolve) => {
+            resolveSave = resolve;
+          }),
+      },
     });
     harness.renderContent();
     const control = harness.core.state.mountedControls.idleBehavior.modeControl;
     const before = harness.getContentRenderCount();
-    control.element.querySelectorAll("button").find((button) => button.dataset.value === "roam")
+    control.element
+      .querySelectorAll("button")
+      .find((button) => button.dataset.value === "roam")
       .dispatchEvent({ type: "click", bubbles: false });
     assert.strictEqual(control.getValue(), "roam");
     harness.core.ops.applyChanges({
@@ -12953,11 +15324,20 @@ describe("settings renderer browser environment", () => {
   });
 
   for (const scenario of [
-    { name: "a non-ok result", message: "disk full", reply: () => ({ status: "error", message: "disk full" }) },
-    { name: "a rejected request", message: "IPC unavailable", reply: () => Promise.reject(new Error("IPC unavailable")) },
+    {
+      name: "a non-ok result",
+      message: "disk full",
+      reply: () => ({ status: "error", message: "disk full" }),
+    },
+    {
+      name: "a rejected request",
+      message: "IPC unavailable",
+      reply: () => Promise.reject(new Error("IPC unavailable")),
+    },
   ]) {
     it(`shows an error when the idle activity frequency save returns ${scenario.name}`, async () => {
-      const calls = [], toasts = [];
+      const calls = [],
+        toasts = [];
       const harness = loadGeneralTabForTest({
         tab: "pet",
         snapshot: makeGeneralSnapshot({ idleActivities: true, idleActivityFrequency: "medium" }),
@@ -12971,7 +15351,9 @@ describe("settings renderer browser environment", () => {
       harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
       harness.renderContent();
       const control = harness.core.state.mountedControls.idleActivityFrequency;
-      const high = control.element.querySelectorAll("button").find((button) => button.dataset.value === "high");
+      const high = control.element
+        .querySelectorAll("button")
+        .find((button) => button.dataset.value === "high");
       high.dispatchEvent({ type: "click", bubbles: false });
       await new Promise((resolve) => setImmediate(resolve));
 
@@ -13048,7 +15430,7 @@ describe("settings renderer browser environment", () => {
     const control = harness.core.state.mountedControls.roamArea;
     assert.strictEqual(
       control.description.textContent,
-      "The area file is invalid or still loading; roaming stays paused.",
+      "The area file is invalid or still loading; roaming stays paused."
     );
     assert.strictEqual(control.resetButton.style.display, "none");
   });
@@ -13071,12 +15453,15 @@ describe("settings renderer browser environment", () => {
     harness.renderContent();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    harness.core.state.mountedControls.roamArea.chooseButton.dispatchEvent({ type: "click", bubbles: false });
+    harness.core.state.mountedControls.roamArea.chooseButton.dispatchEvent({
+      type: "click",
+      bubbles: false,
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.strictEqual(toasts.length, 1);
     assert.strictEqual(
       toasts[0].message,
-      "Clawd is larger than this display's work area. Reduce the pet size before choosing an activity area.",
+      "Clawd is larger than this display's work area. Reduce the pet size before choosing an activity area."
     );
     assert.strictEqual(toasts[0].options.error, true);
   });
@@ -13131,7 +15516,11 @@ describe("settings renderer browser environment", () => {
     assert.ok(generalSource.includes('"actionResetSessionCleanup"'));
 
     // patchInPlace covers the new keys in BOTH the existence guard and the sync loop.
-    assert.ok(generalSource.match(/SESSION_CLEANUP_NUMBER_KEYS\.has\(key\)[\s\S]+sessionCleanupControls\.get\(key\)\.syncFromSnapshot\(\)/));
+    assert.ok(
+      generalSource.match(
+        /SESSION_CLEANUP_NUMBER_KEYS\.has\(key\)[\s\S]+sessionCleanupControls\.get\(key\)\.syncFromSnapshot\(\)/
+      )
+    );
 
     // ui-core registers the helper and the mountedControls bag.
     assert.ok(uiCoreSource.includes("buildNumberInputRow"));
@@ -13160,25 +15549,51 @@ describe("settings renderer browser environment", () => {
     ]) {
       const matches = i18nSource.match(new RegExp(`\\b${key}:`, "g"));
       const matchCount = matches ? matches.length : 0;
-      assert.strictEqual(matchCount, SUPPORTED_LANGS.length,
-        `${key} should appear in all ${SUPPORTED_LANGS.length} supported language tables (saw ${matchCount})`);
+      assert.strictEqual(
+        matchCount,
+        SUPPORTED_LANGS.length,
+        `${key} should appear in all ${SUPPORTED_LANGS.length} supported language tables (saw ${matchCount})`
+      );
     }
   });
 
   it("adds hover affordance to General sliders via the shared volume-style classes", () => {
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    assert.ok(/\.volume-slider:hover::-webkit-slider-thumb\s*\{[\s\S]*transform:\s*scale\(1\.08\);/.test(css));
-    assert.ok(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.volume-slider:hover::-webkit-slider-thumb,[\s\S]*\.size-control\.dragging \.volume-slider::-webkit-slider-thumb\s*\{[\s\S]*transform:\s*none;/.test(css));
+    assert.ok(
+      /\.volume-slider:hover::-webkit-slider-thumb\s*\{[\s\S]*transform:\s*scale\(1\.08\);/.test(
+        css
+      )
+    );
+    assert.ok(
+      /@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.volume-slider:hover::-webkit-slider-thumb,[\s\S]*\.size-control\.dragging \.volume-slider::-webkit-slider-thumb\s*\{[\s\S]*transform:\s*none;/.test(
+        css
+      )
+    );
   });
 
   it("stacks wide notification controls from their zoom-corrected section width", () => {
-    const notificationsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-notifications.js"), "utf8");
+    const notificationsSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-notifications.js"),
+      "utf8"
+    );
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.ok(notificationsSource.includes('row.className = "row volume-slider-row"'));
-    assert.match(css, /\.sound-section \.section-rows,\s*\.quota-ring-section \.section-rows\s*\{\s*container-type:\s*inline-size;/s);
-    assert.match(css, /@container \(max-width:\s*400px\)\s*\{[\s\S]*\.quota-ring-display-mode-row,[\s\S]*\.volume-slider-row\s*\{[\s\S]*flex-direction:\s*column;/);
-    assert.match(css, /@container \(max-width:\s*400px\)\s*\{[\s\S]*\.quota-alert-thresholds-row,[\s\S]*flex-direction:\s*column;/);
-    assert.match(css, /@container \(max-width:\s*400px\)\s*\{[\s\S]*\.volume-slider-row \.volume-control\s*\{[\s\S]*width:\s*100%;[\s\S]*min-width:\s*0;/);
+    assert.match(
+      css,
+      /\.sound-section \.section-rows,\s*\.quota-ring-section \.section-rows\s*\{\s*container-type:\s*inline-size;/s
+    );
+    assert.match(
+      css,
+      /@container \(max-width:\s*400px\)\s*\{[\s\S]*\.quota-ring-display-mode-row,[\s\S]*\.volume-slider-row\s*\{[\s\S]*flex-direction:\s*column;/
+    );
+    assert.match(
+      css,
+      /@container \(max-width:\s*400px\)\s*\{[\s\S]*\.quota-alert-thresholds-row,[\s\S]*flex-direction:\s*column;/
+    );
+    assert.match(
+      css,
+      /@container \(max-width:\s*400px\)\s*\{[\s\S]*\.volume-slider-row \.volume-control\s*\{[\s\S]*width:\s*100%;[\s\S]*min-width:\s*0;/
+    );
   });
 
   it("describes notification bubble seconds as an auto-close upper bound instead of a guaranteed visible duration", () => {
@@ -13193,7 +15608,10 @@ describe("settings renderer browser environment", () => {
   });
 
   it("auto-commits bubble seconds shortly after valid input instead of waiting only for change", () => {
-    const generalSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-notifications.js"), "utf8");
+    const generalSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-notifications.js"),
+      "utf8"
+    );
     assert.ok(generalSource.includes("BUBBLE_SECONDS_AUTO_COMMIT_DELAY_MS"));
     assert.ok(generalSource.includes('input.addEventListener("input", () => {'));
     assert.ok(generalSource.includes("scheduleSecondsCommit(next);"));
@@ -13202,14 +15620,21 @@ describe("settings renderer browser environment", () => {
     assert.ok(generalSource.includes('input.addEventListener("change", () => {'));
     assert.ok(generalSource.includes("const next = parseBubbleSecondsInputValue(raw);"));
     assert.ok(generalSource.includes('if (category === "update" && next === 0) return;'));
-    assert.ok(generalSource.includes("commitSecondsValue(secondsInput, secondsKey, next, category)"));
-    assert.ok(!generalSource.includes("commitSecondsValue(input, secondsKey, next, category).then("));
+    assert.ok(
+      generalSource.includes("commitSecondsValue(secondsInput, secondsKey, next, category)")
+    );
+    assert.ok(
+      !generalSource.includes("commitSecondsValue(input, secondsKey, next, category).then(")
+    );
   });
 
   it("keeps update bubble disable confirmation inside the Settings renderer", () => {
     const preloadSource = fs.readFileSync(PRELOAD_SETTINGS, "utf8");
     const mainSource = fs.readFileSync(MAIN_PROCESS, "utf8");
-    const generalSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-notifications.js"), "utf8");
+    const generalSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-notifications.js"),
+      "utf8"
+    );
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const uiCoreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
@@ -13223,8 +15648,16 @@ describe("settings renderer browser environment", () => {
     assert.ok(!mainSource.includes('ipcMain.handle("settings:confirm-disable-update-bubbles"'));
     assert.ok(i18nSource.includes("Hide update bubbles"));
     assert.ok(i18nSource.includes("隐藏更新气泡"));
-    assert.ok(generalSource.includes('{ id: "confirm", label: t("updateBubbleDisableConfirmAction"), tone: "danger" }'));
-    assert.ok(generalSource.includes('{ id: "cancel", label: t("updateBubbleDisableConfirmCancel"), tone: "neutral", defaultFocus: true }'));
+    assert.ok(
+      generalSource.includes(
+        '{ id: "confirm", label: t("updateBubbleDisableConfirmAction"), tone: "danger" }'
+      )
+    );
+    assert.ok(
+      generalSource.includes(
+        '{ id: "cancel", label: t("updateBubbleDisableConfirmCancel"), tone: "neutral", defaultFocus: true }'
+      )
+    );
     assert.ok(generalSource.includes('if (actionId === "confirm") runToggleCommit(nextEnabled);'));
     assert.ok(uiCoreSource.includes("function buildButton(config = {})"));
     assert.ok(uiCoreSource.includes('tone === "danger"'));
@@ -13233,7 +15666,6 @@ describe("settings renderer browser environment", () => {
   it("keeps Claude hooks confirmations inside the Settings renderer", () => {
     const preloadSource = fs.readFileSync(PRELOAD_SETTINGS, "utf8");
     const mainSource = fs.readFileSync(MAIN_PROCESS, "utf8");
-    const generalSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-general.js"), "utf8");
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
@@ -13244,7 +15676,9 @@ describe("settings renderer browser environment", () => {
     assert.ok(agentsSource.includes("claudeHooksDisableConfirmTitle"));
     assert.ok(!agentsSource.includes("runDisconnectClaudeHooks"));
     assert.ok(!agentsSource.includes("claudeHooksDisconnectConfirm"));
-    assert.ok(uiCoreSource.includes("buttons.find((action) => action.action && action.action.defaultFocus)"));
+    assert.ok(
+      uiCoreSource.includes("buttons.find((action) => action.action && action.action.defaultFocus)")
+    );
     assert.ok(uiCoreSource.includes("const button = buildButton({"));
     assert.ok(uiCoreSource.includes('["neutral", "accent", "danger", "quiet"]'));
     assert.ok(uiCoreSource.includes('tone === "danger"'));
@@ -13260,14 +15694,21 @@ describe("settings renderer browser environment", () => {
   });
 
   it("renders three permission automation modes with two confirmation-gated automatic choices", () => {
-    const generalSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-permissions.js"), "utf8");
+    const generalSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-permissions.js"),
+      "utf8"
+    );
     const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.ok(generalSource.includes("PERMISSION_AUTOMATION_OPTIONS"));
     assert.ok(generalSource.includes('{ id: "off", labelKey: "permissionAutomationOff" }'));
-    assert.ok(generalSource.includes('{ id: "auto-tools", labelKey: "permissionAutomationAutoTools" }'));
-    assert.ok(generalSource.includes('{ id: "unattended", labelKey: "permissionAutomationUnattended" }'));
+    assert.ok(
+      generalSource.includes('{ id: "auto-tools", labelKey: "permissionAutomationAutoTools" }')
+    );
+    assert.ok(
+      generalSource.includes('{ id: "unattended", labelKey: "permissionAutomationUnattended" }')
+    );
     assert.ok(generalSource.includes('window.settingsAPI.command("setPermissionAutomationMode"'));
     assert.ok(generalSource.includes("confirmed: true"));
     assert.ok(generalSource.includes("showPermissionAutomationConfirmModal"));
@@ -13276,12 +15717,14 @@ describe("settings renderer browser environment", () => {
     assert.ok(generalSource.includes("permissionAutomationUnattendedWarningDismissed"));
     assert.ok(generalSource.includes("permissionAutomationAutoToolsDontShowAgain"));
     assert.ok(generalSource.includes("permissionAutomationUnattendedDontShowAgain"));
-    assert.ok(generalSource.includes("suppressFutureConfirmation: result.checkboxChecked === true"));
+    assert.ok(
+      generalSource.includes("suppressFutureConfirmation: result.checkboxChecked === true")
+    );
     assert.ok(generalSource.includes("isPermissionAutomationWarningDismissed(mode)"));
     assert.ok(i18nSource.includes("permissionAutomationAutoToolsDontShowAgain"));
     assert.ok(i18nSource.includes("permissionAutomationUnattendedDontShowAgain"));
     assert.ok(css.includes(".settings-confirm-checkbox"));
-    assert.ok(coreSource.includes("checkboxLabel = \"\""));
+    assert.ok(coreSource.includes('checkboxLabel = ""'));
     assert.ok(coreSource.includes('checkboxInput.type = "checkbox"'));
     assert.ok(coreSource.includes("checkboxChecked: !!(checkboxInput && checkboxInput.checked)"));
     assert.ok(css.includes("grid-template-columns: repeat(3, minmax(0, 1fr))"));
@@ -13293,7 +15736,9 @@ describe("settings renderer browser environment", () => {
       css,
       /\.permission-automation-segmented button\.active\s*\{[^}]*font-weight:\s*600;/s
     );
-    assert.ok(css.includes(".permission-automation-segmented button:not(.active):not(:disabled):hover"));
+    assert.ok(
+      css.includes(".permission-automation-segmented button:not(.active):not(:disabled):hover")
+    );
     assert.match(
       css,
       /\.permission-automation-segmented button:focus-visible\s*\{[^}]*outline-offset:\s*1px;/s
@@ -13337,12 +15782,14 @@ describe("settings renderer browser environment", () => {
 
     assert.equal(harness.getContentRenderCount(), beforeRenderCount);
     assert.strictEqual(harness.content.querySelector(".permission-automation-segmented"), control);
-    const selected = control.querySelectorAll("button")
+    const selected = control
+      .querySelectorAll("button")
       .find((button) => button.dataset.value === "auto-tools");
     assert.equal(selected.getAttribute("role"), "radio");
     assert.equal(selected.getAttribute("aria-checked"), "true");
     assert.equal(
-      findAncestorByClass(control, "permission-automation-row").querySelector(".row-desc").textContent,
+      findAncestorByClass(control, "permission-automation-row").querySelector(".row-desc")
+        .textContent,
       harness.core.helpers.t("permissionAutomationAutoToolsDesc")
     );
   });
@@ -13350,7 +15797,9 @@ describe("settings renderer browser environment", () => {
   it("clears successful switch transient state so rerenders do not keep wait cursors", () => {
     const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
     assert.ok(
-      /clearTransientState\(seq\);\s*control\.setState\(\{\s*checked:\s*nextVisual,\s*pending:\s*false\s*\}\);/.test(coreSource),
+      /clearTransientState\(seq\);\s*control\.setState\(\{\s*checked:\s*nextVisual,\s*pending:\s*false\s*\}\);/.test(
+        coreSource
+      ),
       "successful switch actions must delete transient pending state before any later rerender"
     );
     assert.ok(
@@ -13401,8 +15850,14 @@ describe("settings renderer browser environment", () => {
       assert.strictEqual(dock.getAttribute("role"), "switch");
       const trayMeta = harness.getSwitchMeta("showTray");
       const dockMeta = harness.getSwitchMeta("showDock");
-      assert.strictEqual(tray.getAttribute("aria-labelledby"), trayMeta.text.querySelector(".row-label").id);
-      assert.strictEqual(dock.getAttribute("aria-labelledby"), dockMeta.text.querySelector(".row-label").id);
+      assert.strictEqual(
+        tray.getAttribute("aria-labelledby"),
+        trayMeta.text.querySelector(".row-label").id
+      );
+      assert.strictEqual(
+        dock.getAttribute("aria-labelledby"),
+        dockMeta.text.querySelector(".row-label").id
+      );
       assert.strictEqual(trayMeta.text.querySelector(".row-label").textContent, "Show in menu bar");
       assert.strictEqual(dockMeta.text.querySelector(".row-label").textContent, "Show in Dock");
       assert.strictEqual(tray.getAttribute("aria-checked"), String(entry.showTray));
@@ -13610,7 +16065,11 @@ describe("settings renderer browser environment", () => {
     const dashboardBounds = { x: 220, y: 140, width: 640, height: 720 };
     harness.core.ops.applyChanges({
       changes: { dashboardWindowBounds: dashboardBounds },
-      snapshot: { ...initialSnapshot, settingsWindowBounds: bounds, dashboardWindowBounds: dashboardBounds },
+      snapshot: {
+        ...initialSnapshot,
+        settingsWindowBounds: bounds,
+        dashboardWindowBounds: dashboardBounds,
+      },
     });
 
     assert.deepStrictEqual(harness.core.state.snapshot.dashboardWindowBounds, dashboardBounds);
@@ -13665,7 +16124,10 @@ describe("settings renderer browser environment", () => {
     assert.ok(elapsed);
     assert.ok(contextUsage);
     assert.ok(cleanup);
-    assert.strictEqual(harness.getSwitchMeta("sessionHudEnabled").row.querySelector(".row-desc"), null);
+    assert.strictEqual(
+      harness.getSwitchMeta("sessionHudEnabled").row.querySelector(".row-desc"),
+      null
+    );
     assert.strictEqual(labels.classList.contains("disabled"), true);
     assert.strictEqual(labels.attributes["aria-disabled"], "true");
     assert.strictEqual(labels.tabIndex, -1);
@@ -13758,11 +16220,11 @@ describe("settings renderer browser environment", () => {
       snapshot: makeGeneralSnapshot({ quotaRingHiddenProviders: ["codexQuota"] }),
       settingsAPI: {
         getQuotaSourceCount: async () => 1,
-        getQuotaRingProviders: async () => ([
+        getQuotaRingProviders: async () => [
           { key: "claudeQuota", label: "Claude", shown: true, coinCount: 1, shownCoinCount: 1 },
           { key: "codexQuota", label: "Codex", shown: false, coinCount: 1, shownCoinCount: 0 },
           { key: "kimiQuota", label: "Kimi", shown: true, coinCount: 1, shownCoinCount: 1 },
-        ]),
+        ],
         command: (action, payload) => {
           updateCalls.push({ action, payload: JSON.parse(JSON.stringify(payload)) });
           return Promise.resolve({ status: "ok" });
@@ -13791,7 +16253,14 @@ describe("settings renderer browser environment", () => {
     switches[2].eventListeners.click[0]();
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepStrictEqual(updateCalls, [
-      { action: "setQuotaRingProviderShown", payload: { key: "kimiQuota", shown: false, currentShownProviders: ["claudeQuota", "kimiQuota"] } },
+      {
+        action: "setQuotaRingProviderShown",
+        payload: {
+          key: "kimiQuota",
+          shown: false,
+          currentShownProviders: ["claudeQuota", "kimiQuota"],
+        },
+      },
     ]);
 
     // Re-showing removes only that key.
@@ -13799,16 +16268,37 @@ describe("settings renderer browser environment", () => {
     switches[1].eventListeners.click[0]();
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepStrictEqual(updateCalls, [
-      { action: "setQuotaRingProviderShown", payload: { key: "codexQuota", shown: true, currentShownProviders: ["claudeQuota"] } },
+      {
+        action: "setQuotaRingProviderShown",
+        payload: { key: "codexQuota", shown: true, currentShownProviders: ["claudeQuota"] },
+      },
     ]);
   });
 
   for (const scenario of [
-    { name: "a resolved save error", reply: () => ({ status: "error", message: "disk full" }), toast: true },
+    {
+      name: "a resolved save error",
+      reply: () => ({ status: "error", message: "disk full" }),
+      toast: true,
+    },
     { name: "an empty result", reply: () => undefined, toast: true },
-    { name: "a no-op without a broadcast", reply: () => ({ status: "ok", noop: true }), toast: false },
-    { name: "a rejected IPC request", reply: () => Promise.reject(new Error("IPC unavailable")), toast: true },
-    { name: "a synchronous IPC error", reply: () => { throw new Error("IPC unavailable"); }, toast: true },
+    {
+      name: "a no-op without a broadcast",
+      reply: () => ({ status: "ok", noop: true }),
+      toast: false,
+    },
+    {
+      name: "a rejected IPC request",
+      reply: () => Promise.reject(new Error("IPC unavailable")),
+      toast: true,
+    },
+    {
+      name: "a synchronous IPC error",
+      reply: () => {
+        throw new Error("IPC unavailable");
+      },
+      toast: true,
+    },
   ]) {
     it(`recovers a quota provider switch after ${scenario.name}`, async () => {
       const calls = [];
@@ -13817,10 +16307,10 @@ describe("settings renderer browser environment", () => {
         tab: "sessions",
         snapshot: makeGeneralSnapshot({ quotaRingHiddenProviders: ["codexQuota"] }),
         settingsAPI: {
-          getQuotaRingProviders: async () => ([
+          getQuotaRingProviders: async () => [
             { key: "codexQuota", label: "Codex", shown: false, coinCount: 1, shownCoinCount: 0 },
             { key: "kimiQuota", label: "Kimi", shown: true, coinCount: 1, shownCoinCount: 1 },
-          ]),
+          ],
           command: (action, payload) => {
             calls.push({ action, payload: JSON.parse(JSON.stringify(payload)) });
             return calls.length === 1 ? scenario.reply() : Promise.resolve({ status: "ok" });
@@ -13830,7 +16320,9 @@ describe("settings renderer browser environment", () => {
       harness.core.ops.showToast = (message) => toasts.push(message);
       harness.renderContent();
       await new Promise((resolve) => setImmediate(resolve));
-      const sw = harness.content.querySelectorAll(".quota-ring-provider-row")[1].querySelector(".switch");
+      const sw = harness.content
+        .querySelectorAll(".quota-ring-provider-row")[1]
+        .querySelector(".switch");
 
       sw.dispatchEvent({ type: "click" });
       assert.equal(sw.getAttribute("aria-checked"), "false");
@@ -13847,9 +16339,16 @@ describe("settings renderer browser environment", () => {
       sw.dispatchEvent({ type: "click" });
       await new Promise((resolve) => setImmediate(resolve));
       assert.equal(calls.length, 2, "the same mounted control must allow retry");
-      assert.deepStrictEqual(calls[1], { action: "setQuotaRingProviderShown", payload: { key: "kimiQuota", shown: false, currentShownProviders: ["kimiQuota"] } });
+      assert.deepStrictEqual(calls[1], {
+        action: "setQuotaRingProviderShown",
+        payload: { key: "kimiQuota", shown: false, currentShownProviders: ["kimiQuota"] },
+      });
       assert.equal(sw.getAttribute("aria-checked"), "false");
-      assert.equal(sw.getAttribute("aria-busy"), "false", "success must not depend on receiving a broadcast");
+      assert.equal(
+        sw.getAttribute("aria-busy"),
+        "false",
+        "success must not depend on receiving a broadcast"
+      );
     });
   }
 
@@ -13860,30 +16359,53 @@ describe("settings renderer browser environment", () => {
       { key: "kimiQuota", label: "Kimi", shown: false, coinCount: 1, shownCoinCount: 0 },
     ];
     const calls = [];
-    const harness = loadGeneralTabForTest({ tab: "sessions",
+    const harness = loadGeneralTabForTest({
+      tab: "sessions",
       snapshot: makeGeneralSnapshot({ quotaRingShownProviders: ["claudeQuota", "codexQuota"] }),
-      settingsAPI: { getQuotaRingProviders: async () => providers,
-        command: (action, payload) => { calls.push({ action, payload: JSON.parse(JSON.stringify(payload)) }); return { status: "ok" }; } },
+      settingsAPI: {
+        getQuotaRingProviders: async () => providers,
+        command: (action, payload) => {
+          calls.push({ action, payload: JSON.parse(JSON.stringify(payload)) });
+          return { status: "ok" };
+        },
+      },
     });
     harness.renderContent();
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     const block = harness.content.querySelector(".quota-ring-providers");
-    const switches = () => block.querySelectorAll(".quota-ring-provider-row").map(row => row.querySelector(".switch"));
+    const switches = () =>
+      block.querySelectorAll(".quota-ring-provider-row").map((row) => row.querySelector(".switch"));
     assert.strictEqual(switches()[2].getAttribute("aria-disabled"), "true");
     assert.strictEqual(block.querySelector(".quota-ring-providers-limit").style.display, "");
     switches()[2].dispatchEvent({ type: "click" });
     assert.strictEqual(calls.length, 0);
     switches()[1].dispatchEvent({ type: "click" });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.strictEqual(switches()[2].getAttribute("aria-disabled"), "false", "turning off frees a coin");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(
+      switches()[2].getAttribute("aria-disabled"),
+      "false",
+      "turning off frees a coin"
+    );
     assert.strictEqual(switches()[1].getAttribute("aria-checked"), "false", "vacancy stays empty");
     harness.core.tabs.sessions.applyQuotaRingProviders([
-      { key: "antigravityQuota", label: "Antigravity", shown: false, coinCount: 2, shownCoinCount: 0 },
-      { ...providers[0] }, { ...providers[1], shown: false, shownCoinCount: 0 }, providers[2],
+      {
+        key: "antigravityQuota",
+        label: "Antigravity",
+        shown: false,
+        coinCount: 2,
+        shownCoinCount: 0,
+      },
+      { ...providers[0] },
+      { ...providers[1], shown: false, shownCoinCount: 0 },
+      providers[2],
     ]);
     assert.strictEqual(switches().length, 4, "new source appears on the mounted page");
     assert.strictEqual(switches()[0].getAttribute("aria-checked"), "false");
-    assert.strictEqual(switches()[0].getAttribute("aria-disabled"), "true", "two-source provider cannot exceed the remaining coin budget");
+    assert.strictEqual(
+      switches()[0].getAttribute("aria-disabled"),
+      "true",
+      "two-source provider cannot exceed the remaining coin budget"
+    );
     assert.strictEqual(calls.length, 1, "source changes never select a provider");
     harness.core.tabs.sessions.applyQuotaRingProviders([providers[2]]);
     assert.strictEqual(block.style.display, "none", "one remaining provider hides the block");
@@ -13894,14 +16416,20 @@ describe("settings renderer browser environment", () => {
     const geometry = require("../src/quota-ring-geometry");
     const { commandRegistry } = require("../src/settings-actions");
     const saved = { quotaRingShownProviders: ["antigravityQuota", "claudeQuota", "codexQuota"] };
-    const quota = { accountQuota: [{
-      claudeQuota: { group: { claudeFiveHour: { usedPercent: 10 } } },
-      kimiQuota: { group: { kimiWeekly: { usedPercent: 10 } } },
-    }] };
-    const harness = loadGeneralTabForTest({ tab: "sessions",
+    const quota = {
+      accountQuota: [
+        {
+          claudeQuota: { group: { claudeFiveHour: { usedPercent: 10 } } },
+          kimiQuota: { group: { kimiWeekly: { usedPercent: 10 } } },
+        },
+      ],
+    };
+    const harness = loadGeneralTabForTest({
+      tab: "sessions",
       snapshot: makeGeneralSnapshot(saved),
       settingsAPI: {
-        getQuotaRingProviders: async () => geometry.listQuotaRingProviders(quota, [], saved.quotaRingShownProviders),
+        getQuotaRingProviders: async () =>
+          geometry.listQuotaRingProviders(quota, [], saved.quotaRingShownProviders),
         command: async (_name, payload) => {
           const result = commandRegistry.setQuotaRingProviderShown(payload, { snapshot: saved });
           if (result.commit) Object.assign(saved, result.commit);
@@ -13910,86 +16438,144 @@ describe("settings renderer browser environment", () => {
       },
     });
     harness.renderContent();
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     const block = harness.content.querySelector(".quota-ring-providers");
     const rows = () => block.querySelectorAll(".quota-ring-provider-row");
-    const row = key => rows().find(entry => entry.dataset.providerKey === key);
+    const row = (key) => rows().find((entry) => entry.dataset.providerKey === key);
     assert.strictEqual(rows().length, 4);
-    assert.strictEqual(row("antigravityQuota").querySelector(".switch").getAttribute("aria-checked"), "true");
-    assert.strictEqual(row("antigravityQuota").querySelector(".switch").getAttribute("aria-disabled"), "false");
+    assert.strictEqual(
+      row("antigravityQuota").querySelector(".switch").getAttribute("aria-checked"),
+      "true"
+    );
+    assert.strictEqual(
+      row("antigravityQuota").querySelector(".switch").getAttribute("aria-disabled"),
+      "false"
+    );
     assert.ok(row("antigravityQuota").querySelector(".quota-ring-provider-no-data"));
-    assert.strictEqual(row("kimiQuota").querySelector(".switch").getAttribute("aria-disabled"), "true");
+    assert.strictEqual(
+      row("kimiQuota").querySelector(".switch").getAttribute("aria-disabled"),
+      "true"
+    );
     assert.strictEqual(block.querySelector(".quota-ring-providers-limit").style.display, "");
     row("antigravityQuota").querySelector(".switch").dispatchEvent({ type: "click" });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.strictEqual(row("antigravityQuota").querySelector(".switch").getAttribute("aria-checked"), "false");
-    assert.strictEqual(row("kimiQuota").querySelector(".switch").getAttribute("aria-disabled"), "false");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(
+      row("antigravityQuota").querySelector(".switch").getAttribute("aria-checked"),
+      "false"
+    );
+    assert.strictEqual(
+      row("kimiQuota").querySelector(".switch").getAttribute("aria-disabled"),
+      "false"
+    );
     row("kimiQuota").querySelector(".switch").dispatchEvent({ type: "click" });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.deepStrictEqual(Array.from(saved.quotaRingShownProviders), ["claudeQuota", "codexQuota", "kimiQuota"]);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepStrictEqual(Array.from(saved.quotaRingShownProviders), [
+      "claudeQuota",
+      "codexQuota",
+      "kimiQuota",
+    ]);
   });
 
   for (const changed of [false, true]) {
     it(`keeps a pending toggle after ${changed ? "changed" : "identical"} provider pushes and a delayed success`, async () => {
       let resolveSave;
-      const providers = ["claudeQuota", "kimiQuota"].map(key => ({ key, shown: true, coinCount: 1, shownCoinCount: 1 }));
-      const harness = loadGeneralTabForTest({ tab: "sessions", snapshot: makeGeneralSnapshot({}),
-        settingsAPI: { getQuotaRingProviders: async () => providers,
-          command: () => new Promise(resolve => { resolveSave = resolve; }) },
+      const providers = ["claudeQuota", "kimiQuota"].map((key) => ({
+        key,
+        shown: true,
+        coinCount: 1,
+        shownCoinCount: 1,
+      }));
+      const harness = loadGeneralTabForTest({
+        tab: "sessions",
+        snapshot: makeGeneralSnapshot({}),
+        settingsAPI: {
+          getQuotaRingProviders: async () => providers,
+          command: () =>
+            new Promise((resolve) => {
+              resolveSave = resolve;
+            }),
+        },
       });
       harness.renderContent();
-      await new Promise(resolve => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
       const block = harness.content.querySelector(".quota-ring-providers");
-      const currentSwitch = () => block.querySelectorAll(".quota-ring-provider-row")[1].querySelector(".switch");
+      const currentSwitch = () =>
+        block.querySelectorAll(".quota-ring-provider-row")[1].querySelector(".switch");
       currentSwitch().dispatchEvent({ type: "click" });
       await Promise.resolve();
-      const pushed = changed ? providers.map(provider => ({ ...provider, coinCount: 2 })) : providers;
+      const pushed = changed
+        ? providers.map((provider) => ({ ...provider, coinCount: 2 }))
+        : providers;
       harness.core.tabs.sessions.applyQuotaRingProviders(pushed);
-      assert.strictEqual(currentSwitch().getAttribute("aria-checked"), "false", "pushes preserve pending intent");
+      assert.strictEqual(
+        currentSwitch().getAttribute("aria-checked"),
+        "false",
+        "pushes preserve pending intent"
+      );
       resolveSave({ status: "ok" });
-      await new Promise(resolve => setImmediate(resolve));
-      assert.strictEqual(currentSwitch().getAttribute("aria-checked"), "false", "success preserves the committed toggle");
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.strictEqual(
+        currentSwitch().getAttribute("aria-checked"),
+        "false",
+        "success preserves the committed toggle"
+      );
       assert.strictEqual(currentSwitch().getAttribute("aria-busy"), "false");
     });
   }
 
   it("shows the provider limit hint only when an off switch is blocked", async () => {
-    const providers = ["antigravityQuota", "claudeQuota", "codexQuota"].map(key => ({
-      key, shown: true, coinCount: 1, shownCoinCount: 1,
+    const providers = ["antigravityQuota", "claudeQuota", "codexQuota"].map((key) => ({
+      key,
+      shown: true,
+      coinCount: 1,
+      shownCoinCount: 1,
     }));
-    const harness = loadGeneralTabForTest({ tab: "sessions", snapshot: makeGeneralSnapshot({}),
+    const harness = loadGeneralTabForTest({
+      tab: "sessions",
+      snapshot: makeGeneralSnapshot({}),
       settingsAPI: { getQuotaRingProviders: async () => providers },
     });
     harness.renderContent();
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     const block = harness.content.querySelector(".quota-ring-providers");
     const hint = block.querySelector(".quota-ring-providers-limit");
     assert.strictEqual(hint.style.display, "none", "three enabled providers are not an error");
     harness.core.tabs.sessions.applyQuotaRingProviders([
-      ...providers, { key: "kimiQuota", shown: false, coinCount: 1, shownCoinCount: 0 },
+      ...providers,
+      { key: "kimiQuota", shown: false, coinCount: 1, shownCoinCount: 0 },
     ]);
     assert.strictEqual(hint.style.display, "");
     harness.core.tabs.sessions.applyQuotaRingProviders([
       { ...providers[0], coinCount: 2, shownCoinCount: 2 },
       { key: "kimiQuota", shown: false, coinCount: 2, shownCoinCount: 0 },
     ]);
-    assert.strictEqual(hint.style.display, "", "a two-source provider can exceed a partially filled budget");
+    assert.strictEqual(
+      hint.style.display,
+      "",
+      "a two-source provider can exceed a partially filled budget"
+    );
   });
 
   it("keeps successive manual toggles consistent before settings broadcasts arrive", async () => {
     const keys = ["claudeQuota", "codexQuota", "kimiQuota"];
-    const harness = loadGeneralTabForTest({ tab: "sessions",
+    const harness = loadGeneralTabForTest({
+      tab: "sessions",
       snapshot: makeGeneralSnapshot({ quotaRingShownProviders: keys }),
-      settingsAPI: { getQuotaRingProviders: async () => keys.map(key => ({ key, shown: true, coinCount: 1, shownCoinCount: 1 })),
-        command: async () => ({ status: "ok" }) },
+      settingsAPI: {
+        getQuotaRingProviders: async () =>
+          keys.map((key) => ({ key, shown: true, coinCount: 1, shownCoinCount: 1 })),
+        command: async () => ({ status: "ok" }),
+      },
     });
     harness.renderContent();
-    await new Promise(resolve => setImmediate(resolve));
-    const switches = harness.content.querySelectorAll(".quota-ring-provider-row").map(row => row.querySelector(".switch"));
+    await new Promise((resolve) => setImmediate(resolve));
+    const switches = harness.content
+      .querySelectorAll(".quota-ring-provider-row")
+      .map((row) => row.querySelector(".switch"));
     switches[1].dispatchEvent({ type: "click" });
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     switches[2].dispatchEvent({ type: "click" });
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     assert.strictEqual(switches[0].getAttribute("aria-checked"), "true");
     assert.strictEqual(switches[1].getAttribute("aria-checked"), "false");
     assert.strictEqual(switches[2].getAttribute("aria-checked"), "false");
@@ -13997,30 +16583,60 @@ describe("settings renderer browser environment", () => {
 
   it("keeps a newer provider notification when the initial query resolves late", async () => {
     let resolveQuery;
-    const harness = loadGeneralTabForTest({ tab: "sessions", snapshot: makeGeneralSnapshot({}),
-      settingsAPI: { getQuotaRingProviders: () => new Promise(resolve => { resolveQuery = resolve; }) },
+    const harness = loadGeneralTabForTest({
+      tab: "sessions",
+      snapshot: makeGeneralSnapshot({}),
+      settingsAPI: {
+        getQuotaRingProviders: () =>
+          new Promise((resolve) => {
+            resolveQuery = resolve;
+          }),
+      },
     });
     harness.renderContent();
-    const providers = ["claudeQuota", "kimiQuota"].map(key => ({ key, shown: true, coinCount: 1, shownCoinCount: 1 }));
+    const providers = ["claudeQuota", "kimiQuota"].map((key) => ({
+      key,
+      shown: true,
+      coinCount: 1,
+      shownCoinCount: 1,
+    }));
     harness.core.tabs.sessions.applyQuotaRingProviders(providers);
     const block = harness.content.querySelector(".quota-ring-providers");
     const firstRow = block.querySelector(".quota-ring-provider-row");
     harness.core.tabs.sessions.applyQuotaRingProviders(providers);
-    assert.strictEqual(block.querySelector(".quota-ring-provider-row"), firstRow, "unchanged metadata preserves mounted controls");
+    assert.strictEqual(
+      block.querySelector(".quota-ring-provider-row"),
+      firstRow,
+      "unchanged metadata preserves mounted controls"
+    );
     resolveQuery([]);
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     assert.strictEqual(block.querySelectorAll(".quota-ring-provider-row").length, 2);
   });
 
   it("keeps an empty source notification when the initial provider query is stale", async () => {
     let resolveQuery;
-    const harness = loadGeneralTabForTest({ tab: "sessions", snapshot: makeGeneralSnapshot({}),
-      settingsAPI: { getQuotaRingProviders: () => new Promise(resolve => { resolveQuery = resolve; }) },
+    const harness = loadGeneralTabForTest({
+      tab: "sessions",
+      snapshot: makeGeneralSnapshot({}),
+      settingsAPI: {
+        getQuotaRingProviders: () =>
+          new Promise((resolve) => {
+            resolveQuery = resolve;
+          }),
+      },
     });
     harness.renderContent();
     harness.core.tabs.sessions.applyQuotaRingProviders([]);
-    resolveQuery(["claudeQuota", "kimiQuota"].map(key => ({ key, shown: true, coinCount: 1, shownCoinCount: 1 })));
-    await new Promise(resolve => setImmediate(resolve));
+    resolveQuery(
+      ["claudeQuota", "kimiQuota"].map((key) => ({
+        key,
+        shown: true,
+        coinCount: 1,
+        shownCoinCount: 1,
+      }))
+    );
+    await new Promise((resolve) => setImmediate(resolve));
     const block = harness.content.querySelector(".quota-ring-providers");
     assert.strictEqual(block.style.display, "none");
     assert.strictEqual(block.querySelectorAll(".quota-ring-provider-row").length, 0);
@@ -14029,20 +16645,37 @@ describe("settings renderer browser environment", () => {
   it("settles a pending selection when sources disappear during the save", async () => {
     let resolveSave;
     const toasts = [];
-    const providers = ["claudeQuota", "kimiQuota"].map(key => ({ key, shown: true, coinCount: 1, shownCoinCount: 1 }));
-    const harness = loadGeneralTabForTest({ tab: "sessions", snapshot: makeGeneralSnapshot({}),
-      settingsAPI: { getQuotaRingProviders: async () => providers,
-        command: () => new Promise(resolve => { resolveSave = resolve; }) },
+    const providers = ["claudeQuota", "kimiQuota"].map((key) => ({
+      key,
+      shown: true,
+      coinCount: 1,
+      shownCoinCount: 1,
+    }));
+    const harness = loadGeneralTabForTest({
+      tab: "sessions",
+      snapshot: makeGeneralSnapshot({}),
+      settingsAPI: {
+        getQuotaRingProviders: async () => providers,
+        command: () =>
+          new Promise((resolve) => {
+            resolveSave = resolve;
+          }),
+      },
     });
-    harness.core.ops.showToast = message => toasts.push(message);
+    harness.core.ops.showToast = (message) => toasts.push(message);
     harness.renderContent();
-    await new Promise(resolve => setImmediate(resolve));
-    harness.content.querySelector(".quota-ring-provider-row .switch").dispatchEvent({ type: "click" });
+    await new Promise((resolve) => setImmediate(resolve));
+    harness.content
+      .querySelector(".quota-ring-provider-row .switch")
+      .dispatchEvent({ type: "click" });
     await Promise.resolve();
     harness.core.tabs.sessions.applyQuotaRingProviders([providers[0]]);
     resolveSave({ status: "ok" });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.strictEqual(harness.content.querySelector(".quota-ring-providers").style.display, "none");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(
+      harness.content.querySelector(".quota-ring-providers").style.display,
+      "none"
+    );
     assert.deepStrictEqual(toasts, []);
   });
 
@@ -14064,7 +16697,7 @@ describe("settings renderer browser environment", () => {
       snapshot: makeGeneralSnapshot({}),
       settingsAPI: {
         getQuotaSourceCount: async () => 1,
-        getQuotaRingProviders: async () => ([{ key: "kimiQuota", label: "Kimi", hidden: false }]),
+        getQuotaRingProviders: async () => [{ key: "kimiQuota", label: "Kimi", hidden: false }],
       },
     });
     harness.renderContent();
@@ -14118,10 +16751,18 @@ describe("settings renderer browser environment", () => {
 
   it("quota reminders: hides the reminder rows while the master switch is off", async () => {
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    assert.match(css, /\.quota-ring-section \.section-rows \.row\[hidden\]\s*\{\s*display:\s*none;/);
-    assert.match(css, /\.quota-alert-thresholds-row \.settings-select\s*\{[\s\S]*min-width:\s*216px;/);
+    assert.match(
+      css,
+      /\.quota-ring-section \.section-rows \.row\[hidden\]\s*\{\s*display:\s*none;/
+    );
+    assert.match(
+      css,
+      /\.quota-alert-thresholds-row \.settings-select\s*\{[\s\S]*min-width:\s*216px;/
+    );
     const snapshot = makeGeneralSnapshot({
-      quotaAlertsEnabled: false, quotaAlertThresholds: [20, 10], quotaRecoveryAlertsEnabled: true,
+      quotaAlertsEnabled: false,
+      quotaAlertThresholds: [20, 10],
+      quotaRecoveryAlertsEnabled: true,
     });
     const h = loadGeneralTabForTest({
       tab: "sessions",
@@ -14161,29 +16802,39 @@ describe("settings renderer browser environment", () => {
 
   it("quota reminders: a preset select writes immediately and follows external values in place", async () => {
     const writes = [];
-    const snapshot = makeGeneralSnapshot({ quotaAlertsEnabled: true, quotaAlertThresholds: [20, 10] });
+    const snapshot = makeGeneralSnapshot({
+      quotaAlertsEnabled: true,
+      quotaAlertThresholds: [20, 10],
+    });
     const h = loadGeneralTabForTest({
       tab: "sessions",
       snapshot,
-      settingsAPI: { update: async (key, value) => { writes.push({ key, value }); return { status: "ok" }; } },
+      settingsAPI: {
+        update: async (key, value) => {
+          writes.push({ key, value });
+          return { status: "ok" };
+        },
+      },
     });
     h.renderContent();
     const row = h.content.querySelector(".quota-alert-thresholds-row");
     const select = row.querySelector(".settings-select");
     assert.match(select.querySelector(".language-picker-trigger").textContent, /20% and 10%/);
     assert.deepStrictEqual(
-      select.querySelectorAll(".language-picker-option").map((option) => option.getAttribute("data-lang")),
-      ["10", "20,10", "30,20,10", "50,20,10"],
+      select
+        .querySelectorAll(".language-picker-option")
+        .map((option) => option.getAttribute("data-lang")),
+      ["10", "20,10", "30,20,10", "50,20,10"]
     );
 
-    select.querySelectorAll(".language-picker-option")
+    select
+      .querySelectorAll(".language-picker-option")
       .find((option) => option.getAttribute("data-lang") === "30,20,10")
       .dispatchEvent({ type: "click" });
     await new Promise((resolve) => setImmediate(resolve));
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(writes)),
-      [{ key: "quotaAlertThresholds", value: [30, 20, 10] }],
-    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(writes)), [
+      { key: "quotaAlertThresholds", value: [30, 20, 10] },
+    ]);
 
     const before = h.getContentRenderCount();
     h.core.ops.applyChanges({
@@ -14198,17 +16849,27 @@ describe("settings renderer browser environment", () => {
 
   it("quota reminders: shows a custom option for non-preset values and drops it after a preset write", async () => {
     const writes = [];
-    const snapshot = makeGeneralSnapshot({ quotaAlertsEnabled: true, quotaAlertThresholds: [25, 5] });
+    const snapshot = makeGeneralSnapshot({
+      quotaAlertsEnabled: true,
+      quotaAlertThresholds: [25, 5],
+    });
     const h = loadGeneralTabForTest({
       tab: "sessions",
       snapshot,
-      settingsAPI: { update: async (key, value) => { writes.push({ key, value }); return { status: "ok" }; } },
+      settingsAPI: {
+        update: async (key, value) => {
+          writes.push({ key, value });
+          return { status: "ok" };
+        },
+      },
     });
     h.renderContent();
     const row = h.content.querySelector(".quota-alert-thresholds-row");
     assert.deepStrictEqual(
-      row.querySelectorAll(".language-picker-option").map((option) => option.getAttribute("data-lang")),
-      ["10", "20,10", "30,20,10", "50,20,10", "custom"],
+      row
+        .querySelectorAll(".language-picker-option")
+        .map((option) => option.getAttribute("data-lang")),
+      ["10", "20,10", "30,20,10", "50,20,10", "custom"]
     );
     assert.match(row.querySelector(".language-picker-trigger").textContent, /Custom: 25%, 5% left/);
 
@@ -14216,27 +16877,36 @@ describe("settings renderer browser environment", () => {
     // removed as the new one is added (net count unchanged).
     const selects = h.core.state.mountedControls.settingsSelects;
     const selectCountBefore = selects.size;
-    const oldControl = [...selects].find((entry) => entry.element === row.querySelector(".settings-select"));
+    const oldControl = [...selects].find(
+      (entry) => entry.element === row.querySelector(".settings-select")
+    );
     assert.ok(oldControl);
 
-    row.querySelectorAll(".language-picker-option")
+    row
+      .querySelectorAll(".language-picker-option")
       .find((option) => option.getAttribute("data-lang") === "20,10")
       .dispatchEvent({ type: "click" });
     await new Promise((resolve) => setImmediate(resolve));
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(writes)), [{ key: "quotaAlertThresholds", value: [20, 10] }]);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(writes)), [
+      { key: "quotaAlertThresholds", value: [20, 10] },
+    ]);
     assert.strictEqual(h.content.querySelector(".quota-alert-thresholds-row"), row);
     assert.equal(selects.size, selectCountBefore);
     assert.equal(selects.has(oldControl), false);
     assert.deepStrictEqual(
-      row.querySelectorAll(".language-picker-option").map((option) => option.getAttribute("data-lang")),
-      ["10", "20,10", "30,20,10", "50,20,10"],
+      row
+        .querySelectorAll(".language-picker-option")
+        .map((option) => option.getAttribute("data-lang")),
+      ["10", "20,10", "30,20,10", "50,20,10"]
     );
     assert.doesNotMatch(row.querySelector(".language-picker-trigger").textContent, /Custom/);
   });
 
   it("quota reminders: localizes the custom option with the language list separator", async () => {
     const snapshot = makeGeneralSnapshot({
-      lang: "zh", quotaAlertsEnabled: true, quotaAlertThresholds: [25, 5],
+      lang: "zh",
+      quotaAlertsEnabled: true,
+      quotaAlertThresholds: [25, 5],
     });
     const h = loadGeneralTabForTest({
       tab: "sessions",
@@ -14249,20 +16919,28 @@ describe("settings renderer browser environment", () => {
   });
 
   it("quota reminders: a rejected preset write warns and restores the previous value", async () => {
-    const writes = [], toasts = [];
-    const snapshot = makeGeneralSnapshot({ quotaAlertsEnabled: true, quotaAlertThresholds: [20, 10] });
+    const writes = [],
+      toasts = [];
+    const snapshot = makeGeneralSnapshot({
+      quotaAlertsEnabled: true,
+      quotaAlertThresholds: [20, 10],
+    });
     const h = loadGeneralTabForTest({
       tab: "sessions",
       snapshot,
       settingsAPI: {
-        update: async (key, value) => { writes.push({ key, value }); return { status: "error", message: "disk" }; },
+        update: async (key, value) => {
+          writes.push({ key, value });
+          return { status: "error", message: "disk" };
+        },
       },
     });
     h.core.ops.showToast = (message, options) => toasts.push({ message, options });
     h.renderContent();
     const row = h.content.querySelector(".quota-alert-thresholds-row");
     const select = row.querySelector(".settings-select");
-    select.querySelectorAll(".language-picker-option")
+    select
+      .querySelectorAll(".language-picker-option")
       .find((option) => option.getAttribute("data-lang") === "30,20,10")
       .dispatchEvent({ type: "click" });
     await new Promise((resolve) => setImmediate(resolve));
@@ -14270,60 +16948,93 @@ describe("settings renderer browser environment", () => {
     assert.equal(toasts.length, 1);
     assert.equal(toasts[0].options.error, true);
     assert.equal(select.querySelector(".language-picker-trigger").textContent, "20% and 10% left");
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(h.core.state.snapshot.quotaAlertThresholds)), [20, 10]);
+    assert.deepStrictEqual(
+      JSON.parse(JSON.stringify(h.core.state.snapshot.quotaAlertThresholds)),
+      [20, 10]
+    );
   });
 
   it("quota reminders: an in-flight preset write locks the select against a second change", async () => {
-    const deferred = createDeferred(), writes = [];
-    const snapshot = makeGeneralSnapshot({ quotaAlertsEnabled: true, quotaAlertThresholds: [20, 10] });
+    const deferred = createDeferred(),
+      writes = [];
+    const snapshot = makeGeneralSnapshot({
+      quotaAlertsEnabled: true,
+      quotaAlertThresholds: [20, 10],
+    });
     const h = loadGeneralTabForTest({
       tab: "sessions",
       snapshot,
-      settingsAPI: { update: (key, value) => { writes.push({ key, value }); return deferred.promise; } },
+      settingsAPI: {
+        update: (key, value) => {
+          writes.push({ key, value });
+          return deferred.promise;
+        },
+      },
     });
     h.renderContent();
     const row = h.content.querySelector(".quota-alert-thresholds-row");
     const select = row.querySelector(".settings-select");
     const options = select.querySelectorAll(".language-picker-option");
-    options.find((option) => option.getAttribute("data-lang") === "30,20,10").dispatchEvent({ type: "click" });
-    options.find((option) => option.getAttribute("data-lang") === "50,20,10").dispatchEvent({ type: "click" });
+    options
+      .find((option) => option.getAttribute("data-lang") === "30,20,10")
+      .dispatchEvent({ type: "click" });
+    options
+      .find((option) => option.getAttribute("data-lang") === "50,20,10")
+      .dispatchEvent({ type: "click" });
     assert.equal(writes.length, 1);
     assert.equal(select.querySelector(".language-picker-trigger").disabled, true);
     deferred.resolve({ status: "ok" });
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(select.querySelector(".language-picker-trigger").disabled, false);
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(h.core.state.snapshot.quotaAlertThresholds)), [30, 20, 10]);
+    assert.deepStrictEqual(
+      JSON.parse(JSON.stringify(h.core.state.snapshot.quotaAlertThresholds)),
+      [30, 20, 10]
+    );
   });
 
   it("quota reminders: a successful write adopts the server snapshot even when the click differs", async () => {
-    for (const committed of [[50, 20, 10], [35, 5]]) {
+    for (const committed of [
+      [50, 20, 10],
+      [35, 5],
+    ]) {
       const h = loadGeneralTabForTest({
         tab: "sessions",
         snapshot: makeGeneralSnapshot({ quotaAlertsEnabled: true, quotaAlertThresholds: [20, 10] }),
         settingsAPI: {
           update: async () => ({
             status: "ok",
-            snapshot: makeGeneralSnapshot({ quotaAlertsEnabled: true, quotaAlertThresholds: committed }),
+            snapshot: makeGeneralSnapshot({
+              quotaAlertsEnabled: true,
+              quotaAlertThresholds: committed,
+            }),
           }),
         },
       });
       h.renderContent();
       const old = h.content.querySelector(".quota-alert-thresholds-row .settings-select");
-      old.querySelectorAll(".language-picker-option")
+      old
+        .querySelectorAll(".language-picker-option")
         .find((option) => option.getAttribute("data-lang") === "30,20,10")
         .dispatchEvent({ type: "click" });
       await new Promise((resolve) => setImmediate(resolve));
       const current = h.content.querySelector(".quota-alert-thresholds-row .settings-select");
       const trigger = current.querySelector(".language-picker-trigger");
-      assert.equal(trigger.textContent, committed[0] === 50 ? "50%, 20%, 10% left" : "Custom: 35%, 5% left");
+      assert.equal(
+        trigger.textContent,
+        committed[0] === 50 ? "50%, 20%, 10% left" : "Custom: 35%, 5% left"
+      );
       assert.equal(trigger.disabled, false);
       assert.equal(current === old, committed[0] === 50);
-      assert.deepStrictEqual(JSON.parse(JSON.stringify(h.core.state.snapshot.quotaAlertThresholds)), committed);
+      assert.deepStrictEqual(
+        JSON.parse(JSON.stringify(h.core.state.snapshot.quotaAlertThresholds)),
+        committed
+      );
     }
   });
 
   it("quota reminders: an external replacement mid-write keeps the authoritative value on rejection", async () => {
-    const deferred = createDeferred(), toasts = [];
+    const deferred = createDeferred(),
+      toasts = [];
     const h = loadGeneralTabForTest({
       tab: "sessions",
       snapshot: makeGeneralSnapshot({ quotaAlertsEnabled: true, quotaAlertThresholds: [20, 10] }),
@@ -14333,7 +17044,8 @@ describe("settings renderer browser environment", () => {
     h.renderContent();
     const selectOf = () => h.content.querySelector(".quota-alert-thresholds-row .settings-select");
     const old = selectOf();
-    old.querySelectorAll(".language-picker-option")
+    old
+      .querySelectorAll(".language-picker-option")
       .find((option) => option.getAttribute("data-lang") === "30,20,10")
       .dispatchEvent({ type: "click" });
     h.core.ops.applyChanges({
@@ -14344,7 +17056,10 @@ describe("settings renderer browser environment", () => {
     assert.equal(selectOf().querySelector(".language-picker-trigger").disabled, true);
     deferred.reject(new Error("probe rejection"));
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(selectOf().querySelector(".language-picker-trigger").textContent, "Custom: 35%, 5% left");
+    assert.equal(
+      selectOf().querySelector(".language-picker-trigger").textContent,
+      "Custom: 35%, 5% left"
+    );
     assert.equal(selectOf().querySelector(".language-picker-trigger").disabled, false);
     assert.equal(toasts.length, 1);
   });
@@ -14358,33 +17073,47 @@ describe("settings renderer browser environment", () => {
     });
     h.renderContent();
     const selectCount = h.core.state.mountedControls.settingsSelects.size;
-    h.content.querySelector(".quota-alert-thresholds-row .settings-select")
+    h.content
+      .querySelector(".quota-alert-thresholds-row .settings-select")
       .querySelectorAll(".language-picker-option")
       .find((option) => option.getAttribute("data-lang") === "30,20,10")
       .dispatchEvent({ type: "click" });
     h.renderContent();
     success.resolve({
       status: "ok",
-      snapshot: makeGeneralSnapshot({ quotaAlertsEnabled: true, quotaAlertThresholds: [30, 20, 10] }),
+      snapshot: makeGeneralSnapshot({
+        quotaAlertsEnabled: true,
+        quotaAlertThresholds: [30, 20, 10],
+      }),
     });
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(
-      h.content.querySelector(".quota-alert-thresholds-row .settings-select .language-picker-trigger").textContent,
-      "30%, 20%, 10% left",
+      h.content.querySelector(
+        ".quota-alert-thresholds-row .settings-select .language-picker-trigger"
+      ).textContent,
+      "30%, 20%, 10% left"
     );
     assert.equal(h.core.state.mountedControls.settingsSelects.size, selectCount);
     assert.equal(h.getContentRenderCount(), 2);
   });
 
   it("quota reminders: the test row carries platform copy and stays single-flight", async () => {
-    const pending = createDeferred(), toasts = [];
-    let tests = 0, writes = 0;
+    const pending = createDeferred(),
+      toasts = [];
+    let tests = 0,
+      writes = 0;
     const h = loadGeneralTabForTest({
       tab: "sessions",
       snapshot: makeGeneralSnapshot({ quotaAlertsEnabled: true }),
       settingsAPI: {
-        testQuotaNotification: () => { tests++; return pending.promise; },
-        update: async () => { writes++; return { status: "ok" }; },
+        testQuotaNotification: () => {
+          tests++;
+          return pending.promise;
+        },
+        update: async () => {
+          writes++;
+          return { status: "ok" };
+        },
       },
     });
     h.core.ops.showToast = (message, options) => toasts.push({ message, options });
@@ -14394,12 +17123,16 @@ describe("settings renderer browser environment", () => {
     assert.match(row.querySelector(".row-desc").textContent, /Windows Settings/);
     const button = row.querySelector("button");
     assert.match(button.textContent, /Send/);
-    button.dispatchEvent({ type: "click" }); button.dispatchEvent({ type: "click" });
-    assert.equal(tests, 1); assert.equal(button.disabled, true);
+    button.dispatchEvent({ type: "click" });
+    button.dispatchEvent({ type: "click" });
+    assert.equal(tests, 1);
+    assert.equal(button.disabled, true);
     pending.resolve({ ok: true });
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(button.disabled, false); assert.equal(writes, 0);
-    assert.equal(toasts.length, 1); assert.equal(toasts[0].options.error, false);
+    assert.equal(button.disabled, false);
+    assert.equal(writes, 0);
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0].options.error, false);
     assert.match(toasts[0].message, /Test notification sent/);
   });
 
@@ -14422,7 +17155,10 @@ describe("settings renderer browser environment", () => {
     const control = harness.content.querySelector(".quota-ring-display-mode-choice");
     const buttons = control.querySelectorAll("button");
     assert.equal(control.getAttribute("role"), "radiogroup");
-    assert.deepStrictEqual(buttons.map((button) => button.dataset.value), ["used", "remaining"]);
+    assert.deepStrictEqual(
+      buttons.map((button) => button.dataset.value),
+      ["used", "remaining"]
+    );
     assert.equal(buttons[0].getAttribute("aria-checked"), "true");
 
     buttons[1].dispatchEvent({ type: "click" });
@@ -14530,8 +17266,12 @@ describe("settings renderer browser environment", () => {
     let stopped = false;
     let prevented = false;
     soundSwitch.eventListeners.click[0]({
-      stopPropagation: () => { stopped = true; },
-      preventDefault: () => { prevented = true; },
+      stopPropagation: () => {
+        stopped = true;
+      },
+      preventDefault: () => {
+        prevented = true;
+      },
     });
     assert.strictEqual(stopped, true);
     assert.strictEqual(prevented, true);
@@ -14543,7 +17283,10 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     assert.strictEqual(soundSwitch.classList.contains("on"), false);
     assert.strictEqual(soundSwitch.classList.contains("pending"), false);
-    assert.strictEqual(harness.core.state.transientUiState.generalSwitches.has("soundMuted"), false);
+    assert.strictEqual(
+      harness.core.state.transientUiState.generalSwitches.has("soundMuted"),
+      false
+    );
   });
 
   it("keeps the sound switch pending while the update is in flight and ignores a second click", async () => {
@@ -14571,8 +17314,12 @@ describe("settings renderer browser environment", () => {
     let stopped = false;
     let prevented = false;
     soundSwitch.eventListeners.click[0]({
-      stopPropagation: () => { stopped = true; },
-      preventDefault: () => { prevented = true; },
+      stopPropagation: () => {
+        stopped = true;
+      },
+      preventDefault: () => {
+        prevented = true;
+      },
     });
     assert.strictEqual(stopped, true);
     assert.strictEqual(prevented, true);
@@ -14591,7 +17338,10 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     assert.strictEqual(soundSwitch.classList.contains("on"), false);
     assert.strictEqual(soundSwitch.classList.contains("pending"), false);
-    assert.strictEqual(harness.core.state.transientUiState.generalSwitches.has("soundMuted"), false);
+    assert.strictEqual(
+      harness.core.state.transientUiState.generalSwitches.has("soundMuted"),
+      false
+    );
   });
 
   it("restores the sound switch silently when a toggle is a noop", async () => {
@@ -14626,7 +17376,10 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(soundSwitch.classList.contains("on"), true);
     assert.strictEqual(soundSwitch.classList.contains("pending"), false);
     assert.deepStrictEqual(toasts, []);
-    assert.strictEqual(harness.core.state.transientUiState.generalSwitches.has("soundMuted"), false);
+    assert.strictEqual(
+      harness.core.state.transientUiState.generalSwitches.has("soundMuted"),
+      false
+    );
   });
 
   it("rolls the sound switch back and warns when the update fails", async () => {
@@ -14653,7 +17406,10 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(soundSwitch.classList.contains("pending"), false);
     assert.strictEqual(toasts.length, 1);
     assert.strictEqual(toasts[0].options.error, true);
-    assert.strictEqual(harness.core.state.transientUiState.generalSwitches.has("soundMuted"), false);
+    assert.strictEqual(
+      harness.core.state.transientUiState.generalSwitches.has("soundMuted"),
+      false
+    );
   });
 
   it("rolls the sound switch back and warns when the update rejects", async () => {
@@ -14681,7 +17437,10 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(soundSwitch.classList.contains("pending"), false);
     assert.strictEqual(toasts.length, 1);
     assert.strictEqual(toasts[0].options.error, true);
-    assert.strictEqual(harness.core.state.transientUiState.generalSwitches.has("soundMuted"), false);
+    assert.strictEqual(
+      harness.core.state.transientUiState.generalSwitches.has("soundMuted"),
+      false
+    );
   });
 
   it("renders Claude hook management in the Agents claude-code group with autoStart gated", () => {
@@ -14698,7 +17457,9 @@ describe("settings renderer browser environment", () => {
 
     harness.core.ops.requestRender({ content: true });
 
-    const manage = harness.core.state.mountedControls.generalSwitches.get("manageClaudeHooksAutomatically");
+    const manage = harness.core.state.mountedControls.generalSwitches.get(
+      "manageClaudeHooksAutomatically"
+    );
     const autoStart = harness.core.state.mountedControls.generalSwitches.get("autoStartWithClaude");
     assert.ok(manage, "manage-hooks switch should mount inside the Agents claude-code group");
     assert.ok(autoStart, "autoStart switch should mount inside the Agents claude-code group");
@@ -14739,7 +17500,10 @@ describe("settings renderer browser environment", () => {
     autoStart = harness.core.state.mountedControls.generalSwitches.get("autoStartWithClaude");
     assert.ok(autoStart, "autoStart switch should remount after the rebuild");
     assert.strictEqual(autoStart.element.classList.contains("disabled"), true);
-    assert.ok(autoStart.extraElement, "autoStart shows the disabled note after management is turned off");
+    assert.ok(
+      autoStart.extraElement,
+      "autoStart shows the disabled note after management is turned off"
+    );
 
     // Turning management back on re-enables the child and drops the note.
     harness.core.ops.applyChanges({
@@ -14757,9 +17521,7 @@ describe("settings renderer browser environment", () => {
       snapshot: {
         agents: { traecode: { integrationInstalled: true, enabled: true } },
       },
-      agentMetadata: [
-        { id: "traecode", name: "TraeCode", eventSource: "hook", capabilities: {} },
-      ],
+      agentMetadata: [{ id: "traecode", name: "TraeCode", eventSource: "hook", capabilities: {} }],
     });
 
     harness.core.ops.requestRender({ content: true });
@@ -14774,9 +17536,7 @@ describe("settings renderer browser environment", () => {
       snapshot: {
         agents: { traecode: { integrationInstalled: false, enabled: false } },
       },
-      agentMetadata: [
-        { id: "traecode", name: "TraeCode", eventSource: "hook", capabilities: {} },
-      ],
+      agentMetadata: [{ id: "traecode", name: "TraeCode", eventSource: "hook", capabilities: {} }],
     });
 
     harness.core.ops.requestRender({ content: true });
@@ -14816,11 +17576,20 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.content.querySelector(".agent-minimax-hint"), null);
   });
 
-  function loadDshNoticesHarness({ notices = [], settingsAPI = {}, navigator: navigatorOverrides } = {}) {
+  function loadDshNoticesHarness({
+    notices = [],
+    settingsAPI = {},
+    navigator: navigatorOverrides,
+  } = {}) {
     return loadAgentsTabForTest({
       snapshot: { agents: { "deepseek-harness": { integrationInstalled: true, enabled: true } } },
       agentMetadata: [
-        { id: "deepseek-harness", name: "DeepSeek Harness (experimental)", eventSource: "plugin-event", capabilities: {} },
+        {
+          id: "deepseek-harness",
+          name: "DeepSeek Harness (experimental)",
+          eventSource: "plugin-event",
+          capabilities: {},
+        },
       ],
       navigator: navigatorOverrides,
       settingsAPI: {
@@ -14835,8 +17604,22 @@ describe("settings renderer browser environment", () => {
     const harness = loadDshNoticesHarness({
       notices: [
         { id: "r", profile: "desktop", kind: "restart-required" },
-        { id: "f1", profile: "web", kind: "failed-target", operation: "install", reason: "plugin-disabled-in-dsh", message: "disabled" },
-        { id: "f2", profile: "web", kind: "failed-target", operation: "uninstall", reason: "version-unsupported", message: "bad version" },
+        {
+          id: "f1",
+          profile: "web",
+          kind: "failed-target",
+          operation: "install",
+          reason: "plugin-disabled-in-dsh",
+          message: "disabled",
+        },
+        {
+          id: "f2",
+          profile: "web",
+          kind: "failed-target",
+          operation: "uninstall",
+          reason: "version-unsupported",
+          message: "bad version",
+        },
         { id: "m", profile: "web", kind: "manual-command", commands: ["line1", "line2"] },
         { id: "d", profile: "desktop", kind: "first-install" },
       ],
@@ -14846,33 +17629,38 @@ describe("settings renderer browser environment", () => {
     await flushAsync();
 
     const rows = harness.content.querySelectorAll(".agent-dsh-notice");
-    assert.deepStrictEqual(rows.map((row) => row.getAttribute("data-kind")), [
-      "restart-required",
-      "failed-target",
-      "failed-target",
-      "manual-command",
-      "first-install",
-    ]);
+    assert.deepStrictEqual(
+      rows.map((row) => row.getAttribute("data-kind")),
+      ["restart-required", "failed-target", "failed-target", "manual-command", "first-install"]
+    );
     assert.match(collectText(rows[0]), /Desktop: The Clawd plugin was updated\./);
-    assert.match(collectText(rows[1]), /Web: Not installed: disabled Open Doctor and click Repair Now\./);
+    assert.match(
+      collectText(rows[1]),
+      /Web: Not installed: disabled Open Doctor and click Repair Now\./
+    );
     assert.match(collectText(rows[2]), /Web: Not fully removed: bad version/);
     assert.doesNotMatch(collectText(rows[2]), /Open Doctor/);
     assert.match(collectText(rows[3]), /Web: Run this in a terminal to finish\./);
-    assert.match(collectText(rows[3].querySelector(".agent-dsh-notice-commands")), /line1\s*\n\s*line2/);
+    assert.match(
+      collectText(rows[3].querySelector(".agent-dsh-notice-commands")),
+      /line1\s*\n\s*line2/
+    );
     assert.match(collectText(rows[4]), /Desktop: Installed in DeepSeek Harness desktop\./);
   });
 
   it("renders placeholder-like text literally in a persistent DeepSeek Harness notice", async () => {
     const message = "$& {profile}";
     const harness = loadDshNoticesHarness({
-      notices: [{
-        id: "f",
-        profile: "web",
-        kind: "failed-target",
-        operation: "install",
-        reason: "version-unsupported",
-        message,
-      }],
+      notices: [
+        {
+          id: "f",
+          profile: "web",
+          kind: "failed-target",
+          operation: "install",
+          reason: "version-unsupported",
+          message,
+        },
+      ],
     });
 
     harness.core.ops.requestRender({ content: true });
@@ -14883,31 +17671,70 @@ describe("settings renderer browser environment", () => {
   });
 
   it("guides DeepSeek Harness generation changes through Uninstall and Install while repairable failures keep Doctor", async () => {
-    const harness = loadDshNoticesHarness({ notices: [
-      { id: "g", profile: "web", kind: "failed-target", operation: "install", reason: "generation-conflict", message: "raw installer error" },
-      { id: "r", profile: "web", kind: "failed-target", operation: "install", reason: "repair-pending", message: "repair interrupted" },
-    ] });
+    const harness = loadDshNoticesHarness({
+      notices: [
+        {
+          id: "g",
+          profile: "web",
+          kind: "failed-target",
+          operation: "install",
+          reason: "generation-conflict",
+          message: "raw installer error",
+        },
+        {
+          id: "r",
+          profile: "web",
+          kind: "failed-target",
+          operation: "install",
+          reason: "repair-pending",
+          message: "repair interrupted",
+        },
+      ],
+    });
     harness.core.ops.requestRender({ content: true });
     await flushAsync();
     const rows = harness.content.querySelectorAll(".agent-dsh-notice");
-    assert.match(collectText(rows[0]), /The Clawd plugin keeps working.*click Uninstall and then Install here.*restart any running dsh web/);
+    assert.match(
+      collectText(rows[0]),
+      /The Clawd plugin keeps working.*click Uninstall and then Install here.*restart any running dsh web/
+    );
     assert.doesNotMatch(collectText(rows[0]), /Open Doctor|Not installed:|raw installer error/);
-    assert.match(collectText(rows[1]), /Not installed: repair interrupted Open Doctor and click Repair Now/);
+    assert.match(
+      collectText(rows[1]),
+      /Not installed: repair interrupted Open Doctor and click Repair Now/
+    );
     const dshCard = findAgentCard(harness.content, "DeepSeek Harness (experimental)");
     dshCard.querySelector(".agent-disconnect-link").dispatchEvent({ type: "click", bubbles: true });
     const dshDetail = dshCard.querySelector(".agent-disconnect-detail");
     assert.strictEqual(dshDetail.hidden, false, "clicking Disconnect… reveals the uninstall row");
-    assert.strictEqual(collectText(dshDetail.querySelector(".agent-integration-action")), "Uninstall");
-    harness.core.state.snapshot = { agents: { "deepseek-harness": { integrationInstalled: false, enabled: false } } };
+    assert.strictEqual(
+      collectText(dshDetail.querySelector(".agent-integration-action")),
+      "Uninstall"
+    );
+    harness.core.state.snapshot = {
+      agents: { "deepseek-harness": { integrationInstalled: false, enabled: false } },
+    };
     harness.core.ops.requestRender({ content: true });
-    assert.strictEqual(collectText(harness.content.querySelector(".agent-integration-action")), "Install");
+    assert.strictEqual(
+      collectText(harness.content.querySelector(".agent-integration-action")),
+      "Install"
+    );
   });
 
   it("copies every manual command line from a DeepSeek Harness notice", async () => {
     const copied = [];
     const harness = loadDshNoticesHarness({
-      notices: [{ id: "m", profile: "web", kind: "manual-command", commands: ["cmd one", "cmd two"] }],
-      navigator: { clipboard: { writeText: (value) => { copied.push(value); return Promise.resolve(); } } },
+      notices: [
+        { id: "m", profile: "web", kind: "manual-command", commands: ["cmd one", "cmd two"] },
+      ],
+      navigator: {
+        clipboard: {
+          writeText: (value) => {
+            copied.push(value);
+            return Promise.resolve();
+          },
+        },
+      },
     });
 
     harness.core.ops.requestRender({ content: true });
@@ -14945,7 +17772,10 @@ describe("settings renderer browser environment", () => {
 
     assert.deepStrictEqual(acks, [["desktop", "two"]]);
     const rows = harness.content.querySelectorAll(".agent-dsh-notice");
-    assert.deepStrictEqual(rows.map((row) => row.getAttribute("data-profile")), ["web"]);
+    assert.deepStrictEqual(
+      rows.map((row) => row.getAttribute("data-profile")),
+      ["web"]
+    );
   });
 
   it("re-enables the acknowledge button and keeps the notice when acknowledgement fails", async () => {
@@ -14963,10 +17793,17 @@ describe("settings renderer browser environment", () => {
     await flushAsync();
 
     const toasts = harness.content.parentNode.querySelectorAll(".toast");
-    assert.ok(toasts.some((toast) => collectText(toast).includes("nope")), "a failure toast should appear");
+    assert.ok(
+      toasts.some((toast) => collectText(toast).includes("nope")),
+      "a failure toast should appear"
+    );
     assert.strictEqual(button.disabled, false, "the acknowledge button must be clickable again");
     assert.strictEqual(button.classList.contains("pending"), false);
-    assert.strictEqual(harness.content.querySelectorAll(".agent-dsh-notice").length, 1, "the notice stays");
+    assert.strictEqual(
+      harness.content.querySelectorAll(".agent-dsh-notice").length,
+      1,
+      "the notice stays"
+    );
   });
 
   it("keeps DeepSeek Harness notice buttons from toggling the row", async () => {
@@ -14974,12 +17811,23 @@ describe("settings renderer browser environment", () => {
     const harness = loadAgentsTabForTest({
       snapshot: { agents: { "deepseek-harness": { integrationInstalled: true, enabled: true } } },
       agentMetadata: [
-        { id: "deepseek-harness", name: "DeepSeek Harness (experimental)", eventSource: "plugin-event", capabilities: { permissionApproval: true } },
+        {
+          id: "deepseek-harness",
+          name: "DeepSeek Harness (experimental)",
+          eventSource: "plugin-event",
+          capabilities: { permissionApproval: true },
+        },
       ],
       navigator: { clipboard: { writeText: () => Promise.resolve() } },
       settingsAPI: {
-        command: (action, payload) => { commands.push([action, payload]); return Promise.resolve({ status: "ok" }); },
-        getDshNotices: () => Promise.resolve({ notices: [{ id: "m", profile: "web", kind: "manual-command", commands: ["a"] }] }),
+        command: (action, payload) => {
+          commands.push([action, payload]);
+          return Promise.resolve({ status: "ok" });
+        },
+        getDshNotices: () =>
+          Promise.resolve({
+            notices: [{ id: "m", profile: "web", kind: "manual-command", commands: ["a"] }],
+          }),
         acknowledgeDshNotice: () => Promise.resolve({ status: "ok", found: true }),
       },
     });
@@ -14992,15 +17840,27 @@ describe("settings renderer browser environment", () => {
     // The group header toggles on click, so the notice buttons must stop the
     // event before it reaches it. Assert after each click so one button
     // expanding and the next collapsing cannot mask the bug.
-    harness.content.querySelector(".agent-dsh-notice-ack").dispatchEvent({ type: "click", bubbles: true });
+    harness.content
+      .querySelector(".agent-dsh-notice-ack")
+      .dispatchEvent({ type: "click", bubbles: true });
     harness.raf.flushFrame();
     await flushAsync();
-    assert.strictEqual(disclosure.getAttribute("aria-expanded"), "false", "acknowledge must not expand the group");
+    assert.strictEqual(
+      disclosure.getAttribute("aria-expanded"),
+      "false",
+      "acknowledge must not expand the group"
+    );
 
-    harness.content.querySelector(".agent-dsh-notice-copy").dispatchEvent({ type: "click", bubbles: true });
+    harness.content
+      .querySelector(".agent-dsh-notice-copy")
+      .dispatchEvent({ type: "click", bubbles: true });
     harness.raf.flushFrame();
     await flushAsync();
-    assert.strictEqual(disclosure.getAttribute("aria-expanded"), "false", "copy must not expand the group");
+    assert.strictEqual(
+      disclosure.getAttribute("aria-expanded"),
+      "false",
+      "copy must not expand the group"
+    );
     assert.deepStrictEqual(commands, []);
   });
 
@@ -15009,7 +17869,10 @@ describe("settings renderer browser environment", () => {
     const harness = loadDshNoticesHarness({
       settingsAPI: {
         command: () => Promise.resolve({ status: "ok" }),
-        getDshNotices: () => { getCalls += 1; return Promise.resolve({ notices: [] }); },
+        getDshNotices: () => {
+          getCalls += 1;
+          return Promise.resolve({ notices: [] });
+        },
       },
     });
 
@@ -15035,7 +17898,10 @@ describe("settings renderer browser environment", () => {
     const pending = [];
     const harness = loadDshNoticesHarness({
       settingsAPI: {
-        getDshNotices: () => new Promise((resolve) => { pending.push(resolve); }),
+        getDshNotices: () =>
+          new Promise((resolve) => {
+            pending.push(resolve);
+          }),
       },
     });
 
@@ -15053,7 +17919,10 @@ describe("settings renderer browser environment", () => {
     await flushAsync();
 
     const rows = harness.content.querySelectorAll(".agent-dsh-notice");
-    assert.deepStrictEqual(rows.map((row) => row.getAttribute("data-kind")), ["first-install"]);
+    assert.deepStrictEqual(
+      rows.map((row) => row.getAttribute("data-kind")),
+      ["first-install"]
+    );
   });
 
   it("leaves the DeepSeek Harness notice container empty and others without one", async () => {
@@ -15065,7 +17934,12 @@ describe("settings renderer browser environment", () => {
         },
       },
       agentMetadata: [
-        { id: "deepseek-harness", name: "DeepSeek Harness (experimental)", eventSource: "plugin-event", capabilities: {} },
+        {
+          id: "deepseek-harness",
+          name: "DeepSeek Harness (experimental)",
+          eventSource: "plugin-event",
+          capabilities: {},
+        },
         { id: "codex", name: "Codex", eventSource: "hook", capabilities: {} },
       ],
       settingsAPI: { getDshNotices: () => Promise.resolve({ notices: [] }) },
@@ -15084,11 +17958,11 @@ describe("settings renderer browser environment", () => {
     const harness = loadAgentsTabForTest({
       snapshot: {
         autoStartWithCodex: false,
-        agents: { codex: { integrationInstalled: true, enabled: false, permissionMode: "intercept" } },
+        agents: {
+          codex: { integrationInstalled: true, enabled: false, permissionMode: "intercept" },
+        },
       },
-      agentMetadata: [
-        { id: "codex", name: "Codex", eventSource: "hook", capabilities: {} },
-      ],
+      agentMetadata: [{ id: "codex", name: "Codex", eventSource: "hook", capabilities: {} }],
       settingsAPI: {
         update(key, value) {
           updates.push({ key, value });
@@ -15136,7 +18010,9 @@ describe("settings renderer browser environment", () => {
     harness.renderContent();
 
     const aggregate = harness.getSwitch("hideBubbles");
-    const notificationPolicy = harness.core.state.mountedControls.bubblePolicyControls.get("notificationBubbleAutoCloseSeconds");
+    const notificationPolicy = harness.core.state.mountedControls.bubblePolicyControls.get(
+      "notificationBubbleAutoCloseSeconds"
+    );
     const notificationSwitch = notificationPolicy.row.querySelector(".switch");
     const notificationSeconds = notificationPolicy.row.querySelector("input");
     assert.ok(aggregate);
@@ -15242,7 +18118,11 @@ describe("settings renderer browser environment", () => {
     assert.ok(agentsSource.includes("rowStartWithClaude"));
     // autoStart stays gated on the master (disabled + extra note computed at render).
     assert.ok(agentsSource.includes("disabled: !manageHooksEnabled"));
-    assert.ok(agentsSource.includes('descExtraKey: manageHooksEnabled ? null : "rowStartWithClaudeDisabledDesc"'));
+    assert.ok(
+      agentsSource.includes(
+        'descExtraKey: manageHooksEnabled ? null : "rowStartWithClaudeDisabledDesc"'
+      )
+    );
     // Confirm/disconnect flows moved with the switches.
     assert.ok(agentsSource.includes("confirmDisableClaudeHookManagement"));
     assert.ok(!agentsSource.includes("runDisconnectClaudeHooks"));
@@ -15253,13 +18133,25 @@ describe("settings renderer browser environment", () => {
         agents: { "claude-code": { integrationInstalled: true, enabled: true } },
       },
       agentMetadata: [
-        { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: { permissionApproval: true } },
+        {
+          id: "claude-code",
+          name: "Claude Code",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
       ],
     });
     harness.core.ops.requestRender({ content: true });
-    const manageRow = findAgentRow(findAgentCard(harness.content, "Claude Code"), "Manage hooks automatically");
+    const manageRow = findAgentRow(
+      findAgentCard(harness.content, "Claude Code"),
+      "Manage hooks automatically"
+    );
     assert.ok(manageRow.querySelector(".switch"), "manage hooks keeps its switch");
-    assert.strictEqual(manageRow.querySelector(".settings-button"), null, "manage hooks has no Disconnect button");
+    assert.strictEqual(
+      manageRow.querySelector(".settings-button"),
+      null,
+      "manage hooks has no Disconnect button"
+    );
   });
 
   it("keeps every provider's quota collection opt-in on its own Agents card", () => {
@@ -15300,7 +18192,9 @@ describe("settings renderer browser environment", () => {
     harness.renderContent();
 
     const aggregate = harness.getSwitch("hideBubbles");
-    const notificationPolicy = harness.core.state.mountedControls.bubblePolicyControls.get("notificationBubbleAutoCloseSeconds");
+    const notificationPolicy = harness.core.state.mountedControls.bubblePolicyControls.get(
+      "notificationBubbleAutoCloseSeconds"
+    );
     const notificationSwitch = notificationPolicy.row.querySelector(".switch");
     const notificationSeconds = notificationPolicy.row.querySelector("input");
     assert.ok(aggregate);
@@ -15351,7 +18245,9 @@ describe("settings renderer browser environment", () => {
     harness.renderContent();
 
     const aggregate = harness.getSwitch("hideBubbles");
-    const notificationPolicy = harness.core.state.mountedControls.bubblePolicyControls.get("notificationBubbleAutoCloseSeconds");
+    const notificationPolicy = harness.core.state.mountedControls.bubblePolicyControls.get(
+      "notificationBubbleAutoCloseSeconds"
+    );
     const notificationSwitch = notificationPolicy.row.querySelector(".switch");
     const notificationSeconds = notificationPolicy.row.querySelector("input");
 
@@ -15381,7 +18277,9 @@ describe("settings renderer browser environment", () => {
     const harness = loadGeneralTabForTest({ tab: "notifications", snapshot: initialSnapshot });
     harness.renderContent();
 
-    const notificationPolicy = harness.core.state.mountedControls.bubblePolicyControls.get("notificationBubbleAutoCloseSeconds");
+    const notificationPolicy = harness.core.state.mountedControls.bubblePolicyControls.get(
+      "notificationBubbleAutoCloseSeconds"
+    );
     const notificationSwitch = notificationPolicy.row.querySelector(".switch");
     const notificationSeconds = notificationPolicy.row.querySelector("input");
     assert.strictEqual(notificationSwitch.classList.contains("on"), false);
@@ -15403,16 +18301,42 @@ describe("settings renderer browser environment", () => {
     const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.ok(/\.settings-confirm-modal\s*\{[\s\S]*width:\s*min\(480px,\s*100%\);/.test(css));
-    assert.ok(/\.settings-confirm-actions\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(136px,\s*1fr\)\);[\s\S]*gap:\s*9px;/.test(css));
-    assert.ok(/\.settings-confirm-actions\s+\.soft-btn\s*\{[\s\S]*min-height:\s*42px;[\s\S]*padding:\s*6px 10px;[\s\S]*white-space:\s*normal;[\s\S]*text-align:\s*center;/.test(css));
+    assert.ok(
+      /\.settings-confirm-actions\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(136px,\s*1fr\)\);[\s\S]*gap:\s*9px;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.settings-confirm-actions\s+\.soft-btn\s*\{[\s\S]*min-height:\s*42px;[\s\S]*padding:\s*6px 10px;[\s\S]*white-space:\s*normal;[\s\S]*text-align:\s*center;/.test(
+        css
+      )
+    );
     assert.ok(coreSource.includes('createElementNS("http://www.w3.org/2000/svg", tagName)'));
     assert.ok(coreSource.includes('path.setAttribute("d", "M10 4.2v7.4m0 3.1v.1")'));
     assert.ok(coreSource.includes('String(iconText) === "!"'));
-    assert.ok(/\.settings-confirm-icon\s*\{[\s\S]*background:\s*var\(--warning-action\);/.test(css));
-    assert.ok(/\.settings-confirm-icon path\s*\{[\s\S]*stroke:\s*currentColor;[\s\S]*stroke-linecap:\s*round;/.test(css));
-    assert.ok(/\.settings-confirm-actions\s+\.soft-btn\.settings-confirm-danger\s*\{[\s\S]*color:\s*#ffffff;[\s\S]*background:\s*var\(--danger-action\);[\s\S]*border-color:\s*var\(--danger-action\);/.test(css));
-    assert.ok(/\.settings-confirm-checkbox\s*\{[\s\S]*padding:\s*10px 11px;[\s\S]*border-radius:\s*9px;[\s\S]*cursor:\s*pointer;/.test(css));
-    assert.ok(/\.settings-confirm-checkbox input:checked\s*\{[\s\S]*background:\s*var\(--accent\);/.test(css));
+    assert.ok(
+      /\.settings-confirm-icon\s*\{[\s\S]*background:\s*var\(--warning-action\);/.test(css)
+    );
+    assert.ok(
+      /\.settings-confirm-icon path\s*\{[\s\S]*stroke:\s*currentColor;[\s\S]*stroke-linecap:\s*round;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.settings-confirm-actions\s+\.soft-btn\.settings-confirm-danger\s*\{[\s\S]*color:\s*#ffffff;[\s\S]*background:\s*var\(--danger-action\);[\s\S]*border-color:\s*var\(--danger-action\);/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.settings-confirm-checkbox\s*\{[\s\S]*padding:\s*10px 11px;[\s\S]*border-radius:\s*9px;[\s\S]*cursor:\s*pointer;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.settings-confirm-checkbox input:checked\s*\{[\s\S]*background:\s*var\(--accent\);/.test(
+        css
+      )
+    );
     assert.ok(css.includes(".settings-confirm-checkbox:has(input:checked)"));
     assert.ok(css.includes(".settings-confirm-checkbox:focus-within"));
   });
@@ -15436,17 +18360,52 @@ describe("settings renderer browser environment", () => {
     assert.ok(!coreSource.includes('chevron.textContent = "\\u25B8";'));
     assert.ok(!coreSource.includes("chevron.innerHTML"));
     assert.ok(/\.collapsible-group-header\s*\{[\s\S]*gap:\s*4px;/.test(css));
-    assert.ok(/\.collapsible-group-chevron,\s*\.anim-override-chevron\s*\{[\s\S]*display:\s*inline-flex;[\s\S]*align-items:\s*center;[\s\S]*justify-content:\s*center;[\s\S]*width:\s*18px;[\s\S]*height:\s*18px;[\s\S]*opacity:\s*0\.72;/.test(css));
-    assert.ok(/\.collapsible-group-chevron,\s*\.anim-override-chevron\s*\{[\s\S]*transform:\s*translateX\(-6px\) rotate\(0deg\);[\s\S]*transform var\(--settings-disclosure-duration\) var\(--settings-disclosure-easing\)/.test(css));
-    assert.ok(/\.collapsible-group-chevron svg,\s*\.anim-override-chevron svg\s*\{[\s\S]*width:\s*16px;[\s\S]*height:\s*16px;[\s\S]*overflow:\s*visible;/.test(css));
-    assert.ok(/\.collapsible-group-chevron path,\s*\.anim-override-chevron path\s*\{[\s\S]*fill:\s*none;[\s\S]*stroke:\s*currentColor;[\s\S]*stroke-width:\s*2\.2;[\s\S]*stroke-linecap:\s*round;[\s\S]*stroke-linejoin:\s*round;/.test(css));
-    assert.ok(/\.collapsible-group-header:hover\s+\.collapsible-group-chevron\s*\{[\s\S]*color:\s*var\(--text-secondary\);[\s\S]*opacity:\s*0\.95;/.test(css));
+    assert.ok(
+      /\.collapsible-group-chevron,\s*\.anim-override-chevron\s*\{[\s\S]*display:\s*inline-flex;[\s\S]*align-items:\s*center;[\s\S]*justify-content:\s*center;[\s\S]*width:\s*18px;[\s\S]*height:\s*18px;[\s\S]*opacity:\s*0\.72;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.collapsible-group-chevron,\s*\.anim-override-chevron\s*\{[\s\S]*transform:\s*translateX\(-6px\) rotate\(0deg\);[\s\S]*transform var\(--settings-disclosure-duration\) var\(--settings-disclosure-easing\)/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.collapsible-group-chevron svg,\s*\.anim-override-chevron svg\s*\{[\s\S]*width:\s*16px;[\s\S]*height:\s*16px;[\s\S]*overflow:\s*visible;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.collapsible-group-chevron path,\s*\.anim-override-chevron path\s*\{[\s\S]*fill:\s*none;[\s\S]*stroke:\s*currentColor;[\s\S]*stroke-width:\s*2\.2;[\s\S]*stroke-linecap:\s*round;[\s\S]*stroke-linejoin:\s*round;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.collapsible-group-header:hover\s+\.collapsible-group-chevron\s*\{[\s\S]*color:\s*var\(--text-secondary\);[\s\S]*opacity:\s*0\.95;/.test(
+        css
+      )
+    );
     // Child selectors, not descendant: nested groups (Feishu event-sub guide
     // inside the channel card) must not inherit the outer group's chevron state.
-    assert.ok(/\.collapsible-group\.collapsed\s*>\s*\.collapsible-group-header\s*>\s*\.collapsible-group-chevron\s*\{[\s\S]*transform:\s*translateX\(-6px\) rotate\(0deg\);/.test(css));
-    assert.ok(/\.collapsible-group:not\(\.collapsed\)\s*>\s*\.collapsible-group-header\s*>\s*\.collapsible-group-chevron\s*\{[\s\S]*transform:\s*translateX\(-6px\) rotate\(90deg\);[\s\S]*color:\s*var\(--accent\);[\s\S]*opacity:\s*1;/.test(css));
-    assert.ok(!/\.collapsible-group\.collapsed\s+\.collapsible-group-chevron/.test(css), "descendant chevron selector would leak outer state into nested groups");
-    assert.ok(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.collapsible-group-chevron,[\s\S]*\.anim-override-chevron,[\s\S]*transition:\s*none;/.test(css));
+    assert.ok(
+      /\.collapsible-group\.collapsed\s*>\s*\.collapsible-group-header\s*>\s*\.collapsible-group-chevron\s*\{[\s\S]*transform:\s*translateX\(-6px\) rotate\(0deg\);/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.collapsible-group:not\(\.collapsed\)\s*>\s*\.collapsible-group-header\s*>\s*\.collapsible-group-chevron\s*\{[\s\S]*transform:\s*translateX\(-6px\) rotate\(90deg\);[\s\S]*color:\s*var\(--accent\);[\s\S]*opacity:\s*1;/.test(
+        css
+      )
+    );
+    assert.ok(
+      !/\.collapsible-group\.collapsed\s+\.collapsible-group-chevron/.test(css),
+      "descendant chevron selector would leak outer state into nested groups"
+    );
+    assert.ok(
+      /@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.collapsible-group-chevron,[\s\S]*\.anim-override-chevron,[\s\S]*transition:\s*none;/.test(
+        css
+      )
+    );
     assert.ok(i18nSource.includes("collapsibleExpand"));
     assert.ok(i18nSource.includes("collapsibleCollapse"));
   });
@@ -15460,7 +18419,7 @@ describe("settings renderer browser environment", () => {
     let storedRaw = JSON.stringify(originalStoredState);
     const storageWrites = [];
     const localStorage = {
-      getItem: (key) => key === collapsedGroupsKey ? storedRaw : null,
+      getItem: (key) => (key === collapsedGroupsKey ? storedRaw : null),
       setItem: (key, value) => {
         storageWrites.push({ key, value: String(value) });
         storedRaw = String(value);
@@ -15473,14 +18432,17 @@ describe("settings renderer browser environment", () => {
     const document = {
       body: documentBody,
       createElement: (tagName) => new FakeElement(tagName),
-      getElementById: (id) => id === "content" ? content : null,
+      getElementById: (id) => (id === "content" ? content : null),
     };
     const raf = createQueuedRaf();
-    const core = loadSettingsCoreForTest({}, {
-      document,
-      localStorage,
-      requestAnimationFrame: raf.requestAnimationFrame,
-    });
+    const core = loadSettingsCoreForTest(
+      {},
+      {
+        document,
+        localStorage,
+        requestAnimationFrame: raf.requestAnimationFrame,
+      }
+    );
     const buildGroup = () => {
       const group = core.helpers.buildCollapsibleGroup({
         id: "remote-approval.feishu.api-explorer",
@@ -15594,10 +18556,13 @@ describe("settings renderer browser environment", () => {
       getElementById: () => null,
     };
     const raf = createQueuedRaf();
-    const core = loadSettingsCoreForTest({}, {
-      document,
-      requestAnimationFrame: raf.requestAnimationFrame,
-    });
+    const core = loadSettingsCoreForTest(
+      {},
+      {
+        document,
+        requestAnimationFrame: raf.requestAnimationFrame,
+      }
+    );
     const root = document.createElement("div");
     const trigger = document.createElement("div");
     const body = document.createElement("div");
@@ -15635,11 +18600,19 @@ describe("settings renderer browser environment", () => {
     trigger.click();
     trigger.click();
     assert.equal(controller.expanded, true, "five total toggles must end expanded");
-    body.dispatchEvent({ type: "transitioncancel", propertyName: "grid-template-rows", bubbles: false });
+    body.dispatchEvent({
+      type: "transitioncancel",
+      propertyName: "grid-template-rows",
+      bubbles: false,
+    });
     assert.equal(root.classList.contains("expanding"), true);
     assert.equal(root.classList.contains("collapsing"), false);
     assert.equal(body.inert, true);
-    body.dispatchEvent({ type: "transitionend", propertyName: "grid-template-rows", bubbles: false });
+    body.dispatchEvent({
+      type: "transitionend",
+      propertyName: "grid-template-rows",
+      bubbles: false,
+    });
     assert.equal(root.classList.contains("expanding"), false);
     assert.equal(root.classList.contains("collapsing"), false);
     assert.equal(body.inert, false);
@@ -15653,11 +18626,14 @@ describe("settings renderer browser environment", () => {
     trigger.click();
     assert.equal(controller.expanded, false, "disposed triggers must not keep toggling");
 
-    const reducedCore = loadSettingsCoreForTest({}, {
-      document,
-      matchMedia: () => ({ matches: true }),
-      requestAnimationFrame: raf.requestAnimationFrame,
-    });
+    const reducedCore = loadSettingsCoreForTest(
+      {},
+      {
+        document,
+        matchMedia: () => ({ matches: true }),
+        requestAnimationFrame: raf.requestAnimationFrame,
+      }
+    );
     const reducedRoot = document.createElement("div");
     const reducedTrigger = document.createElement("div");
     const reducedBody = document.createElement("div");
@@ -15682,21 +18658,34 @@ describe("settings renderer browser environment", () => {
   it("routes every Settings disclosure implementation through the shared controller", () => {
     const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
     const doctorSource = fs.readFileSync(SETTINGS_DOCTOR_MODAL, "utf8");
-    const animSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8");
+    const animSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
+      "utf8"
+    );
     const aboutSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-about.js"), "utf8");
     assert.ok(coreSource.includes("const controller = attachSettingsDisclosure({"));
     assert.ok(doctorSource.includes("core.helpers.attachSettingsDisclosure({"));
     assert.ok(animSource.includes("helpers.attachSettingsDisclosure({"));
     assert.ok(aboutSource.includes("helpers.attachSettingsDisclosure({"));
-    const rendererSources = fs.readdirSync(SRC_DIR)
+    const rendererSources = fs
+      .readdirSync(SRC_DIR)
       .filter((name) => /^settings(?:-.+)?\.js$/.test(name) || name === "settings.html")
       .map((name) => ({ name, source: fs.readFileSync(path.join(SRC_DIR, name), "utf8") }));
     for (const { name, source } of rendererSources) {
-      assert.ok(!/createElement\(\s*["']details["']\s*\)/.test(source), `${name} must not create native details`);
+      assert.ok(
+        !/createElement\(\s*["']details["']\s*\)/.test(source),
+        `${name} must not create native details`
+      );
       assert.ok(!/<details(?:\s|>)/i.test(source), `${name} must not render native details markup`);
-      assert.ok(!/addEventListener\(\s*["']toggle["']/.test(source), `${name} must not own a disclosure toggle state machine`);
+      assert.ok(
+        !/addEventListener\(\s*["']toggle["']/.test(source),
+        `${name} must not own a disclosure toggle state machine`
+      );
     }
-    assert.ok(doctorSource.indexOf("disposeDoctorDisclosures();") < doctorSource.indexOf("rootEl.innerHTML = ("));
+    assert.ok(
+      doctorSource.indexOf("disposeDoctorDisclosures();") <
+        doctorSource.indexOf("rootEl.innerHTML = (")
+    );
     assert.ok(/function closeModal\(\) \{\s*disposeDoctorDisclosures\(\);/.test(doctorSource));
   });
 
@@ -15729,7 +18718,9 @@ describe("settings renderer browser environment", () => {
     assert.ok(!generalSource.includes("petTint"));
     assert.ok(tabSource.includes('caps.powerProfile === "scripted"'));
     assert.ok(tabSource.includes("themeCapabilityFineMotion"));
-    assert.ok(tabSource.includes('if (!theme.active) indicator.setAttribute("aria-hidden", "true");'));
+    assert.ok(
+      tabSource.includes('if (!theme.active) indicator.setAttribute("aria-hidden", "true");')
+    );
     assert.ok(!tabSource.includes("if (theme.active || canDelete || canRemoveCodexPet)"));
     assert.ok(coreSource.includes("codexPetZipImportPending"));
     assert.ok(coreSource.includes("userThemeZipImportPending"));
@@ -15751,8 +18742,14 @@ describe("settings renderer browser environment", () => {
     assert.ok(css.includes(".theme-customize-btn"));
     assert.ok(css.includes(".theme-detail-hero"));
     assert.ok(css.includes(".theme-customization-row"));
-    assert.ok(/\.theme-card-footer\s*\{[^}]*min-height:\s*26px;[^}]*margin-top:\s*auto;[^}]*\}/.test(css));
-    assert.ok(/\.theme-card-footer-official\s*\{[^}]*flex-wrap:\s*wrap;[^}]*justify-content:\s*flex-start;[^}]*\}/.test(css));
+    assert.ok(
+      /\.theme-card-footer\s*\{[^}]*min-height:\s*26px;[^}]*margin-top:\s*auto;[^}]*\}/.test(css)
+    );
+    assert.ok(
+      /\.theme-card-footer-official\s*\{[^}]*flex-wrap:\s*wrap;[^}]*justify-content:\s*flex-start;[^}]*\}/.test(
+        css
+      )
+    );
     assert.ok(css.includes(".theme-official-showcase-btn"));
     assert.ok(/\.theme-card-check\s*\{[^}]*white-space:\s*nowrap;[^}]*\}/.test(css));
     assert.ok(i18nSource.includes("themeImportPetZip"));
@@ -15832,7 +18829,8 @@ describe("settings renderer browser environment", () => {
     }
 
     const deleteButton = content.querySelector(".theme-delete-btn");
-    const inactiveUninstallButton = content.querySelectorAll(".theme-uninstall-btn")
+    const inactiveUninstallButton = content
+      .querySelectorAll(".theme-uninstall-btn")
       .find((button) => {
         const card = findAncestorByClass(button, "theme-card");
         return card && card.getAttribute("aria-checked") === "false";
@@ -15857,17 +18855,38 @@ describe("settings renderer browser environment", () => {
     const author = '<img src=x onerror="alert(1)"> / 画师';
     const installs = [];
     const { content } = loadThemeTabForTest({
-      settingsAPI: { installOfficialTheme: (id) => { installs.push(id); return new Promise(() => {}); } },
+      settingsAPI: {
+        installOfficialTheme: (id) => {
+          installs.push(id);
+          return new Promise(() => {});
+        },
+      },
       themes: [{ id: "clawd", name: "Clawd", builtin: true, active: true }],
       officialThemes: [
-        { id: "hash-sage", name: "Hash Sage", officialTheme: true, officialThemeState: "available" },
-        { id: "community-cat", name: "Community Cat", officialTheme: true, officialThemeCategory: "community",
-          officialThemeAuthor: author, officialThemeState: "available", officialThemeBytes: 1024 },
+        {
+          id: "hash-sage",
+          name: "Hash Sage",
+          officialTheme: true,
+          officialThemeState: "available",
+        },
+        {
+          id: "community-cat",
+          name: "Community Cat",
+          officialTheme: true,
+          officialThemeCategory: "community",
+          officialThemeAuthor: author,
+          officialThemeState: "available",
+          officialThemeBytes: 1024,
+        },
       ],
     });
     const sections = content.querySelectorAll(".theme-section");
-    const community = sections.find((section) => section.querySelector(".theme-section-title").textContent === "Community themes");
-    const official = sections.find((section) => section.querySelector(".theme-section-title").textContent === "Official themes");
+    const community = sections.find(
+      (section) => section.querySelector(".theme-section-title").textContent === "Community themes"
+    );
+    const official = sections.find(
+      (section) => section.querySelector(".theme-section-title").textContent === "Official themes"
+    );
     assert.strictEqual(community.querySelectorAll(".theme-card").length, 1);
     assert.strictEqual(official.querySelectorAll(".theme-card").length, 1);
     assert.strictEqual(community.querySelector(".theme-card-badge").textContent, "Community");
@@ -15931,7 +18950,7 @@ describe("settings renderer browser environment", () => {
     assert.ok(hashCards[0].querySelector(".theme-card-footer-official"));
     assert.strictEqual(
       hashCards[0].querySelector(".theme-uninstall-btn").getAttribute("data-settings-focus-key"),
-      "official-uninstall:hash-sage",
+      "official-uninstall:hash-sage"
     );
   });
 
@@ -15942,7 +18961,13 @@ describe("settings renderer browser environment", () => {
         { id: "hash-sage", name: "My Local Sage", builtin: false, active: false },
       ],
       officialThemes: [
-        { id: "whale-chan", name: "Whale-chan", officialTheme: true, active: false, officialThemeState: "available" },
+        {
+          id: "whale-chan",
+          name: "Whale-chan",
+          officialTheme: true,
+          active: false,
+          officialThemeState: "available",
+        },
       ],
       officialCatalogStatus: "ok",
     });
@@ -15974,7 +18999,13 @@ describe("settings renderer browser environment", () => {
         },
       ],
       officialThemes: [
-        { id: "whale-chan", name: "Whale-chan", officialTheme: true, active: false, officialThemeState: "available" },
+        {
+          id: "whale-chan",
+          name: "Whale-chan",
+          officialTheme: true,
+          active: false,
+          officialThemeState: "available",
+        },
       ],
       officialCatalogStatus: "ok",
     });
@@ -15993,10 +19024,9 @@ describe("settings renderer browser environment", () => {
     cards[0].dispatchEvent({ type: "click" });
     await Promise.resolve();
     await Promise.resolve();
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(commands)),
-      [{ name: "setThemeSelection", payload: { themeId: "hash-sage" } }],
-    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(commands)), [
+      { name: "setThemeSelection", payload: { themeId: "hash-sage" } },
+    ]);
   });
 
   it("shows official download, progress and uninstall affordances", async () => {
@@ -16086,13 +19116,15 @@ describe("settings renderer browser environment", () => {
   it("gives retry a stable keyboard focus key", () => {
     const harness = loadThemeTabForTest({
       themes: [{ id: "clawd", name: "Clawd", builtin: true, active: true }],
-      officialThemes: [{
-        id: "hash-sage",
-        name: "Hash Sage",
-        officialTheme: true,
-        officialThemeState: "error",
-        officialThemeError: { message: "offline" },
-      }],
+      officialThemes: [
+        {
+          id: "hash-sage",
+          name: "Hash Sage",
+          officialTheme: true,
+          officialThemeState: "error",
+          officialThemeError: { message: "offline" },
+        },
+      ],
     });
     const retry = harness.content.querySelector(".theme-official-retry-btn");
     assert.ok(retry);
@@ -16103,20 +19135,23 @@ describe("settings renderer browser environment", () => {
     const toasts = [];
     const harness = loadThemeTabForTest({
       themes: [{ id: "clawd", name: "Clawd", builtin: true, active: true }],
-      officialThemes: [{
-        id: "hash-sage",
-        name: "Hash Sage",
-        officialTheme: true,
-        active: false,
-        officialThemeState: "available",
-        officialThemeBytes: 5 * 1024 * 1024,
-      }],
+      officialThemes: [
+        {
+          id: "hash-sage",
+          name: "Hash Sage",
+          officialTheme: true,
+          active: false,
+          officialThemeState: "available",
+          officialThemeBytes: 5 * 1024 * 1024,
+        },
+      ],
       settingsAPI: {
-        installOfficialTheme: () => Promise.resolve({
-          status: "error",
-          code: "OFFICIAL_THEME_CATALOG_UNAVAILABLE",
-          message: "official theme catalog is unavailable",
-        }),
+        installOfficialTheme: () =>
+          Promise.resolve({
+            status: "error",
+            code: "OFFICIAL_THEME_CATALOG_UNAVAILABLE",
+            message: "official theme catalog is unavailable",
+          }),
       },
     });
     harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
@@ -16125,7 +19160,10 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
 
     assert.strictEqual(toasts.length, 1);
-    assert.strictEqual(toasts[0].message, harness.core.helpers.t("toastOfficialThemeCatalogUnavailable"));
+    assert.strictEqual(
+      toasts[0].message,
+      harness.core.helpers.t("toastOfficialThemeCatalogUnavailable")
+    );
     assert.ok(!toasts[0].message.includes("official theme catalog is unavailable"));
     assert.strictEqual(toasts[0].options.error, true);
   });
@@ -16134,20 +19172,23 @@ describe("settings renderer browser environment", () => {
     const toasts = [];
     const harness = loadThemeTabForTest({
       themes: [{ id: "clawd", name: "Clawd", builtin: true, active: true }],
-      officialThemes: [{
-        id: "hash-sage",
-        name: "Hash Sage",
-        officialTheme: true,
-        active: false,
-        officialThemeState: "available",
-        officialThemeBytes: 5 * 1024 * 1024,
-      }],
+      officialThemes: [
+        {
+          id: "hash-sage",
+          name: "Hash Sage",
+          officialTheme: true,
+          active: false,
+          officialThemeState: "available",
+          officialThemeBytes: 5 * 1024 * 1024,
+        },
+      ],
       settingsAPI: {
-        installOfficialTheme: () => Promise.resolve({
-          status: "error",
-          code: "OFFICIAL_THEME_INSTALL_FAILED",
-          message: "boom",
-        }),
+        installOfficialTheme: () =>
+          Promise.resolve({
+            status: "error",
+            code: "OFFICIAL_THEME_INSTALL_FAILED",
+            message: "boom",
+          }),
       },
     });
     harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
@@ -16156,23 +19197,28 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
 
     assert.strictEqual(toasts.length, 1);
-    assert.strictEqual(toasts[0].message, harness.core.helpers.t("toastOfficialThemeInstallFailed")("boom"));
+    assert.strictEqual(
+      toasts[0].message,
+      harness.core.helpers.t("toastOfficialThemeInstallFailed")("boom")
+    );
   });
 
   it("localizes a catalog-unavailable card error instead of showing the English message", () => {
     const { content, core } = loadThemeTabForTest({
       themes: [{ id: "clawd", name: "Clawd", builtin: true, active: true }],
-      officialThemes: [{
-        id: "hash-sage",
-        name: "Hash Sage",
-        officialTheme: true,
-        active: false,
-        officialThemeState: "error",
-        officialThemeError: {
-          code: "OFFICIAL_THEME_CATALOG_UNAVAILABLE",
-          message: "official theme catalog is unavailable",
+      officialThemes: [
+        {
+          id: "hash-sage",
+          name: "Hash Sage",
+          officialTheme: true,
+          active: false,
+          officialThemeState: "error",
+          officialThemeError: {
+            code: "OFFICIAL_THEME_CATALOG_UNAVAILABLE",
+            message: "official theme catalog is unavailable",
+          },
         },
-      }],
+      ],
     });
     const note = content.querySelector(".theme-official-note");
     assert.ok(note);
@@ -16213,15 +19259,16 @@ describe("settings renderer browser environment", () => {
     assert.ok(banner);
     assert.strictEqual(
       content.querySelector(".theme-official-offline-retry").textContent,
-      core.helpers.t("themeOfficialRetry"),
+      core.helpers.t("themeOfficialRetry")
     );
     assert.strictEqual(
       content.querySelector(".theme-official-offline-message").textContent,
-      core.helpers.t("themeOfficialOfflineNoList"),
+      core.helpers.t("themeOfficialOfflineNoList")
     );
   });
 
-  it("renders Codex Pet atlas previews with V1, V2, and legacy grid ratios", () => {    const { content } = loadThemeTabForTest({
+  it("renders Codex Pet atlas previews with V1, V2, and legacy grid ratios", () => {
+    const { content } = loadThemeTabForTest({
       themes: [
         {
           id: "pet-v1",
@@ -16299,7 +19346,8 @@ describe("settings renderer browser environment", () => {
     const buttons = supported.content.querySelectorAll(".theme-customize-btn");
     assert.strictEqual(buttons.length, 2);
     assert.deepStrictEqual(
-      buttons.map((button) => collectText(findAncestorByClass(button, "theme-card")))
+      buttons
+        .map((button) => collectText(findAncestorByClass(button, "theme-card")))
         .map((text) => (text.includes("Cloudling") ? "Cloudling" : "Clawd"))
         .sort(),
       ["Clawd", "Cloudling"]
@@ -16346,37 +19394,48 @@ describe("settings renderer browser environment", () => {
         },
       },
     });
-    const cloudlingButton = harness.content.querySelectorAll(".theme-customize-btn")
-      .find((button) => collectText(findAncestorByClass(button, "theme-card")).includes("Cloudling"));
+    const cloudlingButton = harness.content
+      .querySelectorAll(".theme-customize-btn")
+      .find((button) =>
+        collectText(findAncestorByClass(button, "theme-card")).includes("Cloudling")
+      );
     assert.ok(cloudlingButton);
 
     harness.content.scrollTop = 211;
     cloudlingButton.focus();
     cloudlingButton.dispatchEvent({ type: "click" });
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(harness.commands)),
-      [{
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.commands)), [
+      {
         name: "setThemeSelection",
         payload: { themeId: "cloudling" },
-      }]
-    );
+      },
+    ]);
     await Promise.resolve();
     await Promise.resolve();
     await new Promise((resolve) => setImmediate(resolve));
 
     assert.ok(harness.content.querySelector(".theme-detail-hero"));
-    assert.ok(collectText(harness.content.querySelector(".theme-detail-heading")).includes("Cloudling"));
+    assert.ok(
+      collectText(harness.content.querySelector(".theme-detail-heading")).includes("Cloudling")
+    );
     assert.ok(harness.content.querySelector(".pet-accessory-select"));
     assert.strictEqual(harness.content.querySelector(".pet-tint-select"), null);
     assert.strictEqual(harness.content.querySelector(".theme-grid"), null);
     assert.strictEqual(harness.content.scrollTop, 0);
     assert.strictEqual(harness.core.state.activeTab, "theme");
     assert.strictEqual(harness.content.querySelector(".theme-detail-back").focused, true);
-    assert.strictEqual(listThemesCalls, 0, "opening details should not depend on a second theme fetch");
+    assert.strictEqual(
+      listThemesCalls,
+      0,
+      "opening details should not depend on a second theme fetch"
+    );
 
     harness.content.querySelector(".theme-detail-back").dispatchEvent({ type: "click" });
-    const restoredCloudlingButton = harness.content.querySelectorAll(".theme-customize-btn")
-      .find((button) => collectText(findAncestorByClass(button, "theme-card")).includes("Cloudling"));
+    const restoredCloudlingButton = harness.content
+      .querySelectorAll(".theme-customize-btn")
+      .find((button) =>
+        collectText(findAncestorByClass(button, "theme-card")).includes("Cloudling")
+      );
     assert.strictEqual(harness.content.scrollTop, 211);
     assert.strictEqual(restoredCloudlingButton.focused, true);
     assert.strictEqual(restoredCloudlingButton.focusOptions.preventScroll, true);
@@ -16401,10 +19460,11 @@ describe("settings renderer browser environment", () => {
         },
       ],
       settingsAPI: {
-        command: () => Promise.resolve({
-          status: "ok",
-          customizationCapabilities: { petTint: false, accessories: false },
-        }),
+        command: () =>
+          Promise.resolve({
+            status: "ok",
+            customizationCapabilities: { petTint: false, accessories: false },
+          }),
       },
     });
     const customButton = harness.content.querySelectorAll(".theme-customize-btn")[1];
@@ -16417,18 +19477,18 @@ describe("settings renderer browser environment", () => {
 
     assert.strictEqual(harness.content.querySelector(".theme-detail-hero"), null);
     assert.strictEqual(harness.content.querySelector(".pet-accessory-select"), null);
-    const runtimeCustom = harness.core.runtime.themeList
-      .find((theme) => theme && theme.id === "custom");
-    assert.strictEqual(runtimeCustom.active, true);
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(runtimeCustom.capabilities)),
-      { petTint: false, accessories: false }
+    const runtimeCustom = harness.core.runtime.themeList.find(
+      (theme) => theme && theme.id === "custom"
     );
-    const activeCustomCard = harness.content.querySelectorAll(".theme-card")
-      .find((card) => {
-        const name = card.querySelector(".theme-card-name");
-        return name && collectText(name).includes("Custom");
-      });
+    assert.strictEqual(runtimeCustom.active, true);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(runtimeCustom.capabilities)), {
+      petTint: false,
+      accessories: false,
+    });
+    const activeCustomCard = harness.content.querySelectorAll(".theme-card").find((card) => {
+      const name = card.querySelector(".theme-card-name");
+      return name && collectText(name).includes("Custom");
+    });
     assert.strictEqual(activeCustomCard.getAttribute("aria-checked"), "true");
   });
 
@@ -16451,17 +19511,17 @@ describe("settings renderer browser environment", () => {
         },
       ],
       settingsAPI: {
-        command: () => Promise.resolve({
-          status: "ok",
-          customizationCapabilities: { petTint: false, accessories: true },
-        }),
+        command: () =>
+          Promise.resolve({
+            status: "ok",
+            customizationCapabilities: { petTint: false, accessories: true },
+          }),
       },
     });
-    const customCard = harness.content.querySelectorAll(".theme-card")
-      .find((card) => {
-        const name = card.querySelector(".theme-card-name");
-        return name && collectText(name).includes("Custom");
-      });
+    const customCard = harness.content.querySelectorAll(".theme-card").find((card) => {
+      const name = card.querySelector(".theme-card-name");
+      return name && collectText(name).includes("Custom");
+    });
     assert.ok(customCard);
     assert.strictEqual(customCard.querySelector(".theme-customize-btn"), null);
 
@@ -16470,18 +19530,18 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     await new Promise((resolve) => setImmediate(resolve));
 
-    const activeCustom = harness.core.runtime.themeList
-      .find((theme) => theme && theme.id === "custom");
-    assert.strictEqual(activeCustom.active, true);
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(activeCustom.capabilities)),
-      { petTint: false, accessories: true }
+    const activeCustom = harness.core.runtime.themeList.find(
+      (theme) => theme && theme.id === "custom"
     );
-    const rerenderedCard = harness.content.querySelectorAll(".theme-card")
-      .find((card) => {
-        const name = card.querySelector(".theme-card-name");
-        return name && collectText(name).includes("Custom");
-      });
+    assert.strictEqual(activeCustom.active, true);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(activeCustom.capabilities)), {
+      petTint: false,
+      accessories: true,
+    });
+    const rerenderedCard = harness.content.querySelectorAll(".theme-card").find((card) => {
+      const name = card.querySelector(".theme-card-name");
+      return name && collectText(name).includes("Custom");
+    });
     assert.ok(rerenderedCard.querySelector(".theme-customize-btn"));
   });
 
@@ -16514,7 +19574,9 @@ describe("settings renderer browser environment", () => {
 
   it("does not let a pending official catalog block the local theme first paint", async () => {
     let resolveOfficial;
-    const officialPending = new Promise((resolve) => { resolveOfficial = resolve; });
+    const officialPending = new Promise((resolve) => {
+      resolveOfficial = resolve;
+    });
     const localThemes = [{ id: "clawd", name: "Clawd", builtin: true, active: true }];
     const harness = loadThemeTabForTest({
       themes: localThemes,
@@ -16544,7 +19606,9 @@ describe("settings renderer browser environment", () => {
   it("does not re-enter theme fetching when the official catalog wins the first-paint race", async () => {
     let resolveLocal;
     const localThemes = [{ id: "clawd", name: "Clawd", builtin: true, active: true }];
-    const localPending = new Promise((resolve) => { resolveLocal = resolve; });
+    const localPending = new Promise((resolve) => {
+      resolveLocal = resolve;
+    });
     let localCalls = 0;
     let officialCalls = 0;
     const harness = loadThemeTabForTest({
@@ -16556,7 +19620,12 @@ describe("settings renderer browser environment", () => {
         },
         listOfficialThemes: () => {
           officialCalls += 1;
-          return Promise.resolve({ status: "ok", catalogStatus: "ok", catalogVersion: 1, themes: [] });
+          return Promise.resolve({
+            status: "ok",
+            catalogStatus: "ok",
+            catalogVersion: 1,
+            themes: [],
+          });
         },
       },
     });
@@ -16575,7 +19644,11 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     assert.strictEqual(localCalls, 1);
     assert.strictEqual(officialCalls, 1);
-    assert.strictEqual(requestedRenders, 0, "official completion must not render before local themes settle");
+    assert.strictEqual(
+      requestedRenders,
+      0,
+      "official completion must not render before local themes settle"
+    );
 
     resolveLocal(localThemes);
     await Promise.resolve();
@@ -16635,7 +19708,10 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.content.querySelector(".theme-grid"), null);
     assert.strictEqual(harness.content.scrollTop, 0);
     assert.strictEqual(harness.content.querySelector(".theme-detail-back").focused, true);
-    assert.strictEqual(harness.content.querySelector(".theme-detail-back").focusOptions.preventScroll, true);
+    assert.strictEqual(
+      harness.content.querySelector(".theme-detail-back").focusOptions.preventScroll,
+      true
+    );
 
     const select = harness.content.querySelector(".pet-tint-select");
     assert.strictEqual(select.classList.contains("viewport-fixed"), true);
@@ -16646,57 +19722,69 @@ describe("settings renderer browser environment", () => {
     );
 
     choosePickerOption(select, "gold");
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(harness.updates)),
-      [{
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates)), [
+      {
         key: "petTint",
         value: { clawd: "gold", cloudling: "vaporwave" },
-      }]
-    );
+      },
+    ]);
     assert.strictEqual(select.querySelector(".language-picker-trigger").disabled, false);
-    assert.strictEqual(select.querySelector(".language-picker-trigger").getAttribute("aria-disabled"), "true");
+    assert.strictEqual(
+      select.querySelector(".language-picker-trigger").getAttribute("aria-disabled"),
+      "true"
+    );
     assert.strictEqual(select.classList.contains("pending"), true);
     await Promise.resolve();
     await Promise.resolve();
     await new Promise((resolve) => setImmediate(resolve));
     assert.strictEqual(select.querySelector(".language-picker-trigger").disabled, false);
-    assert.strictEqual(select.querySelector(".language-picker-trigger").getAttribute("aria-disabled"), "false");
+    assert.strictEqual(
+      select.querySelector(".language-picker-trigger").getAttribute("aria-disabled"),
+      "false"
+    );
     assert.strictEqual(select.classList.contains("pending"), false);
 
     const accessorySelect = harness.content.querySelector(".pet-accessory-select");
     assert.strictEqual(accessorySelect.classList.contains("viewport-fixed"), true);
     assert.strictEqual(getSelectedPickerValue(accessorySelect), "wizard-hat");
     assert.deepStrictEqual(
-      accessorySelect.querySelectorAll(".language-picker-option").map((option) => option.textContent),
+      accessorySelect
+        .querySelectorAll(".language-picker-option")
+        .map((option) => option.textContent),
       ["None", "Cowboy hat", "Wizard hat", "Halo"]
     );
     choosePickerOption(accessorySelect, "halo");
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(harness.updates[1])),
-      {
-        key: "petAccessory",
-        value: { clawd: "halo", cloudling: "halo" },
-      }
-    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates[1])), {
+      key: "petAccessory",
+      value: { clawd: "halo", cloudling: "halo" },
+    });
     assert.strictEqual(accessorySelect.querySelector(".language-picker-trigger").disabled, false);
-    assert.strictEqual(accessorySelect.querySelector(".language-picker-trigger").getAttribute("aria-disabled"), "true");
+    assert.strictEqual(
+      accessorySelect.querySelector(".language-picker-trigger").getAttribute("aria-disabled"),
+      "true"
+    );
     await Promise.resolve();
     await Promise.resolve();
     await new Promise((resolve) => setImmediate(resolve));
     assert.strictEqual(accessorySelect.querySelector(".language-picker-trigger").disabled, false);
-    assert.strictEqual(accessorySelect.querySelector(".language-picker-trigger").getAttribute("aria-disabled"), "false");
+    assert.strictEqual(
+      accessorySelect.querySelector(".language-picker-trigger").getAttribute("aria-disabled"),
+      "false"
+    );
 
     const mouthAccessorySelect = harness.content.querySelector(".pet-mouth-accessory-select");
     assert.strictEqual(getSelectedPickerValue(mouthAccessorySelect), "cigarette");
     assert.deepStrictEqual(
-      mouthAccessorySelect.querySelectorAll(".language-picker-option").map((option) => option.textContent),
+      mouthAccessorySelect
+        .querySelectorAll(".language-picker-option")
+        .map((option) => option.textContent),
       ["None", "Cigarette"]
     );
     choosePickerOption(mouthAccessorySelect, "none");
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(harness.updates[2])),
-      { key: "petMouthAccessory", value: {} }
-    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates[2])), {
+      key: "petMouthAccessory",
+      value: {},
+    });
     await Promise.resolve();
     await Promise.resolve();
     await new Promise((resolve) => setImmediate(resolve));
@@ -16706,13 +19794,10 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(holidaySwitch.getAttribute("role"), "switch");
     assert.strictEqual(holidaySwitch.getAttribute("aria-checked"), "false");
     holidaySwitch.dispatchEvent({ type: "click" });
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(harness.updates[3])),
-      {
-        key: "holidayAccessoryEnabled",
-        value: { clawd: true },
-      }
-    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates[3])), {
+      key: "holidayAccessoryEnabled",
+      value: { clawd: true },
+    });
     assert.strictEqual(holidaySwitch.getAttribute("aria-checked"), "true");
     assert.strictEqual(holidaySwitch.classList.contains("pending"), true);
     await Promise.resolve();
@@ -16721,13 +19806,10 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(holidaySwitch.classList.contains("pending"), false);
 
     holidaySwitch.dispatchEvent({ type: "keydown", key: "Enter", preventDefault() {} });
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(harness.updates[4])),
-      {
-        key: "holidayAccessoryEnabled",
-        value: {},
-      }
-    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.updates[4])), {
+      key: "holidayAccessoryEnabled",
+      value: {},
+    });
     assert.strictEqual(holidaySwitch.getAttribute("aria-checked"), "false");
 
     harness.content.querySelector(".theme-detail-back").dispatchEvent({ type: "click" });
@@ -16742,13 +19824,15 @@ describe("settings renderer browser environment", () => {
   it("resolves holiday switch labels for theme directory names containing spaces", () => {
     for (const themeId of ["clawd", "pixel-cat", "pixel cat"]) {
       const harness = loadThemeTabForTest({
-        themes: [{
-          id: themeId,
-          name: "Test pet",
-          builtin: themeId === "clawd",
-          active: true,
-          capabilities: { accessories: true },
-        }],
+        themes: [
+          {
+            id: themeId,
+            name: "Test pet",
+            builtin: themeId === "clawd",
+            active: true,
+            capabilities: { accessories: true },
+          },
+        ],
       });
       harness.content.querySelector(".theme-customize-btn").dispatchEvent({ type: "click" });
       const row = harness.content.querySelector(".holiday-accessory-row");
@@ -16758,11 +19842,17 @@ describe("settings renderer browser environment", () => {
         ["aria-describedby", "themeHolidayAccessoryDesc"],
       ]) {
         const refs = (sw.getAttribute(attribute) || "").trim().split(/[\t\n\f\r ]+/);
-        const text = refs.map((ref) => {
-          const targets = row.querySelectorAll("span").filter((element) => element.id === ref);
-          assert.strictEqual(targets.length, 1, `${themeId}: ${attribute} must resolve each ID reference`);
-          return targets[0].textContent;
-        }).join(" ");
+        const text = refs
+          .map((ref) => {
+            const targets = row.querySelectorAll("span").filter((element) => element.id === ref);
+            assert.strictEqual(
+              targets.length,
+              1,
+              `${themeId}: ${attribute} must resolve each ID reference`
+            );
+            return targets[0].textContent;
+          })
+          .join(" ");
         assert.strictEqual(text, harness.core.helpers.t(labelKey), `${themeId}: ${attribute}`);
       }
     }
@@ -16830,8 +19920,14 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.content.querySelector(".theme-detail-hero"), originalHero);
     assert.strictEqual(harness.content.querySelector(".pet-tint-select"), originalTint);
     assert.strictEqual(harness.content.querySelector(".pet-accessory-select"), originalAccessory);
-    assert.strictEqual(harness.content.querySelector(".pet-mouth-accessory-select"), originalMouthAccessory);
-    assert.strictEqual(harness.content.querySelector(".holiday-accessory-switch"), originalHolidaySwitch);
+    assert.strictEqual(
+      harness.content.querySelector(".pet-mouth-accessory-select"),
+      originalMouthAccessory
+    );
+    assert.strictEqual(
+      harness.content.querySelector(".holiday-accessory-switch"),
+      originalHolidaySwitch
+    );
     assert.strictEqual(harness.content.scrollTop, 137);
     assert.strictEqual(getSelectedPickerValue(originalTint), "gold");
     assert.strictEqual(getSelectedPickerValue(originalAccessory), "halo");
@@ -16852,18 +19948,42 @@ describe("settings renderer browser environment", () => {
     assert.ok(coreSource.includes("expanding"));
     assert.ok(coreSource.includes('ev.propertyName !== "grid-template-rows"'));
     assert.ok(!coreSource.includes('body.addEventListener("transitioncancel"'));
-    assert.ok(coreSource.includes("function setBodyInteractivity(nextExpanded, isTransitioning = false)"));
+    assert.ok(
+      coreSource.includes("function setBodyInteractivity(nextExpanded, isTransitioning = false)")
+    );
     assert.ok(coreSource.includes('body.setAttribute("aria-hidden"'));
     assert.ok(coreSource.includes("const bodyInert = !nextExpanded || isTransitioning"));
     assert.ok(!coreSource.includes("body.hidden = collapsed;"));
-    assert.ok(/\.settings-disclosure-body\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-rows:\s*1fr;[\s\S]*var\(--settings-disclosure-duration\)/.test(css));
-    assert.ok(/\.settings-disclosure-body-inner\s*\{[\s\S]*min-height:\s*0;[\s\S]*overflow:\s*hidden;/.test(css));
-    assert.ok(/\.settings-disclosure\.collapsed\s*>\s*\.settings-disclosure-body\s*\{[\s\S]*grid-template-rows:\s*0fr;/.test(css));
-    assert.ok(/\.settings-disclosure\.collapsed\s*>\s*\.settings-disclosure-body\s*>\s*\.settings-disclosure-body-inner\s*\{[\s\S]*opacity:\s*0;[\s\S]*transform:\s*translateY\(var\(--settings-disclosure-shift\)\);/.test(css));
-    assert.ok(/\.collapsible-group-body\s+\.collapsible-content-entering\s*\{[\s\S]*animation:\s*collapsibleContentEnter/.test(css));
+    assert.ok(
+      /\.settings-disclosure-body\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-rows:\s*1fr;[\s\S]*var\(--settings-disclosure-duration\)/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.settings-disclosure-body-inner\s*\{[\s\S]*min-height:\s*0;[\s\S]*overflow:\s*hidden;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.settings-disclosure\.collapsed\s*>\s*\.settings-disclosure-body\s*\{[\s\S]*grid-template-rows:\s*0fr;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.settings-disclosure\.collapsed\s*>\s*\.settings-disclosure-body\s*>\s*\.settings-disclosure-body-inner\s*\{[\s\S]*opacity:\s*0;[\s\S]*transform:\s*translateY\(var\(--settings-disclosure-shift\)\);/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.collapsible-group-body\s+\.collapsible-content-entering\s*\{[\s\S]*animation:\s*collapsibleContentEnter/.test(
+        css
+      )
+    );
     assert.ok(!css.includes(".collapsible-group.collapsible-content-entering"));
     assert.ok(!css.includes("max-height: var(--collapsible-body-height"));
-    assert.ok(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.settings-disclosure-body/.test(css));
+    assert.ok(
+      /@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.settings-disclosure-body/.test(css)
+    );
   });
 
   it("renders Agent management as collapsed per-agent groups with master switches always visible", () => {
@@ -16872,7 +19992,7 @@ describe("settings renderer browser environment", () => {
     assert.ok(agentsSource.includes("const masterRow = buildAgentMasterRow(agent);"));
     assert.ok(agentsSource.includes("buildAgentDetailRows(agent)"));
     assert.ok(agentsSource.includes("buildAgentDiscoverRows(agent)"));
-    assert.ok(agentsSource.includes('id: `agents:${agent.id}`'));
+    assert.ok(agentsSource.includes("id: `agents:${agent.id}`"));
     assert.ok(agentsSource.includes("defaultCollapsed: true"));
     assert.ok(agentsSource.includes("headerContent: masterRow"));
     assert.ok(agentsSource.includes("children: detailRows"));
@@ -16888,34 +20008,62 @@ describe("settings renderer browser environment", () => {
     let agentEnabled = true;
     let connectionState = "unconfigured";
     const calls = [];
-    const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+    const flush = async () => {
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+    };
     const harness = loadAgentsTabForTest({
-      snapshot: { deepseekBalanceCollectionEnabled: false,
+      snapshot: {
+        deepseekBalanceCollectionEnabled: false,
         agents: { "deepseek-harness": { integrationInstalled: true, enabled: true } },
-        customApplications: [], customToolDiscoveryPaths: [] },
-      agentMetadata: [{ id: "deepseek-harness", name: "DeepSeek Harness", eventSource: "hook", capabilities: {} }],
+        customApplications: [],
+        customToolDiscoveryPaths: [],
+      },
+      agentMetadata: [
+        { id: "deepseek-harness", name: "DeepSeek Harness", eventSource: "hook", capabilities: {} },
+      ],
       settingsAPI: {
-        getDeepseekBalanceStatus: async () => ({ status: "ok", configured, decryptable: configured,
-          collectionEnabled: enabled, agentEnabled, state: connectionState }),
+        getDeepseekBalanceStatus: async () => ({
+          status: "ok",
+          configured,
+          decryptable: configured,
+          collectionEnabled: enabled,
+          agentEnabled,
+          state: connectionState,
+        }),
         connectDeepseekBalance: async (key) => {
-          calls.push(["connect", key]); configured = true; enabled = true; connectionState = "fresh";
+          calls.push(["connect", key]);
+          configured = true;
+          enabled = true;
+          connectionState = "fresh";
           return { status: "ok" };
         },
-        reconnectDeepseekBalance: async () => { calls.push(["reconnect"]); enabled = true; return { status: "ok" }; },
+        reconnectDeepseekBalance: async () => {
+          calls.push(["reconnect"]);
+          enabled = true;
+          return { status: "ok" };
+        },
         disconnectDeepseekBalance: async () => {
-          calls.push(["disconnect"]); enabled = false; connectionState = "configured-disabled";
+          calls.push(["disconnect"]);
+          enabled = false;
+          connectionState = "configured-disabled";
           return { status: "ok" };
         },
         forgetDeepseekBalanceCredential: async () => {
-          calls.push(["forget"]); configured = false; connectionState = "unconfigured";
+          calls.push(["forget"]);
+          configured = false;
+          connectionState = "unconfigured";
           return { status: "ok" };
         },
         openExternal: async (url) => calls.push(["external", url]),
-        command: async (...args) => { calls.push(["generic", ...args]); return { status: "ok" }; },
+        command: async (...args) => {
+          calls.push(["generic", ...args]);
+          return { status: "ok" };
+        },
       },
     });
     harness.core.runtime.agentInstallationHintsFetched = true;
-    harness.core.ops.requestRender({ content: true }); await flush();
+    harness.core.ops.requestRender({ content: true });
+    await flush();
     const card = harness.content.querySelector(".deepseek-balance-card");
     assert.ok(card);
     harness.content.querySelector(".deepseek-balance-row-action").dispatchEvent({ type: "click" });
@@ -16923,35 +20071,66 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(input.type, "password");
     input.value = "sk-renderer-deepseek";
     card.querySelector(".deepseek-balance-connect").dispatchEvent({ type: "click" });
-    assert.strictEqual(input.value, ""); await flush();
+    assert.strictEqual(input.value, "");
+    await flush();
     assert.deepStrictEqual(calls[0], ["connect", "sk-renderer-deepseek"]);
     assert.strictEqual(card.querySelector(".deepseek-balance-forget").disabled, true);
-    assert.strictEqual(card.querySelector(".deepseek-balance-status").textContent, "deepseekBalanceStatusFresh");
-    card.querySelector(".deepseek-balance-console").dispatchEvent({ type: "click" }); await flush();
+    assert.strictEqual(
+      card.querySelector(".deepseek-balance-status").textContent,
+      "deepseekBalanceStatusFresh"
+    );
+    card.querySelector(".deepseek-balance-console").dispatchEvent({ type: "click" });
+    await flush();
     assert.ok(calls.some((call) => call[1] === "https://platform.deepseek.com/api_keys"));
-    card.querySelector(".deepseek-balance-disconnect").dispatchEvent({ type: "click" }); await flush();
+    card.querySelector(".deepseek-balance-disconnect").dispatchEvent({ type: "click" });
+    await flush();
     assert.strictEqual(card.querySelector(".deepseek-balance-forget").disabled, false);
-    assert.strictEqual(card.querySelector(".deepseek-balance-status").textContent,
-      "deepseekBalanceStatusConfiguredDisabled");
-    card.querySelector(".deepseek-balance-reconnect").dispatchEvent({ type: "click" }); await flush();
+    assert.strictEqual(
+      card.querySelector(".deepseek-balance-status").textContent,
+      "deepseekBalanceStatusConfiguredDisabled"
+    );
+    card.querySelector(".deepseek-balance-reconnect").dispatchEvent({ type: "click" });
+    await flush();
     assert.ok(calls.some((call) => call[0] === "reconnect"));
-    enabled = false; agentEnabled = false; connectionState = "agent-disabled";
-    card.querySelector(".deepseek-balance-disconnect").dispatchEvent({ type: "click" }); await flush();
-    card.querySelector(".deepseek-balance-forget").dispatchEvent({ type: "click" }); await flush();
+    enabled = false;
+    agentEnabled = false;
+    connectionState = "agent-disabled";
+    card.querySelector(".deepseek-balance-disconnect").dispatchEvent({ type: "click" });
+    await flush();
+    card.querySelector(".deepseek-balance-forget").dispatchEvent({ type: "click" });
+    await flush();
     assert.ok(calls.some((call) => call[0] === "forget"));
-    assert.ok(!calls.some((call) => call[0] === "generic" && JSON.stringify(call).includes("sk-renderer-deepseek")));
+    assert.ok(
+      !calls.some(
+        (call) => call[0] === "generic" && JSON.stringify(call).includes("sk-renderer-deepseek")
+      )
+    );
   });
 
   it("updates a mounted DeepSeek balance card after a background rejection", async () => {
-    const status = { status: "ok", configured: true, decryptable: true,
-      collectionEnabled: true, agentEnabled: true, state: "fresh" };
+    const status = {
+      status: "ok",
+      configured: true,
+      decryptable: true,
+      collectionEnabled: true,
+      agentEnabled: true,
+      state: "fresh",
+    };
     let deferredRead = null;
     let defer = false;
     const h = loadAgentsTabForTest({
       snapshot: { agents: { "deepseek-harness": { enabled: true, integrationInstalled: true } } },
-      agentMetadata: [{ id: "deepseek-harness", name: "DeepSeek Harness", eventSource: "hook", capabilities: {} }],
-      settingsAPI: { getDeepseekBalanceStatus: () => defer
-        ? new Promise((resolve) => { deferredRead = resolve; }) : Promise.resolve(status) },
+      agentMetadata: [
+        { id: "deepseek-harness", name: "DeepSeek Harness", eventSource: "hook", capabilities: {} },
+      ],
+      settingsAPI: {
+        getDeepseekBalanceStatus: () =>
+          defer
+            ? new Promise((resolve) => {
+                deferredRead = resolve;
+              })
+            : Promise.resolve(status),
+      },
     });
     h.core.runtime.agentInstallationHintsFetched = true;
     h.core.ops.requestRender({ content: true });
@@ -16969,17 +20148,33 @@ describe("settings renderer browser environment", () => {
   });
 
   it("updates the replacement DeepSeek card when a connection finishes during rebuild", async () => {
-    let status = { status: "ok", configured: false, decryptable: false,
-      collectionEnabled: false, agentEnabled: true, state: "unconfigured" };
+    let status = {
+      status: "ok",
+      configured: false,
+      decryptable: false,
+      collectionEnabled: false,
+      agentEnabled: true,
+      state: "unconfigured",
+    };
     let finishConnect;
     const h = loadAgentsTabForTest({
       snapshot: { agents: { "deepseek-harness": { enabled: true, integrationInstalled: true } } },
-      agentMetadata: [{ id: "deepseek-harness", name: "DeepSeek Harness", eventSource: "hook", capabilities: {} }],
+      agentMetadata: [
+        { id: "deepseek-harness", name: "DeepSeek Harness", eventSource: "hook", capabilities: {} },
+      ],
       settingsAPI: {
         getDeepseekBalanceStatus: async () => ({ ...status }),
         connectDeepseekBalance: () => {
-          status = { ...status, configured: true, decryptable: true, collectionEnabled: true, state: "refreshing" };
-          return new Promise((resolve) => { finishConnect = resolve; });
+          status = {
+            ...status,
+            configured: true,
+            decryptable: true,
+            collectionEnabled: true,
+            state: "refreshing",
+          };
+          return new Promise((resolve) => {
+            finishConnect = resolve;
+          });
         },
       },
     });
@@ -16994,12 +20189,18 @@ describe("settings renderer browser environment", () => {
     await new Promise((resolve) => setImmediate(resolve));
     const card = h.content.querySelector(".deepseek-balance-card");
     assert.notStrictEqual(card, oldCard);
-    assert.strictEqual(card.querySelector(".deepseek-balance-status").textContent, "deepseekBalanceStatusRefreshing");
+    assert.strictEqual(
+      card.querySelector(".deepseek-balance-status").textContent,
+      "deepseekBalanceStatusRefreshing"
+    );
     status = { ...status, state: "fresh" };
     h.core.tabs.agents.applyDeepseekBalanceStatus(status);
     finishConnect({ status: "ok" });
     await new Promise((resolve) => setImmediate(resolve));
-    assert.strictEqual(card.querySelector(".deepseek-balance-status").textContent, "deepseekBalanceStatusFresh");
+    assert.strictEqual(
+      card.querySelector(".deepseek-balance-status").textContent,
+      "deepseekBalanceStatusFresh"
+    );
     assert.strictEqual(card.querySelector("input").value, "");
   });
 
@@ -17017,11 +20218,27 @@ describe("settings renderer browser environment", () => {
       "http-error": "HttpError",
     };
     for (const lang of ["en", "zh", "zh-TW", "ko", "ja", "pt-BR", "es"]) {
-      const status = { status: "ok", configured: true, decryptable: true,
-        collectionEnabled: true, agentEnabled: true, state: "fresh" };
+      const status = {
+        status: "ok",
+        configured: true,
+        decryptable: true,
+        collectionEnabled: true,
+        agentEnabled: true,
+        state: "fresh",
+      };
       const h = loadAgentsTabForTest({
-        snapshot: { lang, agents: { "deepseek-harness": { enabled: true, integrationInstalled: true } } },
-        agentMetadata: [{ id: "deepseek-harness", name: "DeepSeek Harness", eventSource: "hook", capabilities: {} }],
+        snapshot: {
+          lang,
+          agents: { "deepseek-harness": { enabled: true, integrationInstalled: true } },
+        },
+        agentMetadata: [
+          {
+            id: "deepseek-harness",
+            name: "DeepSeek Harness",
+            eventSource: "hook",
+            capabilities: {},
+          },
+        ],
         i18nStrings: catalogs,
         settingsAPI: {
           getDeepseekBalanceStatus: async () => status,
@@ -17060,7 +20277,9 @@ describe("settings renderer browser environment", () => {
     let connectedKey = null;
     let reconnects = 0;
     const genericCommands = [];
-    const flush = async (n = 8) => { for (let i = 0; i < n; i += 1) await Promise.resolve(); };
+    const flush = async (n = 8) => {
+      for (let i = 0; i < n; i += 1) await Promise.resolve();
+    };
     const harness = loadAgentsTabForTest({
       snapshot: {
         kimiQuotaCollectionEnabled: false,
@@ -17068,26 +20287,33 @@ describe("settings renderer browser environment", () => {
         customApplications: [],
         customToolDiscoveryPaths: [],
       },
-      agentMetadata: [{
-        id: "kimi-cli",
-        name: "Kimi Code",
-        eventSource: "hook",
-        capabilities: {},
-      }],
+      agentMetadata: [
+        {
+          id: "kimi-cli",
+          name: "Kimi Code",
+          eventSource: "hook",
+          capabilities: {},
+        },
+      ],
       settingsAPI: {
         command: (name, payload) => {
           genericCommands.push([name, payload]);
           return Promise.resolve({ status: "ok" });
         },
-        getKimiQuotaStatus: () => Promise.resolve({
-          status: "ok",
-          configured,
-          decryptable: configured,
-          collectionEnabled,
-          agentEnabled: true,
-          state: !configured ? "unconfigured" : (collectionEnabled ? "fresh" : "configured-disabled"),
-          lastQuotaCapturedAt: configured ? 1_786_708_953_953 : null,
-        }),
+        getKimiQuotaStatus: () =>
+          Promise.resolve({
+            status: "ok",
+            configured,
+            decryptable: configured,
+            collectionEnabled,
+            agentEnabled: true,
+            state: !configured
+              ? "unconfigured"
+              : collectionEnabled
+                ? "fresh"
+                : "configured-disabled",
+            lastQuotaCapturedAt: configured ? 1_786_708_953_953 : null,
+          }),
         connectKimiQuota: (apiKey) => {
           connectedKey = apiKey;
           configured = true;
@@ -17147,7 +20373,11 @@ describe("settings renderer browser environment", () => {
     assert.ok(connectSection.querySelector(".kimi-quota-console-link").classList.contains("quiet"));
 
     input.dispatchEvent({ type: "keydown", key: "Enter" });
-    assert.strictEqual(input.getAttribute("aria-invalid"), "true", "empty Enter marks the key invalid");
+    assert.strictEqual(
+      input.getAttribute("aria-invalid"),
+      "true",
+      "empty Enter marks the key invalid"
+    );
     input.value = "ime-draft";
     input.dispatchEvent({ type: "keydown", key: "Enter", isComposing: true });
     assert.strictEqual(connectedKey, null, "IME composition must not submit a key");
@@ -17176,7 +20406,8 @@ describe("settings renderer browser environment", () => {
     const replacePanel = manageSection.querySelector(".kimi-quota-replace");
     assert.strictEqual(replacePanel.hidden, true, "no empty key field once connected");
     // The password field only appears after opting into the replace flow.
-    const replaceToggle = primaryRow.querySelectorAll("button")
+    const replaceToggle = primaryRow
+      .querySelectorAll("button")
       .find((button) => button.classList.contains("quiet"));
     assert.strictEqual(replaceToggle.getAttribute("aria-pressed"), "false");
     replaceToggle.dispatchEvent({ type: "click", stopPropagation() {} });
@@ -17195,7 +20426,8 @@ describe("settings renderer browser environment", () => {
     replaceToggle.dispatchEvent({ type: "click", stopPropagation() {} });
     assert.strictEqual(replacePanel.hidden, false);
     assert.strictEqual(replaceToggle.getAttribute("aria-pressed"), "true");
-    const replaceCancel = replacePanel.querySelectorAll("button")
+    const replaceCancel = replacePanel
+      .querySelectorAll("button")
       .find((button) => button.textContent === "kimiQuotaCancel");
     replaceCancel.dispatchEvent({ type: "click", stopPropagation() {} });
     assert.strictEqual(replacePanel.hidden, true);
@@ -17211,7 +20443,8 @@ describe("settings renderer browser environment", () => {
       !primaryRow.querySelectorAll("button").some((button) => button.classList.contains("danger")),
       "danger actions must not sit beside the primary action"
     );
-    const dangerNotes = dangerZone.querySelectorAll(".kimi-quota-danger-desc")
+    const dangerNotes = dangerZone
+      .querySelectorAll(".kimi-quota-danger-desc")
       .map((el) => el.textContent);
     assert.ok(dangerNotes.includes("kimiQuotaDisconnectDesc"));
     assert.ok(dangerNotes.includes("kimiQuotaForgetDesc"));
@@ -17314,7 +20547,8 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.content.querySelector(".agent-section-recommended"), null);
     const statusFor = (name) => {
       const section = harness.content.querySelector(".agent-section-connected");
-      const label = section.querySelectorAll(".agent-summary-row .row-label")
+      const label = section
+        .querySelectorAll(".agent-summary-row .row-label")
         .find((node) => node._textContent === name);
       return label.parentNode.querySelector(".agent-status");
     };
@@ -17341,7 +20575,9 @@ describe("settings renderer browser environment", () => {
 
     const stillConnected = harness.content.querySelector(".agent-section-connected");
     assert.deepStrictEqual(
-      stillConnected.querySelectorAll(".agent-summary-row .row-label").map((node) => node.textContent),
+      stillConnected
+        .querySelectorAll(".agent-summary-row .row-label")
+        .map((node) => node.textContent),
       ["Nova AI", "QoderWork"],
       "a vanished executable must not evict the agent from Connected"
     );
@@ -17368,7 +20604,7 @@ describe("settings renderer browser environment", () => {
     assert.ok(preloadSource.includes('ipcRenderer.invoke("settings:pick-agent-discovery-path"'));
     assert.ok(agentsSource.includes('pickAgentDiscoveryPath("directory")'));
     assert.ok(!agentsSource.includes('labelKey: "rowAgentDiscoveryPaths"'));
-    assert.ok(agentsSource.includes('await ops.fetchAgentInstallationHints({ force: true })'));
+    assert.ok(agentsSource.includes("await ops.fetchAgentInstallationHints({ force: true })"));
     assert.ok(agentsSource.includes("function buildWslScanControl("));
     assert.ok(agentsSource.includes('control.className = "custom-tool-wsl-scan"'));
     assert.ok(!agentsSource.includes('toolbar.className = "agent-scan-toolbar"'));
@@ -17376,19 +20612,46 @@ describe("settings renderer browser environment", () => {
     assert.ok(agentsSource.includes("function buildRescanControl("));
     assert.ok(css.includes(".custom-tool-result-status"));
     assert.match(css, /\.agent-custom-tools-section\s*\{[^}]*margin-top:\s*14px;/s);
-    assert.match(css, /\.agent-custom-tools-section \.custom-tool-discovery-row\s*\{[^}]*flex-direction:\s*row;/s);
-    assert.match(css, /\.agent-custom-tools-section \.row-text\s*\{[^}]*flex:\s*1 1 360px;[^}]*min-width:\s*0;/s);
-    assert.match(css, /\.agent-custom-tools-section \.custom-tool-discovery-control\s*\{[^}]*justify-content:\s*flex-end;[^}]*margin-left:\s*auto;/s);
-    assert.match(css, /\.agent-unavailable-group > \.collapsible-group-header\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*18px minmax\(0,\s*1fr\) minmax\(180px,\s*260px\);/s);
-    assert.match(css, /\.agent-unavailable-group > \.collapsible-group-header > \.collapsible-group-summary\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*none;[^}]*min-width:\s*0;/s);
-    assert.match(css, /\.agent-section-summary\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\) auto;/s);
-    assert.match(css, /@media \(max-width:\s*980px\)\s*\{\s*\.agent-unavailable-group > \.collapsible-group-header\s*\{[^}]*grid-template-columns:\s*18px minmax\(0,\s*1fr\);[^}]*\}\s*\.agent-unavailable-group > \.collapsible-group-header > \.collapsible-group-summary\s*\{[^}]*grid-column:\s*2;/s);
-    assert.match(css, /@media \(max-width:\s*760px\)\s*\{[\s\S]*?\.agent-custom-tools-section \.custom-tool-discovery-row\s*\{[^}]*flex-direction:\s*column;/);
+    assert.match(
+      css,
+      /\.agent-custom-tools-section \.custom-tool-discovery-row\s*\{[^}]*flex-direction:\s*row;/s
+    );
+    assert.match(
+      css,
+      /\.agent-custom-tools-section \.row-text\s*\{[^}]*flex:\s*1 1 360px;[^}]*min-width:\s*0;/s
+    );
+    assert.match(
+      css,
+      /\.agent-custom-tools-section \.custom-tool-discovery-control\s*\{[^}]*justify-content:\s*flex-end;[^}]*margin-left:\s*auto;/s
+    );
+    assert.match(
+      css,
+      /\.agent-unavailable-group > \.collapsible-group-header\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*18px minmax\(0,\s*1fr\) minmax\(180px,\s*260px\);/s
+    );
+    assert.match(
+      css,
+      /\.agent-unavailable-group > \.collapsible-group-header > \.collapsible-group-summary\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*none;[^}]*min-width:\s*0;/s
+    );
+    assert.match(
+      css,
+      /\.agent-section-summary\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\) auto;/s
+    );
+    assert.match(
+      css,
+      /@media \(max-width:\s*980px\)\s*\{\s*\.agent-unavailable-group > \.collapsible-group-header\s*\{[^}]*grid-template-columns:\s*18px minmax\(0,\s*1fr\);[^}]*\}\s*\.agent-unavailable-group > \.collapsible-group-header > \.collapsible-group-summary\s*\{[^}]*grid-column:\s*2;/s
+    );
+    assert.match(
+      css,
+      /@media \(max-width:\s*760px\)\s*\{[\s\S]*?\.agent-custom-tools-section \.custom-tool-discovery-row\s*\{[^}]*flex-direction:\s*column;/
+    );
     // The picker is a normal neutral button now, with no oversized accent rule.
     assert.ok(!css.includes(".soft-btn.custom-tool-path-picker"));
     assert.ok(!agentsSource.includes('labelKey: "customToolManualAdd",\n      tone: "accent"'));
     assert.ok(!/\.custom-tool-path-picker\s*\{[^}]*width:\s*100%;/s.test(css));
-    assert.match(css, /@media \(max-width:\s*760px\)\s*\{[\s\S]*?\.custom-tool-discovery-actions,[\s\S]*?\{[^}]*width:\s*100%;/s);
+    assert.match(
+      css,
+      /@media \(max-width:\s*760px\)\s*\{[\s\S]*?\.custom-tool-discovery-actions,[\s\S]*?\{[^}]*width:\s*100%;/s
+    );
   });
 
   it("filters the undetected catalog from its header search box", () => {
@@ -17428,17 +20691,18 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(search.placeholder, "Search");
     assert.strictEqual(group.querySelector(".agent-section-count").textContent, "3");
 
-    const visibleNames = () => group
-      .querySelectorAll(".agent-summary-row .row-label")
-      .filter((label) => {
-        let node = label;
-        while (node) {
-          if (node.classList && node.classList.contains("agent-row-filtered-out")) return false;
-          node = node.parentNode;
-        }
-        return true;
-      })
-      .map((label) => label.textContent);
+    const visibleNames = () =>
+      group
+        .querySelectorAll(".agent-summary-row .row-label")
+        .filter((label) => {
+          let node = label;
+          while (node) {
+            if (node.classList && node.classList.contains("agent-row-filtered-out")) return false;
+            node = node.parentNode;
+          }
+          return true;
+        })
+        .map((label) => label.textContent);
     assert.deepStrictEqual(visibleNames(), ["Gemini CLI", "Kimi Code", "Qwen Code"]);
 
     search.value = "kim";
@@ -17494,7 +20758,13 @@ describe("settings renderer browser environment", () => {
         dismissedAgentInstallHints: {},
       },
       agentMetadata: [
-        { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: false },
+        {
+          id: "qwen-code",
+          name: "Qwen Code",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: false,
+        },
         { id: "gemini-cli", name: "Gemini CLI", eventSource: "hook", capabilities: {} },
       ],
     });
@@ -17506,14 +20776,16 @@ describe("settings renderer browser environment", () => {
         // On disk but not connected -> install hint + badge on the discover pill.
         { agentId: "gemini-cli", detectedInstalled: true, confidence: "high" },
       ],
-      customTools: [{
-        path: customPath,
-        detectedInstalled: true,
-        confidence: "medium",
-        reason: "custom-path",
-        detail: "No launchable application was recognized",
-        kind: "directory",
-      }],
+      customTools: [
+        {
+          path: customPath,
+          detectedInstalled: true,
+          confidence: "medium",
+          reason: "custom-path",
+          detail: "No launchable application was recognized",
+          kind: "directory",
+        },
+      ],
       skippedAgentIds: [],
       wslSupported: true,
       wslDistros: [],
@@ -17525,7 +20797,10 @@ describe("settings renderer browser environment", () => {
     const subtabs = harness.content.querySelector(".agents-subtabs");
     assert.ok(subtabs, "the Agents tab should render a subtab switcher");
     const pills = subtabs.querySelectorAll(".segmented button");
-    assert.deepStrictEqual(pills.map((pill) => pill._textContent), ["Connected", "Discover and add"]);
+    assert.deepStrictEqual(
+      pills.map((pill) => pill._textContent),
+      ["Connected", "Discover and add"]
+    );
     assert.strictEqual(pills[0].classList.contains("active"), true);
     assert.strictEqual(pills[0].getAttribute("aria-selected"), "true");
     // The badge counts what can be acted on now, not the whole catalog.
@@ -17540,7 +20815,9 @@ describe("settings renderer browser environment", () => {
     // instead of wrapping the rows in a lone "Coding AI" header.
     assert.strictEqual(connectedSection.querySelector(".agent-category-group"), null);
     assert.deepStrictEqual(
-      connectedSection.querySelectorAll(".agent-summary-row .row-label").map((node) => node.textContent),
+      connectedSection
+        .querySelectorAll(".agent-summary-row .row-label")
+        .map((node) => node.textContent),
       ["Qwen Code"]
     );
     assert.ok(subtabs.querySelector(".custom-tool-wsl-scan"));
@@ -17548,9 +20825,14 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.content.querySelector(".agent-custom-tools-section"), null);
 
     // Each banner belongs to the subtab it acts on.
-    const connectedPanel = harness.content.children.find((node) => node.getAttribute("role") === "tabpanel");
+    const connectedPanel = harness.content.children.find(
+      (node) => node.getAttribute("role") === "tabpanel"
+    );
     assert.equal(connectedPanel.hidden, false);
-    assert.ok(connectedPanel.querySelector(".agent-cleanup-hint-banner"), "cleanup hint belongs to the connected panel");
+    assert.ok(
+      connectedPanel.querySelector(".agent-cleanup-hint-banner"),
+      "cleanup hint belongs to the connected panel"
+    );
     assert.strictEqual(harness.content.querySelector(".agent-install-hint-banner"), null);
 
     pills[1].dispatchEvent({ type: "click", bubbles: false });
@@ -17572,17 +20854,25 @@ describe("settings renderer browser environment", () => {
     assert.match(collectText(detectedTitle), /Detected locally · 1/);
 
     // The manual picker is the last section on the page.
-    const discoverPanel = harness.content.children.find((node) => node.getAttribute("role") === "tabpanel" && !node.hidden);
+    const discoverPanel = harness.content.children.find(
+      (node) => node.getAttribute("role") === "tabpanel" && !node.hidden
+    );
     const lastChild = discoverPanel.children[discoverPanel.children.length - 1];
     assert.ok(lastChild.classList.contains("agent-custom-tools-section"));
 
     // The manual picker card has no title of its own, and an unrecognized path
     // states its status once, localized, with no badge repeating it.
-    assert.strictEqual(harness.content.querySelector(".agent-custom-tools-section .section-title"), null);
+    assert.strictEqual(
+      harness.content.querySelector(".agent-custom-tools-section .section-title"),
+      null
+    );
     const resultRow = harness.content.querySelector(".custom-tool-result-row");
     assert.strictEqual(resultRow.querySelector(".custom-tool-result-path").textContent, customPath);
     assert.strictEqual(resultRow.querySelector(".custom-tool-result-path").title, customPath);
-    assert.strictEqual(resultRow.querySelector(".row-desc").textContent, "No launchable application found");
+    assert.strictEqual(
+      resultRow.querySelector(".row-desc").textContent,
+      "No launchable application found"
+    );
     assert.strictEqual(resultRow.querySelector(".custom-tool-result-status"), null);
   });
 
@@ -17595,7 +20885,9 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         detectAgentInstallations: () => {
           scanCalls += 1;
-          return new Promise((resolve) => { resolveScan = resolve; });
+          return new Promise((resolve) => {
+            resolveScan = resolve;
+          });
         },
       },
     });
@@ -17652,14 +20944,16 @@ describe("settings renderer browser environment", () => {
           return {
             checkedAt: 123,
             agents: [],
-            customTools: [{
-              path: pickedPath,
-              detectedInstalled: true,
-              confidence: "medium",
-              reason: "custom-path",
-              detail: "Path exists (directory)",
-              kind: "directory",
-            }],
+            customTools: [
+              {
+                path: pickedPath,
+                detectedInstalled: true,
+                confidence: "medium",
+                reason: "custom-path",
+                detail: "Path exists (directory)",
+                kind: "directory",
+              },
+            ],
           };
         },
       },
@@ -17717,20 +21011,27 @@ describe("settings renderer browser environment", () => {
       processName: "NovaAI.exe",
       stateEndpoint: "http://127.0.0.1:23333/state",
       lastStateEvent: null,
-      capabilities: { httpHook: true, permissionApproval: false, interactiveBubble: false, notificationHook: true },
+      capabilities: {
+        httpHook: true,
+        permissionApproval: false,
+        interactiveBubble: false,
+        notificationHook: true,
+      },
     };
     const detection = () => ({
       checkedAt: 1,
       agents: [],
-      customTools: [{
-        path: pickedPath,
-        detectedInstalled: true,
-        confidence: "high",
-        reason: "application-recognized",
-        detail: "Recognized Nova AI",
-        kind: "file",
-        application: { ...customMetadata, added },
-      }],
+      customTools: [
+        {
+          path: pickedPath,
+          detectedInstalled: true,
+          confidence: "high",
+          reason: "application-recognized",
+          detail: "Recognized Nova AI",
+          kind: "file",
+          application: { ...customMetadata, added },
+        },
+      ],
       skippedAgentIds: [],
     });
     const harness = loadAgentsTabForTest({
@@ -17742,7 +21043,7 @@ describe("settings renderer browser environment", () => {
           if (command === "addCustomApplication") added = true;
           return { status: "ok" };
         },
-        listAgents: async () => added ? [customMetadata] : [],
+        listAgents: async () => (added ? [customMetadata] : []),
         detectAgentInstallations: async () => detection(),
       },
     });
@@ -17762,20 +21063,29 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(calls[0][1].path, pickedPath);
     assert.ok(harness.core.runtime.agentMetadata.some((agent) => agent.id === id));
     assert.ok(harness.content.querySelector(".custom-agent-remove"));
-    assert.match(collectText(harness.content.querySelector(".agent-status")), /Registered HTTP tool · state only/);
+    assert.match(
+      collectText(harness.content.querySelector(".agent-status")),
+      /Registered HTTP tool · state only/
+    );
     assert.ok(harness.content.querySelector(".custom-agent-copy"));
     assert.strictEqual(harness.content.querySelector(".agent-badge"), null);
 
     const activity = harness.content.querySelector(".custom-agent-activity");
     assert.ok(!activity.textContent.includes("PreToolUse"));
     const renderCountBeforeActivity = harness.getContentRenderCount();
-    assert.strictEqual(harness.core.tabs.agents.applyAgentActivity({
-      agentId: id,
-      timestamp: Date.UTC(2026, 6, 21, 8, 30, 0),
-      eventType: "PreToolUse",
-    }), true);
+    assert.strictEqual(
+      harness.core.tabs.agents.applyAgentActivity({
+        agentId: id,
+        timestamp: Date.UTC(2026, 6, 21, 8, 30, 0),
+        eventType: "PreToolUse",
+      }),
+      true
+    );
     assert.ok(activity.textContent.includes("PreToolUse"));
-    assert.strictEqual(harness.core.runtime.agentMetadata[0].lastStateEvent.eventType, "PreToolUse");
+    assert.strictEqual(
+      harness.core.runtime.agentMetadata[0].lastStateEvent.eventType,
+      "PreToolUse"
+    );
     assert.strictEqual(harness.getContentRenderCount(), renderCountBeforeActivity);
   });
 
@@ -17786,7 +21096,7 @@ describe("settings renderer browser environment", () => {
     assert.ok(!agentsSource.includes('agent.id === "gemini-cli"'));
     assert.ok(!agentsSource.includes('agent.id !== "gemini-cli"'));
     assert.ok(!agentsSource.includes("Gemini CLI"));
-    assert.ok(!agentsSource.includes("if (disabled || btn.classList.contains(\"active\")) return;"));
+    assert.ok(!agentsSource.includes('if (disabled || btn.classList.contains("active")) return;'));
     assert.ok(!agentsSource.includes("codex-permission-mode-transitioning"));
   });
 
@@ -17805,12 +21115,14 @@ describe("settings renderer browser environment", () => {
       skippedAgentIds: ["claude-code"],
     };
     const harness = loadAgentsTabForTest({
-      agentMetadata: [{
-        id: "qwen-code",
-        name: "Qwen Code",
-        eventSource: "hook",
-        capabilities: {},
-      }],
+      agentMetadata: [
+        {
+          id: "qwen-code",
+          name: "Qwen Code",
+          eventSource: "hook",
+          capabilities: {},
+        },
+      ],
       settingsAPI: {
         detectAgentInstallations: () => {
           calls++;
@@ -17828,7 +21140,10 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    assert.strictEqual(harness.core.runtime.agentInstallationHints.checkedAt, detectionResult.checkedAt);
+    assert.strictEqual(
+      harness.core.runtime.agentInstallationHints.checkedAt,
+      detectionResult.checkedAt
+    );
     assert.deepStrictEqual(
       harness.core.runtime.agentInstallationHints.agents.map((agent) => agent.agentId),
       ["qwen-code"]
@@ -17851,8 +21166,18 @@ describe("settings renderer browser environment", () => {
     const detectionResult = {
       checkedAt: 895,
       agents: [
-        { agentId: "qoder", detectedInstalled: null, confidence: "low", reason: "insufficient-evidence" },
-        { agentId: "zcode", detectedInstalled: null, confidence: "low", reason: "insufficient-evidence" },
+        {
+          agentId: "qoder",
+          detectedInstalled: null,
+          confidence: "low",
+          reason: "insufficient-evidence",
+        },
+        {
+          agentId: "zcode",
+          detectedInstalled: null,
+          confidence: "low",
+          reason: "insufficient-evidence",
+        },
       ],
       skippedAgentIds: [],
     };
@@ -17866,8 +21191,20 @@ describe("settings renderer browser environment", () => {
         dismissedAgentCleanupHints: { zcode: true },
       },
       agentMetadata: [
-        { id: "qoder", name: "Qoder", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: false },
-        { id: "zcode", name: "ZCode", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: false },
+        {
+          id: "qoder",
+          name: "Qoder",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: false,
+        },
+        {
+          id: "zcode",
+          name: "ZCode",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: false,
+        },
       ],
       settingsAPI: {
         detectAgentInstallations: () => Promise.resolve(detectionResult),
@@ -17896,7 +21233,10 @@ describe("settings renderer browser environment", () => {
     harness.raf.flush();
     const detected = harness.content.querySelector(".agent-section-recommended");
     assert.ok(detected);
-    assert.match(collectText(detected.querySelector(".agent-detected-title")), /Detected locally · 0/);
+    assert.match(
+      collectText(detected.querySelector(".agent-detected-title")),
+      /Detected locally · 0/
+    );
     assert.ok(detected.querySelector(".agent-detected-empty"));
     assert.strictEqual(detected.querySelector(".agent-install-all"), null);
     assert.strictEqual(harness.content.querySelector(".agent-install-hint-banner"), null);
@@ -17933,7 +21273,8 @@ describe("settings renderer browser environment", () => {
 
     harness.core.ops.requestRender({ content: true });
 
-    const labelsFor = (section) => section.querySelectorAll(".agent-summary-row .row-label").map((el) => el.textContent);
+    const labelsFor = (section) =>
+      section.querySelectorAll(".agent-summary-row .row-label").map((el) => el.textContent);
 
     // Connected subtab: only the connected agents, and no section title —
     // the pill already says "Connected".
@@ -17961,13 +21302,17 @@ describe("settings renderer browser environment", () => {
     assert.ok(group);
     // #895: the catalog can hold agents with no explicit verdict alongside
     // genuinely undetected ones, so its title must not assert a detection result.
-    assert.strictEqual(group.querySelector(".collapsible-group-text .row-label").textContent, "More supported tools");
+    assert.strictEqual(
+      group.querySelector(".collapsible-group-text .row-label").textContent,
+      "More supported tools"
+    );
     assert.strictEqual(group.querySelector(".agent-section-count").textContent, "1");
     assert.ok(group.classList.contains("collapsed"));
     assert.deepStrictEqual(labelsFor(unavailable), ["Pi"]);
     assert.ok(
-      unavailable.parentNode.children.indexOf(harness.content.querySelector(".agent-custom-tools-section"))
-      > unavailable.parentNode.children.indexOf(unavailable),
+      unavailable.parentNode.children.indexOf(
+        harness.content.querySelector(".agent-custom-tools-section")
+      ) > unavailable.parentNode.children.indexOf(unavailable),
       "the manual picker sits last on the discover page"
     );
   });
@@ -17983,12 +21328,25 @@ describe("settings renderer browser environment", () => {
         dismissedAgentInstallHints: {},
       },
       agentMetadata: [
-        { id: "gemini-cli", name: "Gemini CLI", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: false },
+        {
+          id: "gemini-cli",
+          name: "Gemini CLI",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: false,
+        },
       ],
     });
     harness.core.runtime.agentInstallationHints = {
       checkedAt: 1,
-      agents: [{ agentId: "gemini-cli", detectedInstalled: true, confidence: "medium", reason: "parent-dir" }],
+      agents: [
+        {
+          agentId: "gemini-cli",
+          detectedInstalled: true,
+          confidence: "medium",
+          reason: "parent-dir",
+        },
+      ],
       skippedAgentIds: [],
     };
     harness.core.runtime.agentInstallationHintsFetched = true;
@@ -17999,7 +21357,10 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.content.querySelector(".agent-install-hint-banner"), null);
     const recommended = harness.content.querySelector(".agent-section-recommended");
     assert.ok(recommended);
-    assert.match(collectText(recommended.querySelector(".agent-detected-title")), /Detected locally · 1/);
+    assert.match(
+      collectText(recommended.querySelector(".agent-detected-title")),
+      /Detected locally · 1/
+    );
     assert.deepStrictEqual(
       recommended.querySelectorAll(".agent-summary-row .row-label").map((el) => el.textContent),
       ["Gemini CLI"]
@@ -18014,7 +21375,13 @@ describe("settings renderer browser environment", () => {
     const harness = loadAgentsTabForTest({
       snapshot: { agents: { codex: { integrationInstalled: false, enabled: false } } },
       agentMetadata: [
-        { id: "codex", name: "Codex", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: true },
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: true,
+        },
       ],
     });
     harness.core.runtime.agentInstallationHintsFetched = false;
@@ -18036,10 +21403,34 @@ describe("settings renderer browser environment", () => {
   // permission to propose tearing an integration out.
   it("gates fetched cleanup hints on explicit metadata eligibility", async () => {
     const cases = [
-      { label: "default agent is exempt", id: "codex", name: "Codex", exempt: true, expectBanner: false },
-      { label: "Claude shares the exemption", id: "claude-code", name: "Claude Code", exempt: true, expectBanner: false },
-      { label: "non-default agent is eligible", id: "qwen-code", name: "Qwen Code", exempt: false, expectBanner: true },
-      { label: "missing field fails closed", id: "qwen-code", name: "Qwen Code", exempt: undefined, expectBanner: false },
+      {
+        label: "default agent is exempt",
+        id: "codex",
+        name: "Codex",
+        exempt: true,
+        expectBanner: false,
+      },
+      {
+        label: "Claude shares the exemption",
+        id: "claude-code",
+        name: "Claude Code",
+        exempt: true,
+        expectBanner: false,
+      },
+      {
+        label: "non-default agent is eligible",
+        id: "qwen-code",
+        name: "Qwen Code",
+        exempt: false,
+        expectBanner: true,
+      },
+      {
+        label: "missing field fails closed",
+        id: "qwen-code",
+        name: "Qwen Code",
+        exempt: undefined,
+        expectBanner: false,
+      },
     ];
     for (const { label, id, name, exempt, expectBanner } of cases) {
       const metadata = { id, name, eventSource: "hook", capabilities: {} };
@@ -18051,11 +21442,12 @@ describe("settings renderer browser environment", () => {
         },
         agentMetadata: [metadata],
         settingsAPI: {
-          detectAgentInstallations: () => Promise.resolve({
-            checkedAt: 1,
-            agents: [{ agentId: id, detectedInstalled: false, confidence: "low" }],
-            skippedAgentIds: ["claude-code"],
-          }),
+          detectAgentInstallations: () =>
+            Promise.resolve({
+              checkedAt: 1,
+              agents: [{ agentId: id, detectedInstalled: false, confidence: "low" }],
+              skippedAgentIds: ["claude-code"],
+            }),
         },
       });
       await harness.core.ops.fetchAgentInstallationHints();
@@ -18077,7 +21469,13 @@ describe("settings renderer browser environment", () => {
           dismissedAgentCleanupHints: {},
         },
         agentMetadata: [
-          { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: false },
+          {
+            id: "qwen-code",
+            name: "Qwen Code",
+            eventSource: "hook",
+            capabilities: {},
+            cleanupSuggestionExempt: false,
+          },
         ],
       });
       harness.core.runtime.agentInstallationHints = {
@@ -18128,7 +21526,10 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.content.querySelector(".agent-install-hint-banner"), null);
     const recommended = harness.content.querySelector(".agent-section-recommended");
     assert.ok(recommended);
-    assert.match(collectText(recommended.querySelector(".agent-detected-title")), /Detected locally · 1/);
+    assert.match(
+      collectText(recommended.querySelector(".agent-detected-title")),
+      /Detected locally · 1/
+    );
     assert.deepStrictEqual(
       recommended.querySelectorAll(".agent-summary-row .row-label").map((el) => el.textContent),
       ["Qwen Code"]
@@ -18160,7 +21561,10 @@ describe("settings renderer browser environment", () => {
 
     assert.strictEqual(harness.content.querySelector(".agent-install-hint-banner"), null);
     const detected = harness.content.querySelector(".agent-section-recommended");
-    assert.match(collectText(detected.querySelector(".agent-detected-title")), /Detected locally · 1/);
+    assert.match(
+      collectText(detected.querySelector(".agent-detected-title")),
+      /Detected locally · 1/
+    );
     assert.ok(detected.querySelector(".agent-integration-action"));
   });
 
@@ -18222,7 +21626,12 @@ describe("settings renderer browser environment", () => {
         dismissedAgentInstallHints: {},
       },
       agentMetadata: [
-        { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: { permissionApproval: true } },
+        {
+          id: "qwen-code",
+          name: "Qwen Code",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
         { id: "gemini-cli", name: "Gemini CLI", eventSource: "hook", capabilities: {} },
       ],
       settingsAPI: {
@@ -18239,10 +21648,13 @@ describe("settings renderer browser environment", () => {
 
     harness.core.ops.requestRender({ content: true });
     const recommended = harness.content.querySelector(".agent-section-recommended");
-    const renderedIds = recommended.querySelectorAll(".agent-summary-row .row-label")
+    const renderedIds = recommended
+      .querySelectorAll(".agent-summary-row .row-label")
       .map((label) => (label._textContent === "Qwen Code" ? "qwen-code" : "gemini-cli"));
     assert.strictEqual(renderedIds.length, 2);
-    harness.content.querySelector(".agent-install-all").dispatchEvent({ type: "click", bubbles: false });
+    harness.content
+      .querySelector(".agent-install-all")
+      .dispatchEvent({ type: "click", bubbles: false });
     for (let i = 0; i < 10; i++) await Promise.resolve();
 
     assert.deepStrictEqual(
@@ -18287,7 +21699,9 @@ describe("settings renderer browser environment", () => {
     harness.core.runtime.agentsSubtab = "discover";
 
     harness.core.ops.requestRender({ content: true });
-    harness.content.querySelector(".agent-install-all").dispatchEvent({ type: "click", bubbles: false });
+    harness.content
+      .querySelector(".agent-install-all")
+      .dispatchEvent({ type: "click", bubbles: false });
     for (let i = 0; i < 10; i++) await Promise.resolve();
 
     assert.strictEqual(toasts.length, 1);
@@ -18305,12 +21719,14 @@ describe("settings renderer browser environment", () => {
         dismissedAgentCleanupHints: {},
         dismissedAgentInstallHints: {},
       },
-      agentMetadata: [{
-        id: "qwen-code",
-        name: "Qwen Code",
-        eventSource: "hook",
-        capabilities: {},
-      }],
+      agentMetadata: [
+        {
+          id: "qwen-code",
+          name: "Qwen Code",
+          eventSource: "hook",
+          capabilities: {},
+        },
+      ],
       settingsAPI: {
         command: () => commandDeferred.promise,
       },
@@ -18351,9 +21767,7 @@ describe("settings renderer browser environment", () => {
           pi: { integrationInstalled: false, enabled: false },
         },
       },
-      agentMetadata: [
-        { id: "pi", name: "Pi", eventSource: "extension", capabilities: {} },
-      ],
+      agentMetadata: [{ id: "pi", name: "Pi", eventSource: "extension", capabilities: {} }],
       settingsAPI: {
         command: () => Promise.resolve({ status: "skipped", message: "Pi missing" }),
       },
@@ -18363,7 +21777,9 @@ describe("settings renderer browser environment", () => {
     };
 
     harness.core.ops.requestRender({ content: true });
-    harness.content.querySelector(".agent-integration-action").dispatchEvent({ type: "click", bubbles: false });
+    harness.content
+      .querySelector(".agent-integration-action")
+      .dispatchEvent({ type: "click", bubbles: false });
     await Promise.resolve();
     await Promise.resolve();
 
@@ -18383,9 +21799,27 @@ describe("settings renderer browser environment", () => {
         dismissedAgentCleanupHints: {},
       },
       agentMetadata: [
-        { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: true },
-        { id: "codex", name: "Codex", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: true },
-        { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: false },
+        {
+          id: "claude-code",
+          name: "Claude Code",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: true,
+        },
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: true,
+        },
+        {
+          id: "qwen-code",
+          name: "Qwen Code",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: false,
+        },
       ],
     });
     harness.core.runtime.agentInstallationHints = {
@@ -18398,7 +21832,10 @@ describe("settings renderer browser environment", () => {
     harness.core.ops.requestRender({ content: true });
 
     const banner = harness.content.querySelector(".agent-cleanup-hint-banner");
-    assert.ok(banner, "installed agents missing from detector entries should render cleanup banner");
+    assert.ok(
+      banner,
+      "installed agents missing from detector entries should render cleanup banner"
+    );
     assert.ok(harness.content.querySelector(".agent-cleanup-hint-remove"));
     assert.ok(harness.content.querySelector(".agent-cleanup-hint-dismiss"));
     const desc = harness.content.querySelector(".agent-cleanup-hint-desc").textContent;
@@ -18416,7 +21853,13 @@ describe("settings renderer browser environment", () => {
         dismissedAgentCleanupHints: { "qwen-code": true },
       },
       agentMetadata: [
-        { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: false },
+        {
+          id: "qwen-code",
+          name: "Qwen Code",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: false,
+        },
       ],
     });
     harness.core.runtime.agentInstallationHints = {
@@ -18441,7 +21884,13 @@ describe("settings renderer browser environment", () => {
         dismissedAgentCleanupHints: { "qwen-code": true },
       },
       agentMetadata: [
-        { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: false },
+        {
+          id: "qwen-code",
+          name: "Qwen Code",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: false,
+        },
       ],
       settingsAPI: {
         command: (action, payload) => {
@@ -18481,7 +21930,13 @@ describe("settings renderer browser environment", () => {
         dismissedAgentCleanupHints: {},
       },
       agentMetadata: [
-        { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {}, cleanupSuggestionExempt: false },
+        {
+          id: "qwen-code",
+          name: "Qwen Code",
+          eventSource: "hook",
+          capabilities: {},
+          cleanupSuggestionExempt: false,
+        },
       ],
       settingsAPI: {
         command: (action, payload) => {
@@ -18495,7 +21950,9 @@ describe("settings renderer browser environment", () => {
     harness.core.runtime.agentInstallationHintsFetched = true;
 
     harness.core.ops.requestRender({ content: true });
-    harness.content.querySelector(".agent-cleanup-hint-remove").dispatchEvent({ type: "click", bubbles: false });
+    harness.content
+      .querySelector(".agent-cleanup-hint-remove")
+      .dispatchEvent({ type: "click", bubbles: false });
     await Promise.resolve();
     await Promise.resolve();
     await Promise.resolve();
@@ -18507,7 +21964,9 @@ describe("settings renderer browser environment", () => {
     calls.length = 0;
     harness.core.runtime.agentInstallationHintsFetched = true;
     harness.core.ops.requestRender({ content: true });
-    harness.content.querySelector(".agent-cleanup-hint-dismiss").dispatchEvent({ type: "click", bubbles: false });
+    harness.content
+      .querySelector(".agent-cleanup-hint-dismiss")
+      .dispatchEvent({ type: "click", bubbles: false });
     await Promise.resolve();
     await Promise.resolve();
 
@@ -18527,14 +21986,16 @@ describe("settings renderer browser environment", () => {
           },
         },
       },
-      agentMetadata: [{
-        id: "codex",
-        name: "Codex",
-        eventSource: "hook",
-        capabilities: {
-          permissionApproval: true,
+      agentMetadata: [
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: {
+            permissionApproval: true,
+          },
         },
-      }],
+      ],
       collapsedGroups: {
         "agents:codex": false,
       },
@@ -18577,14 +22038,25 @@ describe("settings renderer browser environment", () => {
     for (const mode of ["auto", "intercept"]) {
       const harness = loadGeneralTabForTest({
         tab: "permissions",
-        snapshot: { agents: { codex: {
-          integrationInstalled: true, enabled: true, permissionMode: mode } } },
+        snapshot: {
+          agents: {
+            codex: {
+              integrationInstalled: true,
+              enabled: true,
+              permissionMode: mode,
+            },
+          },
+        },
       });
       harness.renderContent();
       const row = harness.content.querySelector(".codex-approval-owner-row");
       const description = row.querySelector(".row-desc").textContent;
-      assert.equal(description, strings[mode === "auto"
-        ? "rowCodexApprovalOwnerAutoDesc" : "rowCodexApprovalOwnerInterceptDesc"]);
+      assert.equal(
+        description,
+        strings[
+          mode === "auto" ? "rowCodexApprovalOwnerAutoDesc" : "rowCodexApprovalOwnerInterceptDesc"
+        ]
+      );
       assert.doesNotMatch(description, /\b(?:Auto|Intercept)\b(?!-approve)/);
       assert.equal(row.querySelector("button").classList.contains("quiet"), true);
     }
@@ -18603,14 +22075,21 @@ describe("settings renderer browser environment", () => {
     assert.equal(meta.control.element.getAttribute("role"), "switch");
     assert.equal(meta.control.element.focused, true);
     assert.strictEqual(harness.document.activeElement, meta.control.element);
-    assert.equal(meta.control.element.getAttribute("data-settings-focus-key"), "codex-intercept-approvals");
+    assert.equal(
+      meta.control.element.getAttribute("data-settings-focus-key"),
+      "codex-intercept-approvals"
+    );
     assert.equal(meta.row.scrollOptions.block, "center");
-    assert.equal(findAncestorByClass(meta.row, "collapsible-group").classList.contains("collapsed"), false);
+    assert.equal(
+      findAncestorByClass(meta.row, "collapsible-group").classList.contains("collapsed"),
+      false
+    );
   });
 
   it("Codex approval settings: restores advanced switch focus after a full Agents render", () => {
     const harness = createCodexApprovalHarness();
-    const original = harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
+    const original =
+      harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
     original.focus();
     assert.strictEqual(harness.document.activeElement, original);
     const rendersBefore = harness.getContentRenderCount();
@@ -18618,7 +22097,8 @@ describe("settings renderer browser environment", () => {
     harness.core.ops.requestRender({ content: true });
     harness.raf.flush();
 
-    const replacement = harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
+    const replacement =
+      harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
     assert.equal(harness.getContentRenderCount(), rendersBefore + 1);
     assert.notStrictEqual(replacement, original);
     assert.equal(original.isConnected, false);
@@ -18638,14 +22118,16 @@ describe("settings renderer browser environment", () => {
           },
         },
       },
-      agentMetadata: [{
-        id: "codex",
-        name: "Codex",
-        eventSource: "hook",
-        capabilities: {
-          permissionApproval: true,
+      agentMetadata: [
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: {
+            permissionApproval: true,
+          },
         },
-      }],
+      ],
       collapsedGroups: {
         "agents:codex": false,
       },
@@ -18678,8 +22160,9 @@ describe("settings renderer browser environment", () => {
       },
     });
 
-    const permissionsSwitch = [...harness.core.state.mountedControls.agentSwitches.values()]
-      .find((meta) => meta.agentId === "codex" && meta.flag === "permissionsEnabled");
+    const permissionsSwitch = [...harness.core.state.mountedControls.agentSwitches.values()].find(
+      (meta) => meta.agentId === "codex" && meta.flag === "permissionsEnabled"
+    );
     assert.ok(permissionsSwitch, "Codex Permissions switch should stay mounted");
     assert.strictEqual(harness.getContentRenderCount(), before);
     assert.strictEqual(permissionsSwitch.element.classList.contains("disabled"), false);
@@ -18700,14 +22183,16 @@ describe("settings renderer browser environment", () => {
           },
         },
       },
-      agentMetadata: [{
-        id: "codex",
-        name: "Codex",
-        eventSource: "hook",
-        capabilities: {
-          permissionApproval: true,
+      agentMetadata: [
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: {
+            permissionApproval: true,
+          },
         },
-      }],
+      ],
       collapsedGroups: {
         "agents:codex": false,
       },
@@ -18716,8 +22201,9 @@ describe("settings renderer browser environment", () => {
     harness.core.ops.requestRender({ content: true });
     harness.raf.flush();
 
-    const soundSwitch = [...harness.core.state.mountedControls.agentSwitches.values()]
-      .find((meta) => meta.agentId === "codex" && meta.flag === "nativeNotificationSoundEnabled");
+    const soundSwitch = [...harness.core.state.mountedControls.agentSwitches.values()].find(
+      (meta) => meta.agentId === "codex" && meta.flag === "nativeNotificationSoundEnabled"
+    );
     assert.ok(soundSwitch, "Codex native sound switch should be mounted");
     assert.strictEqual(soundSwitch.element.classList.contains("disabled"), true);
 
@@ -18763,14 +22249,16 @@ describe("settings renderer browser environment", () => {
           },
         },
       },
-      agentMetadata: [{
-        id: "claude-code",
-        name: "Claude Code",
-        eventSource: "hook",
-        capabilities: {
-          permissionApproval: true,
+      agentMetadata: [
+        {
+          id: "claude-code",
+          name: "Claude Code",
+          eventSource: "hook",
+          capabilities: {
+            permissionApproval: true,
+          },
         },
-      }],
+      ],
       collapsedGroups: {
         "agents:claude-code": false,
       },
@@ -18779,8 +22267,9 @@ describe("settings renderer browser environment", () => {
     harness.core.ops.requestRender({ content: true });
     harness.raf.flush();
 
-    const subagentSwitch = [...harness.core.state.mountedControls.agentSwitches.values()]
-      .find((meta) => meta.agentId === "claude-code" && meta.flag === "subagentPermissionsEnabled");
+    const subagentSwitch = [...harness.core.state.mountedControls.agentSwitches.values()].find(
+      (meta) => meta.agentId === "claude-code" && meta.flag === "subagentPermissionsEnabled"
+    );
     assert.ok(subagentSwitch, "Claude subagent permission switch should be mounted");
     assert.strictEqual(subagentSwitch.element.classList.contains("disabled"), false);
 
@@ -18821,14 +22310,16 @@ describe("settings renderer browser environment", () => {
           },
         },
       },
-      agentMetadata: [{
-        id: "codebuddy",
-        name: "CodeBuddy",
-        eventSource: "hook",
-        capabilities: {
-          permissionApproval: true,
+      agentMetadata: [
+        {
+          id: "codebuddy",
+          name: "CodeBuddy",
+          eventSource: "hook",
+          capabilities: {
+            permissionApproval: true,
+          },
         },
-      }],
+      ],
       collapsedGroups: {
         "agents:codebuddy": false,
       },
@@ -18837,11 +22328,13 @@ describe("settings renderer browser environment", () => {
     harness.core.ops.requestRender({ content: true });
     harness.raf.flush();
 
-    const subagentSwitch = [...harness.core.state.mountedControls.agentSwitches.values()]
-      .find((meta) => meta.flag === "subagentPermissionsEnabled");
+    const subagentSwitch = [...harness.core.state.mountedControls.agentSwitches.values()].find(
+      (meta) => meta.flag === "subagentPermissionsEnabled"
+    );
     assert.strictEqual(subagentSwitch, undefined);
-    const permissionsSwitch = [...harness.core.state.mountedControls.agentSwitches.values()]
-      .find((meta) => meta.agentId === "codebuddy" && meta.flag === "permissionsEnabled");
+    const permissionsSwitch = [...harness.core.state.mountedControls.agentSwitches.values()].find(
+      (meta) => meta.agentId === "codebuddy" && meta.flag === "permissionsEnabled"
+    );
     assert.ok(permissionsSwitch, "CodeBuddy permission switch should still be mounted");
   });
 
@@ -18859,14 +22352,16 @@ describe("settings renderer browser environment", () => {
           },
         },
       },
-      agentMetadata: [{
-        id: "workbuddy",
-        name: "WorkBuddy",
-        eventSource: "hook",
-        capabilities: {
-          notificationHook: true,
+      agentMetadata: [
+        {
+          id: "workbuddy",
+          name: "WorkBuddy",
+          eventSource: "hook",
+          capabilities: {
+            notificationHook: true,
+          },
         },
-      }],
+      ],
       collapsedGroups: {
         "agents:workbuddy": false,
       },
@@ -18875,15 +22370,17 @@ describe("settings renderer browser environment", () => {
     harness.core.ops.requestRender({ content: true });
     harness.raf.flush();
 
-    const permissionsSwitch = [...harness.core.state.mountedControls.agentSwitches.values()]
-      .find((meta) => meta.agentId === "workbuddy" && meta.flag === "permissionsEnabled");
+    const permissionsSwitch = [...harness.core.state.mountedControls.agentSwitches.values()].find(
+      (meta) => meta.agentId === "workbuddy" && meta.flag === "permissionsEnabled"
+    );
     assert.strictEqual(
       permissionsSwitch,
       undefined,
       "WorkBuddy is state-only, so no permission toggle should be mounted"
     );
-    const notificationSwitch = [...harness.core.state.mountedControls.agentSwitches.values()]
-      .find((meta) => meta.agentId === "workbuddy" && meta.flag === "notificationHookEnabled");
+    const notificationSwitch = [...harness.core.state.mountedControls.agentSwitches.values()].find(
+      (meta) => meta.agentId === "workbuddy" && meta.flag === "notificationHookEnabled"
+    );
     assert.ok(notificationSwitch, "WorkBuddy waiting-notification switch should still be mounted");
   });
 
@@ -18893,19 +22390,35 @@ describe("settings renderer browser environment", () => {
     assert.ok(routing);
     assert.match(routing.querySelector(".row-desc").textContent, /remote requests/);
     assert.equal(routing.querySelectorAll("button").length, 0);
-    assert.equal(routing.querySelector(".row-desc").classList.contains("row-desc-collapsed"), false);
+    assert.equal(
+      routing.querySelector(".row-desc").classList.contains("row-desc-collapsed"),
+      false
+    );
     const meta = harness.core.state.mountedControls.agentPermissionModes.get("codex");
     assert.equal(meta.control.element.getAttribute("role"), "switch");
     assert.equal(meta.control.element.getAttribute("aria-checked"), "false");
-    assert.ok(meta.control.element.getAttribute("aria-labelledby") || meta.control.element.getAttribute("aria-label"));
-    assert.equal(findAncestorByClass(meta.row, "agent-detail-group")
-      .querySelector(".agent-detail-group-label").textContent, "Advanced");
-    const labels = harness.content.querySelectorAll(".agent-detail-group-label").map((el) => el.textContent);
+    assert.ok(
+      meta.control.element.getAttribute("aria-labelledby") ||
+        meta.control.element.getAttribute("aria-label")
+    );
+    assert.equal(
+      findAncestorByClass(meta.row, "agent-detail-group").querySelector(".agent-detail-group-label")
+        .textContent,
+      "Advanced"
+    );
+    const labels = harness.content
+      .querySelectorAll(".agent-detail-group-label")
+      .map((el) => el.textContent);
     assert.equal(labels.filter((text) => text === "Advanced").length, 1);
-    const otherCard = harness.content.querySelectorAll(".agent-subgroup")
+    const otherCard = harness.content
+      .querySelectorAll(".agent-subgroup")
       .find((card) => card.dataset.groupId === "agents:claude-code");
     assert.ok(otherCard);
-    assert.ok(otherCard.querySelectorAll(".agent-detail-group-label").every((label) => label.textContent !== "Advanced"));
+    assert.ok(
+      otherCard
+        .querySelectorAll(".agent-detail-group-label")
+        .every((label) => label.textContent !== "Advanced")
+    );
     assert.ok(labels.indexOf("Advanced") > labels.indexOf("Connection"));
     assert.equal(harness.soundSwitch.element.disabled, false);
     assert.equal(harness.content.querySelectorAll(".codex-permission-mode-segmented").length, 0);
@@ -18913,11 +22426,13 @@ describe("settings renderer browser environment", () => {
 
   it("Codex approval settings: toggles send existing commands and broadcasts refresh explanation and native sound", async () => {
     const calls = [];
-    const harness = createCodexApprovalHarness({ command(name, payload) {
-      calls.push([name, payload.agentId, payload.mode]);
-      harness.broadcastMode(payload.mode);
-      return Promise.resolve({ status: "ok" });
-    } });
+    const harness = createCodexApprovalHarness({
+      command(name, payload) {
+        calls.push([name, payload.agentId, payload.mode]);
+        harness.broadcastMode(payload.mode);
+        return Promise.resolve({ status: "ok" });
+      },
+    });
     const meta = harness.core.state.mountedControls.agentPermissionModes.get("codex");
     const routing = harness.content.querySelector(".codex-approval-routing-row");
     const renderCount = harness.getContentRenderCount();
@@ -18936,17 +22451,29 @@ describe("settings renderer browser environment", () => {
     assert.equal(harness.getContentRenderCount(), renderCount);
   });
 
-  for (const [initialMode, nextMode] of [["auto", "intercept"], ["intercept", "auto"]]) {
+  for (const [initialMode, nextMode] of [
+    ["auto", "intercept"],
+    ["intercept", "auto"],
+  ]) {
     it(`Codex approval settings: ${initialMode} save keeps mode displays consistent before its snapshot`, async () => {
       const pending = createDeferred();
-      const harness = createCodexApprovalHarness({ mode: initialMode, command: () => pending.promise });
+      const harness = createCodexApprovalHarness({
+        mode: initialMode,
+        command: () => pending.promise,
+      });
       const meta = harness.core.state.mountedControls.agentPermissionModes.get("codex");
       const routing = harness.content.querySelector(".codex-approval-routing-row .row-desc");
       const snapshotBeforeSave = harness.core.state.snapshot;
       function assertDisplayedMode(mode) {
-        assert.equal(meta.control.element.getAttribute("aria-checked"), String(mode === "intercept"));
+        assert.equal(
+          meta.control.element.getAttribute("aria-checked"),
+          String(mode === "intercept")
+        );
         assert.equal(meta.control.element.getAttribute("aria-busy"), "false");
-        assert.match(routing.textContent, mode === "intercept" ? /All Codex approvals/ : /remote requests/);
+        assert.match(
+          routing.textContent,
+          mode === "intercept" ? /All Codex approvals/ : /remote requests/
+        );
         assert.equal(harness.soundSwitch.element.disabled, mode === "intercept");
       }
 
@@ -18970,15 +22497,18 @@ describe("settings renderer browser environment", () => {
     for (const mode of ["intercept", "auto"]) {
       harness.broadcastMode(mode);
       assert.equal(meta.control.element.getAttribute("aria-checked"), String(mode === "intercept"));
-      assert.match(routing.querySelector(".row-desc").textContent,
-        mode === "intercept" ? /All Codex approvals/ : /remote requests/);
+      assert.match(
+        routing.querySelector(".row-desc").textContent,
+        mode === "intercept" ? /All Codex approvals/ : /remote requests/
+      );
     }
   });
 
   it("Codex approval settings: newer snapshots stay authoritative while a save completes", async () => {
     const pending = createDeferred();
     const harness = createCodexApprovalHarness({ command: () => pending.promise });
-    const toggle = harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
+    const toggle =
+      harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
     toggle.click();
     harness.broadcastMode("intercept");
     harness.broadcastMode("auto");
@@ -18987,7 +22517,10 @@ describe("settings renderer browser environment", () => {
     assert.equal(toggle.getAttribute("aria-checked"), "false");
     assert.equal(toggle.getAttribute("aria-busy"), "false");
     assert.equal(harness.soundSwitch.element.disabled, false);
-    assert.match(harness.content.querySelector(".codex-approval-routing-row .row-desc").textContent, /remote requests/);
+    assert.match(
+      harness.content.querySelector(".codex-approval-routing-row .row-desc").textContent,
+      /remote requests/
+    );
   });
 
   it("Codex approval settings: errors and rejected commands show a toast and roll back in both directions", async () => {
@@ -18997,7 +22530,8 @@ describe("settings renderer browser environment", () => {
         const harness = createCodexApprovalHarness({ mode, command: () => pending.promise });
         const toasts = [];
         harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
-        const toggle = harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
+        const toggle =
+          harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
         toggle.click();
         assert.equal(toggle.getAttribute("aria-busy"), "true");
         assert.equal(toggle.getAttribute("aria-checked"), String(mode !== "intercept"));
@@ -19015,8 +22549,14 @@ describe("settings renderer browser environment", () => {
 
   it("Codex approval settings: master off disables the advanced switch and snapshots re-enable it", () => {
     let calls = 0;
-    const harness = createCodexApprovalHarness({ enabled: false, command() { calls++; } });
-    const toggle = harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
+    const harness = createCodexApprovalHarness({
+      enabled: false,
+      command() {
+        calls++;
+      },
+    });
+    const toggle =
+      harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
     assert.equal(toggle.getAttribute("role"), "switch");
     assert.equal(toggle.disabled, true);
     toggle.click();
@@ -19037,7 +22577,9 @@ describe("settings renderer browser environment", () => {
             lang,
             agents: { codex: { integrationInstalled: true, enabled: true, permissionMode } },
           },
-          agentMetadata: [{ id: "codex", name: "Codex", capabilities: { permissionApproval: true } }],
+          agentMetadata: [
+            { id: "codex", name: "Codex", capabilities: { permissionApproval: true } },
+          ],
           collapsedGroups: { "agents:codex": false },
           i18nStrings: strings,
         });
@@ -19047,7 +22589,10 @@ describe("settings renderer browser environment", () => {
         assert.ok(card, `${lang} Codex card`);
         assert.ok(detailGroupLabels(card).includes(strings[lang].agentGroupApproval));
         assert.ok(detailGroupLabels(card).includes(strings[lang].agentGroupAdvanced));
-        assert.equal(card.querySelector(".row-note").textContent, strings[lang].rowCodexNativeNotificationSoundNote);
+        assert.equal(
+          card.querySelector(".row-note").textContent,
+          strings[lang].rowCodexNativeNotificationSoundNote
+        );
         // Open descriptions and remove icon text so word boundaries match each label.
         for (const disclosure of card.querySelectorAll(".row-desc-toggle")) {
           disclosure.click();
@@ -19065,24 +22610,48 @@ describe("settings renderer browser environment", () => {
     const strings = loadSettingsI18nForTest();
     for (const lang of SUPPORTED_LANGS) {
       const locale = strings[lang];
-      for (const key of ["rowCodexApprovalRoutingAutoDesc", "rowCodexApprovalOwnerAutoDesc", "rowCodexInterceptApprovalsDesc"]) {
-        assert.ok(locale[key].includes(locale.rowPermissionAutomation), `${lang} ${key} names the permission setting`);
+      for (const key of [
+        "rowCodexApprovalRoutingAutoDesc",
+        "rowCodexApprovalOwnerAutoDesc",
+        "rowCodexInterceptApprovalsDesc",
+      ]) {
+        assert.ok(
+          locale[key].includes(locale.rowPermissionAutomation),
+          `${lang} ${key} names the permission setting`
+        );
       }
-      const path = `${locale.sidebarAgents} → Codex → ${locale.agentGroupAdvanced}`;
-      assert.ok(locale.rowCodexApprovalOwnerInterceptDesc.includes(path), `${lang} names the sidebar path`);
+      const sidebarPath = `${locale.sidebarAgents} → Codex → ${locale.agentGroupAdvanced}`;
+      assert.ok(
+        locale.rowCodexApprovalOwnerInterceptDesc.includes(sidebarPath),
+        `${lang} names the sidebar path`
+      );
     }
   });
 
   it("Codex approval settings: seven languages have the new copy and no retired keys", () => {
     for (const [lang, strings] of Object.entries(loadSettingsI18nForTest())) {
-      for (const key of ["agentGroupAdvanced", "rowCodexApprovalRouting", "rowCodexApprovalRoutingAutoDesc",
-        "rowCodexApprovalRoutingInterceptDesc", "rowCodexInterceptApprovals", "rowCodexInterceptApprovalsDesc"]) {
+      for (const key of [
+        "agentGroupAdvanced",
+        "rowCodexApprovalRouting",
+        "rowCodexApprovalRoutingAutoDesc",
+        "rowCodexApprovalRoutingInterceptDesc",
+        "rowCodexInterceptApprovals",
+        "rowCodexInterceptApprovalsDesc",
+      ]) {
         assert.ok(typeof strings[key] === "string" && strings[key].trim(), `${lang}.${key}`);
       }
-      for (const key of ["rowCodexPermissionMode", "rowCodexPermissionModeDesc", "codexPermissionModeAuto", "codexPermissionModeIntercept"]) {
+      for (const key of [
+        "rowCodexPermissionMode",
+        "rowCodexPermissionModeDesc",
+        "codexPermissionModeAuto",
+        "codexPermissionModeIntercept",
+      ]) {
         assert.equal(Object.hasOwn(strings, key), false, `${lang}.${key} is retired`);
       }
-      assert.doesNotMatch(strings.rowCodexApprovalOwnerAutoDesc, /\b(?:Auto|Intercept)\b(?!-approve)/);
+      assert.doesNotMatch(
+        strings.rowCodexApprovalOwnerAutoDesc,
+        /\b(?:Auto|Intercept)\b(?!-approve)/
+      );
       assert.doesNotMatch(strings.rowCodexApprovalOwnerInterceptDesc, /\b(?:Auto|Intercept)\b/);
     }
   });
@@ -19098,14 +22667,16 @@ describe("settings renderer browser environment", () => {
           },
         },
       },
-      agentMetadata: [{
-        id: "gemini-cli",
-        name: "Gemini CLI",
-        eventSource: "hook",
-        capabilities: {
-          notificationHook: true,
+      agentMetadata: [
+        {
+          id: "gemini-cli",
+          name: "Gemini CLI",
+          eventSource: "hook",
+          capabilities: {
+            notificationHook: true,
+          },
         },
-      }],
+      ],
       collapsedGroups: {
         "agents:gemini-cli": false,
       },
@@ -19143,19 +22714,23 @@ describe("settings renderer browser environment", () => {
 
   it("ignores stale Codex hook health results after the status line becomes not installed", async () => {
     let resolveHealth;
-    const healthPromise = new Promise((resolve) => { resolveHealth = resolve; });
+    const healthPromise = new Promise((resolve) => {
+      resolveHealth = resolve;
+    });
     const harness = loadAgentsTabForTest({
       snapshot: {
         agents: {
           codex: { integrationInstalled: true, enabled: true },
         },
       },
-      agentMetadata: [{
-        id: "codex",
-        name: "Codex",
-        eventSource: "hook",
-        capabilities: { permissionApproval: true },
-      }],
+      agentMetadata: [
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
+      ],
       doctor: { codexHookHealth: () => healthPromise },
     });
 
@@ -19183,7 +22758,11 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(status.classList.contains("off"), true);
     assert.match(collectText(status), /Receives state via Hook/);
 
-    resolveHealth({ healthy: false, signature: "not-registered", reasonKey: "codexHookHealthReasonInactive" });
+    resolveHealth({
+      healthy: false,
+      signature: "not-registered",
+      reasonKey: "codexHookHealthReasonInactive",
+    });
     await Promise.resolve();
     await Promise.resolve();
 
@@ -19203,14 +22782,16 @@ describe("settings renderer browser environment", () => {
           },
         },
       },
-      agentMetadata: [{
-        id: "gemini-cli",
-        name: "Gemini CLI",
-        eventSource: "hook",
-        capabilities: {
-          notificationHook: true,
+      agentMetadata: [
+        {
+          id: "gemini-cli",
+          name: "Gemini CLI",
+          eventSource: "hook",
+          capabilities: {
+            notificationHook: true,
+          },
         },
-      }],
+      ],
       collapsedGroups: {
         "agents:gemini-cli": false,
       },
@@ -19228,7 +22809,10 @@ describe("settings renderer browser environment", () => {
 
   it("uses animated switches and local theme override patching in the Animation Map subtab", () => {
     const animMapSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-map.js"), "utf8");
-    const overridesSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8");
+    const overridesSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
+      "utf8"
+    );
     const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
     assert.ok(animMapSource.includes("state.transientUiState.animMapSwitches"));
     assert.ok(animMapSource.includes("state.mountedControls.animMapSwitches"));
@@ -19237,7 +22821,9 @@ describe("settings renderer browser environment", () => {
     assert.ok(!animMapSource.includes("helpers.attachActivation(sw"));
     assert.ok(animMapSource.includes("function renderMapSubtab(parent)"));
     assert.ok(animMapSource.includes("function patchMapInPlace(changes)"));
-    assert.ok(animMapSource.includes('Object.prototype.hasOwnProperty.call(changes, "themeOverrides")'));
+    assert.ok(
+      animMapSource.includes('Object.prototype.hasOwnProperty.call(changes, "themeOverrides")')
+    );
     assert.ok(animMapSource.includes("meta.control.setState({"));
     // Folded in: the Animation & Sound Overrides tab renders + patches the map subtab.
     assert.ok(overridesSource.includes("ClawdSettingsTabAnimMap.renderMapSubtab"));
@@ -19285,7 +22871,8 @@ describe("settings renderer browser environment", () => {
     assert.equal(body.className, "anim-override-subtab-body");
 
     function switchTo(subtab) {
-      const button = harness.content.querySelectorAll("button")
+      const button = harness.content
+        .querySelectorAll("button")
         .find((candidate) => candidate.dataset.animOverridesSubtab === subtab);
       assert.ok(button, `${subtab} tab should render`);
       button.dispatchEvent({ type: "click" });
@@ -19293,7 +22880,8 @@ describe("settings renderer browser environment", () => {
       assert.strictEqual(harness.content.children[1], subtitle);
       assert.strictEqual(harness.content.children[2], tablist);
       assert.strictEqual(harness.content.children[3], body);
-      const active = harness.content.querySelectorAll("button")
+      const active = harness.content
+        .querySelectorAll("button")
         .find((candidate) => candidate.classList.contains("active"));
       assert.equal(active.dataset.animOverridesSubtab, subtab);
       assert.equal(active.focused, true);
@@ -19302,7 +22890,11 @@ describe("settings renderer browser environment", () => {
     switchTo("animations");
     harness.content.scrollTop = 240;
     switchTo("sounds");
-    assert.equal(harness.content.scrollTop, 0, "the short target subtab starts at its own scroll position");
+    assert.equal(
+      harness.content.scrollTop,
+      0,
+      "the short target subtab starts at its own scroll position"
+    );
 
     // Chromium clamps a short page to zero. Returning to Animations must use
     // its saved position rather than this clamped value from Sounds.
@@ -19430,21 +23022,25 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         listThemes: () => {
           listThemesCalls++;
-          return Promise.resolve([{
-            id: "clawd",
-            active: true,
-            capabilities: { petTint: true, accessories: false },
-          }]);
+          return Promise.resolve([
+            {
+              id: "clawd",
+              active: true,
+              capabilities: { petTint: true, accessories: false },
+            },
+          ]);
         },
       },
     });
     // Simulate having opened the Animations subtab earlier: its card data is cached.
     harness.core.runtime.animationOverridesData = { theme: { id: "clawd" }, cards: [], sounds: [] };
-    harness.core.runtime.themeList = [{
-      id: "clawd",
-      active: true,
-      capabilities: { petTint: true, accessories: true },
-    }];
+    harness.core.runtime.themeList = [
+      {
+        id: "clawd",
+        active: true,
+        capabilities: { petTint: true, accessories: true },
+      },
+    ];
     // A mounted map switch so patchMapInPlace takes the in-place themeOverrides branch.
     const sw = new FakeElement("div");
     sw.className = "switch on";
@@ -19463,7 +23059,10 @@ describe("settings renderer browser environment", () => {
 
     harness.core.ops.applyChanges({
       changes: { themeOverrides: { clawd: { states: { error: { disabled: true } } } } },
-      snapshot: { theme: "clawd", themeOverrides: { clawd: { states: { error: { disabled: true } } } } },
+      snapshot: {
+        theme: "clawd",
+        themeOverrides: { clawd: { states: { error: { disabled: true } } } },
+      },
     });
 
     assert.strictEqual(
@@ -19481,7 +23080,10 @@ describe("settings renderer browser environment", () => {
   });
 
   it("keeps stale sound override prefs resettable from the settings UI", () => {
-    const overridesSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8");
+    const overridesSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
+      "utf8"
+    );
     assert.ok(
       overridesSource.includes("resetBtn.disabled = !slot.hasStoredOverride;"),
       "sound override row reset must stay enabled when prefs still contain a stale sound override entry"
@@ -19489,7 +23091,10 @@ describe("settings renderer browser environment", () => {
   });
 
   it("uses the shared SVG chevron treatment for Animation Overrides rows", () => {
-    const overridesSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8");
+    const overridesSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
+      "utf8"
+    );
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
 
     assert.ok(!overridesSource.includes('chevron.textContent = "\\u25B8";'));
@@ -19497,13 +23102,41 @@ describe("settings renderer browser environment", () => {
     assert.ok(overridesSource.includes('helpers.createDisclosureChevron("anim-override-chevron")'));
     assert.ok(overridesSource.includes("helpers.attachSettingsDisclosure({"));
     assert.ok(!overridesSource.includes('document.createElement("details")'));
-    assert.ok(/\.collapsible-group-chevron,\s*\.anim-override-chevron\s*\{[\s\S]*display:\s*inline-flex;[\s\S]*align-items:\s*center;[\s\S]*justify-content:\s*center;[\s\S]*width:\s*18px;[\s\S]*height:\s*18px;[\s\S]*opacity:\s*0\.72;/.test(css));
-    assert.ok(/\.collapsible-group-chevron,\s*\.anim-override-chevron\s*\{[\s\S]*transform:\s*translateX\(-6px\) rotate\(0deg\);[\s\S]*transform var\(--settings-disclosure-duration\) var\(--settings-disclosure-easing\)/.test(css));
-    assert.ok(/\.collapsible-group-chevron svg,\s*\.anim-override-chevron svg\s*\{[\s\S]*width:\s*16px;[\s\S]*height:\s*16px;[\s\S]*overflow:\s*visible;/.test(css));
-    assert.ok(/\.collapsible-group-chevron path,\s*\.anim-override-chevron path\s*\{[\s\S]*fill:\s*none;[\s\S]*stroke:\s*currentColor;[\s\S]*stroke-width:\s*2\.2;[\s\S]*stroke-linecap:\s*round;[\s\S]*stroke-linejoin:\s*round;/.test(css));
-    assert.ok(/\.anim-override-row > \.anim-override-summary:hover \.anim-override-chevron\s*\{[\s\S]*color:\s*var\(--text-secondary\);[\s\S]*opacity:\s*0\.95;/.test(css));
-    assert.ok(/\.anim-override-row\.expanded\s*>\s*\.anim-override-summary\s+\.anim-override-chevron\s*\{[\s\S]*transform:\s*translateX\(-6px\) rotate\(90deg\);[\s\S]*color:\s*var\(--accent\);[\s\S]*opacity:\s*1;/.test(css));
-    assert.ok(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.anim-override-chevron,[\s\S]*transition:\s*none;/.test(css));
+    assert.ok(
+      /\.collapsible-group-chevron,\s*\.anim-override-chevron\s*\{[\s\S]*display:\s*inline-flex;[\s\S]*align-items:\s*center;[\s\S]*justify-content:\s*center;[\s\S]*width:\s*18px;[\s\S]*height:\s*18px;[\s\S]*opacity:\s*0\.72;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.collapsible-group-chevron,\s*\.anim-override-chevron\s*\{[\s\S]*transform:\s*translateX\(-6px\) rotate\(0deg\);[\s\S]*transform var\(--settings-disclosure-duration\) var\(--settings-disclosure-easing\)/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.collapsible-group-chevron svg,\s*\.anim-override-chevron svg\s*\{[\s\S]*width:\s*16px;[\s\S]*height:\s*16px;[\s\S]*overflow:\s*visible;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.collapsible-group-chevron path,\s*\.anim-override-chevron path\s*\{[\s\S]*fill:\s*none;[\s\S]*stroke:\s*currentColor;[\s\S]*stroke-width:\s*2\.2;[\s\S]*stroke-linecap:\s*round;[\s\S]*stroke-linejoin:\s*round;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.anim-override-row > \.anim-override-summary:hover \.anim-override-chevron\s*\{[\s\S]*color:\s*var\(--text-secondary\);[\s\S]*opacity:\s*0\.95;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /\.anim-override-row\.expanded\s*>\s*\.anim-override-summary\s+\.anim-override-chevron\s*\{[\s\S]*transform:\s*translateX\(-6px\) rotate\(90deg\);[\s\S]*color:\s*var\(--accent\);[\s\S]*opacity:\s*1;/.test(
+        css
+      )
+    );
+    assert.ok(
+      /@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.anim-override-chevron,[\s\S]*transition:\s*none;/.test(
+        css
+      )
+    );
     assert.ok(/\.anim-override-thumb\s*\{[\s\S]*transform:\s*translateX\(-3px\);/.test(css));
     assert.ok(/\.anim-override-summary-text\s*\{[\s\S]*transform:\s*translateX\(-3px\);/.test(css));
     assert.ok(!/\.anim-override-summary-change\s*\{[\s\S]*translateX\(-3px\)/.test(css));
@@ -19529,7 +23162,11 @@ describe("settings renderer browser environment", () => {
     assert.equal(body.getAttribute("aria-hidden"), "false");
     assert.equal(runtime.expandedOverrideRowIds.has(card.id), true);
     thumb.click();
-    assert.equal(runtime.expandedOverrideRowIds.has(card.id), true, "preview clicks must not toggle the row");
+    assert.equal(
+      runtime.expandedOverrideRowIds.has(card.id),
+      true,
+      "preview clicks must not toggle the row"
+    );
     summary.click();
     assert.equal(runtime.expandedOverrideRowIds.has(card.id), false);
   });
@@ -19538,8 +23175,14 @@ describe("settings renderer browser environment", () => {
     const html = fs.readFileSync(SETTINGS_HTML, "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const previewHtml = fs.readFileSync(SETTINGS_ANIMATION_PREVIEW, "utf8");
-    const overridesSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8");
-    const animationOverridesSource = fs.readFileSync(path.join(SRC_DIR, "settings-animation-overrides-main.js"), "utf8");
+    const overridesSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
+      "utf8"
+    );
+    const animationOverridesSource = fs.readFileSync(
+      path.join(SRC_DIR, "settings-animation-overrides-main.js"),
+      "utf8"
+    );
     const preloadSource = fs.readFileSync(PRELOAD_SETTINGS, "utf8");
     const rendererSource = fs.readFileSync(SETTINGS_RENDERER, "utf8");
 
@@ -19561,7 +23204,11 @@ describe("settings renderer browser environment", () => {
     assert.ok(previewHtml.includes("width: 285%;"));
     assert.ok(animationOverridesSource.includes("ANIMATION_OVERRIDE_PREVIEW_POSTER_VERSION"));
     assert.ok(!overridesSource.includes('document.createElement("iframe")'));
-    assert.ok(overridesSource.includes('if (url.protocol === "data:" || url.protocol === "blob:") return fileUrl;'));
+    assert.ok(
+      overridesSource.includes(
+        'if (url.protocol === "data:" || url.protocol === "blob:") return fileUrl;'
+      )
+    );
     assert.ok(overridesSource.includes("getCardPreviewUrl(card)"));
     assert.ok(overridesSource.includes("getAssetPreviewUrl(selected)"));
     assert.ok(animationOverridesSource.includes("function needsScriptedAnimationPreviewPoster"));
@@ -19576,7 +23223,9 @@ describe("settings renderer browser environment", () => {
     assert.ok(animationOverridesSource.includes("theme._builtin"));
     assert.ok(animationOverridesSource.includes("trustedRuntime.scriptedSvgFiles"));
     assert.ok(animationOverridesSource.includes("currentFilePreviewUrl: preview.previewImageUrl"));
-    assert.ok(animationOverridesSource.includes("previewPosterPending: preview.previewPosterPending"));
+    assert.ok(
+      animationOverridesSource.includes("previewPosterPending: preview.previewPosterPending")
+    );
     assert.ok(!animationOverridesSource.includes("function hydrateAnimationPreviewPosters"));
   });
 
@@ -19592,55 +23241,74 @@ describe("settings renderer browser environment", () => {
 
     const data = {
       theme: { id: "cloudling" },
-      assets: [{
-        name: "cloudling-thinking.svg",
-        previewImageUrl: null,
-        previewPosterCacheKey: "K1",
-        previewPosterPending: true,
-      }],
-      sections: [{
-        cards: [{
+      assets: [
+        {
+          name: "cloudling-thinking.svg",
+          previewImageUrl: null,
+          previewPosterCacheKey: "K1",
+          previewPosterPending: true,
+        },
+      ],
+      sections: [
+        {
+          cards: [
+            {
+              currentFile: "cloudling-thinking.svg",
+              currentFilePreviewUrl: null,
+              currentFilePreviewPosterCacheKey: "K1",
+              previewPosterPending: true,
+            },
+          ],
+        },
+      ],
+      cards: [
+        {
           currentFile: "cloudling-thinking.svg",
           currentFilePreviewUrl: null,
           currentFilePreviewPosterCacheKey: "K1",
           previewPosterPending: true,
-        }],
-      }],
-      cards: [{
-        currentFile: "cloudling-thinking.svg",
-        currentFilePreviewUrl: null,
-        currentFilePreviewPosterCacheKey: "K1",
-        previewPosterPending: true,
-      }],
+        },
+      ],
     };
     merge.mergePosterCacheIntoAnimationData(data, cache);
     assert.strictEqual(data.assets[0].previewImageUrl, "data:image/png;base64,poster-k1");
     assert.strictEqual(data.assets[0].previewPosterPending, false);
-    assert.strictEqual(data.sections[0].cards[0].currentFilePreviewUrl, "data:image/png;base64,poster-k1");
+    assert.strictEqual(
+      data.sections[0].cards[0].currentFilePreviewUrl,
+      "data:image/png;base64,poster-k1"
+    );
     assert.strictEqual(data.cards[0].currentFilePreviewUrl, "data:image/png;base64,poster-k1");
 
     const mismatch = {
       theme: { id: "cloudling" },
-      assets: [{
-        name: "cloudling-thinking.svg",
-        previewImageUrl: null,
-        previewPosterCacheKey: "K2",
-        previewPosterPending: true,
-      }],
-      sections: [{
-        cards: [{
+      assets: [
+        {
+          name: "cloudling-thinking.svg",
+          previewImageUrl: null,
+          previewPosterCacheKey: "K2",
+          previewPosterPending: true,
+        },
+      ],
+      sections: [
+        {
+          cards: [
+            {
+              currentFile: "cloudling-thinking.svg",
+              currentFilePreviewUrl: null,
+              currentFilePreviewPosterCacheKey: "K2",
+              previewPosterPending: true,
+            },
+          ],
+        },
+      ],
+      cards: [
+        {
           currentFile: "cloudling-thinking.svg",
           currentFilePreviewUrl: null,
           currentFilePreviewPosterCacheKey: "K2",
           previewPosterPending: true,
-        }],
-      }],
-      cards: [{
-        currentFile: "cloudling-thinking.svg",
-        currentFilePreviewUrl: null,
-        currentFilePreviewPosterCacheKey: "K2",
-        previewPosterPending: true,
-      }],
+        },
+      ],
     };
     merge.mergePosterCacheIntoAnimationData(mismatch, cache);
     assert.strictEqual(mismatch.assets[0].previewImageUrl, null);
@@ -19662,59 +23330,85 @@ describe("settings renderer browser environment", () => {
     });
     deferred.resolve({
       theme: { id: "cloudling" },
-      assets: [{
-        name: "cloudling-thinking.svg",
-        previewImageUrl: null,
-        previewPosterCacheKey: "K1",
-        previewPosterPending: true,
-      }],
-      sections: [{
-        cards: [{
-          currentFile: "cloudling-thinking.svg",
-          currentFilePreviewUrl: null,
-          currentFilePreviewPosterCacheKey: "K1",
-          previewPosterPending: true,
-        }],
-      }],
-      cards: [{
-        currentFile: "cloudling-thinking.svg",
-        currentFilePreviewUrl: null,
-        currentFilePreviewPosterCacheKey: "K1",
-        previewPosterPending: true,
-      }],
-    });
-    await fetchPromise;
-
-    assert.strictEqual(core.runtime.animationOverridesData.assets[0].previewImageUrl, "data:image/png;base64,pushed");
-    assert.strictEqual(core.runtime.animationOverridesData.sections[0].cards[0].currentFilePreviewUrl, "data:image/png;base64,pushed");
-    assert.strictEqual(core.runtime.animationOverridesData.cards[0].currentFilePreviewUrl, "data:image/png;base64,pushed");
-  });
-
-  it("patches pending animation override data when a poster push arrives after fetch", async () => {
-    const core = loadSettingsCoreForTest({
-      getAnimationOverridesData: () => Promise.resolve({
-        theme: { id: "cloudling" },
-        assets: [{
+      assets: [
+        {
           name: "cloudling-thinking.svg",
           previewImageUrl: null,
           previewPosterCacheKey: "K1",
           previewPosterPending: true,
-        }],
-        sections: [{
-          cards: [{
-            currentFile: "cloudling-thinking.svg",
-            currentFilePreviewUrl: null,
-            currentFilePreviewPosterCacheKey: "K1",
-            previewPosterPending: true,
-          }],
-        }],
-        cards: [{
+        },
+      ],
+      sections: [
+        {
+          cards: [
+            {
+              currentFile: "cloudling-thinking.svg",
+              currentFilePreviewUrl: null,
+              currentFilePreviewPosterCacheKey: "K1",
+              previewPosterPending: true,
+            },
+          ],
+        },
+      ],
+      cards: [
+        {
           currentFile: "cloudling-thinking.svg",
           currentFilePreviewUrl: null,
           currentFilePreviewPosterCacheKey: "K1",
           previewPosterPending: true,
-        }],
-      }),
+        },
+      ],
+    });
+    await fetchPromise;
+
+    assert.strictEqual(
+      core.runtime.animationOverridesData.assets[0].previewImageUrl,
+      "data:image/png;base64,pushed"
+    );
+    assert.strictEqual(
+      core.runtime.animationOverridesData.sections[0].cards[0].currentFilePreviewUrl,
+      "data:image/png;base64,pushed"
+    );
+    assert.strictEqual(
+      core.runtime.animationOverridesData.cards[0].currentFilePreviewUrl,
+      "data:image/png;base64,pushed"
+    );
+  });
+
+  it("patches pending animation override data when a poster push arrives after fetch", async () => {
+    const core = loadSettingsCoreForTest({
+      getAnimationOverridesData: () =>
+        Promise.resolve({
+          theme: { id: "cloudling" },
+          assets: [
+            {
+              name: "cloudling-thinking.svg",
+              previewImageUrl: null,
+              previewPosterCacheKey: "K1",
+              previewPosterPending: true,
+            },
+          ],
+          sections: [
+            {
+              cards: [
+                {
+                  currentFile: "cloudling-thinking.svg",
+                  currentFilePreviewUrl: null,
+                  currentFilePreviewPosterCacheKey: "K1",
+                  previewPosterPending: true,
+                },
+              ],
+            },
+          ],
+          cards: [
+            {
+              currentFile: "cloudling-thinking.svg",
+              currentFilePreviewUrl: null,
+              currentFilePreviewPosterCacheKey: "K1",
+              previewPosterPending: true,
+            },
+          ],
+        }),
     });
 
     await core.ops.fetchAnimationOverridesData();
@@ -19725,10 +23419,19 @@ describe("settings renderer browser environment", () => {
       previewPosterCacheKey: "K1",
     });
 
-    assert.strictEqual(core.runtime.animationOverridesData.assets[0].previewImageUrl, "data:image/png;base64,late-push");
+    assert.strictEqual(
+      core.runtime.animationOverridesData.assets[0].previewImageUrl,
+      "data:image/png;base64,late-push"
+    );
     assert.strictEqual(core.runtime.animationOverridesData.assets[0].previewPosterPending, false);
-    assert.strictEqual(core.runtime.animationOverridesData.sections[0].cards[0].currentFilePreviewUrl, "data:image/png;base64,late-push");
-    assert.strictEqual(core.runtime.animationOverridesData.cards[0].currentFilePreviewUrl, "data:image/png;base64,late-push");
+    assert.strictEqual(
+      core.runtime.animationOverridesData.sections[0].cards[0].currentFilePreviewUrl,
+      "data:image/png;base64,late-push"
+    );
+    assert.strictEqual(
+      core.runtime.animationOverridesData.cards[0].currentFilePreviewUrl,
+      "data:image/png;base64,late-push"
+    );
   });
 
   it("does not let a stale rejected animation overrides fetch clear newer data", async () => {
@@ -19741,7 +23444,12 @@ describe("settings renderer browser environment", () => {
 
     const oldPromise = core.ops.fetchAnimationOverridesData();
     const newPromise = core.ops.fetchAnimationOverridesData();
-    newFetch.resolve({ theme: { id: "calico" }, assets: [{ name: "calico-idle.png" }], sections: [], cards: [] });
+    newFetch.resolve({
+      theme: { id: "calico" },
+      assets: [{ name: "calico-idle.png" }],
+      sections: [],
+      cards: [],
+    });
     await newPromise;
     oldFetch.reject(new Error("old failed"));
     await oldPromise;
@@ -19829,10 +23537,19 @@ describe("settings renderer browser environment", () => {
 
   it("keeps localized shortcut labels from collapsing into vertical CJK text", () => {
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    assert.match(css, /\.shortcut-row-control\s*\{[\s\S]*?flex:\s*1 1 0;[\s\S]*?min-width:\s*0;[\s\S]*?flex-wrap:\s*wrap;[\s\S]*?justify-content:\s*flex-start;[\s\S]*?\}/);
+    assert.match(
+      css,
+      /\.shortcut-row-control\s*\{[\s\S]*?flex:\s*1 1 0;[\s\S]*?min-width:\s*0;[\s\S]*?flex-wrap:\s*wrap;[\s\S]*?justify-content:\s*flex-start;[\s\S]*?\}/
+    );
     assert.match(css, /\.shortcut-row \.row-text\s*\{[\s\S]*?flex:\s*0 0 190px;[\s\S]*?\}/);
-    assert.match(css, /\.shortcut-row \.row-label\s*\{[\s\S]*?word-break:\s*keep-all;[\s\S]*?overflow-wrap:\s*normal;[\s\S]*?\}/);
-    assert.match(css, /\.shortcut-value\s*\{[\s\S]*?flex:\s*1 1 190px;[\s\S]*?min-width:\s*160px;[\s\S]*?max-width:\s*286px;[\s\S]*?\}/);
+    assert.match(
+      css,
+      /\.shortcut-row \.row-label\s*\{[\s\S]*?word-break:\s*keep-all;[\s\S]*?overflow-wrap:\s*normal;[\s\S]*?\}/
+    );
+    assert.match(
+      css,
+      /\.shortcut-value\s*\{[\s\S]*?flex:\s*1 1 190px;[\s\S]*?min-width:\s*160px;[\s\S]*?max-width:\s*286px;[\s\S]*?\}/
+    );
   });
 
   it("counts sound overrides in the theme-overrides reset gate", () => {
@@ -19920,7 +23637,11 @@ describe("settings renderer browser environment", () => {
       previousData,
       "Animation Overrides should keep the last rendered data while the async refresh is pending"
     );
-    assert.strictEqual(renderCount, 0, "pending refresh should not immediately rerender into an empty loading page");
+    assert.strictEqual(
+      renderCount,
+      0,
+      "pending refresh should not immediately rerender into an empty loading page"
+    );
   });
 
   it("lets Animation Overrides patch theme override broadcasts before a full content render", () => {
@@ -20000,7 +23721,11 @@ describe("settings renderer browser environment", () => {
       { ...commandCalls[0].payload },
       { themeId: "clawd", file: "clawd-idle-reading.svg" }
     );
-    assert.strictEqual(valueEl.textContent, "Idle Reading", "optimistic display should show the pick immediately");
+    assert.strictEqual(
+      valueEl.textContent,
+      "Idle Reading",
+      "optimistic display should show the pick immediately"
+    );
   });
 
   it("mounts the idle visual menu while open and removes it from layout after close", () => {
@@ -20021,7 +23746,7 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(
       picker.classList.contains("menu-mounted"),
       true,
-      "the shared CSS only displays mounted picker menus",
+      "the shared CSS only displays mounted picker menus"
     );
 
     trigger.dispatchEvent({ type: "click" });
@@ -20040,9 +23765,18 @@ describe("settings renderer browser environment", () => {
     const valueEl = parent.querySelector(".anim-idle-visual-row .language-picker-value");
     assert.strictEqual(valueEl.textContent, "animIdleVisualThemeDefault");
 
-    const handled = core.tabs.animOverrides.patchInPlace({ idleVisual: { clawd: "clawd-idle-reading.svg" } });
-    assert.strictEqual(handled, true, "idleVisual-only broadcast must not trigger a full re-render");
-    assert.strictEqual(runtime.animationOverridesData.idleDefaultVisual.selectedFile, "clawd-idle-reading.svg");
+    const handled = core.tabs.animOverrides.patchInPlace({
+      idleVisual: { clawd: "clawd-idle-reading.svg" },
+    });
+    assert.strictEqual(
+      handled,
+      true,
+      "idleVisual-only broadcast must not trigger a full re-render"
+    );
+    assert.strictEqual(
+      runtime.animationOverridesData.idleDefaultVisual.selectedFile,
+      "clawd-idle-reading.svg"
+    );
     assert.strictEqual(valueEl.textContent, "Idle Reading");
 
     const handledReset = core.tabs.animOverrides.patchInPlace({ idleVisual: {} });
@@ -20054,7 +23788,10 @@ describe("settings renderer browser environment", () => {
   it("cleans up idle visual picker document listeners through the mounted-control dispose contract", () => {
     const runtime = createIdleVisualRuntime();
     const modalRoot = new FakeElement("div");
-    const { core, document, documentListenerCount } = loadAnimOverridesTabForTest({ runtime, modalRoot });
+    const { core, document, documentListenerCount } = loadAnimOverridesTabForTest({
+      runtime,
+      modalRoot,
+    });
     const parent = new FakeElement("main");
     document.body.appendChild(parent);
     core.tabs.animOverrides.render(parent, core);
@@ -20075,14 +23812,18 @@ describe("settings renderer browser environment", () => {
   });
 
   it("disposes Animation Override disclosures before rerendering their rows", () => {
-    const runtime = createAnimOverridesRuntime(createAnimOverrideCard(), { expandedOverrideRowIds: new Set() });
+    const runtime = createAnimOverridesRuntime(createAnimOverrideCard(), {
+      expandedOverrideRowIds: new Set(),
+    });
     const modalRoot = new FakeElement("div");
     const { core, document } = loadAnimOverridesTabForTest({ runtime, modalRoot });
     const parent = new FakeElement("main");
     document.body.appendChild(parent);
 
     core.tabs.animOverrides.render(parent, core);
-    const oldTrigger = parent.querySelector(".anim-override-row").querySelector(".anim-override-summary");
+    const oldTrigger = parent
+      .querySelector(".anim-override-row")
+      .querySelector(".anim-override-summary");
     oldTrigger.click();
     assert.equal(oldTrigger.getAttribute("aria-expanded"), "true");
 
@@ -20092,7 +23833,7 @@ describe("settings renderer browser environment", () => {
     assert.equal(
       oldTrigger.getAttribute("aria-expanded"),
       "true",
-      "the detached row must not retain its disclosure listener",
+      "the detached row must not retain its disclosure listener"
     );
   });
 
@@ -20180,7 +23921,9 @@ describe("settings renderer browser environment", () => {
   });
 
   it("does not build Animation Overrides theme actions on the Sounds subtab", () => {
-    const runtime = createAnimOverridesRuntime(createAnimOverrideCard(), { animOverridesSubtab: "sounds" });
+    const runtime = createAnimOverridesRuntime(createAnimOverrideCard(), {
+      animOverridesSubtab: "sounds",
+    });
     const modalRoot = new FakeElement("div");
     let activationCount = 0;
     const { core } = loadAnimOverridesTabForTest({
@@ -20236,7 +23979,7 @@ describe("settings renderer browser environment", () => {
     );
     assert.match(
       css,
-      /\.anim-override-slider-row input\[type="range"\]::-webkit-slider-runnable-track\s*\{[\s\S]*var\(--row-border\) var\(--anim-override-fill\)/
+      /\.anim-override-slider-row input\[type="range"\]::-webkit-slider-runnable-track\s*\{[\s\S]*var\(--control-track\) var\(--anim-override-fill\)/
     );
     assert.match(
       css,
@@ -20250,10 +23993,7 @@ describe("settings renderer browser environment", () => {
       css,
       /\.anim-override-slider-row input\[type="range"\]:hover::-webkit-slider-thumb\s*\{[\s\S]*transform:\s*scale\(1\.08\);/
     );
-    assert.match(
-      css,
-      /@media \(forced-colors:\s*active\)\s*\{[\s\S]*accent-color:\s*Highlight;/
-    );
+    assert.match(css, /@media \(forced-colors:\s*active\)\s*\{[\s\S]*accent-color:\s*Highlight;/);
   });
 
   it("keeps committed slider timing visible across a stale animation override refresh", async () => {
@@ -20332,8 +24072,16 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
 
     const nextRange = parent.querySelectorAll("input").find((input) => input.type === "range");
-    assert.strictEqual(contentRenderCount, 1, "timing slider commits should not rebuild the content pane");
-    assert.strictEqual(nextRange, range, "timing slider commits should keep the mounted range control in place");
+    assert.strictEqual(
+      contentRenderCount,
+      1,
+      "timing slider commits should not rebuild the content pane"
+    );
+    assert.strictEqual(
+      nextRange,
+      range,
+      "timing slider commits should keep the mounted range control in place"
+    );
     assert.strictEqual(
       nextRange.value,
       "260",
@@ -20384,7 +24132,9 @@ describe("settings renderer browser environment", () => {
     renderContent();
 
     const range = parent.querySelectorAll("input").find((input) => input.type === "range");
-    const resetButton = parent.querySelectorAll("button").find((button) => button.textContent === "animOverridesReset");
+    const resetButton = parent
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "animOverridesReset");
     assert.ok(range);
     assert.ok(resetButton);
     assert.strictEqual(resetButton.disabled, true);
@@ -20400,9 +24150,20 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(payloads.length, 1);
     assert.strictEqual(payloads[0].transitionThemeDefault.in, 150);
     assert.strictEqual(payloads[0].transitionThemeDefault.out, 150);
-    assert.strictEqual(contentRenderCount, 1, "timing-only commits should keep the content DOM mounted");
-    assert.strictEqual(resetButton.disabled, false, "first timing commit should enable the slot reset button");
-    assert.ok(parent.querySelector(".anim-override-badge-dot"), "first timing commit should show the changed badge");
+    assert.strictEqual(
+      contentRenderCount,
+      1,
+      "timing-only commits should keep the content DOM mounted"
+    );
+    assert.strictEqual(
+      resetButton.disabled,
+      false,
+      "first timing commit should enable the slot reset button"
+    );
+    assert.ok(
+      parent.querySelector(".anim-override-badge-dot"),
+      "first timing commit should show the changed badge"
+    );
   });
 
   it("clears Animation Overrides reset affordances when timing returns to the theme default", async () => {
@@ -20447,7 +24208,9 @@ describe("settings renderer browser environment", () => {
     core.tabs.animOverrides.render(parent, core);
 
     const range = parent.querySelectorAll("input").find((input) => input.type === "range");
-    const resetButton = parent.querySelectorAll("button").find((button) => button.textContent === "animOverridesReset");
+    const resetButton = parent
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "animOverridesReset");
     assert.ok(range);
     assert.ok(resetButton);
     assert.strictEqual(resetButton.disabled, false);
@@ -20465,7 +24228,11 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(payloads[0].transition.out, 150);
     assert.strictEqual(payloads[0].transitionThemeDefault.in, 150);
     assert.strictEqual(payloads[0].transitionThemeDefault.out, 150);
-    assert.strictEqual(resetButton.disabled, true, "returning to default timing should disable slot reset");
+    assert.strictEqual(
+      resetButton.disabled,
+      true,
+      "returning to default timing should disable slot reset"
+    );
     assert.strictEqual(parent.querySelector(".anim-override-badge-dot"), null);
   });
 
@@ -20506,7 +24273,10 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
 
     assert.strictEqual(payloads.length, 2);
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(payloads[0].transition)), { in: 260, out: 180 });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(payloads[0].transition)), {
+      in: 260,
+      out: 180,
+    });
     assert.deepStrictEqual(
       JSON.parse(JSON.stringify(payloads[1].transition)),
       { in: 260, out: 300 },
@@ -20601,7 +24371,9 @@ describe("settings renderer browser environment", () => {
     core.tabs.animOverrides.render(parent, core);
 
     const row = parent.querySelector(".anim-override-toggle-row");
-    const input = parent.querySelectorAll("input").find((candidate) => candidate.type === "checkbox");
+    const input = parent
+      .querySelectorAll("input")
+      .find((candidate) => candidate.type === "checkbox");
     const title = parent.querySelector(".anim-override-toggle-title");
 
     assert.ok(row, "expanded animation override row should render a wide-hitbox toggle row");
@@ -20633,17 +24405,20 @@ describe("settings renderer browser environment", () => {
       opsOverrides: {
         fetchAnimationOverridesData: () => {
           fetchCount++;
-          Object.assign(runtime.animationOverridesData.cards[0], fetchCount === 1
-            ? {
-                wideHitboxEnabled: true,
-                wideHitboxOverridden: true,
-                wideHitboxThemeDefault: false,
-              }
-            : {
-                wideHitboxEnabled: false,
-                wideHitboxOverridden: false,
-                wideHitboxThemeDefault: false,
-              });
+          Object.assign(
+            runtime.animationOverridesData.cards[0],
+            fetchCount === 1
+              ? {
+                  wideHitboxEnabled: true,
+                  wideHitboxOverridden: true,
+                  wideHitboxThemeDefault: false,
+                }
+              : {
+                  wideHitboxEnabled: false,
+                  wideHitboxOverridden: false,
+                  wideHitboxThemeDefault: false,
+                }
+          );
           return Promise.resolve(runtime.animationOverridesData);
         },
       },
@@ -20668,22 +24443,45 @@ describe("settings renderer browser environment", () => {
     for (const listener of toggle.eventListeners.change || []) listener();
     await Promise.resolve();
     await Promise.resolve();
-    let resetButton = parent.querySelectorAll("button").find((button) => button.textContent === "animOverridesReset");
-    assert.ok(parent.querySelector(".anim-override-badge-dot"), "wide-hitbox commit should update the summary changed badge in place");
-    assert.strictEqual(resetButton.disabled, false, "wide-hitbox commit should enable reset affordance in place");
+    let resetButton = parent
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "animOverridesReset");
+    assert.ok(
+      parent.querySelector(".anim-override-badge-dot"),
+      "wide-hitbox commit should update the summary changed badge in place"
+    );
+    assert.strictEqual(
+      resetButton.disabled,
+      false,
+      "wide-hitbox commit should enable reset affordance in place"
+    );
 
     toggle.checked = false;
     for (const listener of toggle.eventListeners.change || []) listener();
     await Promise.resolve();
     await Promise.resolve();
-    resetButton = parent.querySelectorAll("button").find((button) => button.textContent === "animOverridesReset");
-    assert.strictEqual(parent.querySelector(".anim-override-badge-dot"), null, "theme-default hitbox commit should clear the changed badge in place");
-    assert.strictEqual(resetButton.disabled, true, "theme-default hitbox commit should disable reset affordance in place");
+    resetButton = parent
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "animOverridesReset");
+    assert.strictEqual(
+      parent.querySelector(".anim-override-badge-dot"),
+      null,
+      "theme-default hitbox commit should clear the changed badge in place"
+    );
+    assert.strictEqual(
+      resetButton.disabled,
+      true,
+      "theme-default hitbox commit should disable reset affordance in place"
+    );
 
     assert.strictEqual(payloads.length, 2);
     assert.strictEqual(payloads[0].enabled, true);
     assert.strictEqual(payloads[1].enabled, null);
-    assert.strictEqual(contentRenderCount, 1, "wide-hitbox toggle commits should not rebuild the content pane");
+    assert.strictEqual(
+      contentRenderCount,
+      1,
+      "wide-hitbox toggle commits should not rebuild the content pane"
+    );
   });
 
   it("shows the wide hitbox reset chip for stale overrides that already match the theme default", () => {
@@ -20698,7 +24496,8 @@ describe("settings renderer browser environment", () => {
     const parent = new FakeElement("main");
     core.tabs.animOverrides.render(parent, core);
 
-    const resetChip = parent.querySelectorAll("button")
+    const resetChip = parent
+      .querySelectorAll("button")
       .find((button) => button.textContent === "animOverridesWideHitboxResetToTheme");
     assert.ok(resetChip, "wide-hitbox reset chip should render for stale no-op overrides");
     assert.strictEqual(resetChip.hidden, false);
@@ -20745,9 +24544,10 @@ describe("settings renderer browser environment", () => {
       runtime,
       modalRoot,
       settingsAPI: {
-        command: () => new Promise((resolve) => {
-          resolveCommand = resolve;
-        }),
+        command: () =>
+          new Promise((resolve) => {
+            resolveCommand = resolve;
+          }),
       },
       opsOverrides: {
         fetchAnimationOverridesData: () => {
@@ -20780,18 +24580,43 @@ describe("settings renderer browser environment", () => {
     renderContent();
 
     toggle = parent.querySelectorAll("input").find((input) => input.type === "checkbox");
-    const resetChip = parent.querySelectorAll("button")
+    const resetChip = parent
+      .querySelectorAll("button")
       .find((button) => button.textContent === "animOverridesWideHitboxResetToTheme");
-    let resetButton = parent.querySelectorAll("button")
+    let resetButton = parent
+      .querySelectorAll("button")
       .find((button) => button.textContent === "animOverridesReset");
     assert.ok(toggle, "wide-hitbox checkbox should still exist after rerender");
-    assert.strictEqual(toggle.checked, true, "pending wide-hitbox toggles should stay on across rerenders");
-    assert.strictEqual(toggle.disabled, true, "pending wide-hitbox toggles should stay disabled across rerenders");
+    assert.strictEqual(
+      toggle.checked,
+      true,
+      "pending wide-hitbox toggles should stay on across rerenders"
+    );
+    assert.strictEqual(
+      toggle.disabled,
+      true,
+      "pending wide-hitbox toggles should stay disabled across rerenders"
+    );
     assert.ok(resetChip, "wide-hitbox reset chip should still exist after rerender");
-    assert.strictEqual(resetChip.hidden, false, "pending wide-hitbox rerenders should keep the reset chip visible");
-    assert.strictEqual(resetChip.disabled, true, "pending wide-hitbox rerenders should keep the reset chip disabled");
-    assert.ok(resetButton, "pending wide-hitbox rerenders should keep the slot reset button mounted");
-    assert.strictEqual(resetButton.disabled, true, "slot reset should stay disabled while a wide-hitbox edit is pending");
+    assert.strictEqual(
+      resetChip.hidden,
+      false,
+      "pending wide-hitbox rerenders should keep the reset chip visible"
+    );
+    assert.strictEqual(
+      resetChip.disabled,
+      true,
+      "pending wide-hitbox rerenders should keep the reset chip disabled"
+    );
+    assert.ok(
+      resetButton,
+      "pending wide-hitbox rerenders should keep the slot reset button mounted"
+    );
+    assert.strictEqual(
+      resetButton.disabled,
+      true,
+      "slot reset should stay disabled while a wide-hitbox edit is pending"
+    );
 
     resolveCommand({ status: "ok" });
     await Promise.resolve();
@@ -20799,7 +24624,8 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
 
     toggle = parent.querySelectorAll("input").find((input) => input.type === "checkbox");
-    resetButton = parent.querySelectorAll("button")
+    resetButton = parent
+      .querySelectorAll("button")
       .find((button) => button.textContent === "animOverridesReset");
     assert.strictEqual(toggle.checked, true);
     assert.strictEqual(toggle.disabled, false);
@@ -20829,7 +24655,11 @@ describe("settings renderer browser environment", () => {
     range.value = "260";
     for (const listener of range.eventListeners.change || []) listener();
 
-    assert.strictEqual(toggle.disabled, true, "wide-hitbox toggle should be blocked while timing is pending");
+    assert.strictEqual(
+      toggle.disabled,
+      true,
+      "wide-hitbox toggle should be blocked while timing is pending"
+    );
     toggle.checked = true;
     for (const listener of toggle.eventListeners.change || []) listener();
     await Promise.resolve();
@@ -20871,11 +24701,17 @@ describe("settings renderer browser environment", () => {
     core.tabs.animOverrides.render(parent, core);
 
     const range = parent.querySelectorAll("input").find((input) => input.type === "range");
-    const resetButton = parent.querySelectorAll("button").find((button) => button.textContent === "animOverridesReset");
+    const resetButton = parent
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "animOverridesReset");
     range.value = "260";
     for (const listener of range.eventListeners.change || []) listener();
 
-    assert.strictEqual(resetButton.disabled, true, "slot reset should be blocked while timing is pending");
+    assert.strictEqual(
+      resetButton.disabled,
+      true,
+      "slot reset should be blocked while timing is pending"
+    );
     for (const listener of resetButton.eventListeners.click || []) listener();
     await Promise.resolve();
 
@@ -20909,7 +24745,11 @@ describe("settings renderer browser environment", () => {
     toggle.checked = true;
     for (const listener of toggle.eventListeners.change || []) listener();
 
-    assert.strictEqual(range.disabled, true, "timing slider should be blocked while wide-hitbox is pending");
+    assert.strictEqual(
+      range.disabled,
+      true,
+      "timing slider should be blocked while wide-hitbox is pending"
+    );
     range.value = "260";
     for (const listener of range.eventListeners.change || []) listener();
     await Promise.resolve();
@@ -20928,23 +24768,26 @@ describe("settings renderer browser environment", () => {
       wideHitboxThemeDefault: false,
     });
     const runtime = createAnimOverridesRuntime(card);
-    runtime.pendingWideHitboxOverrideEdits = new Map([[
-      card.id,
-      {
-        seq: 1,
-        currentFile: card.currentFile,
-        themeDefault: false,
-        effectiveEnabled: true,
-        commandEnabled: true,
-      },
-    ]]);
+    runtime.pendingWideHitboxOverrideEdits = new Map([
+      [
+        card.id,
+        {
+          seq: 1,
+          currentFile: card.currentFile,
+          themeDefault: false,
+          effectiveEnabled: true,
+          commandEnabled: true,
+        },
+      ],
+    ]);
     const modalRoot = new FakeElement("div");
     const { core } = loadAnimOverridesTabForTest({ runtime, modalRoot });
     const parent = new FakeElement("main");
     core.tabs.animOverrides.render(parent, core);
 
     const toggle = parent.querySelectorAll("input").find((input) => input.type === "checkbox");
-    const resetButton = parent.querySelectorAll("button")
+    const resetButton = parent
+      .querySelectorAll("button")
       .find((button) => button.textContent === "animOverridesReset");
     assert.strictEqual(runtime.pendingWideHitboxOverrideEdits.size, 0);
     assert.strictEqual(toggle.disabled, false);
@@ -20977,11 +24820,17 @@ describe("settings renderer browser environment", () => {
     core.tabs.animOverrides.render(parent, core);
 
     const summaryDot = parent.querySelector(".anim-override-badge-dot");
-    const resetButton = parent.querySelectorAll("button").find((button) => button.textContent === "animOverridesReset");
+    const resetButton = parent
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "animOverridesReset");
 
     assert.ok(summaryDot, "hitbox-only overrides should still show the overridden summary badge");
     assert.ok(resetButton, "expanded row should render a reset button");
-    assert.strictEqual(resetButton.disabled, false, "hitbox-only overrides should enable the reset button");
+    assert.strictEqual(
+      resetButton.disabled,
+      false,
+      "hitbox-only overrides should enable the reset button"
+    );
   });
 
   it("clears hitbox-only overrides when resetting an animation override slot", async () => {
@@ -21024,17 +24873,30 @@ describe("settings renderer browser environment", () => {
     const parent = new FakeElement("main");
     core.tabs.animOverrides.render(parent, core);
 
-    const resetButton = parent.querySelectorAll("button").find((button) => button.textContent === "animOverridesReset");
+    const resetButton = parent
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "animOverridesReset");
     assert.ok(resetButton, "expanded row should render a reset button");
     const resetPromises = (resetButton.eventListeners.click || []).map((listener) => listener());
     await Promise.resolve();
     await Promise.resolve();
 
-    const toggleWhileResetPending = parent.querySelectorAll("input").find((input) => input.type === "checkbox");
-    const resetChipWhileResetPending = parent.querySelectorAll("button")
+    const toggleWhileResetPending = parent
+      .querySelectorAll("input")
+      .find((input) => input.type === "checkbox");
+    const resetChipWhileResetPending = parent
+      .querySelectorAll("button")
       .find((button) => button.textContent === "animOverridesWideHitboxResetToTheme");
-    assert.strictEqual(toggleWhileResetPending.disabled, true, "slot reset should block wide-hitbox toggles while pending");
-    assert.strictEqual(resetChipWhileResetPending.disabled, true, "slot reset should block wide-hitbox reset chips while pending");
+    assert.strictEqual(
+      toggleWhileResetPending.disabled,
+      true,
+      "slot reset should block wide-hitbox toggles while pending"
+    );
+    assert.strictEqual(
+      resetChipWhileResetPending.disabled,
+      true,
+      "slot reset should block wide-hitbox reset chips while pending"
+    );
 
     resolveAnimationReset({ status: "ok" });
     await Promise.all(resetPromises);
@@ -21108,7 +24970,9 @@ describe("settings renderer browser environment", () => {
     const parent = new FakeElement("main");
     core.tabs.animOverrides.render(parent, core);
 
-    const resetButton = parent.querySelectorAll("button").find((button) => button.textContent === "animOverridesReset");
+    const resetButton = parent
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "animOverridesReset");
     assert.ok(resetButton, "expanded row should render a reset button");
     const resetPromises = (resetButton.eventListeners.click || []).map((listener) => listener());
     await Promise.resolve();
@@ -21126,7 +24990,11 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(runtime.pendingWideHitboxOverrideEdits.size, 0);
     assert.strictEqual(runtime.pendingAnimationOverrideResets.size, 0);
     const toggle = parent.querySelectorAll("input").find((input) => input.type === "checkbox");
-    assert.strictEqual(toggle.checked, true, "base file wide-hitbox default should be restored after reset");
+    assert.strictEqual(
+      toggle.checked,
+      true,
+      "base file wide-hitbox default should be restored after reset"
+    );
     assert.strictEqual(toggle.disabled, false);
   });
 
@@ -21156,7 +25024,11 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
 
     assert.strictEqual(runtime.pendingAnimationOverrideEdits.size, 0);
-    assert.strictEqual(toggle.disabled, false, "wide-hitbox toggle should unlock after a rejected timing command");
+    assert.strictEqual(
+      toggle.disabled,
+      false,
+      "wide-hitbox toggle should unlock after a rejected timing command"
+    );
     assert.ok(toasts.some((message) => String(message).includes("ipc failed")));
   });
 
@@ -21190,11 +25062,17 @@ describe("settings renderer browser environment", () => {
     core.tabs.animOverrides.render(parent, core);
 
     const summaryDot = parent.querySelector(".anim-override-badge-dot");
-    const resetButton = parent.querySelectorAll("button").find((button) => button.textContent === "animOverridesReset");
+    const resetButton = parent
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "animOverridesReset");
 
     assert.ok(summaryDot, "reaction-only overrides should show the overridden summary badge");
     assert.ok(resetButton, "expanded row should render a reset button");
-    assert.strictEqual(resetButton.disabled, false, "reaction-only overrides should enable the reset button");
+    assert.strictEqual(
+      resetButton.disabled,
+      false,
+      "reaction-only overrides should enable the reset button"
+    );
   });
 
   it("does not keep reset-slot null timing values as pending slider edits", async () => {
@@ -21235,7 +25113,9 @@ describe("settings renderer browser environment", () => {
     const parent = new FakeElement("main");
     core.tabs.animOverrides.render(parent, core);
 
-    const resetButton = parent.querySelectorAll("button").find((button) => button.textContent === "animOverridesReset");
+    const resetButton = parent
+      .querySelectorAll("button")
+      .find((button) => button.textContent === "animOverridesReset");
     assert.ok(resetButton, "expanded row should render a reset button");
     for (const listener of resetButton.eventListeners.click || []) listener();
     await Promise.resolve();
@@ -21244,7 +25124,8 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(payloads.length, 1);
     assert.strictEqual(payloads[0].autoReturnMs, null);
     assert.ok(
-      !core.runtime.pendingAnimationOverrideEdits || core.runtime.pendingAnimationOverrideEdits.size === 0,
+      !core.runtime.pendingAnimationOverrideEdits ||
+        core.runtime.pendingAnimationOverrideEdits.size === 0,
       "reset-slot null timing values should not leak into the pending timing edit map"
     );
   });
@@ -21323,29 +25204,34 @@ describe("settings renderer browser environment", () => {
     const core = loadSettingsCoreForTest({
       listThemes: () => {
         themeFetches++;
-        return Promise.resolve([{
-          id: "custom",
-          name: "Custom",
-          active: true,
-          capabilities: { petTint: false, accessories: false },
-        }]);
+        return Promise.resolve([
+          {
+            id: "custom",
+            name: "Custom",
+            active: true,
+            capabilities: { petTint: false, accessories: false },
+          },
+        ]);
       },
-      getAnimationOverridesData: () => Promise.resolve({
-        theme: { id: "custom", name: "Custom" },
-        assets: [],
-        sections: [],
-        cards: [],
-        sounds: [],
-      }),
+      getAnimationOverridesData: () =>
+        Promise.resolve({
+          theme: { id: "custom", name: "Custom" },
+          assets: [],
+          sections: [],
+          cards: [],
+          sounds: [],
+        }),
     });
     core.state.activeTab = "animOverrides";
     core.state.snapshot = { theme: "custom", themeOverrides: {} };
-    core.runtime.themeList = [{
-      id: "custom",
-      name: "Custom",
-      active: true,
-      capabilities: { petTint: false, accessories: true },
-    }];
+    core.runtime.themeList = [
+      {
+        id: "custom",
+        name: "Custom",
+        active: true,
+        capabilities: { petTint: false, accessories: true },
+      },
+    ];
     core.ops.installRenderHooks({
       sidebar: () => {},
       content: () => {},
@@ -21378,18 +25264,21 @@ describe("settings renderer browser environment", () => {
 
   it("routes matching Animation Overrides timing broadcasts through applyChanges in place", () => {
     const core = loadSettingsCoreForTest({
-      getAnimationOverridesData: () => Promise.resolve({
-        theme: { id: "cloudling", name: "Cloudling" },
-        assets: [],
-        sections: [],
-        cards: [{
-          id: "state:thinking",
-          slotType: "state",
-          stateKey: "thinking",
-          transition: { in: 260, out: 180 },
-        }],
-        sounds: [],
-      }),
+      getAnimationOverridesData: () =>
+        Promise.resolve({
+          theme: { id: "cloudling", name: "Cloudling" },
+          assets: [],
+          sections: [],
+          cards: [
+            {
+              id: "state:thinking",
+              slotType: "state",
+              stateKey: "thinking",
+              transition: { in: 260, out: 180 },
+            },
+          ],
+          sounds: [],
+        }),
     });
     core.state.activeTab = "animOverrides";
     core.state.snapshot = {
@@ -21400,12 +25289,14 @@ describe("settings renderer browser environment", () => {
       theme: { id: "cloudling", name: "Cloudling" },
       assets: [],
       sections: [],
-      cards: [{
-        id: "state:thinking",
-        slotType: "state",
-        stateKey: "thinking",
-        transition: { in: 120, out: 180 },
-      }],
+      cards: [
+        {
+          id: "state:thinking",
+          slotType: "state",
+          stateKey: "thinking",
+          transition: { in: 120, out: 180 },
+        },
+      ],
       sounds: [],
     };
     core.runtime.animOverridesSubtab = "animations";
@@ -21446,26 +25337,33 @@ describe("settings renderer browser environment", () => {
       snapshot: nextSnapshot,
     });
 
-    assert.strictEqual(contentRenderCount, 0, "matching timing ack should avoid rebuilding content");
+    assert.strictEqual(
+      contentRenderCount,
+      0,
+      "matching timing ack should avoid rebuilding content"
+    );
     assert.strictEqual(modalRenderCount, 0, "modal render happens after the async fetch settles");
   });
 
   it("routes default-matching timing broadcasts through applyChanges in place", () => {
     const core = loadSettingsCoreForTest({
-      getAnimationOverridesData: () => Promise.resolve({
-        theme: { id: "cloudling", name: "Cloudling" },
-        assets: [],
-        sections: [],
-        cards: [{
-          id: "state:thinking",
-          slotType: "state",
-          stateKey: "thinking",
-          transition: { in: 150, out: 150 },
-          transitionThemeDefault: { in: 150, out: 150 },
-          hasTransitionOverride: false,
-        }],
-        sounds: [],
-      }),
+      getAnimationOverridesData: () =>
+        Promise.resolve({
+          theme: { id: "cloudling", name: "Cloudling" },
+          assets: [],
+          sections: [],
+          cards: [
+            {
+              id: "state:thinking",
+              slotType: "state",
+              stateKey: "thinking",
+              transition: { in: 150, out: 150 },
+              transitionThemeDefault: { in: 150, out: 150 },
+              hasTransitionOverride: false,
+            },
+          ],
+          sounds: [],
+        }),
     });
     core.state.activeTab = "animOverrides";
     core.state.snapshot = {
@@ -21484,14 +25382,16 @@ describe("settings renderer browser environment", () => {
       theme: { id: "cloudling", name: "Cloudling" },
       assets: [],
       sections: [],
-      cards: [{
-        id: "state:thinking",
-        slotType: "state",
-        stateKey: "thinking",
-        transition: { in: 160, out: 150 },
-        transitionThemeDefault: { in: 150, out: 150 },
-        hasTransitionOverride: true,
-      }],
+      cards: [
+        {
+          id: "state:thinking",
+          slotType: "state",
+          stateKey: "thinking",
+          transition: { in: 160, out: 150 },
+          transitionThemeDefault: { in: 150, out: 150 },
+          hasTransitionOverride: true,
+        },
+      ],
       sounds: [],
     };
     core.runtime.animOverridesSubtab = "animations";
@@ -21589,7 +25489,9 @@ describe("settings renderer browser environment", () => {
       transition: { in: 260, out: 180 },
       seq: 1,
     });
-    core.state.mountedControls.animOverrideTimingSliders.set("state:thinking:transition.in", { row: {} });
+    core.state.mountedControls.animOverrideTimingSliders.set("state:thinking:transition.in", {
+      row: {},
+    });
     core.runtime.pendingAnimationOverrideResets = new Set(["state:thinking"]);
 
     core.ops.applyChanges({
@@ -21661,14 +25563,19 @@ describe("settings renderer browser environment", () => {
     const parent = new FakeElement("main");
     core.tabs.animOverrides.render(parent, core);
 
-    assert.strictEqual(core.tabs.animOverrides.patchInPlace({ themeOverrides: { cloudling: { states: {} } } }), false);
+    assert.strictEqual(
+      core.tabs.animOverrides.patchInPlace({ themeOverrides: { cloudling: { states: {} } } }),
+      false
+    );
     assert.strictEqual(fetchCount, 0);
   });
 
   it("re-arms the WSL auto scan when the user leaves the Agents tab before the fetch resolves", async () => {
     const detectCalls = [];
     let resolveFirstFetch;
-    const firstFetch = new Promise((resolve) => { resolveFirstFetch = resolve; });
+    const firstFetch = new Promise((resolve) => {
+      resolveFirstFetch = resolve;
+    });
     const pendingHints = {
       checkedAt: 1,
       agents: [],
@@ -21678,7 +25585,11 @@ describe("settings renderer browser environment", () => {
       wslPending: true,
       wslSupported: true,
     };
-    const scannedHints = { ...pendingHints, wslPending: false, wslDistros: [{ name: "Ubuntu", default: true }] };
+    const scannedHints = {
+      ...pendingHints,
+      wslPending: false,
+      wslDistros: [{ name: "Ubuntu", default: true }],
+    };
     const harness = loadAgentsTabForTest({
       snapshot: { agents: {} },
       settingsAPI: {
@@ -21702,8 +25613,11 @@ describe("settings renderer browser environment", () => {
     // The auto scan was (correctly) not fired for an absent user, but the
     // fetched flag must be re-armed or the auto scan is lost for the session.
     assert.strictEqual(detectCalls.length, 1, "no scan while the tab is not visible");
-    assert.strictEqual(harness.core.runtime.agentInstallationHintsFetched, false,
-      "fetched flag re-armed after the trigger was skipped");
+    assert.strictEqual(
+      harness.core.runtime.agentInstallationHintsFetched,
+      false,
+      "fetched flag re-armed after the trigger was skipped"
+    );
 
     // Returning to the tab re-fetches and kicks the real WSL scan.
     harness.core.state.activeTab = "agents";
@@ -21746,7 +25660,11 @@ describe("settings renderer browser environment", () => {
     await Promise.resolve();
 
     const refreshCalls = detectCalls.filter((c) => c && c.refreshWsl === true);
-    assert.strictEqual(refreshCalls.length, 1, "wslPending fetch on the active tab auto-triggers the scan once");
+    assert.strictEqual(
+      refreshCalls.length,
+      1,
+      "wslPending fetch on the active tab auto-triggers the scan once"
+    );
     assert.strictEqual(harness.core.runtime.agentInstallationHints.wslPending, false);
     assert.strictEqual(detectCalls.length, 2, "no further fetch after the scan settles");
   });
@@ -21757,20 +25675,22 @@ describe("settings renderer browser environment", () => {
         checkedAt: 2,
         agents: [{ agentId: "qwen-code", detectedInstalled: true, confidence: "high" }],
         skippedAgentIds: [],
-        wslAgents: [{
-          agentId: "qwen-code",
-          agentName: "Qwen Code",
-          distro: "Ubuntu",
-          detectedInstalled: true,
-          confidence: "high",
-          reason: "parent-dir",
-          detail: "",
-          wslHome: "/home/u",
-          wslParentDir: "/home/u/.qwen",
-          hooksDeployed: false,
-          hooksFilesPresent: false,
-          ...wslEntryOverrides,
-        }],
+        wslAgents: [
+          {
+            agentId: "qwen-code",
+            agentName: "Qwen Code",
+            distro: "Ubuntu",
+            detectedInstalled: true,
+            confidence: "high",
+            reason: "parent-dir",
+            detail: "",
+            wslHome: "/home/u",
+            wslParentDir: "/home/u/.qwen",
+            hooksDeployed: false,
+            hooksFilesPresent: false,
+            ...wslEntryOverrides,
+          },
+        ],
         wslDistros: [{ name: "Ubuntu", default: true }],
         wslPending: false,
         wslSupported: true,
@@ -21795,7 +25715,8 @@ describe("settings renderer browser environment", () => {
 
     // Paired + registered: badge on, Pair + Unpair buttons.
     let harness = buildHarness({ hooksDeployed: true, hooksFilesPresent: true });
-    const wslGroup = harness.content.querySelectorAll(".agent-detail-group")
+    const wslGroup = harness.content
+      .querySelectorAll(".agent-detail-group")
       .find((group) => collectText(group.querySelector(".agent-detail-group-label")) === "WSL");
     assert.ok(wslGroup, "WSL instance rows live in the WSL group");
     assert.ok(wslGroup.querySelector(".agent-instance-row"));
@@ -21806,16 +25727,25 @@ describe("settings renderer browser environment", () => {
     // paired with a non-claude agent that registers in its own config):
     // the badge goes dark but the Unpair entry point must survive.
     harness = buildHarness({ hooksDeployed: false, hooksFilesPresent: true });
-    assert.strictEqual(harness.content.querySelectorAll(".agent-instance-deployed").length, 0,
-      "badge dark without claude-settings registration");
-    assert.strictEqual(harness.content.querySelectorAll(".agent-instance-action").length, 2,
-      "Unpair stays available while hook files exist");
+    assert.strictEqual(
+      harness.content.querySelectorAll(".agent-instance-deployed").length,
+      0,
+      "badge dark without claude-settings registration"
+    );
+    assert.strictEqual(
+      harness.content.querySelectorAll(".agent-instance-action").length,
+      2,
+      "Unpair stays available while hook files exist"
+    );
 
     // Clean distro: no badge, Pair only.
     harness = buildHarness({ hooksDeployed: false, hooksFilesPresent: false });
     assert.strictEqual(harness.content.querySelectorAll(".agent-instance-deployed").length, 0);
-    assert.strictEqual(harness.content.querySelectorAll(".agent-instance-action").length, 1,
-      "only Pair when nothing is deployed");
+    assert.strictEqual(
+      harness.content.querySelectorAll(".agent-instance-action").length,
+      1,
+      "only Pair when nothing is deployed"
+    );
   });
 
   it("Hermes WSL rows use per-agent evidence instead of Claude staging markers", () => {
@@ -21824,20 +25754,22 @@ describe("settings renderer browser environment", () => {
         checkedAt: 3,
         agents: [{ agentId: "hermes", detectedInstalled: false, confidence: "low" }],
         skippedAgentIds: [],
-        wslAgents: [{
-          agentId: "hermes",
-          agentName: "Hermes Agent",
-          distro: "Ubuntu",
-          detectedInstalled: true,
-          confidence: "high",
-          reason: "parent-dir",
-          detail: "",
-          wslHome: "/home/u",
-          wslParentDir: "/home/u/.hermes",
-          hooksDeployed: true,
-          hooksFilesPresent: true,
-          integrationFilesPresent,
-        }],
+        wslAgents: [
+          {
+            agentId: "hermes",
+            agentName: "Hermes Agent",
+            distro: "Ubuntu",
+            detectedInstalled: true,
+            confidence: "high",
+            reason: "parent-dir",
+            detail: "",
+            wslHome: "/home/u",
+            wslParentDir: "/home/u/.hermes",
+            hooksDeployed: true,
+            hooksFilesPresent: true,
+            integrationFilesPresent,
+          },
+        ],
         wslDistros: [{ name: "Ubuntu", default: true }],
         wslPending: false,
         wslSupported: true,
@@ -21859,29 +25791,42 @@ describe("settings renderer browser environment", () => {
     }
 
     let harness = renderHermes(true);
-    const wslGroup = harness.content.querySelectorAll(".agent-detail-group")
+    const wslGroup = harness.content
+      .querySelectorAll(".agent-detail-group")
       .find((group) => collectText(group.querySelector(".agent-detail-group-label")) === "WSL");
     assert.ok(wslGroup, "Hermes WSL instance rows live in the WSL group");
     assert.ok(wslGroup.querySelector(".agent-instance-row"));
-    assert.strictEqual(harness.content.querySelectorAll(".agent-instance-deployed").length, 0,
-      "Claude registration must never render a Hermes deployed badge");
-    assert.strictEqual(harness.content.querySelectorAll(".agent-instance-action").length, 2,
-      "Hermes managed files expose Pair and Unpair without shared staging");
+    assert.strictEqual(
+      harness.content.querySelectorAll(".agent-instance-deployed").length,
+      0,
+      "Claude registration must never render a Hermes deployed badge"
+    );
+    assert.strictEqual(
+      harness.content.querySelectorAll(".agent-instance-action").length,
+      2,
+      "Hermes managed files expose Pair and Unpair without shared staging"
+    );
 
     harness = renderHermes(false);
-    assert.strictEqual(harness.content.querySelectorAll(".agent-instance-action").length, 1,
-      "explicit false must not inherit Claude hooksFilesPresent");
+    assert.strictEqual(
+      harness.content.querySelectorAll(".agent-instance-action").length,
+      1,
+      "explicit false must not inherit Claude hooksFilesPresent"
+    );
 
     harness = renderHermes(null);
-    assert.strictEqual(harness.content.querySelectorAll(".agent-instance-action").length, 1,
-      "unknown evidence conservatively keeps Pair but hides Unpair");
+    assert.strictEqual(
+      harness.content.querySelectorAll(".agent-instance-action").length,
+      1,
+      "unknown evidence conservatively keeps Pair but hides Unpair"
+    );
   });
 
   // ── A1 layout contract tests ─────────────────────────────────────────
 
   function findAgentCard(content, name) {
     const labels = content.querySelectorAll(".agent-summary-row .row-label");
-    const label = labels.find((node) => node._textContent === name);
+    const label = labels.find((entry) => entry._textContent === name);
     if (!label) return null;
     let node = label;
     while (node && !node.classList.contains("agent-subgroup")) node = node.parentNode;
@@ -21894,9 +25839,10 @@ describe("settings renderer browser environment", () => {
   }
 
   function findAgentRow(card, labelText) {
-    return card.querySelectorAll(".row-label")
-      .find((node) => node._textContent === labelText)
-      ?.parentNode.parentNode || null;
+    return (
+      card.querySelectorAll(".row-label").find((node) => node._textContent === labelText)
+        ?.parentNode.parentNode || null
+    );
   }
 
   function detailGroupLabels(card) {
@@ -21904,11 +25850,13 @@ describe("settings renderer browser environment", () => {
   }
 
   function detailGroupRows(card, labelText) {
-    const group = card.querySelectorAll(".agent-detail-group")
+    const group = card
+      .querySelectorAll(".agent-detail-group")
       .find((node) => node.querySelector(".agent-detail-group-label").textContent === labelText);
     if (!group) return [];
-    return group.querySelector(".agent-detail-group-rows").children
-      .filter((child) => child.classList.contains("row"))
+    return group
+      .querySelector(".agent-detail-group-rows")
+      .children.filter((child) => child.classList.contains("row"))
       .map((row) => row.querySelector(".row-label")._textContent);
   }
 
@@ -21917,7 +25865,9 @@ describe("settings renderer browser environment", () => {
       const harness = loadAgentsTabForTest({
         i18nStrings: loadSettingsI18nForTest(),
         snapshot: { agents: { "claude-code": { integrationInstalled: true, enabled: true } } },
-        agentMetadata: [{ id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: {} }],
+        agentMetadata: [
+          { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: {} },
+        ],
         settingsAPI: {
           getClaudeConfigDirs: async () => ({ status: "ok", dirs: [] }),
           pickClaudeConfigDir: async () => ({ status: "ok", path: "/profile-work" }),
@@ -21942,7 +25892,11 @@ describe("settings renderer browser environment", () => {
     for (const lang of SUPPORTED_LANGS) {
       assert.strictEqual(typeof strings[lang].toastClaudeConfigDirListed, "string", lang);
       assert.ok(strings[lang].toastClaudeConfigDirListed.length > 0, lang);
-      assert.notStrictEqual(strings[lang].toastClaudeConfigDirListed, strings[lang].toastClaudeConfigDirAdded, lang);
+      assert.notStrictEqual(
+        strings[lang].toastClaudeConfigDirListed,
+        strings[lang].toastClaudeConfigDirAdded,
+        lang
+      );
     }
   });
 
@@ -21951,11 +25905,20 @@ describe("settings renderer browser environment", () => {
     const harness = loadAgentsTabForTest({
       snapshot: {
         agents: {
-          "claude-code": { integrationInstalled: true, enabled: true, configDirs: [{ dir: "/home/u/.claude-work", label: "" }] },
+          "claude-code": {
+            integrationInstalled: true,
+            enabled: true,
+            configDirs: [{ dir: "/home/u/.claude-work", label: "" }],
+          },
         },
       },
       agentMetadata: [
-        { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: { permissionApproval: true } },
+        {
+          id: "claude-code",
+          name: "Claude Code",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
       ],
       settingsAPI: {
         getClaudeConfigDirs: async () => ({
@@ -21991,7 +25954,10 @@ describe("settings renderer browser environment", () => {
 
     workRow.querySelector(".claude-config-dir-remove").click();
     await new Promise((resolve) => setImmediate(resolve));
-    assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(["removeClaudeConfigDir", { dir: "/home/u/.claude-work" }]));
+    assert.strictEqual(
+      JSON.stringify(calls[0]),
+      JSON.stringify(["removeClaudeConfigDir", { dir: "/home/u/.claude-work" }])
+    );
   });
 
   it("renders the five status-line cases from local state", async () => {
@@ -22006,10 +25972,26 @@ describe("settings renderer browser environment", () => {
         },
       },
       agentMetadata: [
-        { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: { permissionApproval: true } },
+        {
+          id: "claude-code",
+          name: "Claude Code",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
         { id: "gemini-cli", name: "Gemini CLI", eventSource: "hook", capabilities: {} },
-        { id: "codex", name: "Codex", eventSource: "hook", capabilities: { permissionApproval: true } },
-        { id: customId, name: "Nova AI", eventSource: "custom-http", custom: true, capabilities: {} },
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
+        {
+          id: customId,
+          name: "Nova AI",
+          eventSource: "custom-http",
+          custom: true,
+          capabilities: {},
+        },
       ],
     });
     connected.core.runtime.agentInstallationHints = {
@@ -22041,7 +26023,14 @@ describe("settings renderer browser environment", () => {
     connected.core.runtime.agentInstallationHints = {
       checkedAt: 2,
       agents: [],
-      customAgents: [{ agentId: customId, detectedInstalled: false, confidence: "low", reason: "not-executable" }],
+      customAgents: [
+        {
+          agentId: customId,
+          detectedInstalled: false,
+          confidence: "low",
+          reason: "not-executable",
+        },
+      ],
       customTools: [],
       skippedAgentIds: [],
     };
@@ -22051,12 +26040,17 @@ describe("settings renderer browser environment", () => {
     assert.match(collectText(missing), /Executable problem: Not executable/);
 
     const discover = loadAgentsTabForTest({
-      snapshot: { agents: { "opencode": { integrationInstalled: false, enabled: false } } },
+      snapshot: { agents: { opencode: { integrationInstalled: false, enabled: false } } },
       agentMetadata: [
         { id: "opencode", name: "OpenCode", eventSource: "plugin-event", capabilities: {} },
       ],
     });
-    discover.core.runtime.agentInstallationHints = { checkedAt: 1, agents: [], customTools: [], skippedAgentIds: [] };
+    discover.core.runtime.agentInstallationHints = {
+      checkedAt: 1,
+      agents: [],
+      customTools: [],
+      skippedAgentIds: [],
+    };
     discover.core.runtime.agentInstallationHintsFetched = true;
     discover.core.runtime.agentsSubtab = "discover";
     discover.core.ops.requestRender({ content: true });
@@ -22071,13 +26065,21 @@ describe("settings renderer browser environment", () => {
     const doctorModal = { open: (core) => opens.push(core) };
     const unhealthy = loadAgentsTabForTest({
       snapshot: { agents: { codex: { integrationInstalled: true, enabled: true } } },
-      agentMetadata: [{ id: "codex", name: "Codex", eventSource: "hook", capabilities: { permissionApproval: true } }],
+      agentMetadata: [
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
+      ],
       doctor: {
-        codexHookHealth: () => Promise.resolve({
-          healthy: false,
-          signature: "not-registered",
-          reasonKey: "codexHookHealthReasonInactive",
-        }),
+        codexHookHealth: () =>
+          Promise.resolve({
+            healthy: false,
+            signature: "not-registered",
+            reasonKey: "codexHookHealthReasonInactive",
+          }),
       },
       doctorModal,
     });
@@ -22096,28 +26098,54 @@ describe("settings renderer browser environment", () => {
 
     const healthy = loadAgentsTabForTest({
       snapshot: { agents: { codex: { integrationInstalled: true, enabled: true } } },
-      agentMetadata: [{ id: "codex", name: "Codex", eventSource: "hook", capabilities: { permissionApproval: true } }],
+      agentMetadata: [
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
+      ],
       doctor: { codexHookHealth: () => Promise.resolve({ healthy: true, signature: "ok" }) },
       doctorModal,
     });
     healthy.core.ops.requestRender({ content: true });
     await flushAsync();
     await flushAsync();
-    assert.strictEqual(findAgentStatus(healthy.content, "Codex").querySelector(".agent-status-fix"), null);
+    assert.strictEqual(
+      findAgentStatus(healthy.content, "Codex").querySelector(".agent-status-fix"),
+      null
+    );
 
     // A late unhealthy reply must not repaint a card that has since paused.
     let resolveLate;
     const late = loadAgentsTabForTest({
       snapshot: { agents: { codex: { integrationInstalled: true, enabled: true } } },
-      agentMetadata: [{ id: "codex", name: "Codex", eventSource: "hook", capabilities: { permissionApproval: true } }],
-      doctor: { codexHookHealth: () => new Promise((resolve) => { resolveLate = resolve; }) },
+      agentMetadata: [
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
+      ],
+      doctor: {
+        codexHookHealth: () =>
+          new Promise((resolve) => {
+            resolveLate = resolve;
+          }),
+      },
     });
     late.core.ops.requestRender({ content: true });
     late.core.ops.applyChanges({
       changes: { agents: { codex: { integrationInstalled: true, enabled: false } } },
       snapshot: { agents: { codex: { integrationInstalled: true, enabled: false } } },
     });
-    resolveLate({ healthy: false, signature: "not-registered", reasonKey: "codexHookHealthReasonInactive" });
+    resolveLate({
+      healthy: false,
+      signature: "not-registered",
+      reasonKey: "codexHookHealthReasonInactive",
+    });
     await flushAsync();
     await flushAsync();
     const paused = findAgentStatus(late.content, "Codex");
@@ -22125,26 +26153,44 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(paused.classList.contains("warn"), false);
 
     // Out-of-order probes: the newest sync wins, never the late first reply.
-    let call = 0;
     const resolvers = [];
     const race = loadAgentsTabForTest({
       snapshot: { agents: { codex: { integrationInstalled: true, enabled: true } } },
-      agentMetadata: [{ id: "codex", name: "Codex", eventSource: "hook", capabilities: { permissionApproval: true } }],
+      agentMetadata: [
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
+      ],
       doctor: {
-        codexHookHealth: () => new Promise((resolve) => {
-          call += 1;
-          resolvers.push(resolve);
-        }),
+        codexHookHealth: () =>
+          new Promise((resolve) => {
+            resolvers.push(resolve);
+          }),
       },
     });
     race.core.ops.requestRender({ content: true });
     race.core.ops.applyChanges({
-      changes: { agents: { codex: { integrationInstalled: true, enabled: true, permissionMode: "intercept" } } },
-      snapshot: { agents: { codex: { integrationInstalled: true, enabled: true, permissionMode: "intercept" } } },
+      changes: {
+        agents: {
+          codex: { integrationInstalled: true, enabled: true, permissionMode: "intercept" },
+        },
+      },
+      snapshot: {
+        agents: {
+          codex: { integrationInstalled: true, enabled: true, permissionMode: "intercept" },
+        },
+      },
     });
     const newest = resolvers[resolvers.length - 1];
     newest({ healthy: true, signature: "ok" });
-    resolvers[0]({ healthy: false, signature: "not-registered", reasonKey: "codexHookHealthReasonInactive" });
+    resolvers[0]({
+      healthy: false,
+      signature: "not-registered",
+      reasonKey: "codexHookHealthReasonInactive",
+    });
     await flushAsync();
     await flushAsync();
     assert.strictEqual(findAgentStatus(race.content, "Codex").classList.contains("warn"), false);
@@ -22156,14 +26202,22 @@ describe("settings renderer browser environment", () => {
         agents: { "claude-code": { integrationInstalled: true, enabled: true } },
       },
       agentMetadata: [
-        { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: { permissionApproval: true } },
+        {
+          id: "claude-code",
+          name: "Claude Code",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
       ],
     });
     harness.core.ops.requestRender({ content: true });
     const card = findAgentCard(harness.content, "Claude Code");
     const header = card.querySelector(".agent-summary-row");
     const before = harness.getContentRenderCount();
-    assert.match(collectText(findAgentStatus(harness.content, "Claude Code")), /Receives state via Hook/);
+    assert.match(
+      collectText(findAgentStatus(harness.content, "Claude Code")),
+      /Receives state via Hook/
+    );
 
     harness.core.ops.applyChanges({
       changes: { agents: { "claude-code": { integrationInstalled: true, enabled: false } } },
@@ -22173,7 +26227,10 @@ describe("settings renderer browser environment", () => {
     });
 
     assert.strictEqual(harness.getContentRenderCount(), before, "status changes patch in place");
-    assert.strictEqual(findAgentCard(harness.content, "Claude Code").querySelector(".agent-summary-row"), header);
+    assert.strictEqual(
+      findAgentCard(harness.content, "Claude Code").querySelector(".agent-summary-row"),
+      header
+    );
     const status = findAgentStatus(harness.content, "Claude Code");
     assert.match(collectText(status), /Paused · the pet no longer reacts to it/);
     assert.strictEqual(status.classList.contains("off"), true);
@@ -22188,23 +26245,35 @@ describe("settings renderer browser environment", () => {
         },
       },
       agentMetadata: [
-        { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: { permissionApproval: true } },
+        {
+          id: "claude-code",
+          name: "Claude Code",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
         { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {} },
       ],
     });
-    harness.core.runtime.agentInstallationHints = { checkedAt: 1, agents: [], customTools: [], skippedAgentIds: [] };
+    harness.core.runtime.agentInstallationHints = {
+      checkedAt: 1,
+      agents: [],
+      customTools: [],
+      skippedAgentIds: [],
+    };
     harness.core.runtime.agentInstallationHintsFetched = true;
     harness.core.ops.requestRender({ content: true });
 
-    const connectedControl = findAgentCard(harness.content, "Claude Code")
-      .querySelector(".agent-summary-row .row-control");
+    const connectedControl = findAgentCard(harness.content, "Claude Code").querySelector(
+      ".agent-summary-row .row-control"
+    );
     assert.ok(connectedControl.querySelector(".switch"));
     assert.strictEqual(connectedControl.querySelector(".settings-button"), null);
 
     harness.core.runtime.agentsSubtab = "discover";
     harness.core.ops.requestRender({ content: true });
-    const discoverControl = findAgentCard(harness.content, "Qwen Code")
-      .querySelector(".agent-summary-row .row-control");
+    const discoverControl = findAgentCard(harness.content, "Qwen Code").querySelector(
+      ".agent-summary-row .row-control"
+    );
     assert.strictEqual(discoverControl.querySelector(".switch"), null);
     assert.ok(discoverControl.querySelector(".settings-button"));
     assert.match(collectText(discoverControl), /Install/);
@@ -22223,11 +26292,37 @@ describe("settings renderer browser environment", () => {
         },
       },
       agentMetadata: [
-        { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: { permissionApproval: true, notificationHook: true } },
-        { id: "codex", name: "Codex", eventSource: "hook", capabilities: { permissionApproval: true } },
-        { id: "kimi-cli", name: "Kimi Code", eventSource: "hook", capabilities: { permissionApproval: true, notificationHook: true } },
-        { id: "opencode", name: "OpenCode", eventSource: "plugin-event", capabilities: { permissionApproval: true } },
-        { id: customId, name: "Nova AI", eventSource: "custom-http", custom: true, capabilities: { notificationHook: true } },
+        {
+          id: "claude-code",
+          name: "Claude Code",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true, notificationHook: true },
+        },
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
+        {
+          id: "kimi-cli",
+          name: "Kimi Code",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true, notificationHook: true },
+        },
+        {
+          id: "opencode",
+          name: "OpenCode",
+          eventSource: "plugin-event",
+          capabilities: { permissionApproval: true },
+        },
+        {
+          id: customId,
+          name: "Nova AI",
+          eventSource: "custom-http",
+          custom: true,
+          capabilities: { notificationHook: true },
+        },
       ],
     });
     harness.core.runtime.agentInstallationHints = {
@@ -22241,15 +26336,33 @@ describe("settings renderer browser environment", () => {
     harness.core.ops.requestRender({ content: true });
 
     const claude = findAgentCard(harness.content, "Claude Code");
-    assert.deepStrictEqual(detailGroupLabels(claude), ["Approvals", "Alerts", "Connection", "Quota"]);
-    assert.deepStrictEqual(detailGroupRows(claude, "Approvals"), ["Permissions", "Subagent permissions"]);
+    assert.deepStrictEqual(detailGroupLabels(claude), [
+      "Approvals",
+      "Alerts",
+      "Connection",
+      "Quota",
+    ]);
+    assert.deepStrictEqual(detailGroupRows(claude, "Approvals"), [
+      "Permissions",
+      "Subagent permissions",
+    ]);
     assert.deepStrictEqual(detailGroupRows(claude, "Alerts"), ["Idle alerts"]);
-    assert.deepStrictEqual(detailGroupRows(claude, "Connection"), ["Manage hooks automatically", "Start with Claude Code", "Claude config folders"]);
-    assert.deepStrictEqual(detailGroupRows(claude, "Quota"), ["Read local Claude quota and context usage"]);
+    assert.deepStrictEqual(detailGroupRows(claude, "Connection"), [
+      "Manage hooks automatically",
+      "Start with Claude Code",
+      "Claude config folders",
+    ]);
+    assert.deepStrictEqual(detailGroupRows(claude, "Quota"), [
+      "Read local Claude quota and context usage",
+    ]);
 
     const codex = findAgentCard(harness.content, "Codex");
     assert.deepStrictEqual(detailGroupLabels(codex), ["Approvals", "Connection", "Advanced"]);
-    assert.deepStrictEqual(detailGroupRows(codex, "Approvals"), ["Approval handling", "Native sound", "Permissions"]);
+    assert.deepStrictEqual(detailGroupRows(codex, "Approvals"), [
+      "Approval handling",
+      "Native sound",
+      "Permissions",
+    ]);
     assert.deepStrictEqual(detailGroupRows(codex, "Connection"), [
       "Start with Codex",
       "Warn me when the approval hook stops working",
@@ -22262,7 +26375,9 @@ describe("settings renderer browser environment", () => {
     assert.deepStrictEqual(detailGroupLabels(kimi), ["Approvals", "Alerts", "Quota"]);
     assert.deepStrictEqual(detailGroupRows(kimi, "Quota"), ["Subscription quota"]);
 
-    assert.deepStrictEqual(detailGroupLabels(findAgentCard(harness.content, "OpenCode")), ["Approvals"]);
+    assert.deepStrictEqual(detailGroupLabels(findAgentCard(harness.content, "OpenCode")), [
+      "Approvals",
+    ]);
 
     const custom = findAgentCard(harness.content, "Nova AI");
     assert.deepStrictEqual(detailGroupLabels(custom), ["Alerts", "Info"]);
@@ -22279,7 +26394,7 @@ describe("settings renderer browser environment", () => {
       assert.strictEqual(wrappers.length, 1);
       assert.deepStrictEqual(
         wrappers[0].children.map((child) => child.className),
-        wrappers[0].children.map(() => "agent-detail-group"),
+        wrappers[0].children.map(() => "agent-detail-group")
       );
       assert.strictEqual(wrappers[0].querySelectorAll(".agent-disconnect").length, 0);
       assert.strictEqual(card.querySelectorAll(".agent-disconnect").length, 1);
@@ -22297,17 +26412,34 @@ describe("settings renderer browser environment", () => {
         },
       },
       agentMetadata: [
-        { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: { permissionApproval: true } },
-        { id: "codex", name: "Codex", eventSource: "hook", capabilities: { permissionApproval: true } },
+        {
+          id: "claude-code",
+          name: "Claude Code",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
+        {
+          id: "codex",
+          name: "Codex",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
         { id: "traecode", name: "TraeCode", eventSource: "hook", capabilities: {} },
       ],
     });
     // A registered custom tool's Info rows are values, not descriptions.
     const customInfoId = "custom-info-ai-0123456789ab";
     harness.core.runtime.agentMetadata.push({
-      id: customInfoId, name: "Info AI", eventSource: "custom-http", custom: true, capabilities: {},
+      id: customInfoId,
+      name: "Info AI",
+      eventSource: "custom-http",
+      custom: true,
+      capabilities: {},
     });
-    harness.core.state.snapshot.agents[customInfoId] = { integrationInstalled: false, enabled: true };
+    harness.core.state.snapshot.agents[customInfoId] = {
+      integrationInstalled: false,
+      enabled: true,
+    };
     harness.core.ops.requestRender({ content: true });
 
     const claude = findAgentCard(harness.content, "Claude Code");
@@ -22318,11 +26450,24 @@ describe("settings renderer browser environment", () => {
     assert.ok(desc.id, "the disclosure target has a non-empty id");
     assert.strictEqual(toggle.getAttribute("aria-controls"), desc.id);
     assert.strictEqual(toggle.getAttribute("aria-expanded"), "false");
-    assert.strictEqual(manageRow.querySelector(".switch").getAttribute("aria-describedby"), desc.id);
-    assert.strictEqual(manageRow.querySelector(".row-desc-extra"), null, "manage hooks has no always-on extra note");
+    assert.strictEqual(
+      manageRow.querySelector(".switch").getAttribute("aria-describedby"),
+      desc.id
+    );
+    assert.strictEqual(
+      manageRow.querySelector(".row-desc-extra"),
+      null,
+      "manage hooks has no always-on extra note"
+    );
 
-    const collapsedIds = harness.content.querySelectorAll(".row-desc-collapsed").map((node) => node.id);
-    assert.strictEqual(new Set(collapsedIds).size, collapsedIds.length, "description ids are unique");
+    const collapsedIds = harness.content
+      .querySelectorAll(".row-desc-collapsed")
+      .map((node) => node.id);
+    assert.strictEqual(
+      new Set(collapsedIds).size,
+      collapsedIds.length,
+      "description ids are unique"
+    );
     assert.ok(collapsedIds.every((id) => !!id));
 
     toggle.dispatchEvent({ type: "click", bubbles: true });
@@ -22334,11 +26479,17 @@ describe("settings renderer browser environment", () => {
     const codex = findAgentCard(harness.content, "Codex");
     const routing = findAgentRow(codex, "Approval handling");
     assert.strictEqual(routing.querySelector(".row-desc-toggle"), null);
-    assert.strictEqual(routing.querySelector(".row-desc").classList.contains("row-desc-collapsed"), false);
+    assert.strictEqual(
+      routing.querySelector(".row-desc").classList.contains("row-desc-collapsed"),
+      false
+    );
     const intercept = findAgentRow(codex, "Send every approval to Clawd");
     const interceptDesc = intercept.querySelector(".row-desc");
     assert.ok(interceptDesc.id, "the advanced switch description has an id");
-    assert.strictEqual(intercept.querySelector(".row-desc-toggle").getAttribute("aria-controls"), interceptDesc.id);
+    assert.strictEqual(
+      intercept.querySelector(".row-desc-toggle").getAttribute("aria-controls"),
+      interceptDesc.id
+    );
 
     // Conditional extra notes stay visible and are never folded.
     const autoStart = findAgentRow(claude, "Start with Claude Code");
@@ -22358,27 +26509,37 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(infoRows.length, 7);
     for (const infoRow of infoRows) {
       assert.strictEqual(infoRow.querySelector(".row-desc-toggle"), null);
-      assert.ok(infoRow.querySelectorAll(".row-desc")
-        .every((node) => !node.classList.contains("row-desc-collapsed")));
+      assert.ok(
+        infoRow
+          .querySelectorAll(".row-desc")
+          .every((node) => !node.classList.contains("row-desc-collapsed"))
+      );
     }
   });
 
   it("reveals the disconnect block only after clicking its quiet link", async () => {
-    const makeHarness = (confirmAction) => loadAgentsTabForTest({
-      snapshot: {
-        agents: { "claude-code": { integrationInstalled: true, enabled: true } },
-      },
-      agentMetadata: [
-        { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: { permissionApproval: true } },
-      ],
-      confirmAction,
-      settingsAPI: {
-        command: (action, payload) => {
-          (makeHarness.calls || (makeHarness.calls = [])).push([action, payload]);
-          return Promise.resolve({ status: "ok" });
+    const makeHarness = (confirmAction) =>
+      loadAgentsTabForTest({
+        snapshot: {
+          agents: { "claude-code": { integrationInstalled: true, enabled: true } },
         },
-      },
-    });
+        agentMetadata: [
+          {
+            id: "claude-code",
+            name: "Claude Code",
+            eventSource: "hook",
+            capabilities: { permissionApproval: true },
+          },
+        ],
+        confirmAction,
+        settingsAPI: {
+          command: (action, payload) => {
+            if (!makeHarness.calls) makeHarness.calls = [];
+            makeHarness.calls.push([action, payload]);
+            return Promise.resolve({ status: "ok" });
+          },
+        },
+      });
 
     makeHarness.calls = [];
     const cancelled = makeHarness("cancel");
@@ -22395,7 +26556,10 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(link.getAttribute("aria-expanded"), "true");
     const uninstall = detail.querySelector(".agent-integration-action");
     assert.match(collectText(uninstall), /Uninstall/);
-    assert.ok(uninstall.classList.contains("danger"), "the disconnect block's Uninstall is a danger button");
+    assert.ok(
+      uninstall.classList.contains("danger"),
+      "the disconnect block's Uninstall is a danger button"
+    );
     uninstall.dispatchEvent({ type: "click", bubbles: false });
     for (let i = 0; i < 8; i++) await Promise.resolve();
     assert.deepStrictEqual(makeHarness.calls, [], "cancel sends zero commands");
@@ -22404,8 +26568,11 @@ describe("settings renderer browser environment", () => {
     const confirmed = makeHarness("uninstall");
     confirmed.core.ops.requestRender({ content: true });
     const confirmedCard = findAgentCard(confirmed.content, "Claude Code");
-    confirmedCard.querySelector(".agent-disconnect-link").dispatchEvent({ type: "click", bubbles: true });
-    confirmedCard.querySelector(".agent-disconnect-detail .agent-integration-action")
+    confirmedCard
+      .querySelector(".agent-disconnect-link")
+      .dispatchEvent({ type: "click", bubbles: true });
+    confirmedCard
+      .querySelector(".agent-disconnect-detail .agent-integration-action")
       .dispatchEvent({ type: "click", bubbles: false });
     for (let i = 0; i < 8; i++) await Promise.resolve();
     assert.strictEqual(makeHarness.calls.length, 1);
@@ -22418,24 +26585,42 @@ describe("settings renderer browser environment", () => {
         { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {} },
       ],
     });
-    discover.core.runtime.agentInstallationHints = { checkedAt: 1, agents: [], customTools: [], skippedAgentIds: [] };
+    discover.core.runtime.agentInstallationHints = {
+      checkedAt: 1,
+      agents: [],
+      customTools: [],
+      skippedAgentIds: [],
+    };
     discover.core.runtime.agentInstallationHintsFetched = true;
     discover.core.runtime.agentsSubtab = "discover";
     discover.core.ops.requestRender({ content: true });
     const headerInstall = discover.content.querySelector(".agent-integration-action");
     assert.ok(headerInstall);
-    assert.strictEqual(headerInstall.classList.contains("danger"), false, "the header Install stays neutral");
+    assert.strictEqual(
+      headerInstall.classList.contains("danger"),
+      false,
+      "the header Install stays neutral"
+    );
 
     const customId = "custom-disconnect-ai-0123456789ab";
     const custom = loadAgentsTabForTest({
       snapshot: { agents: { [customId]: { integrationInstalled: false, enabled: true } } },
       agentMetadata: [
-        { id: customId, name: "Nova AI", eventSource: "custom-http", custom: true, capabilities: {} },
+        {
+          id: customId,
+          name: "Nova AI",
+          eventSource: "custom-http",
+          custom: true,
+          capabilities: {},
+        },
       ],
     });
     custom.core.ops.requestRender({ content: true });
     const customCard = findAgentCard(custom.content, "Nova AI");
-    assert.match(collectText(customCard.querySelector(".agent-disconnect-link")), /Remove Nova AI…/);
+    assert.match(
+      collectText(customCard.querySelector(".agent-disconnect-link")),
+      /Remove Nova AI…/
+    );
     assert.ok(customCard.querySelector(".agent-disconnect-detail .custom-agent-remove"));
 
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
@@ -22451,12 +26636,14 @@ describe("settings renderer browser environment", () => {
         { agentId: "gemini-cli", detectedInstalled: true, confidence: "high" },
       ],
       skippedAgentIds: [],
-      wslAgents: [{
-        agentId: "qwen-code",
-        distro: "Ubuntu",
-        detectedInstalled: true,
-        wslParentDir: "/home/u/.qwen",
-      }],
+      wslAgents: [
+        {
+          agentId: "qwen-code",
+          distro: "Ubuntu",
+          detectedInstalled: true,
+          wslParentDir: "/home/u/.qwen",
+        },
+      ],
     };
     const calls = [];
     const harness = loadAgentsTabForTest({
@@ -22469,7 +26656,12 @@ describe("settings renderer browser environment", () => {
       agentMetadata: [
         // Permission-capable on purpose: an accidental detail-row call would
         // add a Permissions row to this card and fail the body assertion.
-        { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: { permissionApproval: true } },
+        {
+          id: "qwen-code",
+          name: "Qwen Code",
+          eventSource: "hook",
+          capabilities: { permissionApproval: true },
+        },
         { id: "gemini-cli", name: "Gemini CLI", eventSource: "hook", capabilities: {} },
       ],
       settingsAPI: {
@@ -22495,8 +26687,9 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(body.children.length, 3, "note + intake switch + one WSL instance row");
     assert.ok(body.children[0].classList.contains("agent-discover-note"));
     assert.ok(body.children[2].classList.contains("agent-instance-row"));
-    assert.ok(!qwenCard.querySelectorAll(".row-label")
-      .some((label) => label._textContent === "Permissions"));
+    assert.ok(
+      !qwenCard.querySelectorAll(".row-label").some((label) => label._textContent === "Permissions")
+    );
     assert.strictEqual(
       harness.core.state.mountedControls.agentSwitches.has(
         harness.core.readers.agentSwitchStateId("qwen-code", "enabled")
@@ -22505,17 +26698,32 @@ describe("settings renderer browser environment", () => {
     );
     const headerLabel = qwenCard.querySelector(".agent-summary-row .row-label");
     const intakeLabel = body.children[1].querySelector(".row-label");
-    assert.notStrictEqual(headerLabel.id, intakeLabel.id, "header and intake labels use different ids");
-    const labelIds = harness.content.querySelectorAll(".row-label")
+    assert.notStrictEqual(
+      headerLabel.id,
+      intakeLabel.id,
+      "header and intake labels use different ids"
+    );
+    const labelIds = harness.content
+      .querySelectorAll(".row-label")
       .map((label) => label.id)
       .filter(Boolean);
-    assert.strictEqual(new Set(labelIds).size, labelIds.length, "no duplicate row-label ids on the page");
+    assert.strictEqual(
+      new Set(labelIds).size,
+      labelIds.length,
+      "no duplicate row-label ids on the page"
+    );
 
-    const expectedIds = harness.content.querySelectorAll(".agent-section-recommended .agent-summary-row .row-label")
+    const expectedIds = harness.content
+      .querySelectorAll(".agent-section-recommended .agent-summary-row .row-label")
       .map((label) => (label._textContent === "Qwen Code" ? "qwen-code" : "gemini-cli"));
-    harness.content.querySelector(".agent-install-all").dispatchEvent({ type: "click", bubbles: false });
+    harness.content
+      .querySelector(".agent-install-all")
+      .dispatchEvent({ type: "click", bubbles: false });
     for (let i = 0; i < 10; i++) await Promise.resolve();
-    assert.deepStrictEqual(calls, expectedIds.map((agentId) => ["installAgentIntegration", agentId]));
+    assert.deepStrictEqual(
+      calls,
+      expectedIds.map((agentId) => ["installAgentIntegration", agentId])
+    );
   });
 
   it("shows the detected placeholder when nothing is unconnected", () => {
@@ -22525,16 +26733,27 @@ describe("settings renderer browser environment", () => {
         { id: "claude-code", name: "Claude Code", eventSource: "hook", capabilities: {} },
       ],
     });
-    harness.core.runtime.agentInstallationHints = { checkedAt: 1, agents: [], customTools: [], skippedAgentIds: [] };
+    harness.core.runtime.agentInstallationHints = {
+      checkedAt: 1,
+      agents: [],
+      customTools: [],
+      skippedAgentIds: [],
+    };
     harness.core.runtime.agentInstallationHintsFetched = true;
     harness.core.runtime.agentsSubtab = "discover";
     harness.core.ops.requestRender({ content: true });
 
     const detected = harness.content.querySelector(".agent-section-recommended");
     assert.ok(detected);
-    assert.match(collectText(detected.querySelector(".agent-detected-title")), /Detected locally · 0/);
+    assert.match(
+      collectText(detected.querySelector(".agent-detected-title")),
+      /Detected locally · 0/
+    );
     assert.ok(detected.querySelector(".agent-detected-empty"));
-    assert.strictEqual(collectText(detected.querySelector(".agent-detected-empty")), "No unconnected tools detected.");
+    assert.strictEqual(
+      collectText(detected.querySelector(".agent-detected-empty")),
+      "No unconnected tools detected."
+    );
     assert.strictEqual(detected.querySelector(".agent-install-all"), null);
   });
 
@@ -22547,11 +26766,18 @@ describe("settings renderer browser environment", () => {
       settingsAPI: {
         detectAgentInstallations: () => {
           scanCalls += 1;
-          return new Promise((resolve) => { resolveScan = resolve; });
+          return new Promise((resolve) => {
+            resolveScan = resolve;
+          });
         },
       },
     });
-    harness.core.runtime.agentInstallationHints = { checkedAt: 1700000000000, agents: [], customTools: [], skippedAgentIds: [] };
+    harness.core.runtime.agentInstallationHints = {
+      checkedAt: 1700000000000,
+      agents: [],
+      customTools: [],
+      skippedAgentIds: [],
+    };
     harness.core.runtime.agentInstallationHintsFetched = true;
     harness.core.runtime.agentsSubtab = "discover";
     harness.core.ops.requestRender({ content: true });
@@ -22586,12 +26812,19 @@ describe("settings renderer browser environment", () => {
       snapshot: { agents: {}, customToolDiscoveryPaths: [] },
       agentMetadata: [],
     });
-    harness.core.runtime.agentInstallationHints = { checkedAt: 1, agents: [], customTools: [], skippedAgentIds: [] };
+    harness.core.runtime.agentInstallationHints = {
+      checkedAt: 1,
+      agents: [],
+      customTools: [],
+      skippedAgentIds: [],
+    };
     harness.core.runtime.agentInstallationHintsFetched = true;
     harness.core.runtime.agentsSubtab = "discover";
     harness.core.ops.requestRender({ content: true });
 
-    const panel = harness.content.children.find((node) => node.getAttribute("role") === "tabpanel" && !node.hidden);
+    const panel = harness.content.children.find(
+      (node) => node.getAttribute("role") === "tabpanel" && !node.hidden
+    );
     const last = panel.children[panel.children.length - 1];
     assert.ok(last.classList.contains("agent-custom-tools-section"));
     const picker = last.querySelector(".custom-tool-path-picker");
@@ -22605,35 +26838,56 @@ describe("settings renderer browser environment", () => {
     const makeHarness = () => {
       const harness = loadAgentsTabForTest({
         snapshot: { agents: { "kimi-cli": { integrationInstalled: true, enabled: true } } },
-        agentMetadata: [{
-          id: "kimi-cli",
-          name: "Kimi Code",
-          eventSource: "hook",
-          capabilities: { permissionApproval: true, notificationHook: true },
-        }],
+        agentMetadata: [
+          {
+            id: "kimi-cli",
+            name: "Kimi Code",
+            eventSource: "hook",
+            capabilities: { permissionApproval: true, notificationHook: true },
+          },
+        ],
         settingsAPI: {
-          getKimiQuotaStatus: () => Promise.resolve({
-            status: "ok",
-            configured,
-            decryptable: configured,
-            collectionEnabled,
-            agentEnabled: true,
-            state: !configured ? "unconfigured" : (collectionEnabled ? "fresh" : "configured-disabled"),
-            lastQuotaCapturedAt: configured ? 1_786_708_953_953 : null,
-          }),
-          connectKimiQuota: () => { configured = true; collectionEnabled = true; return Promise.resolve({ status: "ok" }); },
-          disconnectKimiQuota: () => { collectionEnabled = false; return Promise.resolve({ status: "ok" }); },
+          getKimiQuotaStatus: () =>
+            Promise.resolve({
+              status: "ok",
+              configured,
+              decryptable: configured,
+              collectionEnabled,
+              agentEnabled: true,
+              state: !configured
+                ? "unconfigured"
+                : collectionEnabled
+                  ? "fresh"
+                  : "configured-disabled",
+              lastQuotaCapturedAt: configured ? 1_786_708_953_953 : null,
+            }),
+          connectKimiQuota: () => {
+            configured = true;
+            collectionEnabled = true;
+            return Promise.resolve({ status: "ok" });
+          },
+          disconnectKimiQuota: () => {
+            collectionEnabled = false;
+            return Promise.resolve({ status: "ok" });
+          },
           refreshKimiQuota: () => Promise.resolve({ status: "ok" }),
           reconnectKimiQuota: () => Promise.resolve({ status: "ok" }),
           forgetKimiQuotaCredential: () => Promise.resolve({ status: "ok" }),
         },
       });
-      harness.core.runtime.agentInstallationHints = { checkedAt: 1, agents: [], customTools: [], skippedAgentIds: [] };
+      harness.core.runtime.agentInstallationHints = {
+        checkedAt: 1,
+        agents: [],
+        customTools: [],
+        skippedAgentIds: [],
+      };
       harness.core.runtime.agentInstallationHintsFetched = true;
       harness.core.ops.requestRender({ content: true });
       return harness;
     };
-    const flushAll = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+    const flushAll = async () => {
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+    };
 
     configured = false;
     collectionEnabled = false;
@@ -22654,7 +26908,10 @@ describe("settings renderer browser environment", () => {
     collectionEnabled = true;
     const connected = makeHarness();
     await flushAll();
-    assert.strictEqual(connected.content.querySelector(".kimi-quota-note").textContent, "Connected");
+    assert.strictEqual(
+      connected.content.querySelector(".kimi-quota-note").textContent,
+      "Connected"
+    );
     assert.match(collectText(connected.content.querySelector(".kimi-quota-row-action")), /Manage…/);
 
     // Same mount: the card's own Disconnect action updates the summary row.
@@ -22671,7 +26928,10 @@ describe("settings renderer browser environment", () => {
     collectionEnabled = false;
     const disabled = makeHarness();
     await flushAll();
-    assert.strictEqual(disabled.content.querySelector(".kimi-quota-note").textContent, "Disconnected, key kept locally");
+    assert.strictEqual(
+      disabled.content.querySelector(".kimi-quota-note").textContent,
+      "Disconnected, key kept locally"
+    );
     assert.match(collectText(disabled.content.querySelector(".kimi-quota-row-action")), /Manage…/);
   });
 
@@ -22683,23 +26943,30 @@ describe("settings renderer browser environment", () => {
     assert.ok(!agentsSource.includes("buildAgentInstallHintBanner"));
     assert.ok(!css.includes(".agent-badge"));
 
-    const defaultGroupIndex = css.indexOf("grid-template-columns: minmax(58px, max-content) minmax(0, 1fr)");
+    const defaultGroupIndex = css.indexOf(
+      "grid-template-columns: minmax(58px, max-content) minmax(0, 1fr)"
+    );
     const mobileGroupIndex = css.indexOf("@media (max-width: 720px)", defaultGroupIndex);
-    assert.ok(defaultGroupIndex >= 0 && mobileGroupIndex > defaultGroupIndex,
-      "the narrow-window single-column rule must come after the default two-column rule");
+    assert.ok(
+      defaultGroupIndex >= 0 && mobileGroupIndex > defaultGroupIndex,
+      "the narrow-window single-column rule must come after the default two-column rule"
+    );
     const mobileBlock = css.slice(mobileGroupIndex);
     assert.match(
       mobileBlock,
-      /\.agent-detail-group,\s*\.settings-detail-group\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s,
+      /\.agent-detail-group,\s*\.settings-detail-group\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s
     );
   });
 
   it("shows skipped desktop-profile-uninitialized guidance in toast and dismissible card notice across re-renders", async () => {
-    const flushAll = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
+    const flushAll = async () => {
+      for (let i = 0; i < 16; i++) await Promise.resolve();
+    };
     let nextResult = {
       status: "skipped",
       reason: "no-applicable-target",
-      message: "No applicable DeepSeek Harness target (web: web-not-used; desktop: desktop-profile-uninitialized); open the DeepSeek Harness desktop app once to initialize its profile",
+      message:
+        "No applicable DeepSeek Harness target (web: web-not-used; desktop: desktop-profile-uninitialized); open the DeepSeek Harness desktop app once to initialize its profile",
       targets: {
         web: { role: "not-applicable", reason: "web-not-used" },
         desktop: { role: "not-applicable", reason: "desktop-profile-uninitialized" },
@@ -22708,25 +26975,30 @@ describe("settings renderer browser environment", () => {
     let installedSnapshot = false;
     const harness = loadAgentsTabForTest({
       snapshot: { agents: { "deepseek-harness": { integrationInstalled: false, enabled: false } } },
-      agentMetadata: [{
-        id: "deepseek-harness",
-        name: "DeepSeek Harness",
-        eventSource: "plugin",
-        capabilities: {},
-      }],
+      agentMetadata: [
+        {
+          id: "deepseek-harness",
+          name: "DeepSeek Harness",
+          eventSource: "plugin",
+          capabilities: {},
+        },
+      ],
       settingsAPI: {
-        detectAgentInstallations: () => Promise.resolve({
-          checkedAt: 100,
-          agents: [{
-            agentId: "deepseek-harness",
-            detectedInstalled: installedSnapshot,
-            confidence: "high",
-            reason: "desktop-app",
-            detail: "DeepSeek Harness 0.2.2-rc.3",
-          }],
-          customTools: [],
-          skippedAgentIds: [],
-        }),
+        detectAgentInstallations: () =>
+          Promise.resolve({
+            checkedAt: 100,
+            agents: [
+              {
+                agentId: "deepseek-harness",
+                detectedInstalled: installedSnapshot,
+                confidence: "high",
+                reason: "desktop-app",
+                detail: "DeepSeek Harness 0.2.2-rc.3",
+              },
+            ],
+            customTools: [],
+            skippedAgentIds: [],
+          }),
         command: (name) => {
           if (name !== "installAgentIntegration") return Promise.resolve({ status: "ok" });
           return Promise.resolve(nextResult);
@@ -22737,13 +27009,15 @@ describe("settings renderer browser environment", () => {
     harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
     harness.core.runtime.agentInstallationHints = {
       checkedAt: 100,
-      agents: [{
-        agentId: "deepseek-harness",
-        detectedInstalled: true,
-        confidence: "high",
-        reason: "desktop-app",
-        detail: "DeepSeek Harness 0.2.2-rc.3",
-      }],
+      agents: [
+        {
+          agentId: "deepseek-harness",
+          detectedInstalled: true,
+          confidence: "high",
+          reason: "desktop-app",
+          detail: "DeepSeek Harness 0.2.2-rc.3",
+        },
+      ],
       customTools: [],
       skippedAgentIds: [],
     };
@@ -22768,19 +27042,29 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(toasts.length, 1);
     assert.notStrictEqual(toasts[0].options && toasts[0].options.error, true);
     assert.match(toasts[0].message, /DeepSeek Harness/);
-    assert.match(toasts[0].message, /Open the DeepSeek Harness desktop app once to initialize its profile/);
+    assert.match(
+      toasts[0].message,
+      /Open the DeepSeek Harness desktop app once to initialize its profile/
+    );
     assert.doesNotMatch(toasts[0].message, /No local installation was found/);
 
     const notice = harness.content.querySelector(".agent-install-skipped-notice");
     assert.ok(notice, "inline dismissible skipped notice should appear under the DSH row");
-    assert.ok(staleContainers.every((container) => (
-      container && container.querySelector(".agent-install-skipped-notice") === null
-    )), "detached row containers should not be retained and refreshed");
+    assert.ok(
+      staleContainers.every(
+        (container) =>
+          container && container.querySelector(".agent-install-skipped-notice") === null
+      ),
+      "detached row containers should not be retained and refreshed"
+    );
     const noticeText = collectText(notice);
     assert.match(noticeText, /Open the DeepSeek Harness desktop app once/);
     assert.match(noticeText, /Web: not in use/);
     assert.match(noticeText, /Desktop: profile not initialized/);
-    assert.match(noticeText, /Detected via: desktop app installation \(DeepSeek Harness 0\.2\.2-rc\.3\)/);
+    assert.match(
+      noticeText,
+      /Detected via: desktop app installation \(DeepSeek Harness 0\.2\.2-rc\.3\)/
+    );
 
     // Switching subtabs and back keeps the transient notice for the session
     harness.core.runtime.agentsSubtab = "connected";
@@ -22809,34 +27093,41 @@ describe("settings renderer browser environment", () => {
   });
 
   it("explains detector-vs-installer disagreement instead of showing false not-found toast", async () => {
-    const flushAll = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
+    const flushAll = async () => {
+      for (let i = 0; i < 16; i++) await Promise.resolve();
+    };
     const harness = loadAgentsTabForTest({
       snapshot: { agents: { "deepseek-harness": { integrationInstalled: false, enabled: false } } },
-      agentMetadata: [{
-        id: "deepseek-harness",
-        name: "DeepSeek Harness",
-        eventSource: "plugin",
-        capabilities: {},
-      }],
+      agentMetadata: [
+        {
+          id: "deepseek-harness",
+          name: "DeepSeek Harness",
+          eventSource: "plugin",
+          capabilities: {},
+        },
+      ],
       settingsAPI: {
-        command: () => Promise.resolve({
-          status: "skipped",
-          reason: "dsh-not-found",
-          message: "DeepSeek Harness is not installed",
-        }),
+        command: () =>
+          Promise.resolve({
+            status: "skipped",
+            reason: "dsh-not-found",
+            message: "DeepSeek Harness is not installed",
+          }),
       },
     });
     const toasts = [];
     harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
     harness.core.runtime.agentInstallationHints = {
       checkedAt: 200,
-      agents: [{
-        agentId: "deepseek-harness",
-        detectedInstalled: true,
-        confidence: "medium",
-        reason: "parent-dir",
-        detail: "C:\\Users\\demo\\.dsh",
-      }],
+      agents: [
+        {
+          agentId: "deepseek-harness",
+          detectedInstalled: true,
+          confidence: "medium",
+          reason: "parent-dir",
+          detail: "C:\\Users\\demo\\.dsh",
+        },
+      ],
       customTools: [],
       skippedAgentIds: [],
     };
@@ -22857,7 +27148,9 @@ describe("settings renderer browser environment", () => {
   });
 
   it("surfaces detailed batch Install all skip guidance and notices when multiple detected tools skip", async () => {
-    const flushAll = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+    const flushAll = async () => {
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    };
     const harness = loadAgentsTabForTest({
       snapshot: {
         agents: {
@@ -22866,7 +27159,12 @@ describe("settings renderer browser environment", () => {
         },
       },
       agentMetadata: [
-        { id: "deepseek-harness", name: "DeepSeek Harness", eventSource: "plugin", capabilities: {} },
+        {
+          id: "deepseek-harness",
+          name: "DeepSeek Harness",
+          eventSource: "plugin",
+          capabilities: {},
+        },
         { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {} },
       ],
       settingsAPI: {
@@ -22896,8 +27194,18 @@ describe("settings renderer browser environment", () => {
     harness.core.runtime.agentInstallationHints = {
       checkedAt: 300,
       agents: [
-        { agentId: "deepseek-harness", detectedInstalled: true, confidence: "high", reason: "desktop-app" },
-        { agentId: "qwen-code", detectedInstalled: true, confidence: "medium", reason: "command-path" },
+        {
+          agentId: "deepseek-harness",
+          detectedInstalled: true,
+          confidence: "high",
+          reason: "desktop-app",
+        },
+        {
+          agentId: "qwen-code",
+          detectedInstalled: true,
+          confidence: "medium",
+          reason: "command-path",
+        },
       ],
       customTools: [],
       skippedAgentIds: [],
@@ -22932,7 +27240,9 @@ describe("settings renderer browser environment", () => {
     };
     const harness = loadAgentsTabForTest({
       snapshot: {
-        agents: Object.fromEntries(agentMetadata.map(({ id }) => [id, { integrationInstalled: false, enabled: false }])),
+        agents: Object.fromEntries(
+          agentMetadata.map(({ id }) => [id, { integrationInstalled: false, enabled: false }])
+        ),
       },
       agentMetadata,
       settingsAPI: { command, detectAgentInstallations: async () => detectionResult },
@@ -22960,9 +27270,10 @@ describe("settings renderer browser environment", () => {
       harness.content.querySelector(".agent-integration-action").click();
       await flushAsync();
 
-      assert.deepStrictEqual(harness.toasts.map((toast) => toast.message), [
-        `No local installation was found for ${name}.`,
-      ]);
+      assert.deepStrictEqual(
+        harness.toasts.map((toast) => toast.message),
+        [`No local installation was found for ${name}.`]
+      );
       assert.strictEqual(harness.content.querySelector(".agent-install-skipped-notice"), null);
     });
   }
@@ -22977,17 +27288,24 @@ describe("settings renderer browser environment", () => {
     harness.content.querySelector(".agent-integration-action").click();
     await flushAsync();
 
-    const detail = "Clawd detected this tool locally, but the installer did not find an active profile or CLI to attach to.";
-    const primaryLine = harness.content.querySelector(".agent-install-skipped-notice .agent-dsh-notice-line");
-    assert.deepStrictEqual([harness.toasts[0].message, primaryLine.textContent], [
-      `Detected locally, but installer skipped Codex: ${detail}`,
-      detail,
-    ]);
+    const detail =
+      "Clawd detected this tool locally, but the installer did not find an active profile or CLI to attach to.";
+    const primaryLine = harness.content.querySelector(
+      ".agent-install-skipped-notice .agent-dsh-notice-line"
+    );
+    assert.deepStrictEqual(
+      [harness.toasts[0].message, primaryLine.textContent],
+      [`Detected locally, but installer skipped Codex: ${detail}`, detail]
+    );
     assert.ok(!harness.toasts[0].message.includes(message));
   });
 
   const dshAgent = {
-    id: "deepseek-harness", name: "DeepSeek Harness", eventSource: "plugin", capabilities: {}, cleanupSuggestionExempt: false,
+    id: "deepseek-harness",
+    name: "DeepSeek Harness",
+    eventSource: "plugin",
+    capabilities: {},
+    cleanupSuggestionExempt: false,
   };
   const uninitializedDesktop = {
     status: "skipped",
@@ -22997,7 +27315,12 @@ describe("settings renderer browser environment", () => {
 
   for (const [failure, retry] of [
     ["an error result", async () => ({ status: "error", message: "boom" })],
-    ["a rejected promise", async () => { throw new Error("boom"); }],
+    [
+      "a rejected promise",
+      async () => {
+        throw new Error("boom");
+      },
+    ],
   ]) {
     it(`clears a skipped DSH notice when a single-card retry returns ${failure}`, async () => {
       let install = async () => uninitializedDesktop;
@@ -23015,14 +27338,20 @@ describe("settings renderer browser environment", () => {
       await flushAsync();
 
       assert.strictEqual(harness.toasts[1].message, "Failed: boom");
-      assert.strictEqual(harness.content.querySelectorAll(".agent-install-skipped-notice").length, 0);
+      assert.strictEqual(
+        harness.content.querySelectorAll(".agent-install-skipped-notice").length,
+        0
+      );
     });
   }
 
   it("clears both skipped notices when Install all retries fail", async () => {
     let fail = false;
     const harness = loadSkippedInstallTest({
-      agentMetadata: [dshAgent, { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {} }],
+      agentMetadata: [
+        dshAgent,
+        { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {} },
+      ],
       command: async (name, { agentId }) => {
         assert.strictEqual(name, "installAgentIntegration");
         if (fail) return { status: "error", message: "boom" };
@@ -23057,7 +27386,9 @@ describe("settings renderer browser environment", () => {
     await flushAsync();
     assert.ok(harness.content.querySelector(".agent-install-skipped-notice"));
 
-    harness.core.state.snapshot = { agents: { [dshAgent.id]: { integrationInstalled: true, enabled: true } } };
+    harness.core.state.snapshot = {
+      agents: { [dshAgent.id]: { integrationInstalled: true, enabled: true } },
+    };
     harness.detectionResult.agents[0].detectedInstalled = false;
     harness.core.runtime.agentInstallationHints = harness.detectionResult;
     harness.core.runtime.agentsSubtab = "connected";
@@ -23091,11 +27422,14 @@ describe("settings renderer browser environment", () => {
     await flushAsync();
 
     const notice = harness.content.querySelector(".agent-install-skipped-notice");
-    assert.deepStrictEqual([
-      harness.toasts[0].message,
-      notice.querySelector(".agent-dsh-notice-line").textContent,
-      notice.querySelector(".agent-install-skipped-detail").textContent,
-    ], [`DeepSeek Harness skipped: ${message}`, message, "Desktop: x $& y"]);
+    assert.deepStrictEqual(
+      [
+        harness.toasts[0].message,
+        notice.querySelector(".agent-dsh-notice-line").textContent,
+        notice.querySelector(".agent-install-skipped-detail").textContent,
+      ],
+      [`DeepSeek Harness skipped: ${message}`, message, "Desktop: x $& y"]
+    );
   });
 });
 
@@ -23132,7 +27466,8 @@ describe("macOS platform detection (Settings shortcut labels)", () => {
 function createChoiceDocument() {
   const body = new FakeElement("body");
   const document = {
-    body, activeElement: body,
+    body,
+    activeElement: body,
     createElement(tag) {
       const node = new FakeElement(tag);
       node.focus = () => {
@@ -23145,7 +27480,7 @@ function createChoiceDocument() {
       return node;
     },
     getElementById(id) {
-      const visit = (node) => node.id === id ? node : node.children.map(visit).find(Boolean);
+      const visit = (node) => (node.id === id ? node : node.children.map(visit).find(Boolean));
       return visit(body) || null;
     },
   };
@@ -23173,7 +27508,10 @@ describe("Settings tabs and segmented choice contracts", () => {
     document.body.appendChild(panel);
     const host = core.helpers.createSubpageHost();
     host.render(panel, (body) => {
-      const row = buildFakeSettingRow(document, { label: "Label", description: "Folded description" });
+      const row = buildFakeSettingRow(document, {
+        label: "Label",
+        description: "Folded description",
+      });
       core.helpers.attachDescriptionDisclosure(row.element);
       body.appendChild(row.element);
     });
@@ -23193,7 +27531,10 @@ describe("Settings tabs and segmented choice contracts", () => {
   it("replaces only subpage bodies, restores lost focus and invalidates disposed scroll work", () => {
     const document = createChoiceDocument();
     const frames = [];
-    const core = loadSettingsCoreForTest({}, { document, requestAnimationFrame: (cb) => frames.push(cb) });
+    const core = loadSettingsCoreForTest(
+      {},
+      { document, requestAnimationFrame: (cb) => frames.push(cb) }
+    );
     const scroller = document.createElement("main");
     scroller.id = "content";
     document.body.appendChild(scroller);
@@ -23203,7 +27544,11 @@ describe("Settings tabs and segmented choice contracts", () => {
     const panel = document.createElement("div");
     scroller.appendChild(panel);
     let cleanups = 0;
-    const host = core.helpers.createSubpageHost({ disposeBody: () => { cleanups++; } });
+    const host = core.helpers.createSubpageHost({
+      disposeBody: () => {
+        cleanups++;
+      },
+    });
     const renderInput = (body) => {
       const input = document.createElement("input");
       input.setAttribute("data-settings-focus-key", "draft");
@@ -23221,13 +27566,21 @@ describe("Settings tabs and segmented choice contracts", () => {
     assert.strictEqual(document.activeElement, fallback);
     const modal = document.createElement("button");
     document.body.appendChild(modal);
-    host.render(panel, (body) => { renderInput(body); modal.focus(); });
+    host.render(panel, (body) => {
+      renderInput(body);
+      modal.focus();
+    });
     assert.strictEqual(document.activeElement, modal, "a dialog keeps its focus");
     host.dispose();
     scroller.scrollTop = 20;
-    frames.forEach((frame) => frame());
+    for (const frame of frames) frame();
     assert.equal(scroller.scrollTop, 20);
-    assert.equal(host.render(panel, () => { throw new Error("disposed host rendered"); }), false);
+    assert.equal(
+      host.render(panel, () => {
+        throw new Error("disposed host rendered");
+      }),
+      false
+    );
   });
 
   for (const orientation of ["horizontal", "vertical"]) {
@@ -23235,8 +27588,14 @@ describe("Settings tabs and segmented choice contracts", () => {
       const document = createChoiceDocument();
       const core = loadSettingsCoreForTest({}, { document });
       const changes = [];
-      const control = core.helpers.buildTabs({ id: "test-tabs", ariaLabel: "Views", value: "a",
-        orientation, options: choiceOptions(), onChange: (value) => changes.push(value) });
+      const control = core.helpers.buildTabs({
+        id: "test-tabs",
+        ariaLabel: "Views",
+        value: "a",
+        orientation,
+        options: choiceOptions(),
+        onChange: (value) => changes.push(value),
+      });
       const [a, b, c] = mountChoice(document, control);
       assert.equal(control.element.getAttribute("role"), "tablist");
       assert.equal(control.element.getAttribute("aria-orientation"), orientation);
@@ -23247,7 +27606,9 @@ describe("Settings tabs and segmented choice contracts", () => {
         assert.equal(panel.getAttribute("role"), "tabpanel");
       }
       a.focus();
-      a.dispatchEvent(createKeyboardEventForTest(orientation === "vertical" ? "ArrowDown" : "ArrowRight"));
+      a.dispatchEvent(
+        createKeyboardEventForTest(orientation === "vertical" ? "ArrowDown" : "ArrowRight")
+      );
       assert.strictEqual(document.activeElement, c);
       assert.equal(control.getValue(), "a");
       assert.deepEqual(changes, []);
@@ -23261,13 +27622,17 @@ describe("Settings tabs and segmented choice contracts", () => {
       assert.equal(c.getAttribute("aria-selected"), "true");
       assert.equal(control.panels.get("a").hidden, true);
       assert.equal(control.panels.get("c").hidden, false);
-      c.dispatchEvent(createKeyboardEventForTest(orientation === "vertical" ? "ArrowDown" : "ArrowRight"));
+      c.dispatchEvent(
+        createKeyboardEventForTest(orientation === "vertical" ? "ArrowDown" : "ArrowRight")
+      );
       assert.strictEqual(document.activeElement, a);
       a.dispatchEvent(createKeyboardEventForTest("End"));
       assert.strictEqual(document.activeElement, c);
       c.dispatchEvent(createKeyboardEventForTest("Home"));
       assert.strictEqual(document.activeElement, a);
-      const perpendicular = createKeyboardEventForTest(orientation === "vertical" ? "ArrowRight" : "ArrowDown");
+      const perpendicular = createKeyboardEventForTest(
+        orientation === "vertical" ? "ArrowRight" : "ArrowDown"
+      );
       a.dispatchEvent(perpendicular);
       assert.ok(!perpendicular.defaultPrevented);
       const outside = document.createElement("input");
@@ -23307,8 +27672,13 @@ describe("Settings tabs and segmented choice contracts", () => {
     const document = createChoiceDocument();
     const core = loadSettingsCoreForTest({}, { document });
     let accept = true;
-    const control = core.helpers.buildSegmentedRadio({ id: "choice", ariaLabel: "Mode", value: "a",
-      options: choiceOptions(), onChange: () => accept });
+    const control = core.helpers.buildSegmentedRadio({
+      id: "choice",
+      ariaLabel: "Mode",
+      value: "a",
+      options: choiceOptions(),
+      onChange: () => accept,
+    });
     const [a, b, c] = mountChoice(document, control);
     a.focus();
     a.dispatchEvent(createKeyboardEventForTest("ArrowRight"));
@@ -23330,8 +27700,16 @@ describe("Settings tabs and segmented choice contracts", () => {
       const core = loadSettingsCoreForTest({}, { document });
       const deferred = createDeferred();
       let calls = 0;
-      const control = core.helpers.buildSegmentedRadio({ id: "race", ariaLabel: "Mode", value: "a",
-        options: choiceOptions(), onChange: () => { calls++; return deferred.promise; } });
+      const control = core.helpers.buildSegmentedRadio({
+        id: "race",
+        ariaLabel: "Mode",
+        value: "a",
+        options: choiceOptions(),
+        onChange: () => {
+          calls++;
+          return deferred.promise;
+        },
+      });
       const [a, , c] = mountChoice(document, control);
       c.focus();
       c.click();
@@ -23360,8 +27738,16 @@ describe("Settings tabs and segmented choice contracts", () => {
     const deferred = createDeferred();
     let calls = 0;
     let buttons;
-    const control = core.helpers.buildSegmentedRadio({ ariaLabel: "Mode", value: "a", options: choiceOptions(),
-      onChange() { calls++; buttons[0].click(); return deferred.promise; } });
+    const control = core.helpers.buildSegmentedRadio({
+      ariaLabel: "Mode",
+      value: "a",
+      options: choiceOptions(),
+      onChange() {
+        calls++;
+        buttons[0].click();
+        return deferred.promise;
+      },
+    });
     buttons = mountChoice(document, control);
     buttons[2].focus();
     buttons[2].click();
@@ -23374,7 +27760,11 @@ describe("Settings tabs and segmented choice contracts", () => {
     deferred.resolve(false);
     await settleChoice();
     assert.equal(control.getValue(), "c");
-    assert.equal(control.element.getAttribute("aria-busy"), before, "disposed DOM must not be patched");
+    assert.equal(
+      control.element.getAttribute("aria-busy"),
+      before,
+      "disposed DOM must not be patched"
+    );
     assert.strictEqual(document.activeElement, outside);
     assert.equal(core.state.mountedControls.segmentedRadios.size, 0);
   });
@@ -23383,8 +27773,12 @@ describe("Settings tabs and segmented choice contracts", () => {
     const document = createChoiceDocument();
     const core = loadSettingsCoreForTest({}, { document });
     const deferred = createDeferred();
-    const control = core.helpers.buildSegmentedRadio({ ariaLabel: "Mode", value: "a", options: choiceOptions(),
-      onChange: () => deferred.promise });
+    const control = core.helpers.buildSegmentedRadio({
+      ariaLabel: "Mode",
+      value: "a",
+      options: choiceOptions(),
+      onChange: () => deferred.promise,
+    });
     const buttons = mountChoice(document, control);
     buttons[2].focus();
     buttons[2].click();
@@ -23399,8 +27793,10 @@ describe("Settings tabs and segmented choice contracts", () => {
 
   it("restores focused-but-unselected tabs on sidebar and content replacement without stealing modal focus", () => {
     const document = createChoiceDocument();
-    const sidebar = document.createElement("aside"); sidebar.id = "sidebar";
-    const content = document.createElement("main"); content.id = "content";
+    const sidebar = document.createElement("aside");
+    sidebar.id = "sidebar";
+    const content = document.createElement("main");
+    content.id = "content";
     document.body.append(sidebar, content);
     const core = loadSettingsCoreForTest({}, { document });
     let control;
@@ -23410,11 +27806,20 @@ describe("Settings tabs and segmented choice contracts", () => {
       control?.dispose();
       sidebar.innerHTML = "";
       content.innerHTML = "";
-      control = core.helpers.buildTabs({ id: "navigation", ariaLabel: "Pages", value: "a", options });
+      control = core.helpers.buildTabs({
+        id: "navigation",
+        ariaLabel: "Pages",
+        value: "a",
+        options,
+      });
       sidebar.appendChild(control.element);
       for (const panel of control.panels.values()) content.appendChild(panel);
     };
-    core.ops.installRenderHooks({ sidebar: render, content: () => {}, modal: () => modalFocus?.focus() });
+    core.ops.installRenderHooks({
+      sidebar: render,
+      content: () => {},
+      modal: () => modalFocus?.focus(),
+    });
     core.ops.requestRender({ sidebar: true, content: true });
     control.focus("c");
     core.ops.requestRender({ sidebar: true, content: true });
@@ -23423,7 +27828,11 @@ describe("Settings tabs and segmented choice contracts", () => {
     assert.equal(document.activeElement.tabIndex, 0);
     options = choiceOptions().filter((option) => option.value !== "c");
     core.ops.requestRender({ sidebar: true, content: true });
-    assert.equal(document.activeElement.dataset.value, "a", "removed focus falls back to selected tab");
+    assert.equal(
+      document.activeElement.dataset.value,
+      "a",
+      "removed focus falls back to selected tab"
+    );
     modalFocus = document.createElement("input");
     document.body.appendChild(modalFocus);
     core.ops.requestRender({ sidebar: true, content: true, modal: true });
@@ -23432,29 +27841,92 @@ describe("Settings tabs and segmented choice contracts", () => {
 
   it("integrates the actual sidebar shell without coupling sidebar disposal to content refresh", () => {
     const document = createChoiceDocument();
-    const sidebar = document.createElement("aside"); sidebar.id = "sidebar";
-    const content = document.createElement("main"); content.id = "content";
+    const sidebar = document.createElement("aside");
+    sidebar.id = "sidebar";
+    const content = document.createElement("main");
+    content.id = "content";
     document.body.append(sidebar, content);
     const core = loadSettingsCoreForTest({}, { document });
     let exits = 0;
-    for (const id of ["general", "pet", "notifications", "sessions", "permissions", "agents", "remote-ssh", "discord-presence", "theme", "animOverrides", "shortcuts", "recap", "about"]) {
-      core.tabs[id] = { render(panel) { const heading = document.createElement("h1"); heading.textContent = id; panel.appendChild(heading); },
-        onExit() { exits++; } };
+    for (const id of [
+      "general",
+      "pet",
+      "notifications",
+      "sessions",
+      "permissions",
+      "agents",
+      "remote-ssh",
+      "discord-presence",
+      "theme",
+      "animOverrides",
+      "shortcuts",
+      "recap",
+      "about",
+    ]) {
+      core.tabs[id] = {
+        render(panel) {
+          const heading = document.createElement("h1");
+          heading.textContent = id;
+          panel.appendChild(heading);
+        },
+        onExit() {
+          exits++;
+        },
+      };
     }
     const source = fs.readFileSync(SETTINGS_RENDERER, "utf8");
-    vm.runInNewContext(source.slice(0, source.indexOf("globalThis.ClawdSettingsTabGeneral.init(core);")), {
-      ClawdSettingsCore: core, document,
-      ClawdSettingsDoctorModal: { renderSidebarIndicator(parent) { parent.appendChild(document.createElement("button")); } },
-    });
+    vm.runInNewContext(
+      source.slice(0, source.indexOf("globalThis.ClawdSettingsTabGeneral.init(core);")),
+      {
+        ClawdSettingsCore: core,
+        document,
+        ClawdSettingsDoctorModal: {
+          renderSidebarIndicator(parent) {
+            parent.appendChild(document.createElement("button"));
+          },
+        },
+      }
+    );
     core.ops.requestRender({ sidebar: true, content: true });
     const group = sidebar.children[1];
     assert.equal(group.getAttribute("role"), "tablist");
-    const [general, pet, notifications, sessions, permissions, agents, remoteSsh, discordPresence, theme, animOverrides, shortcuts, recap, about] = group.querySelectorAll("button");
+    const [
+      general,
+      pet,
+      notifications,
+      sessions,
+      permissions,
+      agents,
+      remoteSsh,
+      discordPresence,
+      theme,
+      animOverrides,
+      shortcuts,
+      recap,
+      about,
+    ] = group.querySelectorAll("button");
     for (const button of [agents, theme, recap]) {
-      assert.ok(button.classList.contains("sidebar-item-group-start"), `${button.dataset.value} starts a group`);
+      assert.ok(
+        button.classList.contains("sidebar-item-group-start"),
+        `${button.dataset.value} starts a group`
+      );
     }
-    for (const button of [general, pet, notifications, sessions, permissions, remoteSsh, discordPresence, animOverrides, shortcuts, about]) {
-      assert.ok(!button.classList.contains("sidebar-item-group-start"), `${button.dataset.value} does not start a group`);
+    for (const button of [
+      general,
+      pet,
+      notifications,
+      sessions,
+      permissions,
+      remoteSsh,
+      discordPresence,
+      animOverrides,
+      shortcuts,
+      about,
+    ]) {
+      assert.ok(
+        !button.classList.contains("sidebar-item-group-start"),
+        `${button.dataset.value} does not start a group`
+      );
     }
     general.focus();
     general.dispatchEvent(createKeyboardEventForTest("ArrowDown"));
@@ -23475,12 +27947,22 @@ describe("Settings tabs and segmented choice contracts", () => {
   it("Codex approval settings: pending blocks repeat clicks across rerenders and recovers after failure", async () => {
     const pending = createDeferred();
     let calls = 0;
-    const harness = loadAgentsTabForTest({ snapshot: { agents: { codex: { integrationInstalled: true, enabled: true, permissionMode: "native" } } },
+    const harness = loadAgentsTabForTest({
+      snapshot: {
+        agents: { codex: { integrationInstalled: true, enabled: true, permissionMode: "native" } },
+      },
       agentMetadata: [{ id: "codex", name: "Codex", capabilities: { permissionApproval: true } }],
       collapsedGroups: { "agents:codex": false },
-      settingsAPI: { command() { calls++; return pending.promise; } } });
+      settingsAPI: {
+        command() {
+          calls++;
+          return pending.promise;
+        },
+      },
+    });
     harness.core.ops.requestRender({ content: true });
-    let toggle = harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
+    let toggle =
+      harness.core.state.mountedControls.agentPermissionModes.get("codex").control.element;
     toggle.click();
     assert.equal(calls, 1);
     harness.core.ops.requestRender({ content: true });
@@ -23494,7 +27976,6 @@ describe("Settings tabs and segmented choice contracts", () => {
     assert.equal(toggle.getAttribute("aria-checked"), "false");
   });
 });
-
 
 describe("kiro-desktop: agent settings", () => {
   it("kiro-desktop: reminder capability renders its flag and trusted-workspace hint", async () => {
@@ -23517,17 +27998,28 @@ describe("kiro-desktop: agent settings", () => {
     });
     harness.core.ops.requestRender({ content: true });
     harness.raf.flush();
-    const reminderSwitch = [...harness.core.state.mountedControls.agentSwitches.values()]
-      .find(meta => meta.agentId === "kiro-desktop" && meta.flag === "permissionsEnabled");
+    const reminderSwitch = [...harness.core.state.mountedControls.agentSwitches.values()].find(
+      (meta) => meta.agentId === "kiro-desktop" && meta.flag === "permissionsEnabled"
+    );
     assert.ok(reminderSwitch);
     assert.match(collectText(harness.content), /Show a reminder when confirmation is needed/);
-    assert.match(collectText(harness.content.querySelector(".agent-kiro-desktop-hint")), /trusted workspaces/);
+    assert.match(
+      collectText(harness.content.querySelector(".agent-kiro-desktop-hint")),
+      /trusted workspaces/
+    );
     assert.strictEqual(agent.capabilities.permissionApproval, false);
     reminderSwitch.element.click();
     await Promise.resolve();
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(commands)), [["setAgentFlag", {
-      agentId: "kiro-desktop", flag: "permissionsEnabled", value: false,
-    }]]);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(commands)), [
+      [
+        "setAgentFlag",
+        {
+          agentId: "kiro-desktop",
+          flag: "permissionsEnabled",
+          value: false,
+        },
+      ],
+    ]);
   });
 });
 

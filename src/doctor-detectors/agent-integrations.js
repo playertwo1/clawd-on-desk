@@ -29,6 +29,7 @@ const {
 } = require("../../hooks/kimi-install");
 const { parseTomlSections: parseCodewhaleTomlSections } = require("../../hooks/codewhale-install");
 const { findStandaloneBridge, listOtherOmpProfileAgentDirs } = require("../../hooks/omp-install");
+const { SHARED_FILES: EXTENSION_SHARED_FILES } = require("../../hooks/pi-family-install");
 const { getAgentDescriptors } = require("./agent-descriptors");
 const { effectiveClaudeConfigDirs } = require("../../hooks/claude-config-dirs");
 const {
@@ -2772,7 +2773,14 @@ function checkExtensionMode(descriptor, options) {
 
   const extensionFileExists = fileExists(options.fs, extensionPath);
   const coreFileExists = fileExists(options.fs, corePath);
-  if (!extensionFileExists || !coreFileExists) {
+  const sharedFileNames = Array.isArray(descriptor.sharedFiles)
+    ? descriptor.sharedFiles
+    : EXTENSION_SHARED_FILES;
+  const missingSharedFiles = sharedFileNames.filter(
+    (fileName) => !fileExists(options.fs, path.join(extensionDir, fileName))
+  );
+  const sharedFilesExist = missingSharedFiles.length === 0;
+  if (!extensionFileExists || !coreFileExists || !sharedFilesExist) {
     return makeDetail(descriptor, "broken-path", {
       level: "warning",
       parentDirExists: true,
@@ -2784,6 +2792,8 @@ function checkExtensionMode(descriptor, options) {
       corePath,
       extensionFileExists,
       coreFileExists,
+      sharedFilesExist,
+      missingSharedFiles,
       detail: `${agentName} extension files are missing or incomplete`,
     });
   }
@@ -2799,6 +2809,7 @@ function checkExtensionMode(descriptor, options) {
     corePath,
     extensionFileExists,
     coreFileExists,
+    sharedFilesExist,
     detail: `${extensionDir} extension verified`,
   });
 }
