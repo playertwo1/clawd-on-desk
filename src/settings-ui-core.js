@@ -42,6 +42,15 @@
   const formatAcceleratorLabel =
     shortcutApi.formatAcceleratorLabel || ((value) => value || "— unassigned —");
   const formatAcceleratorPartial = shortcutApi.formatAcceleratorPartial || (() => "");
+  const formatShortcutButtonAriaLabel =
+    shortcutApi.formatShortcutButtonAriaLabel ||
+    ((buttonLabel, actionLabel) => {
+      const buttonText = typeof buttonLabel === "string" ? buttonLabel.trim() : "";
+      const actionText = typeof actionLabel === "string" ? actionLabel.trim() : "";
+      if (!buttonText) return actionText;
+      if (!actionText) return buttonText;
+      return `${buttonText}: ${actionText}`;
+    });
 
   // startsWith("Mac") not /\bMac\b/ — "MacIntel" has \w after "c", fails \b (regression #135).
   const IS_MAC = (navigator.platform || "").startsWith("Mac");
@@ -2052,11 +2061,16 @@
     return row;
   }
 
-  function buildShortcutButton(label, onClick, { disabled = false, accent = false } = {}) {
+  function buildShortcutButton(
+    label,
+    onClick,
+    { disabled = false, accent = false, ariaLabel = null } = {}
+  ) {
     return buildButton({
       label,
       disabled,
       tone: accent ? "accent" : "neutral",
+      ariaLabel,
       onClick: disabled ? null : onClick,
     });
   }
@@ -3818,6 +3832,7 @@
     buildAcceleratorFromEvent,
     formatAcceleratorLabel,
     formatAcceleratorPartial,
+    formatShortcutButtonAriaLabel,
   };
 
   core.ops = {

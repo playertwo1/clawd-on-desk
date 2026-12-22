@@ -12,6 +12,7 @@ const {
   normalizeKey,
   buildAcceleratorFromEvent,
   formatAcceleratorLabel,
+  formatShortcutButtonAriaLabel,
   normalizeShortcuts,
   isDangerousAccelerator,
   acceleratorsConflict,
@@ -150,10 +151,9 @@ describe("normalizeKey", () => {
 
 describe("buildAcceleratorFromEvent", () => {
   it("cancels on bare escape", () => {
-    assert.deepStrictEqual(
-      buildAcceleratorFromEvent({ key: "Escape", code: "Escape" }),
-      { action: "cancel" }
-    );
+    assert.deepStrictEqual(buildAcceleratorFromEvent({ key: "Escape", code: "Escape" }), {
+      action: "cancel",
+    });
   });
 
   it("waits for a non-modifier key and reports held modifiers for live preview", () => {
@@ -171,46 +171,40 @@ describe("buildAcceleratorFromEvent", () => {
       { action: "pending", modifiers: ["CommandOrControl", "Shift"] }
     );
     assert.deepStrictEqual(
-      buildAcceleratorFromEvent({
-        key: "Control",
-        code: "ControlLeft",
-        ctrlKey: true,
-        shiftKey: true,
-      }, { isMac: true }),
+      buildAcceleratorFromEvent(
+        {
+          key: "Control",
+          code: "ControlLeft",
+          ctrlKey: true,
+          shiftKey: true,
+        },
+        { isMac: true }
+      ),
       { action: "pending", modifiers: ["Control", "Shift"] }
     );
-    assert.deepStrictEqual(
-      buildAcceleratorFromEvent({ key: "Alt", code: "AltLeft" }),
-      { action: "pending", modifiers: [] }
-    );
+    assert.deepStrictEqual(buildAcceleratorFromEvent({ key: "Alt", code: "AltLeft" }), {
+      action: "pending",
+      modifiers: [],
+    });
   });
 
   it("rejects accelerators without modifiers", () => {
-    assert.deepStrictEqual(
-      buildAcceleratorFromEvent({ key: "a", code: "KeyA" }),
-      { action: "reject", reason: "must include modifier" }
-    );
+    assert.deepStrictEqual(buildAcceleratorFromEvent({ key: "a", code: "KeyA" }), {
+      action: "reject",
+      reason: "must include modifier",
+    });
   });
 
   it("formats live partial previews for modifier-only state", () => {
     const { formatAcceleratorPartial } = require("../src/shortcut-actions");
     assert.strictEqual(formatAcceleratorPartial([]), "");
-    assert.strictEqual(
-      formatAcceleratorPartial(["CommandOrControl", "Shift"]),
-      "Ctrl+Shift+…"
-    );
+    assert.strictEqual(formatAcceleratorPartial(["CommandOrControl", "Shift"]), "Ctrl+Shift+…");
     assert.strictEqual(
       formatAcceleratorPartial(["CommandOrControl", "Shift"], { isMac: true }),
       "⌘⇧…"
     );
-    assert.strictEqual(
-      formatAcceleratorPartial(["CommandOrControl", "Alt"]),
-      "Ctrl+Alt+…"
-    );
-    assert.strictEqual(
-      formatAcceleratorPartial(["Control", "Shift"], { isMac: true }),
-      "⌃⇧…"
-    );
+    assert.strictEqual(formatAcceleratorPartial(["CommandOrControl", "Alt"]), "Ctrl+Alt+…");
+    assert.strictEqual(formatAcceleratorPartial(["Control", "Shift"], { isMac: true }), "⌃⇧…");
     assert.strictEqual(
       formatAcceleratorPartial(["CommandOrControl", "Control", "Shift"], { isMac: false }),
       "Ctrl+Shift+…"
@@ -228,31 +222,40 @@ describe("buildAcceleratorFromEvent", () => {
       { action: "commit", accelerator: "CommandOrControl+Shift+Y" }
     );
     assert.deepStrictEqual(
-      buildAcceleratorFromEvent({
-        key: "c",
-        code: "KeyC",
-        metaKey: true,
-        shiftKey: true,
-        altKey: true,
-      }, { isMac: true }),
+      buildAcceleratorFromEvent(
+        {
+          key: "c",
+          code: "KeyC",
+          metaKey: true,
+          shiftKey: true,
+          altKey: true,
+        },
+        { isMac: true }
+      ),
       { action: "commit", accelerator: "CommandOrControl+Shift+Alt+C" }
     );
     assert.deepStrictEqual(
-      buildAcceleratorFromEvent({
-        key: "k",
-        code: "KeyK",
-        ctrlKey: true,
-        shiftKey: true,
-      }, { isMac: true }),
+      buildAcceleratorFromEvent(
+        {
+          key: "k",
+          code: "KeyK",
+          ctrlKey: true,
+          shiftKey: true,
+        },
+        { isMac: true }
+      ),
       { action: "commit", accelerator: "Control+Shift+K" }
     );
     assert.deepStrictEqual(
-      buildAcceleratorFromEvent({
-        key: "k",
-        code: "KeyK",
-        ctrlKey: true,
-        metaKey: true,
-      }, { isMac: true }),
+      buildAcceleratorFromEvent(
+        {
+          key: "k",
+          code: "KeyK",
+          ctrlKey: true,
+          metaKey: true,
+        },
+        { isMac: true }
+      ),
       { action: "commit", accelerator: "CommandOrControl+Control+K" }
     );
   });
@@ -260,10 +263,7 @@ describe("buildAcceleratorFromEvent", () => {
 
 describe("formatAcceleratorLabel", () => {
   it("formats labels for Windows/Linux", () => {
-    assert.strictEqual(
-      formatAcceleratorLabel("CommandOrControl+Shift+Alt+C"),
-      "Ctrl+Shift+Alt+C"
-    );
+    assert.strictEqual(formatAcceleratorLabel("CommandOrControl+Shift+Alt+C"), "Ctrl+Shift+Alt+C");
     assert.strictEqual(
       formatAcceleratorLabel("CommandOrControl+Control+K", { isMac: false }),
       "Ctrl+K"
@@ -276,47 +276,33 @@ describe("formatAcceleratorLabel", () => {
       formatAcceleratorLabel("CommandOrControl+Shift+Alt+C", { isMac: true }),
       "⌘⇧⌥C"
     );
-    assert.strictEqual(
-      formatAcceleratorLabel("Shift+ArrowUp", { isMac: true }),
-      "⇧↑"
-    );
-    assert.strictEqual(
-      formatAcceleratorLabel("Control+Shift+K", { isMac: true }),
-      "⌃⇧K"
-    );
+    assert.strictEqual(formatAcceleratorLabel("Shift+ArrowUp", { isMac: true }), "⇧↑");
+    assert.strictEqual(formatAcceleratorLabel("Control+Shift+K", { isMac: true }), "⌃⇧K");
   });
 });
 
 describe("normalizeShortcuts", () => {
   it("preserves an explicit native Control binding on macOS", () => {
     assert.strictEqual(
-      normalizeShortcuts(
-        { togglePet: "Control+Shift+K" },
-        getDefaultShortcuts(),
-        { isMac: true }
-      ).togglePet,
+      normalizeShortcuts({ togglePet: "Control+Shift+K" }, getDefaultShortcuts(), { isMac: true })
+        .togglePet,
       "Control+Shift+K"
     );
   });
 
   it("preserves the explicit token while comparing it by platform semantics", () => {
     assert.strictEqual(
-      normalizeShortcuts(
-        { togglePet: "Control+Shift+K" },
-        getDefaultShortcuts(),
-        { isMac: false }
-      ).togglePet,
+      normalizeShortcuts({ togglePet: "Control+Shift+K" }, getDefaultShortcuts(), { isMac: false })
+        .togglePet,
       "Control+Shift+K"
     );
   });
 
   it("preserves an explicit Control token when it is equivalent to the default off macOS", () => {
     assert.strictEqual(
-      normalizeShortcuts(
-        { togglePet: "Control+Shift+Alt+C" },
-        getDefaultShortcuts(),
-        { isMac: false }
-      ).togglePet,
+      normalizeShortcuts({ togglePet: "Control+Shift+Alt+C" }, getDefaultShortcuts(), {
+        isMac: false,
+      }).togglePet,
       "Control+Shift+Alt+C"
     );
   });
@@ -335,11 +321,14 @@ describe("normalizeShortcuts", () => {
 
   it("treats empty or null values as unassigned", () => {
     assert.deepStrictEqual(
-      normalizeShortcuts({
-        togglePet: "",
-        permissionAllow: null,
-        permissionDeny: undefined,
-      }, getDefaultShortcuts()),
+      normalizeShortcuts(
+        {
+          togglePet: "",
+          permissionAllow: null,
+          permissionDeny: undefined,
+        },
+        getDefaultShortcuts()
+      ),
       {
         togglePet: null,
         quickSelectSession: null,
@@ -351,31 +340,41 @@ describe("normalizeShortcuts", () => {
 
   it("falls back to defaults on invalid or dangerous values", () => {
     assert.deepStrictEqual(
-      normalizeShortcuts({
-        togglePet: "Ctrl+C",
-        permissionAllow: "totally invalid",
-        permissionDeny: [],
-      }, getDefaultShortcuts()),
+      normalizeShortcuts(
+        {
+          togglePet: "Ctrl+C",
+          permissionAllow: "totally invalid",
+          permissionDeny: [],
+        },
+        getDefaultShortcuts()
+      ),
       getDefaultShortcuts()
     );
   });
 
   it("rejects dangerous shortcuts after non-macOS modifier folding", () => {
     assert.deepStrictEqual(
-      normalizeShortcuts({
-        togglePet: "CommandOrControl+Control+C",
-      }, getDefaultShortcuts(), { isMac: false }),
+      normalizeShortcuts(
+        {
+          togglePet: "CommandOrControl+Control+C",
+        },
+        getDefaultShortcuts(),
+        { isMac: false }
+      ),
       getDefaultShortcuts()
     );
   });
 
   it("uses default-priority de-duplication on load", () => {
     assert.deepStrictEqual(
-      normalizeShortcuts({
-        togglePet: "Ctrl+K",
-        permissionAllow: "Ctrl+K",
-        permissionDeny: "Ctrl+Shift+Y",
-      }, getDefaultShortcuts()),
+      normalizeShortcuts(
+        {
+          togglePet: "Ctrl+K",
+          permissionAllow: "Ctrl+K",
+          permissionDeny: "Ctrl+Shift+Y",
+        },
+        getDefaultShortcuts()
+      ),
       {
         togglePet: "CommandOrControl+K",
         quickSelectSession: null,
@@ -387,10 +386,14 @@ describe("normalizeShortcuts", () => {
 
   it("de-duplicates physically equivalent Control bindings off macOS", () => {
     assert.deepStrictEqual(
-      normalizeShortcuts({
-        togglePet: "Control+Shift+K",
-        permissionAllow: "CommandOrControl+Shift+K",
-      }, getDefaultShortcuts(), { isMac: false }),
+      normalizeShortcuts(
+        {
+          togglePet: "Control+Shift+K",
+          permissionAllow: "CommandOrControl+Shift+K",
+        },
+        getDefaultShortcuts(),
+        { isMac: false }
+      ),
       {
         togglePet: "Control+Shift+K",
         quickSelectSession: null,
@@ -402,11 +405,15 @@ describe("normalizeShortcuts", () => {
 
   it("keeps the same Control bindings distinct on macOS", () => {
     assert.deepStrictEqual(
-      normalizeShortcuts({
-        togglePet: "Control+Shift+K",
-        quickSelectSession: null,
-        permissionAllow: "CommandOrControl+Shift+K",
-      }, getDefaultShortcuts(), { isMac: true }),
+      normalizeShortcuts(
+        {
+          togglePet: "Control+Shift+K",
+          quickSelectSession: null,
+          permissionAllow: "CommandOrControl+Shift+K",
+        },
+        getDefaultShortcuts(),
+        { isMac: true }
+      ),
       {
         togglePet: "Control+Shift+K",
         quickSelectSession: null,
@@ -414,6 +421,33 @@ describe("normalizeShortcuts", () => {
         permissionDeny: "CommandOrControl+Shift+N",
       }
     );
+  });
+});
+
+describe("formatShortcutButtonAriaLabel", () => {
+  it("prefixes the visible button label before the shortcut action name", () => {
+    assert.strictEqual(
+      formatShortcutButtonAriaLabel("Change", "Allow permission"),
+      "Change: Allow permission"
+    );
+    assert.strictEqual(
+      formatShortcutButtonAriaLabel("Reset", "Toggle Clawd"),
+      "Reset: Toggle Clawd"
+    );
+    assert.strictEqual(
+      formatShortcutButtonAriaLabel("Clear", "Deny permission"),
+      "Clear: Deny permission"
+    );
+  });
+
+  it("handles whitespace and missing labels gracefully", () => {
+    assert.strictEqual(
+      formatShortcutButtonAriaLabel("  Change  ", "  Allow permission  "),
+      "Change: Allow permission"
+    );
+    assert.strictEqual(formatShortcutButtonAriaLabel("Change", ""), "Change");
+    assert.strictEqual(formatShortcutButtonAriaLabel("", "Allow permission"), "Allow permission");
+    assert.strictEqual(formatShortcutButtonAriaLabel(null, undefined), "");
   });
 });
 
@@ -430,13 +464,7 @@ describe("validateShortcutMapShape", () => {
 
   it("rejects unknown keys and non-string values", () => {
     assert.strictEqual(validateShortcutMapShape(null).status, "error");
-    assert.strictEqual(
-      validateShortcutMapShape({ nope: "Ctrl+K" }).status,
-      "error"
-    );
-    assert.strictEqual(
-      validateShortcutMapShape({ togglePet: 42 }).status,
-      "error"
-    );
+    assert.strictEqual(validateShortcutMapShape({ nope: "Ctrl+K" }).status, "error");
+    assert.strictEqual(validateShortcutMapShape({ togglePet: 42 }).status, "error");
   });
 });

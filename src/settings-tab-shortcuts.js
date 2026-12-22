@@ -23,15 +23,19 @@
       ops.showToast(t("toastSaveFailed") + "settings API unavailable", { error: true });
       return;
     }
-    window.settingsAPI.command(action, payload).then((result) => {
-      if (!result || result.status !== "ok") {
-        const message = ops.translateShortcutError(result && result.message)
-          || (t("toastSaveFailed") + "unknown error");
-        ops.showToast(message, { error: true });
-      }
-    }).catch((err) => {
-      ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-    });
+    window.settingsAPI
+      .command(action, payload)
+      .then((result) => {
+        if (!result || result.status !== "ok") {
+          const message =
+            ops.translateShortcutError(result && result.message) ||
+            t("toastSaveFailed") + "unknown error";
+          ops.showToast(message, { error: true });
+        }
+      })
+      .catch((err) => {
+        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+      });
   }
 
   function buildShortcutRow(actionId) {
@@ -73,9 +77,10 @@
     if (!readers.getShortcutValue(actionId)) value.classList.add("unassigned");
     if (isRecording) value.classList.add("recording");
     if (isRecording) {
-      const partial = state.shortcutRecordingPartial.length > 0
-        ? i18n.formatAcceleratorPartial(state.shortcutRecordingPartial, { isMac: i18n.IS_MAC })
-        : "";
+      const partial =
+        state.shortcutRecordingPartial.length > 0
+          ? i18n.formatAcceleratorPartial(state.shortcutRecordingPartial, { isMac: i18n.IS_MAC })
+          : "";
       value.textContent = partial || t("shortcutRecordingHint");
     } else {
       value.textContent = i18n.formatAcceleratorLabel(readers.getShortcutValue(actionId), {
@@ -94,21 +99,36 @@
     }
 
     const anyRecording = !!state.shortcutRecordingActionId;
-    control.appendChild(helpers.buildShortcutButton(
-      t("shortcutRecordButton"),
-      () => ops.enterShortcutRecording(actionId),
-      { disabled: anyRecording }
-    ));
-    control.appendChild(helpers.buildShortcutButton(
-      t("shortcutClearButton"),
-      () => runShortcutAction("registerShortcut", { actionId, accelerator: null }),
-      { disabled: anyRecording || readers.getShortcutValue(actionId) === null }
-    ));
-    control.appendChild(helpers.buildShortcutButton(
-      t("shortcutResetButton"),
-      () => runShortcutAction("resetShortcut", { actionId }),
-      { disabled: anyRecording }
-    ));
+    const actionLabel = getShortcutActionLabel(actionId);
+    const changeLabel = t("shortcutRecordButton");
+    const clearLabel = t("shortcutClearButton");
+    const resetLabel = t("shortcutResetButton");
+    control.appendChild(
+      helpers.buildShortcutButton(changeLabel, () => ops.enterShortcutRecording(actionId), {
+        disabled: anyRecording,
+        ariaLabel: i18n.formatShortcutButtonAriaLabel(changeLabel, actionLabel),
+      })
+    );
+    control.appendChild(
+      helpers.buildShortcutButton(
+        clearLabel,
+        () => runShortcutAction("registerShortcut", { actionId, accelerator: null }),
+        {
+          disabled: anyRecording || readers.getShortcutValue(actionId) === null,
+          ariaLabel: i18n.formatShortcutButtonAriaLabel(clearLabel, actionLabel),
+        }
+      )
+    );
+    control.appendChild(
+      helpers.buildShortcutButton(
+        resetLabel,
+        () => runShortcutAction("resetShortcut", { actionId }),
+        {
+          disabled: anyRecording,
+          ariaLabel: i18n.formatShortcutButtonAriaLabel(resetLabel, actionLabel),
+        }
+      )
+    );
 
     row.appendChild(control);
     return row;
@@ -127,11 +147,13 @@
     const head = document.createElement("div");
     head.className = "shortcuts-head";
     head.appendChild(document.createElement("div"));
-    head.appendChild(helpers.buildShortcutButton(
-      t("shortcutResetAllButton"),
-      () => runShortcutAction("resetAllShortcuts", null),
-      { disabled: !!state.shortcutRecordingActionId, accent: true }
-    ));
+    head.appendChild(
+      helpers.buildShortcutButton(
+        t("shortcutResetAllButton"),
+        () => runShortcutAction("resetAllShortcuts", null),
+        { disabled: !!state.shortcutRecordingActionId, accent: true }
+      )
+    );
     parent.appendChild(head);
 
     // Platform-gated actions (Dashboard quick select is macOS/Windows only)
@@ -143,10 +165,12 @@
     rows.push(buildFixedKeyRow("shortcutLabelBubbleToggleOption", "Space"));
     rows.push(buildFixedKeyRow("shortcutLabelBubbleSubmit", "Enter"));
     rows.push(buildFixedKeyRow("shortcutLabelPetReveal", "Click pet"));
-    rows.push(buildFixedKeyRow(
-      "shortcutLabelOpenDashboard",
-      i18n.IS_MAC ? "⌘ + Click pet" : "Ctrl + Click pet"
-    ));
+    rows.push(
+      buildFixedKeyRow(
+        "shortcutLabelOpenDashboard",
+        i18n.IS_MAC ? "⌘ + Click pet" : "Ctrl + Click pet"
+      )
+    );
     parent.appendChild(helpers.buildSection("", rows));
   }
 
@@ -173,9 +197,22 @@
 
     const tooltip = t("shortcutBuiltinKeyTooltip");
     const noop = () => {};
-    const changeBtn = helpers.buildShortcutButton(t("shortcutRecordButton"), noop, { disabled: true });
-    const clearBtn = helpers.buildShortcutButton(t("shortcutClearButton"), noop, { disabled: true });
-    const resetBtn = helpers.buildShortcutButton(t("shortcutResetButton"), noop, { disabled: true });
+    const actionLabel = t(labelKey);
+    const changeLabel = t("shortcutRecordButton");
+    const clearLabel = t("shortcutClearButton");
+    const resetLabel = t("shortcutResetButton");
+    const changeBtn = helpers.buildShortcutButton(changeLabel, noop, {
+      disabled: true,
+      ariaLabel: i18n.formatShortcutButtonAriaLabel(changeLabel, actionLabel),
+    });
+    const clearBtn = helpers.buildShortcutButton(clearLabel, noop, {
+      disabled: true,
+      ariaLabel: i18n.formatShortcutButtonAriaLabel(clearLabel, actionLabel),
+    });
+    const resetBtn = helpers.buildShortcutButton(resetLabel, noop, {
+      disabled: true,
+      ariaLabel: i18n.formatShortcutButtonAriaLabel(resetLabel, actionLabel),
+    });
     changeBtn.title = tooltip;
     clearBtn.title = tooltip;
     resetBtn.title = tooltip;
@@ -197,9 +234,10 @@
     document.addEventListener("mousedown", (event) => {
       if (!state.shortcutRecordingActionId) return;
       const target = event.target;
-      const row = target && typeof target.closest === "function"
-        ? target.closest("[data-shortcut-action-id]")
-        : null;
+      const row =
+        target && typeof target.closest === "function"
+          ? target.closest("[data-shortcut-action-id]")
+          : null;
       if (row && row.dataset.shortcutActionId === state.shortcutRecordingActionId) return;
       ops.finishShortcutRecording();
     });
