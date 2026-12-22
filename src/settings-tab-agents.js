@@ -1,10 +1,8 @@
 "use strict";
 
 (function initSettingsTabAgents(root) {
-  const {
-    getAgentEventSourceBadgeKey,
-    sortAgentMetadataForSettings,
-  } = root.ClawdSettingsAgentOrder || {};
+  const { getAgentEventSourceBadgeKey, sortAgentMetadataForSettings } =
+    root.ClawdSettingsAgentOrder || {};
   let state = null;
   let runtime = null;
   let readers = null;
@@ -60,10 +58,14 @@
     if (!entry || typeof entry !== "object") return "";
     const reason = typeof entry.reason === "string" ? entry.reason : "";
     if (reason === "web-not-used") return t("agentInstallSkippedTargetWebNotUsed");
-    if (reason === "desktop-profile-uninitialized") return t("agentInstallSkippedTargetDesktopUninitialized");
-    if (reason === "desktop-not-installed") return t("agentInstallSkippedTargetDesktopNotInstalled");
-    if (typeof entry.resultMessage === "string" && entry.resultMessage.trim()) return entry.resultMessage.trim();
-    if (typeof entry.resultReason === "string" && entry.resultReason.trim()) return entry.resultReason.trim();
+    if (reason === "desktop-profile-uninitialized")
+      return t("agentInstallSkippedTargetDesktopUninitialized");
+    if (reason === "desktop-not-installed")
+      return t("agentInstallSkippedTargetDesktopNotInstalled");
+    if (typeof entry.resultMessage === "string" && entry.resultMessage.trim())
+      return entry.resultMessage.trim();
+    if (typeof entry.resultReason === "string" && entry.resultReason.trim())
+      return entry.resultReason.trim();
     return reason;
   }
 
@@ -80,9 +82,8 @@
       if (!entry) continue;
       const text = skippedTargetReasonText(entry);
       if (!text) continue;
-      const profileLabel = profile === "web" || profile === "desktop"
-        ? dshNoticeProfileLabel(profile)
-        : profile;
+      const profileLabel =
+        profile === "web" || profile === "desktop" ? dshNoticeProfileLabel(profile) : profile;
       parts.push(fillTemplate(t("dshNoticeLine"), { profile: profileLabel, text }));
     }
     return parts.join(" · ");
@@ -95,21 +96,23 @@
     const rawMessage = result && typeof result.message === "string" ? result.message.trim() : "";
     const syntheticFallback = agentId ? `Skipped installing ${agentId}` : "";
     const specificMessage = rawMessage && rawMessage !== syntheticFallback ? rawMessage : "";
-    const targets = result && result.targets && typeof result.targets === "object" ? result.targets : null;
-    const desktopReason = targets && targets.desktop && typeof targets.desktop.reason === "string"
-      ? targets.desktop.reason
-      : "";
+    const targets =
+      result && result.targets && typeof result.targets === "object" ? result.targets : null;
+    const desktopReason =
+      targets && targets.desktop && typeof targets.desktop.reason === "string"
+        ? targets.desktop.reason
+        : "";
     const hint = agentId ? getInstallationHint(agentId) : null;
     const detectedInstalled = Boolean(hint && hint.detectedInstalled);
     const genericMissing = isGenericNotInstalledReason(reason);
     const targetsSummary = formatSkippedTargetsSummary(targets);
     const hasSpecificDetail = Boolean(targetsSummary || !genericMissing);
-    const isDshDesktopUninitialized = (
-      reason === "no-applicable-target" && desktopReason === "desktop-profile-uninitialized"
-    );
-    const detectorConflict = detectedInstalled && !isDshDesktopUninitialized && (
-      genericMissing || reason === "no-applicable-target"
-    );
+    const isDshDesktopUninitialized =
+      reason === "no-applicable-target" && desktopReason === "desktop-profile-uninitialized";
+    const detectorConflict =
+      detectedInstalled &&
+      !isDshDesktopUninitialized &&
+      (genericMissing || reason === "no-applicable-target");
 
     let primaryText = "";
     let toastDetail = "";
@@ -252,9 +255,10 @@
     parent.appendChild(subtitle);
 
     const metadata = runtime.agentMetadata || [];
-    const agents = typeof sortAgentMetadataForSettings === "function"
-      ? sortAgentMetadataForSettings(metadata)
-      : metadata;
+    const agents =
+      typeof sortAgentMetadataForSettings === "function"
+        ? sortAgentMetadataForSettings(metadata)
+        : metadata;
     const categorized = categorizeAgentsForSections(agents);
     const subtab = resolveAgentsSubtab(categorized);
 
@@ -335,9 +339,7 @@
       heading.appendChild(installAll);
     }
 
-    const rows = recommended.length > 0
-      ? buildAgentRows(recommended)
-      : [buildEmptyDetectedRow()];
+    const rows = recommended.length > 0 ? buildAgentRows(recommended) : [buildEmptyDetectedRow()];
     const section = helpers.buildSection("", rows);
     section.classList.add("agent-section", "agent-section-recommended");
     section.insertBefore(heading, section.children[0] || null);
@@ -408,7 +410,9 @@
     // query, and filtering on those empties the list under the candidate
     // window while the user is still picking a character.
     let composing = false;
-    search.addEventListener("compositionstart", () => { composing = true; });
+    search.addEventListener("compositionstart", () => {
+      composing = true;
+    });
     search.addEventListener("compositionend", (event) => {
       composing = false;
       commitQuery(event);
@@ -513,17 +517,21 @@
   function hasRecommendedLocalInstall(agentId) {
     const entry = getInstallationHint(agentId);
     return !!(
-      entry
-      && entry.detectedInstalled === true
-      && INSTALL_HINT_CONFIDENCES.has(entry.confidence)
+      entry &&
+      entry.detectedInstalled === true &&
+      INSTALL_HINT_CONFIDENCES.has(entry.confidence)
     );
   }
 
   function getInstallationHint(agentId, custom = false) {
     const hints = runtime.agentInstallationHints;
     const entries = custom
-      ? (hints && Array.isArray(hints.customAgents) ? hints.customAgents : [])
-      : (hints && Array.isArray(hints.agents) ? hints.agents : []);
+      ? hints && Array.isArray(hints.customAgents)
+        ? hints.customAgents
+        : []
+      : hints && Array.isArray(hints.agents)
+        ? hints.agents
+        : [];
     return entries.find((entry) => entry && entry.agentId === agentId) || null;
   }
 
@@ -612,7 +620,7 @@
           await new Promise((resolve) => setTimeout(resolve, remainingStatusMs));
         }
         status.textContent = getCustomToolScanStatusText();
-      } catch (err) {
+      } catch (_err) {
         status.classList.add("failed");
         status.textContent = t("customToolScanStatusFailed");
       } finally {
@@ -735,7 +743,9 @@
       const result = await window.settingsAPI.pickAgentDiscoveryPath("directory");
       if (!result || result.status === "cancel") return;
       if (result.status !== "ok" || typeof result.path !== "string" || !result.path) {
-        ops.showToast(t("toastSaveFailed") + ((result && result.message) || "path picker failed"), { error: true });
+        ops.showToast(t("toastSaveFailed") + ((result && result.message) || "path picker failed"), {
+          error: true,
+        });
         return;
       }
       const paths = readers.readAgentCustomDiscoveryPaths("custom").slice();
@@ -763,15 +773,18 @@
 
   function buildCustomToolResultRows() {
     const configuredPaths = readers.readAgentCustomDiscoveryPaths("custom");
-    const results = typeof readers.readCustomToolDetectionResults === "function"
-      ? readers.readCustomToolDetectionResults()
-      : [];
+    const results =
+      typeof readers.readCustomToolDetectionResults === "function"
+        ? readers.readCustomToolDetectionResults()
+        : [];
     if (configuredPaths.length === 0 && results.length === 0) return [];
     if (results.length === 0) {
-      return configuredPaths.map((path) => buildCustomToolResultRow({
-        path,
-        detectedInstalled: null,
-      }));
+      return configuredPaths.map((path) =>
+        buildCustomToolResultRow({
+          path,
+          detectedInstalled: null,
+        })
+      );
     }
     return results.map(buildCustomToolResultRow);
   }
@@ -817,11 +830,11 @@
       const status = result.application.added
         ? document.createElement("span")
         : helpers.buildButton({
-          labelKey: "customToolAdd",
-          tone: "accent",
-          size: "compact",
-          className: "custom-tool-add",
-        });
+            labelKey: "customToolAdd",
+            tone: "accent",
+            size: "compact",
+            className: "custom-tool-add",
+          });
       if (result.application.added) {
         status.className = "custom-tool-result-status";
         status.textContent = t("customToolAdded");
@@ -837,7 +850,9 @@
         size: "compact",
         className: "custom-tool-remove-path",
       });
-      removePathButton.addEventListener("click", () => removeCustomDiscoveryPath(result.path, removePathButton));
+      removePathButton.addEventListener("click", () =>
+        removeCustomDiscoveryPath(result.path, removePathButton)
+      );
       row.appendChild(removePathButton);
     }
     return row;
@@ -847,7 +862,8 @@
     if (!window.settingsAPI || typeof window.settingsAPI.command !== "function") return;
     helpers.setButtonState(button, { pending: true });
     try {
-      const paths = readers.readAgentCustomDiscoveryPaths("custom")
+      const paths = readers
+        .readAgentCustomDiscoveryPaths("custom")
         .filter((entry) => entry !== pathToRemove);
       const response = await window.settingsAPI.command("setAgentCustomDiscoveryPaths", {
         agentId: "custom",
@@ -881,8 +897,11 @@
   async function addCustomApplication(result, button) {
     helpers.setButtonState(button, { pending: true });
     try {
-      const response = await window.settingsAPI.command("addCustomApplication", { path: result.path });
-      if (!response || response.status !== "ok") throw new Error((response && response.message) || "add failed");
+      const response = await window.settingsAPI.command("addCustomApplication", {
+        path: result.path,
+      });
+      if (!response || response.status !== "ok")
+        throw new Error((response && response.message) || "add failed");
       ops.showToast(t("customToolAdded"));
       // The AI is now a connected agent, so land the user where it appears
       // and where its toggles live.
@@ -900,11 +919,12 @@
     const dismissed = state.snapshot && state.snapshot.dismissedAgentCleanupHints;
     if (!dismissed || typeof dismissed !== "object") return [];
     return entries
-      .filter((entry) =>
-        entry
-        && typeof entry.agentId === "string"
-        && entry.detectedInstalled === true
-        && dismissed[entry.agentId] === true
+      .filter(
+        (entry) =>
+          entry &&
+          typeof entry.agentId === "string" &&
+          entry.detectedInstalled === true &&
+          dismissed[entry.agentId] === true
       )
       .map((entry) => entry.agentId);
   }
@@ -915,11 +935,12 @@
     const dismissed = state.snapshot && state.snapshot.dismissedAgentInstallHints;
     if (!dismissed || typeof dismissed !== "object") return [];
     return entries
-      .filter((entry) =>
-        entry
-        && typeof entry.agentId === "string"
-        && entry.detectedInstalled === false
-        && dismissed[entry.agentId] === true
+      .filter(
+        (entry) =>
+          entry &&
+          typeof entry.agentId === "string" &&
+          entry.detectedInstalled === false &&
+          dismissed[entry.agentId] === true
       )
       .map((entry) => entry.agentId);
   }
@@ -930,11 +951,14 @@
     const agentIds = getMissingInstallDismissalAgentIds();
     if (agentIds.length === 0) return;
     agentInstallHintResetPending = true;
-    window.settingsAPI.command("clearAgentInstallHints", { agentIds }).catch((err) => {
-      console.warn("settings: clearAgentInstallHints failed", err);
-    }).finally(() => {
-      agentInstallHintResetPending = false;
-    });
+    window.settingsAPI
+      .command("clearAgentInstallHints", { agentIds })
+      .catch((err) => {
+        console.warn("settings: clearAgentInstallHints failed", err);
+      })
+      .finally(() => {
+        agentInstallHintResetPending = false;
+      });
   }
 
   function resetRestoredCleanupDismissals() {
@@ -943,11 +967,14 @@
     const agentIds = getRestoredCleanupDismissalAgentIds();
     if (agentIds.length === 0) return;
     agentCleanupHintResetPending = true;
-    window.settingsAPI.command("clearAgentCleanupHints", { agentIds }).catch((err) => {
-      console.warn("settings: clearAgentCleanupHints failed", err);
-    }).finally(() => {
-      agentCleanupHintResetPending = false;
-    });
+    window.settingsAPI
+      .command("clearAgentCleanupHints", { agentIds })
+      .catch((err) => {
+        console.warn("settings: clearAgentCleanupHints failed", err);
+      })
+      .finally(() => {
+        agentCleanupHintResetPending = false;
+      });
   }
 
   function buildAgentCleanupHintBanner(hints) {
@@ -1032,21 +1059,31 @@
         }
       }
       if (failed > 0) {
-        ops.showToast(formatHintResult(t("toastAgentInstallHintPartial"), {
-          success: installed,
-          failed,
-          message: firstError,
-        }), { error: true });
+        ops.showToast(
+          formatHintResult(t("toastAgentInstallHintPartial"), {
+            success: installed,
+            failed,
+            message: firstError,
+          }),
+          { error: true }
+        );
       } else if (installed > 0) {
         if (skipped > 0) {
           const hasInlineSkipped = skippedFeedbacks.some((item) => item.showInline);
-          ops.showToast(formatHintResult(
-            t(hasInlineSkipped ? "toastAgentInstallHintPartialSkippedDetailed" : "toastAgentInstallHintPartialSkipped"),
-            {
-              success: installed,
-              agents: formatAgentNames(skippedAgentIds),
-            }
-          ), { ttl: 5000 });
+          ops.showToast(
+            formatHintResult(
+              t(
+                hasInlineSkipped
+                  ? "toastAgentInstallHintPartialSkippedDetailed"
+                  : "toastAgentInstallHintPartialSkipped"
+              ),
+              {
+                success: installed,
+                agents: formatAgentNames(skippedAgentIds),
+              }
+            ),
+            { ttl: 5000 }
+          );
         } else {
           ops.showToast(t("toastAgentInstallHintInstalled"));
         }
@@ -1058,17 +1095,26 @@
           ops.showToast(skippedFeedbacks[0].toast, { ttl: 5000 });
         } else {
           const hasInlineSkipped = skippedFeedbacks.some((item) => item.showInline);
-          ops.showToast(formatHintResult(
-            t(hasInlineSkipped ? "toastAgentInstallHintSkippedDetailed" : "toastAgentInstallHintSkipped"),
-            { agents: formatAgentNames(skippedAgentIds) }
-          ), { ttl: 5000 });
+          ops.showToast(
+            formatHintResult(
+              t(
+                hasInlineSkipped
+                  ? "toastAgentInstallHintSkippedDetailed"
+                  : "toastAgentInstallHintSkipped"
+              ),
+              { agents: formatAgentNames(skippedAgentIds) }
+            ),
+            { ttl: 5000 }
+          );
         }
       }
     } catch (err) {
       ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
     } finally {
       agentHintActionPending = false;
-      refreshInstallationHints().finally(() => ops.requestRender({ content: true })).catch(() => {});
+      refreshInstallationHints()
+        .finally(() => ops.requestRender({ content: true }))
+        .catch(() => {});
     }
   }
 
@@ -1098,11 +1144,14 @@
         }
       }
       if (failed > 0) {
-        ops.showToast(formatHintResult(t("toastAgentCleanupHintPartial"), {
-          success: removed,
-          failed,
-          message: firstError,
-        }), { error: true });
+        ops.showToast(
+          formatHintResult(t("toastAgentCleanupHintPartial"), {
+            success: removed,
+            failed,
+            message: firstError,
+          }),
+          { error: true }
+        );
       } else if (removed > 0) {
         ops.showToast(t("toastAgentCleanupHintRemoved"));
       }
@@ -1110,7 +1159,9 @@
       ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
     } finally {
       agentHintActionPending = false;
-      refreshInstallationHints().finally(() => ops.requestRender({ content: true })).catch(() => {});
+      refreshInstallationHints()
+        .finally(() => ops.requestRender({ content: true }))
+        .catch(() => {});
     }
   }
 
@@ -1122,23 +1173,27 @@
     }
     agentHintActionPending = true;
     ops.requestRender({ content: true });
-    window.settingsAPI.command("dismissAgentCleanupHints", { agentIds }).then((result) => {
-      if (!result || result.status !== "ok") {
-        const msg = (result && result.message) || "unknown error";
-        ops.showToast(t("toastSaveFailed") + msg, { error: true });
-      }
-    }).catch((err) => {
-      ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-    }).finally(() => {
-      agentHintActionPending = false;
-      ops.requestRender({ content: true });
-    });
+    window.settingsAPI
+      .command("dismissAgentCleanupHints", { agentIds })
+      .then((result) => {
+        if (!result || result.status !== "ok") {
+          const msg = (result && result.message) || "unknown error";
+          ops.showToast(t("toastSaveFailed") + msg, { error: true });
+        }
+      })
+      .catch((err) => {
+        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+      })
+      .finally(() => {
+        agentHintActionPending = false;
+        ops.requestRender({ content: true });
+      });
   }
 
   function fillTemplate(template, values) {
-    return String(template).replace(/\{(\w+)\}/g, (placeholder, key) => (
+    return String(template).replace(/\{(\w+)\}/g, (placeholder, key) =>
       Object.prototype.hasOwnProperty.call(values, key) ? values[key] : placeholder
-    ));
+    );
   }
 
   function formatHintResult(template, values) {
@@ -1157,7 +1212,12 @@
       title: t("claudeHooksDisableConfirmTitle"),
       detail: t("claudeHooksDisableConfirmDetail"),
       actions: [
-        { id: "keep", label: t("claudeHooksDisableConfirmKeep"), tone: "neutral", defaultFocus: true },
+        {
+          id: "keep",
+          label: t("claudeHooksDisableConfirmKeep"),
+          tone: "neutral",
+          defaultFocus: true,
+        },
         { id: "disable", label: t("claudeHooksDisableConfirmDisableOnly"), tone: "neutral" },
         { id: "disconnect", label: t("claudeHooksDisableConfirmDisconnect"), tone: "danger" },
       ],
@@ -1204,11 +1264,14 @@
     return Promise.resolve(window.settingsAPI.getClaudeConfigDirs())
       .then((result) => {
         // A failed read still settles to a list, or every render would refetch.
-        claudeConfigDirs = result && result.status === "ok" && Array.isArray(result.dirs)
-          ? result.dirs
-          : (claudeConfigDirs || []);
+        claudeConfigDirs =
+          result && result.status === "ok" && Array.isArray(result.dirs)
+            ? result.dirs
+            : claudeConfigDirs || [];
       })
-      .catch(() => { claudeConfigDirs = claudeConfigDirs || []; })
+      .catch(() => {
+        claudeConfigDirs = claudeConfigDirs || [];
+      })
       .finally(() => {
         claudeConfigDirsLoading = false;
         ops.requestRender({ content: true });
@@ -1224,7 +1287,9 @@
     try {
       const result = await window.settingsAPI.command(action, payload);
       if (!result || result.status !== "ok") {
-        ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), { error: true });
+        ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), {
+          error: true,
+        });
         return result;
       }
       return result;
@@ -1245,12 +1310,20 @@
     const picked = await window.settingsAPI.pickClaudeConfigDir();
     if (!picked || picked.status === "cancel") return;
     if (picked.status !== "ok" || typeof picked.path !== "string" || !picked.path) {
-      ops.showToast(t("toastSaveFailed") + ((picked && picked.message) || "folder picker failed"), { error: true });
+      ops.showToast(t("toastSaveFailed") + ((picked && picked.message) || "folder picker failed"), {
+        error: true,
+      });
       return;
     }
-    const result = await runClaudeConfigDirCommand("addClaudeConfigDir", { dir: picked.path }, button);
+    const result = await runClaudeConfigDirCommand(
+      "addClaudeConfigDir",
+      { dir: picked.path },
+      button
+    );
     if (result && result.status === "ok" && !result.noop) {
-      ops.showToast(t(result.installed ? "toastClaudeConfigDirAdded" : "toastClaudeConfigDirListed"));
+      ops.showToast(
+        t(result.installed ? "toastClaudeConfigDirAdded" : "toastClaudeConfigDirListed")
+      );
     }
   }
 
@@ -1394,7 +1467,8 @@
       case "failed-target": {
         if (notice.reason === "generation-conflict") return t("dshNoticeGenerationConflict");
         const message = notice.message == null ? "" : String(notice.message);
-        const key = notice.operation === "uninstall" ? "dshNoticeUninstallFailed" : "dshNoticeInstallFailed";
+        const key =
+          notice.operation === "uninstall" ? "dshNoticeUninstallFailed" : "dshNoticeInstallFailed";
         let body = fillTemplate(t(key), { message });
         if (DSH_REPAIRABLE_FAILURE_REASONS.has(notice.reason)) {
           body = `${body} ${t("dshNoticeOpenDoctor").replace("{fix}", t("doctorFix"))}`;
@@ -1477,7 +1551,8 @@
     helpers.setButtonState(button, { pending: true });
     try {
       const result = await window.settingsAPI.acknowledgeDshNotice(notice.profile, notice.id);
-      if (!result || result.status !== "ok") throw new Error((result && result.message) || "acknowledge failed");
+      if (!result || result.status !== "ok")
+        throw new Error((result && result.message) || "acknowledge failed");
       await refreshDshNotices(container);
     } catch (err) {
       ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
@@ -1552,13 +1627,20 @@
         // TraeCode requires a manual enable step inside Trae that Clawd cannot
         // do for the user — surface it right on the card once the integration
         // is installed so nobody installs it and sees "nothing happens".
-        if (!agent.custom && agent.id === "traecode" && readers.readAgentIntegrationInstalled(agent.id)) {
+        if (
+          !agent.custom &&
+          agent.id === "traecode" &&
+          readers.readAgentIntegrationInstalled(agent.id)
+        ) {
           const hint = document.createElement("div");
           hint.className = "row-desc agent-traecode-hint";
           hint.textContent = t("traecodeEnableHint");
           text.appendChild(hint);
         }
-        if (agent.capabilities?.approvalReminder && readers.readAgentIntegrationInstalled(agent.id)) {
+        if (
+          agent.capabilities?.approvalReminder &&
+          readers.readAgentIntegrationInstalled(agent.id)
+        ) {
           const hint = document.createElement("div");
           hint.className = "row-desc agent-kiro-desktop-hint";
           hint.textContent = t("kiroDesktopEnableHint");
@@ -1566,7 +1648,11 @@
         }
         // MiniMax Code has the same manual-enable gap: the plugin directory
         // is on disk but the app decides whether hooks fire.
-        if (!agent.custom && agent.id === "minimax" && readers.readAgentIntegrationInstalled(agent.id)) {
+        if (
+          !agent.custom &&
+          agent.id === "minimax" &&
+          readers.readAgentIntegrationInstalled(agent.id)
+        ) {
           const hint = document.createElement("div");
           hint.className = "row-desc agent-minimax-hint";
           hint.textContent = t("minimaxEnableHint");
@@ -1587,12 +1673,16 @@
   // Whole-sentence status keys keep CJK from inserting spaces around a
   // placeholder; anything besides the four known sources falls back to Hook.
   function getAgentStatusReceivesKey(agent) {
-    const sourceKey = typeof getAgentEventSourceBadgeKey === "function"
-      ? getAgentEventSourceBadgeKey(agent)
-      : (agent.eventSource === "log-poll" ? "eventSourceLogPoll"
-        : agent.eventSource === "plugin-event" ? "eventSourcePlugin"
-        : agent.eventSource === "extension" ? "eventSourceExtension"
-        : "eventSourceHook");
+    const sourceKey =
+      typeof getAgentEventSourceBadgeKey === "function"
+        ? getAgentEventSourceBadgeKey(agent)
+        : agent.eventSource === "log-poll"
+          ? "eventSourceLogPoll"
+          : agent.eventSource === "plugin-event"
+            ? "eventSourcePlugin"
+            : agent.eventSource === "extension"
+              ? "eventSourceExtension"
+              : "eventSourceHook";
     if (sourceKey === "eventSourcePlugin") return "agentStatusReceivesPlugin";
     if (sourceKey === "eventSourceExtension") return "agentStatusReceivesExtension";
     if (sourceKey === "eventSourceLogPoll") return "agentStatusReceivesLogPoll";
@@ -1626,8 +1716,10 @@
         const hint = getInstallationHint(agent.id, true);
         if (hint && hint.detectedInstalled === false) {
           element.classList.add("warn");
-          text.textContent = t("agentStatusCustomMissing")
-            .replace("{reason}", t(getCustomAgentUnavailableLabelKey(hint)));
+          text.textContent = t("agentStatusCustomMissing").replace(
+            "{reason}",
+            t(getCustomAgentUnavailableLabelKey(hint))
+          );
         } else {
           text.textContent = t("agentStatusCustom");
         }
@@ -1641,9 +1733,10 @@
         return;
       }
       if (!installed) element.classList.add("off");
-      const capability = (agent.capabilities && agent.capabilities.permissionApproval)
-        ? t("agentStatusApprovalByPet")
-        : t("agentStatusStateOnly");
+      const capability =
+        agent.capabilities && agent.capabilities.permissionApproval
+          ? t("agentStatusApprovalByPet")
+          : t("agentStatusStateOnly");
       text.textContent = `${t(getAgentStatusReceivesKey(agent))} · ${capability}`;
     }
 
@@ -1684,12 +1777,14 @@
       if (!readers.readAgentFlagValue(agent.id, "enabled")) return;
       if (agent.id === "codex") {
         if (!window.doctor || typeof window.doctor.codexHookHealth !== "function") return;
-        window.doctor.codexHookHealth()
+        window.doctor
+          .codexHookHealth()
           .then((health) => applyHealth(health, seq))
           .catch(() => {});
       } else if (agent.id === "claude-code") {
         if (!window.doctor || typeof window.doctor.claudeHookHealth !== "function") return;
-        window.doctor.claudeHookHealth()
+        window.doctor
+          .claudeHookHealth()
           .then((health) => applyHealth(health, seq))
           .catch(() => {});
       }
@@ -1726,115 +1821,127 @@
       const routing = buildCodexApprovalRoutingRow();
       approvals.push(routing.row);
       advanced.push(buildCodexInterceptApprovalsRow(agent, routing.syncMode));
-      approvals.push(buildAgentSwitchRow({
-        agent,
-        flag: "nativeNotificationSoundEnabled",
-        extraClass: "row-sub",
-        disabled: computeAgentSubSwitchDisabled(agent.id, "nativeNotificationSoundEnabled"),
-        buildText: (text) => {
-          const label = document.createElement("span");
-          label.className = "row-label";
-          label.textContent = t("rowCodexNativeNotificationSound");
-          text.appendChild(label);
-          const desc = document.createElement("span");
-          desc.className = "row-desc";
-          desc.textContent = t("rowCodexNativeNotificationSoundDesc");
-          text.appendChild(desc);
-        },
-        buildExtraControls: (ctrl) => {
-          const note = document.createElement("span");
-          note.className = "row-note";
-          note.textContent = t("rowCodexNativeNotificationSoundNote");
-          ctrl.appendChild(note);
-        },
-      }));
-    }
-
-    if (caps.approvalReminder) {
-      approvals.push(buildAgentSwitchRow({
-        agent,
-        flag: "permissionsEnabled",
-        extraClass: "row-sub",
-        disabled: computeAgentSubSwitchDisabled(agent.id, "permissionsEnabled"),
-        buildText: (text) => {
-          const label = document.createElement("span");
-          label.className = "row-label";
-          label.textContent = t("rowKiroReminder");
-          text.appendChild(label);
-          const desc = document.createElement("span");
-          desc.className = "row-desc";
-          desc.textContent = t("rowKiroReminderDesc");
-          text.appendChild(desc);
-        },
-      }));
-    }
-    if (caps.permissionApproval || caps.interactiveBubble) {
-      approvals.push(buildAgentSwitchRow({
-        agent,
-        flag: "permissionsEnabled",
-        extraClass: "row-sub",
-        disabled: computeAgentSubSwitchDisabled(agent.id, "permissionsEnabled"),
-        buildText: (text) => {
-          const label = document.createElement("span");
-          label.className = "row-label";
-          label.textContent = t("rowAgentPermissions");
-          text.appendChild(label);
-          const desc = document.createElement("span");
-          desc.className = "row-desc";
-          desc.textContent = t("rowAgentPermissionsDesc");
-          text.appendChild(desc);
-        },
-      }));
-      // #451: only Claude Code marks subagent-origin permission requests
-      // (agent_id in the common hook fields), so only it gets the sub-gate.
-      if (agent.id === "claude-code") {
-        approvals.push(buildAgentSwitchRow({
+      approvals.push(
+        buildAgentSwitchRow({
           agent,
-          flag: "subagentPermissionsEnabled",
+          flag: "nativeNotificationSoundEnabled",
           extraClass: "row-sub",
-          disabled: computeAgentSubSwitchDisabled(agent.id, "subagentPermissionsEnabled"),
+          disabled: computeAgentSubSwitchDisabled(agent.id, "nativeNotificationSoundEnabled"),
           buildText: (text) => {
             const label = document.createElement("span");
             label.className = "row-label";
-            label.textContent = t("rowAgentSubagentPermissions");
+            label.textContent = t("rowCodexNativeNotificationSound");
             text.appendChild(label);
             const desc = document.createElement("span");
             desc.className = "row-desc";
-            desc.textContent = t("rowAgentSubagentPermissionsDesc");
+            desc.textContent = t("rowCodexNativeNotificationSoundDesc");
             text.appendChild(desc);
           },
-        }));
+          buildExtraControls: (ctrl) => {
+            const note = document.createElement("span");
+            note.className = "row-note";
+            note.textContent = t("rowCodexNativeNotificationSoundNote");
+            ctrl.appendChild(note);
+          },
+        })
+      );
+    }
+
+    if (caps.approvalReminder) {
+      approvals.push(
+        buildAgentSwitchRow({
+          agent,
+          flag: "permissionsEnabled",
+          extraClass: "row-sub",
+          disabled: computeAgentSubSwitchDisabled(agent.id, "permissionsEnabled"),
+          buildText: (text) => {
+            const label = document.createElement("span");
+            label.className = "row-label";
+            label.textContent = t("rowKiroReminder");
+            text.appendChild(label);
+            const desc = document.createElement("span");
+            desc.className = "row-desc";
+            desc.textContent = t("rowKiroReminderDesc");
+            text.appendChild(desc);
+          },
+        })
+      );
+    }
+    if (caps.permissionApproval || caps.interactiveBubble) {
+      approvals.push(
+        buildAgentSwitchRow({
+          agent,
+          flag: "permissionsEnabled",
+          extraClass: "row-sub",
+          disabled: computeAgentSubSwitchDisabled(agent.id, "permissionsEnabled"),
+          buildText: (text) => {
+            const label = document.createElement("span");
+            label.className = "row-label";
+            label.textContent = t("rowAgentPermissions");
+            text.appendChild(label);
+            const desc = document.createElement("span");
+            desc.className = "row-desc";
+            desc.textContent = t("rowAgentPermissionsDesc");
+            text.appendChild(desc);
+          },
+        })
+      );
+      // #451: only Claude Code marks subagent-origin permission requests
+      // (agent_id in the common hook fields), so only it gets the sub-gate.
+      if (agent.id === "claude-code") {
+        approvals.push(
+          buildAgentSwitchRow({
+            agent,
+            flag: "subagentPermissionsEnabled",
+            extraClass: "row-sub",
+            disabled: computeAgentSubSwitchDisabled(agent.id, "subagentPermissionsEnabled"),
+            buildText: (text) => {
+              const label = document.createElement("span");
+              label.className = "row-label";
+              label.textContent = t("rowAgentSubagentPermissions");
+              text.appendChild(label);
+              const desc = document.createElement("span");
+              desc.className = "row-desc";
+              desc.textContent = t("rowAgentSubagentPermissionsDesc");
+              text.appendChild(desc);
+            },
+          })
+        );
       }
     }
 
     if (caps.httpHook && caps.customPermissionUrl) {
-      approvals.push(buildAgentTextInputRow({
-        agentId: agent.id,
-        command: "setAgentCustomPermissionUrl",
-        labelKey: "rowCodeBuddyCompatiblePermissionUrl",
-        descKey: "rowCodeBuddyCompatiblePermissionUrlDesc",
-        placeholderKey: "rowCodeBuddyCompatiblePermissionUrlPlaceholder",
-        value: () => readers.readAgentCustomPermissionUrl(agent.id),
-      }));
+      approvals.push(
+        buildAgentTextInputRow({
+          agentId: agent.id,
+          command: "setAgentCustomPermissionUrl",
+          labelKey: "rowCodeBuddyCompatiblePermissionUrl",
+          descKey: "rowCodeBuddyCompatiblePermissionUrlDesc",
+          placeholderKey: "rowCodeBuddyCompatiblePermissionUrlPlaceholder",
+          value: () => readers.readAgentCustomPermissionUrl(agent.id),
+        })
+      );
     }
 
     if (caps.notificationHook) {
-      alerts.push(buildAgentSwitchRow({
-        agent,
-        flag: "notificationHookEnabled",
-        extraClass: "row-sub",
-        disabled: computeAgentSubSwitchDisabled(agent.id, "notificationHookEnabled"),
-        buildText: (text) => {
-          const label = document.createElement("span");
-          label.className = "row-label";
-          label.textContent = t("rowAgentIdleAlerts");
-          text.appendChild(label);
-          const desc = document.createElement("span");
-          desc.className = "row-desc";
-          desc.textContent = t("rowAgentIdleAlertsDesc");
-          text.appendChild(desc);
-        },
-      }));
+      alerts.push(
+        buildAgentSwitchRow({
+          agent,
+          flag: "notificationHookEnabled",
+          extraClass: "row-sub",
+          disabled: computeAgentSubSwitchDisabled(agent.id, "notificationHookEnabled"),
+          buildText: (text) => {
+            const label = document.createElement("span");
+            label.className = "row-label";
+            label.textContent = t("rowAgentIdleAlerts");
+            text.appendChild(label);
+            const desc = document.createElement("span");
+            desc.className = "row-desc";
+            desc.textContent = t("rowAgentIdleAlertsDesc");
+            text.appendChild(desc);
+          },
+        })
+      );
     }
 
     if (agent.id === "claude-code") {
@@ -1928,9 +2035,10 @@
       state: "working",
       event: "PreToolUse",
     });
-    const lastStateEvent = agent.lastStateEvent && Number.isFinite(agent.lastStateEvent.timestamp)
-      ? agent.lastStateEvent
-      : null;
+    const lastStateEvent =
+      agent.lastStateEvent && Number.isFinite(agent.lastStateEvent.timestamp)
+        ? agent.lastStateEvent
+        : null;
     const activityText = formatCustomAgentActivity(lastStateEvent);
     for (const [labelKey, value] of [
       ["customAgentRegisteredDesc", t("customAgentRegisteredExternal")],
@@ -1959,7 +2067,11 @@
       text.appendChild(label);
       text.appendChild(desc);
       row.appendChild(text);
-      if (["customToolAgentId", "customAgentStateEndpoint", "customAgentPayloadExample"].includes(labelKey)) {
+      if (
+        ["customToolAgentId", "customAgentStateEndpoint", "customAgentPayloadExample"].includes(
+          labelKey
+        )
+      ) {
         const copyButton = helpers.buildButton({
           labelKey: "customAgentCopy",
           size: "compact",
@@ -2006,9 +2118,11 @@
       ? t("agentRemoveCustomDetail")
       : t("agentDisconnectDetail").replace("{agent}", agent.name || agent.id);
     detail.appendChild(explain);
-    detail.appendChild(agent.custom
-      ? buildCustomRemoveButton(agent)
-      : buildAgentIntegrationActionButton(agent, { tone: "danger" }));
+    detail.appendChild(
+      agent.custom
+        ? buildCustomRemoveButton(agent)
+        : buildAgentIntegrationActionButton(agent, { tone: "danger" })
+    );
 
     link.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -2032,8 +2146,11 @@
     button.addEventListener("click", async () => {
       helpers.setButtonState(button, { pending: true });
       try {
-        const result = await window.settingsAPI.command("removeCustomApplication", { id: agent.id });
-        if (!result || result.status !== "ok") throw new Error((result && result.message) || "remove failed");
+        const result = await window.settingsAPI.command("removeCustomApplication", {
+          id: agent.id,
+        });
+        if (!result || result.status !== "ok")
+          throw new Error((result && result.message) || "remove failed");
         await refreshCustomAgentUi();
       } catch (err) {
         ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
@@ -2070,8 +2187,12 @@
       paused: "Paused",
     };
     const key = keys[status?.state];
-    return key ? t(`deepseekBalanceStatus${key}`)
-      : t("deepseekBalanceStatusError").replace("{reason}", status?.reason || "runtime-unavailable");
+    return key
+      ? t(`deepseekBalanceStatus${key}`)
+      : t("deepseekBalanceStatusError").replace(
+          "{reason}",
+          status?.reason || "runtime-unavailable"
+        );
   }
 
   function buildDeepseekBalanceRows() {
@@ -2176,15 +2297,20 @@
     function sync() {
       const configured = currentStatus?.configured === true;
       const enabled = currentStatus?.collectionEnabled === true;
-      statusLine.textContent = feedback || (currentStatus
-        ? deepseekBalanceStatusText(currentStatus) : t("deepseekBalanceStatusLoading"));
+      statusLine.textContent =
+        feedback ||
+        (currentStatus
+          ? deepseekBalanceStatusText(currentStatus)
+          : t("deepseekBalanceStatusLoading"));
       helpers.setButtonState(connect, {
         disabled: busy || !currentStatus,
         labelKey: configured ? "deepseekBalanceReplace" : "deepseekBalanceConnect",
         pending: busy,
       });
       helpers.setTextInputState(input, { pending: busy });
-      helpers.setButtonState(reconnect, { disabled: busy || !configured || !currentStatus?.decryptable });
+      helpers.setButtonState(reconnect, {
+        disabled: busy || !configured || !currentStatus?.decryptable,
+      });
       reconnect.hidden = !configured;
       helpers.setButtonState(disconnect, { disabled: busy || !enabled });
       disconnect.hidden = !configured;
@@ -2253,9 +2379,26 @@
       event.stopPropagation();
       void runAction(() => window.settingsAPI.disconnectDeepseekBalance());
     });
-    forget.addEventListener("click", (event) => {
+    forget.addEventListener("click", async (event) => {
       event.stopPropagation();
-      if (typeof window.confirm === "function" && !window.confirm(t("deepseekBalanceForgetConfirm"))) return;
+      const actionId = await helpers.showSettingsConfirmModal({
+        title: t("deepseekBalanceForgetConfirmTitle"),
+        detail: t("deepseekBalanceForgetConfirm"),
+        actions: [
+          {
+            id: "cancel",
+            label: t("deepseekBalanceForgetCancel"),
+            tone: "neutral",
+            defaultFocus: true,
+          },
+          {
+            id: "forget",
+            label: t("deepseekBalanceForgetConfirmAction"),
+            tone: "danger",
+          },
+        ],
+      });
+      if (actionId !== "forget") return;
       void runAction(() => window.settingsAPI.forgetDeepseekBalanceCredential());
     });
     link.addEventListener("click", (event) => {
@@ -2343,7 +2486,7 @@
           note.textContent = t("kimiQuotaRowDisconnected");
         }
         helpers.setButtonState(action, {
-          labelKey: (configured ? "kimiQuotaRowManage" : "kimiQuotaRowConnect"),
+          labelKey: configured ? "kimiQuotaRowManage" : "kimiQuotaRowConnect",
           disabled: false,
           pending: !!status.busy,
         });
@@ -2613,8 +2756,11 @@
       if (!window.settingsAPI || typeof window.settingsAPI.getKimiQuotaStatus !== "function") {
         currentStatus = { status: "error", reason: "runtime-unavailable" };
       } else {
-        try { currentStatus = await window.settingsAPI.getKimiQuotaStatus(); }
-        catch { currentStatus = { status: "error", reason: "runtime-unavailable" }; }
+        try {
+          currentStatus = await window.settingsAPI.getKimiQuotaStatus();
+        } catch {
+          currentStatus = { status: "error", reason: "runtime-unavailable" };
+        }
       }
       statusLoaded = true;
       if (card.isConnected === false) return;
@@ -2628,8 +2774,11 @@
       setReplaceOpen(false);
       syncControls();
       let result;
-      try { result = await invoke(); }
-      catch { result = { status: "error", reason: "runtime-unavailable" }; }
+      try {
+        result = await invoke();
+      } catch {
+        result = { status: "error", reason: "runtime-unavailable" };
+      }
       busy = false;
       pendingButton = null;
       await reloadStatus();
@@ -2659,9 +2808,13 @@
     refreshButton.addEventListener("click", (event) => {
       event.stopPropagation();
       const collectionEnabled = !!(currentStatus && currentStatus.collectionEnabled);
-      runAction(() => (collectionEnabled
-        ? window.settingsAPI.refreshKimiQuota()
-        : window.settingsAPI.reconnectKimiQuota()), refreshButton);
+      runAction(
+        () =>
+          collectionEnabled
+            ? window.settingsAPI.refreshKimiQuota()
+            : window.settingsAPI.reconnectKimiQuota(),
+        refreshButton
+      );
     });
     replaceToggle.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -2679,9 +2832,26 @@
       event.stopPropagation();
       runAction(() => window.settingsAPI.disconnectKimiQuota(), disconnectButton);
     });
-    forgetButton.addEventListener("click", (event) => {
+    forgetButton.addEventListener("click", async (event) => {
       event.stopPropagation();
-      if (typeof window.confirm === "function" && !window.confirm(t("kimiQuotaForgetConfirm"))) return;
+      const actionId = await helpers.showSettingsConfirmModal({
+        title: t("kimiQuotaForgetConfirmTitle"),
+        detail: t("kimiQuotaForgetConfirm"),
+        actions: [
+          {
+            id: "cancel",
+            label: t("kimiQuotaForgetCancel"),
+            tone: "neutral",
+            defaultFocus: true,
+          },
+          {
+            id: "forget",
+            label: t("kimiQuotaForgetConfirmAction"),
+            tone: "danger",
+          },
+        ],
+      });
+      if (actionId !== "forget") return;
       runAction(() => window.settingsAPI.forgetKimiQuotaCredential(), forgetButton);
     });
     syncControls();
@@ -2692,20 +2862,17 @@
   function formatCustomAgentActivity(lastStateEvent) {
     return lastStateEvent && Number.isFinite(lastStateEvent.timestamp)
       ? t("customAgentLastState")
-        .replace("{event}", lastStateEvent.eventType || "state")
-        .replace("{time}", new Date(lastStateEvent.timestamp).toLocaleTimeString())
+          .replace("{event}", lastStateEvent.eventType || "state")
+          .replace("{time}", new Date(lastStateEvent.timestamp).toLocaleTimeString())
       : t("customAgentWaiting");
   }
 
   function applyAgentActivity(payload) {
-    if (
-      !payload
-      || typeof payload.agentId !== "string"
-      || !Number.isFinite(payload.timestamp)
-    ) return false;
-    const index = (runtime.agentMetadata || []).findIndex((agent) => (
-      agent && agent.custom === true && agent.id === payload.agentId
-    ));
+    if (!payload || typeof payload.agentId !== "string" || !Number.isFinite(payload.timestamp))
+      return false;
+    const index = (runtime.agentMetadata || []).findIndex(
+      (agent) => agent && agent.custom === true && agent.id === payload.agentId
+    );
     if (index < 0) return false;
     const lastStateEvent = {
       timestamp: payload.timestamp,
@@ -2766,11 +2933,14 @@
 
     function refreshWslHints() {
       if (typeof ops.fetchAgentInstallationHints !== "function") return;
-      ops.fetchAgentInstallationHints({ refreshWsl: true }).then(() => {
-        ops.requestRender({ content: true });
-      }).catch(() => {
-        // DOM may be torn down if the user navigated away before refresh.
-      });
+      ops
+        .fetchAgentInstallationHints({ refreshWsl: true })
+        .then(() => {
+          ops.requestRender({ content: true });
+        })
+        .catch(() => {
+          // DOM may be torn down if the user navigated away before refresh.
+        });
     }
 
     // Distro-level marker: hook files are present AND claude-code's
@@ -2831,10 +3001,7 @@
           }
         }
       } catch (err) {
-        ops.showToast(
-          String(err && err.message ? err.message : err),
-          { error: true }
-        );
+        ops.showToast(String(err && err.message ? err.message : err), { error: true });
       } finally {
         // Refresh after both success and failure: an installer can leave
         // managed files that the user must be able to Unpair/repair.
@@ -2925,8 +3092,11 @@
       className: "row-sub codex-approval-routing-row",
     });
     const syncMode = (mode) => {
-      parts.descriptionElement.textContent = t(mode === "intercept"
-        ? "rowCodexApprovalRoutingInterceptDesc" : "rowCodexApprovalRoutingAutoDesc");
+      parts.descriptionElement.textContent = t(
+        mode === "intercept"
+          ? "rowCodexApprovalRoutingInterceptDesc"
+          : "rowCodexApprovalRoutingAutoDesc"
+      );
     };
     syncMode(readers.readAgentPermissionMode("codex"));
     // Keep approval routing visible so users can understand where to respond
@@ -2959,10 +3129,15 @@
         // Success with a newer snapshot settles them from that snapshot.
         // Reference equality relies on settings-ui-core.js replacing state.snapshot on each update.
         try {
-          const result = await window.settingsAPI.command("setAgentPermissionMode", { agentId: agent.id, mode: nextMode });
+          const result = await window.settingsAPI.command("setAgentPermissionMode", {
+            agentId: agent.id,
+            mode: nextMode,
+          });
           saved = !!(result && result.status === "ok");
           if (!saved) {
-            ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), { error: true });
+            ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), {
+              error: true,
+            });
           }
         } catch (err) {
           ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
@@ -2971,8 +3146,10 @@
           // The card may have been rebuilt while saving. Settle the currently
           // mounted switch so it does not stay busy after the old one is gone.
           const mounted = state.mountedControls.agentPermissionModes.get(agent.id);
-          const mode = saved && state.snapshot === snapshotBeforeSave
-            ? nextMode : readers.readAgentPermissionMode(agent.id);
+          const mode =
+            saved && state.snapshot === snapshotBeforeSave
+              ? nextMode
+              : readers.readAgentPermissionMode(agent.id);
           mounted?.syncMode(mode);
         }
       },
@@ -2987,7 +3164,9 @@
       const soundSwitch = state.mountedControls.agentSwitches.get(
         readers.agentSwitchStateId(agent.id, "nativeNotificationSoundEnabled")
       );
-      soundSwitch?.syncDisabledState(computeAgentSubSwitchDisabled(agent.id, "nativeNotificationSoundEnabled", mode));
+      soundSwitch?.syncDisabledState(
+        computeAgentSubSwitchDisabled(agent.id, "nativeNotificationSoundEnabled", mode)
+      );
     }
 
     control.element.setAttribute("data-settings-focus-key", "codex-intercept-approvals");
@@ -3045,55 +3224,59 @@
       const installed = readers.readAgentIntegrationInstalled(agent.id);
       const command = installed ? "uninstallAgentIntegration" : "installAgentIntegration";
       if (installed) {
-        const hasModalRoot = typeof document !== "undefined"
-          && typeof document.getElementById === "function"
-          && !!document.getElementById("modalRoot");
-        if (hasModalRoot && helpers && typeof helpers.showSettingsConfirmModal === "function") {
-          const actionId = await helpers.showSettingsConfirmModal({
-            title: t("agentIntegrationUninstallConfirmTitle"),
-            detail: t("agentIntegrationUninstallConfirm"),
-            actions: [
-              { id: "cancel", label: t("agentIntegrationUninstallCancel"), tone: "neutral", defaultFocus: true },
-              { id: "uninstall", label: t("agentIntegrationUninstall"), tone: "danger" },
-            ],
-          });
-          if (actionId !== "uninstall") return;
-        } else if (typeof window !== "undefined" && typeof window.confirm === "function" && !window.confirm(t("agentIntegrationUninstallConfirm"))) {
-          return;
-        }
+        const actionId = await helpers.showSettingsConfirmModal({
+          title: t("agentIntegrationUninstallConfirmTitle"),
+          detail: t("agentIntegrationUninstallConfirm"),
+          actions: [
+            {
+              id: "cancel",
+              label: t("agentIntegrationUninstallCancel"),
+              tone: "neutral",
+              defaultFocus: true,
+            },
+            { id: "uninstall", label: t("agentIntegrationUninstall"), tone: "danger" },
+          ],
+        });
+        if (actionId !== "uninstall") return;
       }
       helpers.setButtonState(button, {
         pending: true,
         labelKey: "agentIntegrationWorking",
       });
-      window.settingsAPI.command(command, { agentId: agent.id }).then((result) => {
-        if (result && result.status === "skipped") {
-          const feedback = recordSkippedInstall(agent, result);
-          ops.showToast(feedback.toast, { ttl: 5000 });
-          refreshInstallationHints();
-          syncAgentIntegrationAction(meta);
-          return;
-        }
-        if (!result || result.status !== "ok") {
+      window.settingsAPI
+        .command(command, { agentId: agent.id })
+        .then((result) => {
+          if (result && result.status === "skipped") {
+            const feedback = recordSkippedInstall(agent, result);
+            ops.showToast(feedback.toast, { ttl: 5000 });
+            refreshInstallationHints();
+            syncAgentIntegrationAction(meta);
+            return;
+          }
+          if (!result || result.status !== "ok") {
+            clearAgentInstallSkipped(agent.id);
+            const msg = (result && result.message) || "unknown error";
+            ops.showToast(t("toastSaveFailed") + msg, { error: true });
+            syncAgentIntegrationAction(meta);
+            return;
+          }
           clearAgentInstallSkipped(agent.id);
-          const msg = (result && result.message) || "unknown error";
-          ops.showToast(t("toastSaveFailed") + msg, { error: true });
+          const key = installed
+            ? "toastAgentIntegrationUninstalled"
+            : "toastAgentIntegrationInstalled";
+          ops.showToast(t(key));
+          refreshInstallationHints();
+        })
+        .catch((err) => {
+          clearAgentInstallSkipped(agent.id);
+          ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+        })
+        .finally(() => {
           syncAgentIntegrationAction(meta);
-          return;
-        }
-        clearAgentInstallSkipped(agent.id);
-        const key = installed ? "toastAgentIntegrationUninstalled" : "toastAgentIntegrationInstalled";
-        ops.showToast(t(key));
-        refreshInstallationHints();
-      }).catch((err) => {
-        clearAgentInstallSkipped(agent.id);
-        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-      }).finally(() => {
-        syncAgentIntegrationAction(meta);
-        // Install/uninstall rewrites the notices; refresh the DSH row whether
-        // the command succeeded or failed.
-        if (agent.id === "deepseek-harness") refreshMountedDshNotices();
-      });
+          // Install/uninstall rewrites the notices; refresh the DSH row whether
+          // the command succeeded or failed.
+          if (agent.id === "deepseek-harness") refreshMountedDshNotices();
+        });
     });
     state.mountedControls.agentIntegrationActions.set(agent.id, meta);
     return button;
@@ -3129,7 +3312,8 @@
     // so the header must not claim the switch's label/description ids.
     if (!withSwitch) {
       row.appendChild(ctrl);
-      if (extraClass && extraClass.split(/\s+/).includes("row-sub")) helpers.attachDescriptionDisclosure(row);
+      if (extraClass && extraClass.split(/\s+/).includes("row-sub"))
+        helpers.attachDescriptionDisclosure(row);
       return row;
     }
     const label = text.querySelector(".row-label");
@@ -3173,18 +3357,12 @@
     });
     ctrl.appendChild(switchControl.element);
     row.appendChild(ctrl);
-    if (extraClass && extraClass.split(/\s+/).includes("row-sub")) helpers.attachDescriptionDisclosure(row);
+    if (extraClass && extraClass.split(/\s+/).includes("row-sub"))
+      helpers.attachDescriptionDisclosure(row);
     return row;
   }
 
-  function buildAgentTextInputRow({
-    agentId,
-    command,
-    labelKey,
-    descKey,
-    placeholderKey,
-    value,
-  }) {
+  function buildAgentTextInputRow({ agentId, command, labelKey, descKey, placeholderKey, value }) {
     const rowParts = helpers.buildSettingRow({
       labelKey,
       descriptionKey: descKey,
@@ -3236,7 +3414,10 @@
       }
       helpers.setTextInputState(input, { invalid: false });
       ops.showToast(t("toastAgentCustomSaved"));
-      if (command === "setAgentCustomDiscoveryPaths" && typeof ops.fetchAgentInstallationHints === "function") {
+      if (
+        command === "setAgentCustomDiscoveryPaths" &&
+        typeof ops.fetchAgentInstallationHints === "function"
+      ) {
         await ops.fetchAgentInstallationHints({ force: true });
       }
       return result;

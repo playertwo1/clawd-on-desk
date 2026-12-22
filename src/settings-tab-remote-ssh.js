@@ -562,7 +562,15 @@
     });
     deleteBtn.addEventListener("click", async () => {
       if (view.deletingProfileIds.has(profile.id) || transportOwnedByAnother) return;
-      if (!confirm(t("remoteSshDeleteConfirm").replace("{label}", profile.label))) return;
+      const deleteAction = await helpers.showSettingsConfirmModal({
+        title: t("remoteSshDeleteConfirmTitle"),
+        detail: t("remoteSshDeleteConfirm").replace("{label}", profile.label),
+        actions: [
+          { id: "cancel", label: t("remoteSshCancel"), tone: "neutral", defaultFocus: true },
+          { id: "delete", label: t("remoteSshDeleteConfirmAction"), tone: "danger" },
+        ],
+      });
+      if (deleteAction !== "delete") return;
       view.deletingProfileIds.add(profile.id);
       try {
         ops.requestRender({ content: true });
@@ -586,13 +594,23 @@
             window.remoteSsh.disconnect(profile.id);
           }
         }
-        if (
-          !cleanupSucceeded &&
-          !confirm(
-            [t("remoteSshDeleteCleanupFailedConfirm"), cleanupMessage].filter(Boolean).join("\n\n")
-          )
-        )
-          return;
+        if (!cleanupSucceeded) {
+          const cleanupAction = await helpers.showSettingsConfirmModal({
+            title: t("remoteSshDeleteCleanupFailedConfirmTitle"),
+            detail: [t("remoteSshDeleteCleanupFailedConfirm"), cleanupMessage]
+              .filter(Boolean)
+              .join("\n\n"),
+            actions: [
+              { id: "cancel", label: t("remoteSshCancel"), tone: "neutral", defaultFocus: true },
+              {
+                id: "delete",
+                label: t("remoteSshDeleteCleanupFailedConfirmAction"),
+                tone: "danger",
+              },
+            ],
+          });
+          if (cleanupAction !== "delete") return;
+        }
         const r = await callCommand("remoteSsh.delete", profile.id);
         if (!r || r.status !== "ok") return;
         if (view.selectedProfileId === profile.id) view.selectedProfileId = null;
@@ -677,10 +695,29 @@
       modeButton.addEventListener("click", async () => {
         if (transportOwnedByAnother) return;
         if (!window.remoteSsh || typeof window.remoteSsh.setRuntimeMode !== "function") return;
-        const prompt = t(
-          isolated ? "remoteSshDisableIsolationConfirm" : "remoteSshEnableIsolationConfirm"
-        );
-        if (!confirm(prompt)) return;
+        const modeAction = await helpers.showSettingsConfirmModal({
+          title: t(
+            isolated
+              ? "remoteSshDisableIsolationConfirmTitle"
+              : "remoteSshEnableIsolationConfirmTitle"
+          ),
+          detail: t(
+            isolated ? "remoteSshDisableIsolationConfirm" : "remoteSshEnableIsolationConfirm"
+          ),
+          actions: [
+            { id: "cancel", label: t("remoteSshCancel"), tone: "neutral", defaultFocus: true },
+            {
+              id: "switch",
+              label: t(
+                isolated
+                  ? "remoteSshDisableIsolationConfirmAction"
+                  : "remoteSshEnableIsolationConfirmAction"
+              ),
+              tone: "danger",
+            },
+          ],
+        });
+        if (modeAction !== "switch") return;
         helpers.setButtonState(modeButton, { pending: true });
         const target = isolated ? "account-default" : "profile-isolated";
         try {
@@ -776,7 +813,13 @@
     ) {
       const revokeActions = document.createElement("div");
       revokeActions.className = "remote-ssh-actions";
-      const addRevokeButton = (mode, labelKey, firstConfirmKey) => {
+      const addRevokeButton = (
+        mode,
+        labelKey,
+        firstConfirmKey,
+        confirmTitleKey,
+        confirmActionKey
+      ) => {
         const button = helpers.buildButton({
           labelKey,
           tone: "danger",
@@ -788,8 +831,22 @@
         button.addEventListener("click", async () => {
           if (transportOwnedByAnother) return;
           if (!window.remoteSsh || typeof window.remoteSsh.forceRevoke !== "function") return;
-          if (!confirm(t(firstConfirmKey))) return;
-          if (!confirm(t("remoteSshForceRevokeSecondConfirm"))) return;
+          const revokeAction = await helpers.showSettingsConfirmModal({
+            title: t(confirmTitleKey),
+            detail: t(firstConfirmKey),
+            checkboxLabel: t("remoteSshForceRevokeSecondConfirm"),
+            checkboxChecked: false,
+            actions: [
+              { id: "cancel", label: t("remoteSshCancel"), tone: "neutral", defaultFocus: true },
+              {
+                id: "revoke",
+                label: t(confirmActionKey),
+                tone: "danger",
+                requireCheckbox: true,
+              },
+            ],
+          });
+          if (revokeAction !== "revoke") return;
           helpers.setButtonState(button, { pending: true });
           try {
             const result = await window.remoteSsh.forceRevoke(profile.id, mode, true);
@@ -809,8 +866,20 @@
         });
         revokeActions.appendChild(button);
       };
-      addRevokeButton("old", "remoteSshForceRevokeOld", "remoteSshForceRevokeOldConfirm");
-      addRevokeButton("all", "remoteSshForceRevokeAll", "remoteSshForceRevokeAllConfirm");
+      addRevokeButton(
+        "old",
+        "remoteSshForceRevokeOld",
+        "remoteSshForceRevokeOldConfirm",
+        "remoteSshForceRevokeOldConfirmTitle",
+        "remoteSshForceRevokeOldConfirmAction"
+      );
+      addRevokeButton(
+        "all",
+        "remoteSshForceRevokeAll",
+        "remoteSshForceRevokeAllConfirm",
+        "remoteSshForceRevokeAllConfirmTitle",
+        "remoteSshForceRevokeAllConfirmAction"
+      );
       section.appendChild(revokeActions);
     }
 
@@ -863,14 +932,23 @@
       ops.requestRender({ content: true });
       const runDeploy = (options) => window.remoteSsh.deploy(profile.id, options);
       runDeploy()
-        .then((r) => {
-          if (
-            r &&
-            r.status !== "ok" &&
-            r.reason === "legacy_deployment_confirmation_required" &&
-            window.confirm(t("remoteSshLegacyMigrationConfirm"))
-          ) {
-            return runDeploy({ legacyMigrationConfirmed: true });
+        .then(async (r) => {
+          if (r && r.status !== "ok" && r.reason === "legacy_deployment_confirmation_required") {
+            const migrationAction = await helpers.showSettingsConfirmModal({
+              title: t("remoteSshLegacyMigrationConfirmTitle"),
+              detail: t("remoteSshLegacyMigrationConfirm"),
+              actions: [
+                { id: "cancel", label: t("remoteSshCancel"), tone: "neutral", defaultFocus: true },
+                {
+                  id: "migrate",
+                  label: t("remoteSshLegacyMigrationConfirmAction"),
+                  tone: "danger",
+                },
+              ],
+            });
+            if (migrationAction === "migrate") {
+              return runDeploy({ legacyMigrationConfirmed: true });
+            }
           }
           return r;
         })

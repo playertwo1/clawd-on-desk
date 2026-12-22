@@ -21,10 +21,13 @@ test("settings-tab-remote-ssh.js loads in a sandbox via the same IIFE pattern as
 
 test("settings-tab-remote-ssh.js is registered in settings.html before settings-renderer.js", () => {
   const html = fs.readFileSync(path.join(SRC_DIR, "settings.html"), "utf8");
-  const tabIdx = html.indexOf('settings-tab-remote-ssh.js');
-  const rendererIdx = html.indexOf('settings-renderer.js');
+  const tabIdx = html.indexOf("settings-tab-remote-ssh.js");
+  const rendererIdx = html.indexOf("settings-renderer.js");
   assert.ok(tabIdx > 0, "settings-tab-remote-ssh.js must appear in settings.html");
-  assert.ok(rendererIdx > tabIdx, "settings-renderer.js must come after settings-tab-remote-ssh.js");
+  assert.ok(
+    rendererIdx > tabIdx,
+    "settings-renderer.js must come after settings-tab-remote-ssh.js"
+  );
 });
 
 test("settings-renderer.js SIDEBAR_TABS includes remote-ssh entry", () => {
@@ -102,10 +105,21 @@ test("settings-i18n.js: sidebarRemoteSsh defined in every supported language", (
   vm.runInNewContext(code, context, { filename: "settings-i18n.js" });
   const strings = context.ClawdSettingsI18n.STRINGS;
   for (const lang of SUPPORTED_LANGS) {
-    assert.equal(typeof strings[lang].sidebarRemoteSsh, "string", `${lang} should define sidebarRemoteSsh`);
-    assert.ok(strings[lang].sidebarRemoteSsh.trim(), `${lang} sidebarRemoteSsh should be non-empty`);
+    assert.equal(
+      typeof strings[lang].sidebarRemoteSsh,
+      "string",
+      `${lang} should define sidebarRemoteSsh`
+    );
+    assert.ok(
+      strings[lang].sidebarRemoteSsh.trim(),
+      `${lang} sidebarRemoteSsh should be non-empty`
+    );
     if (lang !== "en") {
-      assert.notEqual(strings[lang].sidebarRemoteSsh, strings.en.sidebarRemoteSsh, `${lang} should not fall back to English`);
+      assert.notEqual(
+        strings[lang].sidebarRemoteSsh,
+        strings.en.sidebarRemoteSsh,
+        `${lang} should not fall back to English`
+      );
     }
   }
 });
@@ -124,8 +138,7 @@ test("settings-tab-remote-ssh.js uses only CSS classes that exist in settings.cs
   // Tokenize all `className = "..."` literals into the actual class names.
   const usedClasses = new Set();
   const re = /className\s*=\s*["']([^"']+)["']/g;
-  let m;
-  while ((m = re.exec(code)) !== null) {
+  for (const m of code.matchAll(re)) {
     for (const tok of m[1].split(/\s+/)) {
       if (tok) usedClasses.add(tok);
     }
@@ -133,16 +146,22 @@ test("settings-tab-remote-ssh.js uses only CSS classes that exist in settings.cs
   // The fictitious classes from the original commit must NOT appear.
   const FORBIDDEN = ["btn", "btn-primary", "btn-danger"];
   for (const bad of FORBIDDEN) {
-    assert.equal(usedClasses.has(bad), false,
-      `Remote SSH tab must not use bare .${bad} (does not exist in settings.css)`);
+    assert.equal(
+      usedClasses.has(bad),
+      false,
+      `Remote SSH tab must not use bare .${bad} (does not exist in settings.css)`
+    );
   }
   // Every shared class (not remote-ssh-* — those are scoped to this tab and
   // checked in the next test) must have a definition in settings.css.
   const css = fs.readFileSync(path.join(SRC_DIR, "settings.css"), "utf8");
   for (const cls of usedClasses) {
     if (cls.startsWith("remote-ssh-")) continue;
-    assert.match(css, new RegExp(`\\.${cls.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`),
-      `settings.css must define .${cls} (used by Remote SSH tab)`);
+    assert.match(
+      css,
+      new RegExp(`\\.${cls.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`),
+      `settings.css must define .${cls} (used by Remote SSH tab)`
+    );
   }
 });
 
@@ -187,8 +206,7 @@ test("settings.css defines remote-ssh-* layout rules used by the tab", () => {
     "remote-ssh-deploy-warn",
   ];
   for (const cls of required) {
-    assert.match(css, new RegExp(`\\.${cls}\\b`),
-      `settings.css must define .${cls}`);
+    assert.match(css, new RegExp(`\\.${cls}\\b`), `settings.css must define .${cls}`);
   }
 });
 
@@ -205,13 +223,21 @@ test("settings-tab-remote-ssh.js blocks unstamped Connect and handles the IPC de
   assert.match(code, /function\s+hasDeploymentStamp\s*\(\s*profile\s*\)/);
   assert.match(code, /profile\.lastDeployedAt/);
   assert.match(code, /const\s+deploymentReady\s*=\s*hasDeploymentStamp\(profile\)/);
-  assert.match(code, /disabled:\s*!disconnectAvailable\s*&&\s*\(!deploymentReady\s*\|\|\s*transportOperationActive\)/);
+  assert.match(
+    code,
+    /disabled:\s*!disconnectAvailable\s*&&\s*\(!deploymentReady\s*\|\|\s*transportOperationActive\)/
+  );
   assert.match(code, /result\.reason\s*===\s*"deployment_required"/);
   assert.match(code, /result\.hint\s*\|\|\s*"remoteSshErrDeploymentRequired"/);
-  const readinessBody = code.match(/function\s+hasDeploymentStamp\s*\([^)]*\)\s*\{([\s\S]*?)\n\s*\}/);
+  const readinessBody = code.match(
+    /function\s+hasDeploymentStamp\s*\([^)]*\)\s*\{([\s\S]*?)\n\s*\}/
+  );
   assert.ok(readinessBody);
-  assert.doesNotMatch(readinessBody[1], /nonce|identity|remoteHome/i,
-    "renderer pre-gate must use only the non-sensitive deployment stamp");
+  assert.doesNotMatch(
+    readinessBody[1],
+    /nonce|identity|remoteHome/i,
+    "renderer pre-gate must use only the non-sensitive deployment stamp"
+  );
 });
 
 test("settings-tab-remote-ssh.js keeps Disconnect available while a managed operation intends to reconnect", () => {
@@ -220,37 +246,63 @@ test("settings-tab-remote-ssh.js keeps Disconnect available while a managed oper
   assert.match(code, /status\.transportDesiredConnected\s*===\s*true/);
   assert.match(code, /transportOperationActive\s*&&\s*status\.transportDesiredConnected/);
   assert.match(code, /requestProfileDisconnect\(profile\.id\)/);
-  assert.match(code, /disabled:\s*!disconnectAvailable\s*&&\s*\(!deploymentReady\s*\|\|\s*transportOperationActive\)/);
-  assert.match(code, /else if \(transportOperationActive\)[\s\S]*connectBtn\.title\s*=\s*statusMessageText\(status\)/);
+  assert.match(
+    code,
+    /disabled:\s*!disconnectAvailable\s*&&\s*\(!deploymentReady\s*\|\|\s*transportOperationActive\)/
+  );
+  assert.match(
+    code,
+    /else if \(transportOperationActive\)[\s\S]*connectBtn\.title\s*=\s*statusMessageText\(status\)/
+  );
 });
 
 test("settings-i18n.js distinguishes recovery, final port failure, and deployment identity in English and Chinese", () => {
   const code = fs.readFileSync(path.join(SRC_DIR, "settings-i18n.js"), "utf8");
   assert.match(code, /remoteSshErrForwardRetrying:\s*"The previous tunnel may still be releasing/);
-  assert.match(code, /remoteSshErrForwardFailed:\s*"Remote port unavailable\.[^"]*Deploy \/ Repair Hooks/);
-  assert.match(code, /remoteSshErrSecureIdentityMissing:\s*"Clawd's secure Remote SSH deployment identity[^"]*not SSH key authentication/);
-  assert.match(code, /remoteSshErrDeploymentRequired:\s*"This target is not ready to connect\.[^"]*Deploy \/ Repair Hooks/);
+  assert.match(
+    code,
+    /remoteSshErrForwardFailed:\s*"Remote port unavailable\.[^"]*Deploy \/ Repair Hooks/
+  );
+  assert.match(
+    code,
+    /remoteSshErrSecureIdentityMissing:\s*"Clawd's secure Remote SSH deployment identity[^"]*not SSH key authentication/
+  );
+  assert.match(
+    code,
+    /remoteSshErrDeploymentRequired:\s*"This target is not ready to connect\.[^"]*Deploy \/ Repair Hooks/
+  );
   assert.match(code, /remoteSshErrForwardRetrying:\s*"上一个隧道可能仍在释放远端端口/);
-  assert.match(code, /remoteSshErrSecureIdentityMissing:\s*"Clawd 的安全 Remote SSH 部署身份[^"]*不是 SSH 私钥认证失败/);
+  assert.match(
+    code,
+    /remoteSshErrSecureIdentityMissing:\s*"Clawd 的安全 Remote SSH 部署身份[^"]*不是 SSH 私钥认证失败/
+  );
 });
 
-test("settings-tab-remote-ssh.js exposes force revoke only through the dedicated IPC with two confirmations", () => {
+test("settings-tab-remote-ssh.js exposes force revoke only through the dedicated IPC with checkbox-gated modal confirmation", () => {
   const code = fs.readFileSync(path.join(SRC_DIR, "settings-tab-remote-ssh.js"), "utf8");
   assert.match(code, /window\.remoteSsh\.forceRevoke\(profile\.id,\s*mode,\s*true\)/);
-  assert.match(code, /confirm\(t\(firstConfirmKey\)\)/);
-  assert.match(code, /confirm\(t\("remoteSshForceRevokeSecondConfirm"\)\)/);
+  assert.match(code, /helpers\.showSettingsConfirmModal\(\{/);
+  assert.match(code, /checkboxLabel:\s*t\("remoteSshForceRevokeSecondConfirm"\)/);
+  assert.match(code, /requireCheckbox:\s*true/);
+  assert.doesNotMatch(code, /\b(?:window\.)?confirm\s*\(/);
   assert.doesNotMatch(code, /callCommand\("remoteSsh\.forceRevoke"/);
 });
 
 test("settings-i18n.js: codexHookReviewReminder defined in every supported language (B2 followup)", () => {
   const code = fs.readFileSync(path.join(SRC_DIR, "settings-i18n.js"), "utf8");
   const matches = code.match(/codexHookReviewReminder:\s*"[^"]+"/g) || [];
-  assert.equal(matches.length, SUPPORTED_LANGS.length,
-    `expected ${SUPPORTED_LANGS.length} codexHookReviewReminder defs; got ${matches.length}`);
+  assert.equal(
+    matches.length,
+    SUPPORTED_LANGS.length,
+    `expected ${SUPPORTED_LANGS.length} codexHookReviewReminder defs; got ${matches.length}`
+  );
   // Translations must differ — guards against copy-paste leaving English in 3 slots.
   const values = matches.map((m) => m.match(/"([^"]+)"/)[1]);
-  assert.equal(new Set(values).size, SUPPORTED_LANGS.length,
-    `expected ${SUPPORTED_LANGS.length} distinct translations; got ${[...new Set(values)]}`);
+  assert.equal(
+    new Set(values).size,
+    SUPPORTED_LANGS.length,
+    `expected ${SUPPORTED_LANGS.length} distinct translations; got ${[...new Set(values)]}`
+  );
 });
 
 test("settings-i18n.js: hooks deploy status keys present in every supported language", () => {
@@ -266,8 +318,10 @@ test("settings-i18n.js: hooks deploy status keys present in every supported lang
   ];
   for (const key of REQUIRED_KEYS) {
     const matches = code.match(new RegExp(`\\b${key}\\b`, "g")) || [];
-    assert.ok(matches.length >= SUPPORTED_LANGS.length,
-      `key ${key} should appear ≥${SUPPORTED_LANGS.length} times (one per lang); found ${matches.length}`);
+    assert.ok(
+      matches.length >= SUPPORTED_LANGS.length,
+      `key ${key} should appear ≥${SUPPORTED_LANGS.length} times (one per lang); found ${matches.length}`
+    );
   }
 });
 
@@ -293,48 +347,122 @@ function settingsStrings() {
 
 test("issue #1316: every platform mismatch hint names the exact emergency reset button", () => {
   for (const [locale, strings] of Object.entries(settingsStrings())) {
-    assert.ok(strings.remoteSshErrIdentityTxnPlatformMismatch.includes(strings.remoteSshForceRevokeAll), locale);
+    assert.ok(
+      strings.remoteSshErrIdentityTxnPlatformMismatch.includes(strings.remoteSshForceRevokeAll),
+      locale
+    );
   }
 });
 
-function remoteSshTabHarness(profile, deployResult, listStatusesResult) {
+function remoteSshTabHarness(profile, deployResult, listStatusesResult, extra = {}) {
   class Element {
     constructor(tag) {
-      this.tagName = tag; this.children = []; this.events = new Map(); this.className = "";
-      this.classList = { add: (name) => { this.className += " " + name; } };
+      this.tagName = tag;
+      this.children = [];
+      this.events = new Map();
+      this.className = "";
+      this.classList = {
+        add: (name) => {
+          this.className += " " + name;
+        },
+      };
     }
-    appendChild(child) { this.children.push(child); return child; }
-    setAttribute(name, value) { this[name] = value; }
-    addEventListener(type, listener) { this.events.set(type, listener); }
-    click() { return this.events.get("click")?.({ stopPropagation() {} }); }
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    }
+    setAttribute(name, value) {
+      this[name] = value;
+    }
+    addEventListener(type, listener) {
+      this.events.set(type, listener);
+    }
+    click() {
+      return this.events.get("click")?.({ stopPropagation() {} });
+    }
   }
   const document = { createElement: (tag) => new Element(tag) };
-  const strings = settingsStrings().en, toasts = [];
+  const strings = settingsStrings().en,
+    toasts = [];
   const clipboardWrites = [];
-  const selectors = [], commands = [];
+  const selectors = [],
+    commands = [],
+    confirmCalls = [];
   let statusListener;
   let progressListener;
+  const deployFn = typeof deployResult === "function" ? deployResult : async () => deployResult;
   const context = {
-    document, confirm: () => true,
+    document,
     navigator: {
       clipboard: {
-        writeText: async (value) => { clipboardWrites.push(value); },
+        writeText: async (value) => {
+          clipboardWrites.push(value);
+        },
       },
     },
-    window: { settingsAPI: { command: async (action, payload) => { commands.push({ action, payload }); return { status: "ok" }; } }, remoteSsh: { deploy: async () => deployResult, ...(listStatusesResult ? { listStatuses: async () => (typeof listStatusesResult === "function" ? listStatusesResult() : listStatusesResult) } : {}), onStatusChanged: (listener) => { statusListener = listener; }, onProgress: (listener) => { progressListener = listener; } } },
+    window: {
+      settingsAPI: {
+        command: async (action, payload) => {
+          commands.push({ action, payload });
+          return { status: "ok" };
+        },
+      },
+      remoteSsh: {
+        deploy: deployFn,
+        ...(listStatusesResult
+          ? {
+              listStatuses: async () =>
+                typeof listStatusesResult === "function"
+                  ? listStatusesResult()
+                  : listStatusesResult,
+            }
+          : {}),
+        onStatusChanged: (listener) => {
+          statusListener = listener;
+        },
+        onProgress: (listener) => {
+          progressListener = listener;
+        },
+        ...(extra.remoteSsh || {}),
+      },
+    },
   };
-  vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-remote-ssh.js"), "utf8"), context);
-  const core = { state: { snapshot: { remoteSsh: { profiles: [profile] } }, activeTab: "remote-ssh" }, tabs: {},
-    helpers: { t: (key) => strings[key] || key,
-      buildButton: (options) => Object.assign(new Element("button"), options, { textContent: strings[options.labelKey] }),
+  vm.runInNewContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-remote-ssh.js"), "utf8"),
+    context
+  );
+  const core = {
+    state: { snapshot: { remoteSsh: { profiles: [profile] } }, activeTab: "remote-ssh" },
+    tabs: {},
+    helpers: {
+      t: (key) => strings[key] || key,
+      buildButton: (options) =>
+        Object.assign(new Element("button"), options, { textContent: strings[options.labelKey] }),
       setButtonState() {},
       buildTextInput: (options) => Object.assign(new Element("input"), options),
       buildSwitch: () => ({ setState() {} }),
-      buildSettingsSelect: (options) => { selectors.push(options); return { element: new Element("select") }; } },
-    ops: { requestRender() {}, showToast: (message) => toasts.push(message) } };
+      buildSettingsSelect: (options) => {
+        selectors.push(options);
+        return { element: new Element("select") };
+      },
+      showSettingsConfirmModal: async (options) => {
+        confirmCalls.push(options);
+        if (typeof extra.onConfirm === "function")
+          return extra.onConfirm(options, confirmCalls.length);
+        const danger = (options.actions || []).find((action) => action.tone === "danger");
+        return danger ? danger.id : null;
+      },
+    },
+    ops: { requestRender() {}, showToast: (message) => toasts.push(message) },
+  };
   context.ClawdSettingsTabRemoteSsh.init(core);
-  const render = () => { const parent = new Element("main"); core.tabs["remote-ssh"].render(parent); return parent; };
-  const find = (node, predicate) => predicate(node) ? node : node.children.map((child) => find(child, predicate)).find(Boolean);
+  const render = () => {
+    const parent = new Element("main");
+    core.tabs["remote-ssh"].render(parent);
+    return parent;
+  };
+  const find = (node, predicate) =>
+    predicate(node) ? node : node.children.map((child) => find(child, predicate)).find(Boolean);
   find(render(), (element) => element.className.split(" ").includes("remote-ssh-card")).click();
   return {
     render,
@@ -342,7 +470,9 @@ function remoteSshTabHarness(profile, deployResult, listStatusesResult) {
     toasts,
     strings,
     clipboardWrites,
-    selectors, commands,
+    selectors,
+    commands,
+    confirmCalls,
     pushStatus: (status) => statusListener(status),
     pushProgress: (event) => progressListener(event),
   };
@@ -354,10 +484,16 @@ for (const [name, bindingSecurity, shown] of [
   ["a strong backend", { strongStorage: true, storageBackend: "kwallet6" }, false],
 ]) {
   test(`Remote SSH weak-binding warning follows list-statuses: ${name}`, async () => {
-    const h = remoteSshTabHarness({ id: "p1", label: "Remote", host: "remote" }, undefined,
-      { status: "ok", statuses: [], profileIsolationAvailable: false, bindingSecurity });
+    const h = remoteSshTabHarness({ id: "p1", label: "Remote", host: "remote" }, undefined, {
+      status: "ok",
+      statuses: [],
+      profileIsolationAvailable: false,
+      bindingSecurity,
+    });
     await new Promise((resolve) => setImmediate(resolve));
-    const warning = h.find(h.render(), (element) => element.className.split(" ").includes("remote-ssh-warning"));
+    const warning = h.find(h.render(), (element) =>
+      element.className.split(" ").includes("remote-ssh-warning")
+    );
     assert.equal(!!warning, shown);
     if (shown) assert.match(warning.textContent, /plaintext/);
   });
@@ -368,47 +504,63 @@ for (const [name, deployResult] of [
   // The stamp skipped on drift, but the identity transaction committed, so
   // list-statuses now answers; the page must not wait for the next window.
   ["target drift", { status: "ok", warning: "target_drift", driftedField: "host" }],
-]) test(`Remote SSH re-reads binding security after a successful deploy: ${name}`, async () => {
-  // Before the first deploy list-statuses reports null; the deploy creates the
-  // (here plaintext) identity, and the open page should show the warning
-  // without waiting for the next Settings window.
-  let deployed = false;
-  let listCalls = 0;
-  const h = remoteSshTabHarness({ id: "p1", label: "Remote", host: "remote" },
-    deployResult,
-    () => {
-      listCalls += 1;
-      return {
-        status: "ok",
-        statuses: [],
-        profileIsolationAvailable: false,
-        bindingSecurity: deployed ? { strongStorage: false, storageBackend: "plaintext" } : null,
-      };
-    });
-  await new Promise((resolve) => setImmediate(resolve));
-  const hasWarning = () => !!h.find(h.render(), (element) => element.className.split(" ").includes("remote-ssh-warning"));
-  assert.equal(hasWarning(), false);
-  deployed = true;
-  h.find(h.render(), (element) => element.labelKey === "remoteSshDeploy").click();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(listCalls, 2);
-  assert.equal(hasWarning(), true);
-});
+])
+  test(`Remote SSH re-reads binding security after a successful deploy: ${name}`, async () => {
+    // Before the first deploy list-statuses reports null; the deploy creates the
+    // (here plaintext) identity, and the open page should show the warning
+    // without waiting for the next Settings window.
+    let deployed = false;
+    let listCalls = 0;
+    const h = remoteSshTabHarness(
+      { id: "p1", label: "Remote", host: "remote" },
+      deployResult,
+      () => {
+        listCalls += 1;
+        return {
+          status: "ok",
+          statuses: [],
+          profileIsolationAvailable: false,
+          bindingSecurity: deployed ? { strongStorage: false, storageBackend: "plaintext" } : null,
+        };
+      }
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    const hasWarning = () =>
+      !!h.find(h.render(), (element) =>
+        element.className.split(" ").includes("remote-ssh-warning")
+      );
+    assert.equal(hasWarning(), false);
+    deployed = true;
+    h.find(h.render(), (element) => element.labelKey === "remoteSshDeploy").click();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(listCalls, 2);
+    assert.equal(hasWarning(), true);
+  });
 
 test("Remote SSH keeps the post-deploy binding warning when the initial list-statuses reply arrives late", async () => {
   const initial = Promise.withResolvers();
-  const response = { status: "ok", statuses: [], profileIsolationAvailable: false, bindingSecurity: null };
+  const response = {
+    status: "ok",
+    statuses: [],
+    profileIsolationAvailable: false,
+    bindingSecurity: null,
+  };
   let listCalls = 0;
-  const h = remoteSshTabHarness({ id: "p1", label: "Remote", host: "remote" },
+  const h = remoteSshTabHarness(
+    { id: "p1", label: "Remote", host: "remote" },
     { status: "ok" },
     () => {
       listCalls += 1;
-      return listCalls === 1 ? initial.promise : {
-        ...response,
-        bindingSecurity: { strongStorage: false, storageBackend: "plaintext" },
-      };
-    });
-  const warning = () => h.find(h.render(), (element) => element.className.split(" ").includes("remote-ssh-warning"));
+      return listCalls === 1
+        ? initial.promise
+        : {
+            ...response,
+            bindingSecurity: { strongStorage: false, storageBackend: "plaintext" },
+          };
+    }
+  );
+  const warning = () =>
+    h.find(h.render(), (element) => element.className.split(" ").includes("remote-ssh-warning"));
   assert.equal(listCalls, 1);
   assert.equal(warning(), undefined);
 
@@ -426,7 +578,9 @@ for (const step of ["check-node", "layout", "made-up-step"]) {
   test(`remote ssh deploy log: renders the label or raw name for ${step}`, () => {
     const h = remoteSshTabHarness({ id: "p1", label: "Remote", host: "remote" });
     h.pushProgress({ profileId: "p1", step, status: "start" });
-    const line = h.find(h.render(), (element) => element.className.includes("remote-ssh-progress-line"));
+    const line = h.find(h.render(), (element) =>
+      element.className.includes("remote-ssh-progress-line")
+    );
     const expected = step === "made-up-step" ? step : h.strings[`remoteSshStep_${step}`];
     assert.equal(line.textContent, `[start] ${expected}`);
     assert.doesNotMatch(line.textContent, /remoteSshStep_/);
@@ -454,12 +608,18 @@ test("Remote SSH copies a redacted diagnostic report with service checks", async
     ingressRejectedCount: 1,
   });
   h.pushProgress({
-    profileId: profile.id, step: "check-node", status: "fail",
-    message: "Gateway rejected the remote command", helpHint: "remoteSshGatewayHelp",
+    profileId: profile.id,
+    step: "check-node",
+    status: "fail",
+    message: "Gateway rejected the remote command",
+    helpHint: "remoteSshGatewayHelp",
   });
   h.pushProgress({
-    profileId: profile.id, step: "check-node", status: "fail",
-    message: "Remote Node.js not found", hint: "remoteSshProbeNodeMissing",
+    profileId: profile.id,
+    step: "check-node",
+    status: "fail",
+    message: "Remote Node.js not found",
+    hint: "remoteSshProbeNodeMissing",
   });
   const button = h.find(h.render(), (element) => element.labelKey === "remoteSshCopyDiagnostics");
   assert.ok(button);
@@ -472,7 +632,9 @@ test("Remote SSH copies a redacted diagnostic report with service checks", async
   assert.match(report, /ingressRejectedCount: 1/);
   assert.match(report, /\[r\]emote-ssh-stdio-bridge\.js/);
   assert.match(report, /remote-last-error\.log/);
-  assert.ok(report.includes("Gateway rejected the remote command " + h.strings.remoteSshGatewayHelp));
+  assert.ok(
+    report.includes("Gateway rejected the remote command " + h.strings.remoteSshGatewayHelp)
+  );
   assert.ok(report.includes(h.strings.remoteSshProbeNodeMissing));
   assert.doesNotMatch(report, /routingNonce|id_ed25519/);
 });
@@ -480,42 +642,82 @@ test("Remote SSH copies a redacted diagnostic report with service checks", async
 test("issue #1316: a platform mismatch with an uncommitted transaction shows the emergency reset button", () => {
   const profile = { id: "p1", label: "Remote", host: "remote", identityTxn: { phase: "rotating" } };
   const h = remoteSshTabHarness(profile);
-  h.pushStatus({ profileId: profile.id, status: "failed", reason: "identity_txn_platform_mismatch", hint: "remoteSshErrIdentityTxnPlatformMismatch" });
+  h.pushStatus({
+    profileId: profile.id,
+    status: "failed",
+    reason: "identity_txn_platform_mismatch",
+    hint: "remoteSshErrIdentityTxnPlatformMismatch",
+  });
   const button = h.find(h.render(), (element) => element.labelKey === "remoteSshForceRevokeAll");
   assert.ok(button);
   assert.equal(button.disabled, false);
   assert.equal(button.textContent, h.strings.remoteSshForceRevokeAll);
   profile.identityTxn.phase = "committed";
-  assert.equal(h.find(h.render(), (element) => element.labelKey === "remoteSshForceRevokeAll"), undefined);
+  assert.equal(
+    h.find(h.render(), (element) => element.labelKey === "remoteSshForceRevokeAll"),
+    undefined
+  );
 });
 
-for (const [platform, installed] of [["win32", false], ["posix", true], ["posix", false]]) {
+for (const [platform, installed] of [
+  ["win32", false],
+  ["posix", true],
+  ["posix", false],
+]) {
   test(`issue #1316: ${platform} success toast follows actual Codex installation ${installed}`, async () => {
-    const h = remoteSshTabHarness({ id: "p1", label: "Remote", host: "remote", remotePlatform: platform },
-      { status: "ok", codexHooksInstalled: installed });
+    const h = remoteSshTabHarness(
+      { id: "p1", label: "Remote", host: "remote", remotePlatform: platform },
+      { status: "ok", codexHooksInstalled: installed }
+    );
     h.find(h.render(), (element) => element.labelKey === "remoteSshDeploy").click();
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(h.toasts.length, 1);
-    assert.equal(h.toasts[0], h.strings.remoteSshDeploySuccess + (installed ? " " + h.strings.codexHookReviewReminder : ""));
+    assert.equal(
+      h.toasts[0],
+      h.strings.remoteSshDeploySuccess + (installed ? " " + h.strings.codexHookReviewReminder : "")
+    );
   });
 }
 
 for (const [name, result, noticeKeys] of [
-  ["installed connection and restart", { dshBridgeInstalled: true, dshRestartRequired: true },
-    ["remoteSshDshBridgeInstalledRestartRequired"]],
-  ["installed connection without restart", { dshBridgeInstalled: true, dshRestartRequired: false },
-    ["remoteSshDshBridgeInstalled"]],
+  [
+    "installed connection and restart",
+    { dshBridgeInstalled: true, dshRestartRequired: true },
+    ["remoteSshDshBridgeInstalledRestartRequired"],
+  ],
+  [
+    "installed connection without restart",
+    { dshBridgeInstalled: true, dshRestartRequired: false },
+    ["remoteSshDshBridgeInstalled"],
+  ],
   ["skipped DSH", { dshBridgeInstalled: false, dshRestartRequired: false }, []],
-  ["restart without an installation flag", { dshRestartRequired: true }, ["remoteSshDshRestartRequired"]],
-  ["Codex review alongside DSH restart", { codexHooksInstalled: true, dshBridgeInstalled: true, dshRestartRequired: true },
-    ["codexHookReviewReminder", "remoteSshDshBridgeInstalledRestartRequired"]],
-  ["incomplete DSH discovery", { dshDiscoveryWarning: { reason: "dsh_discovery_incomplete", hint: "remoteSshWarnDshDiscoveryIncomplete" } },
-    ["remoteSshWarnDshDiscoveryIncomplete"]],
+  [
+    "restart without an installation flag",
+    { dshRestartRequired: true },
+    ["remoteSshDshRestartRequired"],
+  ],
+  [
+    "Codex review alongside DSH restart",
+    { codexHooksInstalled: true, dshBridgeInstalled: true, dshRestartRequired: true },
+    ["codexHookReviewReminder", "remoteSshDshBridgeInstalledRestartRequired"],
+  ],
+  [
+    "incomplete DSH discovery",
+    {
+      dshDiscoveryWarning: {
+        reason: "dsh_discovery_incomplete",
+        hint: "remoteSshWarnDshDiscoveryIncomplete",
+      },
+    },
+    ["remoteSshWarnDshDiscoveryIncomplete"],
+  ],
   ["unrelated warning", { dshDiscoveryWarning: { hint: "unrelated-warning" } }, []],
 ]) {
   test(`DSH remote: deployment toast reflects ${name}`, async () => {
-    const h = remoteSshTabHarness({ id: "p1", label: "Remote", host: "remote", remotePlatform: "win32" },
-      { status: "ok", ...result });
+    const h = remoteSshTabHarness(
+      { id: "p1", label: "Remote", host: "remote", remotePlatform: "win32" },
+      { status: "ok", ...result }
+    );
     h.find(h.render(), (element) => element.labelKey === "remoteSshDeploy").click();
     await new Promise((resolve) => setImmediate(resolve));
     const expected = [h.strings.remoteSshDeploySuccess, ...noticeKeys.map((key) => h.strings[key])];
@@ -524,16 +726,36 @@ for (const [name, result, noticeKeys] of [
 }
 
 test("PR #1366 follow-up: transport picker decodes persisted fields and updates its hint before saving", async () => {
-  for (const [tunnelMode, sshTransportMode, expected] of [["stdio", "auto", "stdio"], ["reverse", "serialized", "serialized"], ["reverse", "auto", "auto"]]) {
-    const harness = remoteSshTabHarness({ id: "p1", label: "Pi", host: "user@pi", remoteForwardPort: 23333, tunnelMode, sshTransportMode });
+  for (const [tunnelMode, sshTransportMode, expected] of [
+    ["stdio", "auto", "stdio"],
+    ["reverse", "serialized", "serialized"],
+    ["reverse", "auto", "auto"],
+  ]) {
+    const harness = remoteSshTabHarness({
+      id: "p1",
+      label: "Pi",
+      host: "user@pi",
+      remoteForwardPort: 23333,
+      tunnelMode,
+      sshTransportMode,
+    });
     harness.find(harness.render(), (el) => el.labelKey === "remoteSshEdit").click();
     const form = harness.render();
-    const picker = harness.selectors.find((selector) => selector.options.some((option) => option.value === "stdio"));
+    const picker = harness.selectors.find((selector) =>
+      selector.options.some((option) => option.value === "stdio")
+    );
     assert.equal(picker.value, expected);
     picker.onChange("stdio");
-    assert.ok(harness.find(form, (el) => el.textContent === harness.strings.remoteSshTransportModeGatewayHint));
+    assert.ok(
+      harness.find(
+        form,
+        (el) => el.textContent === harness.strings.remoteSshTransportModeGatewayHint
+      )
+    );
     picker.onChange("auto");
-    assert.ok(harness.find(form, (el) => el.textContent === harness.strings.remoteSshTransportModeHint));
+    assert.ok(
+      harness.find(form, (el) => el.textContent === harness.strings.remoteSshTransportModeHint)
+    );
     picker.onChange("stdio");
     harness.find(form, (el) => el.labelKey === "remoteSshSave").click();
     await new Promise((resolve) => setImmediate(resolve));
@@ -543,39 +765,62 @@ test("PR #1366 follow-up: transport picker decodes persisted fields and updates 
     assert.equal("_transportChoice" in harness.commands[0].payload, false);
   }
   for (const strings of Object.values(settingsStrings())) {
-    for (const key of ["remoteSshTransportModeGateway", "remoteSshTransportModeGatewayHint", "remoteSshGatewayHelp"]) assert.ok(strings[key], key);
+    for (const key of [
+      "remoteSshTransportModeGateway",
+      "remoteSshTransportModeGatewayHint",
+      "remoteSshGatewayHelp",
+    ])
+      assert.ok(strings[key], key);
     assert.equal(strings.remoteSshDeployStdioSelected, undefined);
     assert.equal(strings["remoteSshStep_transport-mode"], undefined);
   }
 });
 
 test("PR #1366 follow-up: leaving jump host mode prompts redeployment and busy profiles disable the picker", async () => {
-  const profile = { id: "p1", label: "Pi", host: "user@pi", remoteForwardPort: 23333, tunnelMode: "stdio" };
+  const profile = {
+    id: "p1",
+    label: "Pi",
+    host: "user@pi",
+    remoteForwardPort: 23333,
+    tunnelMode: "stdio",
+  };
   const harness = remoteSshTabHarness(profile);
   harness.find(harness.render(), (el) => el.labelKey === "remoteSshEdit").click();
   const form = harness.render();
-  const picker = harness.selectors.find((selector) => selector.options.some((option) => option.value === "stdio"));
+  const picker = harness.selectors.find((selector) =>
+    selector.options.some((option) => option.value === "stdio")
+  );
   picker.onChange("auto");
   harness.find(form, (el) => el.labelKey === "remoteSshSave").click();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(harness.commands[0].payload.tunnelMode, "reverse");
-  assert.ok(harness.toasts.some((message) => message.includes(harness.strings.remoteSshTransportModeRedeploy)));
+  assert.ok(
+    harness.toasts.some((message) =>
+      message.includes(harness.strings.remoteSshTransportModeRedeploy)
+    )
+  );
   const busy = remoteSshTabHarness(profile);
   busy.pushStatus({ profileId: "p1", status: "connected" });
   busy.find(busy.render(), (el) => el.labelKey === "remoteSshEdit").click();
   busy.render();
-  assert.equal(busy.selectors.find((selector) => selector.options.some((option) => option.value === "stdio")).disabled, true);
+  assert.equal(
+    busy.selectors.find((selector) => selector.options.some((option) => option.value === "stdio"))
+      .disabled,
+    true
+  );
 });
 
 test("PR #1366 follow-up: all locales append gateway guidance after the original forward port advice", () => {
   const originalPortAdvice = {
-    "en": "Remote port unavailable. Try again later. If you change the Remote Forward Port (23333-23337), run Deploy / Repair Hooks before connecting.",
-    "zh": "远端端口不可用，请稍后重试。若要更换远端转发端口（23333-23337），请先执行 Deploy / Repair Hooks，再连接。",
-    "zh-TW": "遠端連接埠無法使用，請稍後再試。若要更換遠端轉送連接埠（23333-23337），請先執行 Deploy / Repair Hooks，再連線。",
-    "ko": "원격 포트를 사용할 수 없습니다. 잠시 후 다시 시도하세요. 원격 포워드 포트(23333-23337)를 변경했다면 연결 전에 Deploy / Repair Hooks를 실행하세요.",
-    "ja": "リモートポートを使用できません。しばらくしてから再試行してください。リモートフォワードポート (23333-23337) を変更した場合は、接続前に Deploy / Repair Hooks を実行してください。",
-    "pt-BR": "Porta remota indisponível. Tente mais tarde. Se você mudar a porta de encaminhamento remoto (23333-23337), rode Instalar / reparar hooks antes de conectar.",
-    "es": "El puerto remoto no está disponible. Inténtalo de nuevo más tarde. Si cambias el puerto de reenvío remoto (23333-23337), ejecuta Desplegar / Reparar hooks antes de conectarte.",
+    en: "Remote port unavailable. Try again later. If you change the Remote Forward Port (23333-23337), run Deploy / Repair Hooks before connecting.",
+    zh: "远端端口不可用，请稍后重试。若要更换远端转发端口（23333-23337），请先执行 Deploy / Repair Hooks，再连接。",
+    "zh-TW":
+      "遠端連接埠無法使用，請稍後再試。若要更換遠端轉送連接埠（23333-23337），請先執行 Deploy / Repair Hooks，再連線。",
+    ko: "원격 포트를 사용할 수 없습니다. 잠시 후 다시 시도하세요. 원격 포워드 포트(23333-23337)를 변경했다면 연결 전에 Deploy / Repair Hooks를 실행하세요.",
+    ja: "リモートポートを使用できません。しばらくしてから再試行してください。リモートフォワードポート (23333-23337) を変更した場合は、接続前に Deploy / Repair Hooks を実行してください。",
+    "pt-BR":
+      "Porta remota indisponível. Tente mais tarde. Se você mudar a porta de encaminhamento remoto (23333-23337), rode Instalar / reparar hooks antes de conectar.",
+    es: "El puerto remoto no está disponible. Inténtalo de nuevo más tarde. Si cambias el puerto de reenvío remoto (23333-23337), ejecuta Desplegar / Reparar hooks antes de conectarte.",
   };
   for (const [locale, strings] of Object.entries(settingsStrings())) {
     const visibleHint = strings.remoteSshErrForwardFailed;
@@ -585,7 +830,6 @@ test("PR #1366 follow-up: all locales append gateway guidance after the original
   }
 });
 
-
 test("PR #1366 follow-up: deployment toast and progress append gateway help without hiding the error", async () => {
   const cases = [
     { message: "Remote Node.js not found (ssh exited 127)" },
@@ -593,24 +837,40 @@ test("PR #1366 follow-up: deployment toast and progress append gateway help with
     { message: "Raw discovery error", hint: "remoteSshProbeNodeMissing" },
   ];
   for (const failure of cases) {
-    const h = remoteSshTabHarness({ id: "p1", label: "Remote", host: "remote" }, { status: "error", ...failure });
+    const h = remoteSshTabHarness(
+      { id: "p1", label: "Remote", host: "remote" },
+      { status: "error", ...failure }
+    );
     h.find(h.render(), (element) => element.labelKey === "remoteSshDeploy").click();
     await new Promise((resolve) => setImmediate(resolve));
     const original = failure.hint ? h.strings[failure.hint] : failure.message;
     const expected = original + (failure.helpHint ? " " + h.strings[failure.helpHint] : "");
     assert.deepEqual(h.toasts, [expected]);
     h.pushProgress({ profileId: "p1", step: "check-node", status: "fail", ...failure });
-    const line = h.find(h.render(), (element) => element.className.includes("remote-ssh-progress-line"));
+    const line = h.find(h.render(), (element) =>
+      element.className.includes("remote-ssh-progress-line")
+    );
     assert.ok(line.textContent.endsWith(expected), line.textContent);
   }
 });
 
 test("PR #1366 follow-up: gateway translations name the visible actions and use consistent terminology", () => {
   for (const [locale, strings] of Object.entries(settingsStrings())) {
-    for (const key of ["remoteSshTransportModeGatewayHint", "remoteSshGatewayHelp", "remoteSshTransportModeRedeploy", "remoteSshErrStdioBridgeUnavailable", "remoteSshErrStdioPortInUse"]) {
+    for (const key of [
+      "remoteSshTransportModeGatewayHint",
+      "remoteSshGatewayHelp",
+      "remoteSshTransportModeRedeploy",
+      "remoteSshErrStdioBridgeUnavailable",
+      "remoteSshErrStdioPortInUse",
+    ]) {
       assert.ok(strings[key].includes(strings.remoteSshDeploy), `${locale}: ${key}`);
     }
-    assert.ok(strings.remoteSshFieldRemoteForwardPortHint.toLowerCase().includes(strings.remoteSshTransportModeGateway.toLowerCase()), locale);
+    assert.ok(
+      strings.remoteSshFieldRemoteForwardPortHint
+        .toLowerCase()
+        .includes(strings.remoteSshTransportModeGateway.toLowerCase()),
+      locale
+    );
     if (locale === "ja") {
       for (const key of ["remoteSshTransportModeGatewayHint", "remoteSshTransportModeRedeploy"]) {
         assert.ok(strings[key].includes("に " + strings.remoteSshDeploy), key);
@@ -621,11 +881,165 @@ test("PR #1366 follow-up: gateway translations name the visible actions and use 
     assert.ok(unsupported.includes("Codespaces"), locale);
     assert.ok(unsupported.includes("Windows"), locale);
     assert.ok(unsupported.includes(strings.remoteSshTransportModeAuto), locale);
-    for (const key of ["remoteSshErrGatewayUnsupported", "remoteSshErrStdioBridgeUnavailable", "remoteSshErrStdioPortInUse", "remoteSshFieldRemoteForwardPortHint"]) {
+    for (const key of [
+      "remoteSshErrGatewayUnsupported",
+      "remoteSshErrStdioBridgeUnavailable",
+      "remoteSshErrStdioPortInUse",
+      "remoteSshFieldRemoteForwardPortHint",
+    ]) {
       assert.doesNotMatch(strings[key], /stdio|fallback/i, `${locale}: ${key}`);
     }
     if (["zh", "zh-TW", "ja"].includes(locale)) {
-      assert.ok(strings.remoteSshErrForwardFailed.includes("。" + strings.remoteSshGatewayHelp), locale);
+      assert.ok(
+        strings.remoteSshErrForwardFailed.includes("。" + strings.remoteSshGatewayHelp),
+        locale
+      );
     }
   }
+});
+
+test("Remote SSH force revoke uses a single checkbox-gated modal and aborts on cancel", async () => {
+  for (const [mode, labelKey, titleKey, detailKey, actionKey] of [
+    [
+      "old",
+      "remoteSshForceRevokeOld",
+      "remoteSshForceRevokeOldConfirmTitle",
+      "remoteSshForceRevokeOldConfirm",
+      "remoteSshForceRevokeOldConfirmAction",
+    ],
+    [
+      "all",
+      "remoteSshForceRevokeAll",
+      "remoteSshForceRevokeAllConfirmTitle",
+      "remoteSshForceRevokeAllConfirm",
+      "remoteSshForceRevokeAllConfirmAction",
+    ],
+  ]) {
+    const revokeCalls = [];
+    const profile = { id: "p1", label: "Prod", host: "prod", identityTxn: { phase: "rotating" } };
+    const cancelled = remoteSshTabHarness(profile, undefined, undefined, {
+      onConfirm: () => "cancel",
+      remoteSsh: {
+        forceRevoke: async (...args) => {
+          revokeCalls.push(args);
+          return { status: "ok" };
+        },
+      },
+    });
+    await cancelled.find(cancelled.render(), (el) => el.labelKey === labelKey).click();
+    assert.equal(cancelled.confirmCalls.length, 1);
+    const modal = cancelled.confirmCalls[0];
+    assert.equal(modal.title, cancelled.strings[titleKey]);
+    assert.equal(modal.detail, cancelled.strings[detailKey]);
+    assert.equal(modal.checkboxLabel, cancelled.strings.remoteSshForceRevokeSecondConfirm);
+    assert.equal(modal.checkboxChecked, false);
+    assert.equal(modal.actions[0].defaultFocus, true);
+    assert.equal(modal.actions[1].tone, "danger");
+    assert.equal(modal.actions[1].requireCheckbox, true);
+    assert.equal(modal.actions[1].label, cancelled.strings[actionKey]);
+    assert.equal(revokeCalls.length, 0);
+
+    const confirmed = remoteSshTabHarness(profile, undefined, undefined, {
+      onConfirm: () => "revoke",
+      remoteSsh: {
+        forceRevoke: async (...args) => {
+          revokeCalls.push(args);
+          return { status: "ok" };
+        },
+      },
+    });
+    await confirmed.find(confirmed.render(), (el) => el.labelKey === labelKey).click();
+    assert.equal(confirmed.confirmCalls.length, 1);
+    assert.deepEqual(revokeCalls, [["p1", mode, true]]);
+  }
+});
+
+test("Remote SSH delete, cleanup-failure delete, isolation toggle, and legacy migration use themed modals", async () => {
+  const profile = { id: "p1", label: "Prod", host: "prod", runtimeMode: "account-default" };
+
+  // Delete cancelled -> no cleanup or delete command
+  let cleanupCalls = 0;
+  const cancelDelete = remoteSshTabHarness(profile, undefined, undefined, {
+    onConfirm: () => "cancel",
+    remoteSsh: {
+      cleanup: async () => {
+        cleanupCalls += 1;
+        return { status: "ok" };
+      },
+    },
+  });
+  await cancelDelete.find(cancelDelete.render(), (el) => el.labelKey === "remoteSshDelete").click();
+  assert.equal(cancelDelete.confirmCalls.length, 1);
+  assert.equal(cancelDelete.confirmCalls[0].actions[0].defaultFocus, true);
+  assert.equal(cancelDelete.confirmCalls[0].actions[1].tone, "danger");
+  assert.equal(cleanupCalls, 0);
+  assert.equal(cancelDelete.commands.length, 0);
+
+  // Delete confirmed, remote cleanup fails -> second themed modal shows error detail; cancel aborts delete
+  const cleanupFailCancel = remoteSshTabHarness(profile, undefined, undefined, {
+    onConfirm: (_opts, callNum) => (callNum === 1 ? "delete" : "cancel"),
+    remoteSsh: { cleanup: async () => ({ status: "error", message: "ssh unreachable" }) },
+  });
+  await cleanupFailCancel
+    .find(cleanupFailCancel.render(), (el) => el.labelKey === "remoteSshDelete")
+    .click();
+  assert.equal(cleanupFailCancel.confirmCalls.length, 2);
+  assert.match(cleanupFailCancel.confirmCalls[1].detail, /ssh unreachable/);
+  assert.equal(cleanupFailCancel.confirmCalls[1].actions[0].defaultFocus, true);
+  assert.equal(cleanupFailCancel.confirmCalls[1].actions[1].tone, "danger");
+  assert.equal(cleanupFailCancel.commands.length, 0);
+
+  // Isolation toggle -> themed modal; cancel aborts setRuntimeMode
+  const runtimeModeCalls = [];
+  const isoHarness = remoteSshTabHarness(
+    profile,
+    undefined,
+    { status: "ok", statuses: [], profileIsolationAvailable: true, bindingSecurity: null },
+    {
+      onConfirm: () => "cancel",
+      remoteSsh: {
+        setRuntimeMode: async (...args) => {
+          runtimeModeCalls.push(args);
+          return { status: "ok" };
+        },
+      },
+    }
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  await isoHarness
+    .find(isoHarness.render(), (el) => el.labelKey === "remoteSshEnableIsolation")
+    .click();
+  assert.equal(isoHarness.confirmCalls.length, 1);
+  assert.equal(isoHarness.confirmCalls[0].actions[0].defaultFocus, true);
+  assert.equal(isoHarness.confirmCalls[0].actions[1].tone, "danger");
+  assert.equal(runtimeModeCalls.length, 0);
+
+  // Legacy migration -> themed modal; confirm retries deploy with legacyMigrationConfirmed: true
+  const deployCalls = [];
+  const migrationHarness = remoteSshTabHarness(
+    profile,
+    async (_id, options) => {
+      deployCalls.push(options || null);
+      if (!options) return { status: "error", reason: "legacy_deployment_confirmation_required" };
+      return { status: "ok" };
+    },
+    undefined,
+    { onConfirm: () => "migrate" }
+  );
+  migrationHarness
+    .find(migrationHarness.render(), (el) => el.labelKey === "remoteSshDeploy")
+    .click();
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(migrationHarness.confirmCalls.length, 1);
+  assert.equal(
+    migrationHarness.confirmCalls[0].title,
+    migrationHarness.strings.remoteSshLegacyMigrationConfirmTitle
+  );
+  assert.equal(migrationHarness.confirmCalls[0].actions[0].defaultFocus, true);
+  assert.equal(migrationHarness.confirmCalls[0].actions[1].tone, "danger");
+  assert.deepEqual(JSON.parse(JSON.stringify(deployCalls)), [
+    null,
+    { legacyMigrationConfirmed: true },
+  ]);
 });

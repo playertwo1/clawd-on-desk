@@ -1508,6 +1508,15 @@ function loadRemoteSshTabForTest({
   );
 
   const core = context.ClawdSettingsCore;
+  core.helpers.showSettingsConfirmModal = async (options) => {
+    const confirmed = await confirm(options);
+    if (!confirmed) return "cancel";
+    if (typeof confirmed === "string") return confirmed;
+    const danger = (options && options.actions ? options.actions : []).find(
+      (action) => action && action.tone === "danger"
+    );
+    return danger ? danger.id : "confirm";
+  };
   core.state.snapshot = snapshot || { lang: "en", remoteSsh: { profiles: [] } };
   core.state.activeTab = "remote-ssh";
   context.ClawdSettingsTabRemoteSsh.init(core);
@@ -4979,6 +4988,7 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(originalDelete.disabled, false);
 
     originalDelete.dispatchEvent({ type: "click" });
+    await new Promise((resolve) => setImmediate(resolve));
     assert.deepStrictEqual(harness.cleanupCalls, [profile.id]);
     assert.strictEqual(confirmCalls, 1);
 
@@ -11140,7 +11150,7 @@ describe("settings renderer browser environment", () => {
     const enabled = loadPermissionsTabForTest({
       subtab: "lan",
       snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: false },
-      confirm: () => confirmResult,
+      showConfirmModal: () => Promise.resolve(confirmResult ? "reset" : "cancel"),
     });
     await Promise.resolve();
     await Promise.resolve();
@@ -11189,7 +11199,7 @@ describe("settings renderer browser environment", () => {
     confirmResult = true;
     refresh.dispatchEvent({ type: "click" });
     reset.dispatchEvent({ type: "click" });
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(
       enabled.commands.some((call) => call.name === "refreshMobilePairCode"),
       true
@@ -20047,6 +20057,7 @@ describe("settings renderer browser environment", () => {
       for (let i = 0; i < 12; i++) await Promise.resolve();
     };
     const harness = loadAgentsTabForTest({
+      confirmAction: "forget",
       snapshot: {
         deepseekBalanceCollectionEnabled: false,
         agents: { "deepseek-harness": { integrationInstalled: true, enabled: true } },
@@ -21138,7 +21149,8 @@ describe("settings renderer browser environment", () => {
   it("confirms before uninstalling an agent integration", () => {
     const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
     const i18nSource = fs.readFileSync(path.join(SRC_DIR, "settings-i18n.js"), "utf8");
-    assert.ok(agentsSource.includes('window.confirm(t("agentIntegrationUninstallConfirm"))'));
+    assert.ok(agentsSource.includes('detail: t("agentIntegrationUninstallConfirm")'));
+    assert.ok(agentsSource.includes("helpers.showSettingsConfirmModal({"));
     assert.ok(i18nSource.includes("agentIntegrationUninstallConfirm"));
   });
 

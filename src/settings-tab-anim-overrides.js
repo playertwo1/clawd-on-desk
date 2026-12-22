@@ -2397,7 +2397,9 @@
     if (!rootNode || !runtime.assetPicker.state) return;
     const selected = getSelectedAnimationAsset();
     for (const item of rootNode.querySelectorAll(".asset-picker-item")) {
-      item.classList.toggle("active", item.dataset.assetName === (selected && selected.name));
+      const isSelected = !!(selected && item.dataset.assetName === selected.name);
+      item.classList.toggle("active", isSelected);
+      item.setAttribute("aria-pressed", isSelected ? "true" : "false");
     }
     const detail = rootNode.querySelector(".asset-picker-detail");
     if (detail) populateAssetPickerDetail(detail, selected);
@@ -2407,7 +2409,25 @@
     if (useBtn) useBtn.disabled = !selected;
   }
 
-  function populateAssetPickerList(list, assets, selected) {
+  function findFirstEnabledAssetPickerButton(modal) {
+    if (!modal) return null;
+    const toolbar =
+      typeof modal.querySelector === "function"
+        ? modal.querySelector(".asset-picker-toolbar")
+        : null;
+    if (toolbar && typeof toolbar.querySelectorAll === "function") {
+      const enabledToolbarBtn = Array.from(toolbar.querySelectorAll("button")).find(
+        (btn) => !btn.disabled
+      );
+      if (enabledToolbarBtn) return enabledToolbarBtn;
+    }
+    if (typeof modal.querySelectorAll === "function") {
+      return Array.from(modal.querySelectorAll("button")).find((btn) => !btn.disabled) || null;
+    }
+    return null;
+  }
+
+  function populateAssetPickerList(list, assets, selected, modalEl = null) {
     const previousScrollTop = Number.isFinite(list.scrollTop) ? list.scrollTop : 0;
     const activeEl = document.activeElement;
     const wasFocusInList = !!(
@@ -2432,6 +2452,7 @@
         item.type = "button";
         const isActive = !!(selected && selected.name === asset.name);
         item.className = "asset-picker-item" + (isActive ? " active" : "");
+        item.setAttribute("aria-pressed", isActive ? "true" : "false");
         item.dataset.assetName = asset.name;
         item.textContent = asset.name;
         item.addEventListener("click", () => {
@@ -2446,25 +2467,32 @@
 
     list.scrollTop = previousScrollTop;
     if (wasFocusInList) {
-      const modal = typeof list.closest === "function" ? list.closest(".asset-picker-modal") : null;
-      const target =
-        restoredFocusItem ||
-        selectedItem ||
-        (modal && modal.querySelector(".asset-picker-toolbar button")) ||
-        (modal && modal.querySelector("button"));
+      const modal =
+        modalEl ||
+        (typeof list.closest === "function" ? list.closest(".asset-picker-modal") : null);
+      const target = restoredFocusItem || selectedItem || findFirstEnabledAssetPickerButton(modal);
       if (target && typeof target.focus === "function") target.focus();
     }
   }
 
   function patchOpenAssetPickerModal(existingModal, assets, selected) {
     const list = existingModal.querySelector(".asset-picker-list");
-    if (list) populateAssetPickerList(list, assets, selected);
+    if (list) populateAssetPickerList(list, assets, selected, existingModal);
     const detail = existingModal.querySelector(".asset-picker-detail");
     if (detail) populateAssetPickerDetail(detail, selected);
     const previewBtn = existingModal.querySelector(".asset-picker-preview-btn");
     if (previewBtn) previewBtn.disabled = !selected;
     const useBtn = existingModal.querySelector(".asset-picker-use-btn");
     if (useBtn) useBtn.disabled = !selected;
+    const activeEl = document.activeElement;
+    if (
+      activeEl &&
+      activeEl.disabled &&
+      (typeof existingModal.contains !== "function" || existingModal.contains(activeEl))
+    ) {
+      const fallback = findFirstEnabledAssetPickerButton(existingModal);
+      if (fallback && typeof fallback.focus === "function") fallback.focus();
+    }
   }
 
   function renderAssetPickerModal() {

@@ -729,4 +729,256 @@ describe("Playwright + axe-core accessibility audit", () => {
       await context.close();
     }
   });
+
+  it("passes axe-core heading-order across all five onboarding steps and preserves keyboard focus", async (t) => {
+    if (!browser) return t.skip("No Chromium/Chrome executable found");
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 720, height: 700 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        let currentShortcuts = [
+          {
+            id: "togglePet",
+            label: "Toggle Clawd",
+            accelerator: "CommandOrControl+Shift+Alt+C",
+            defaultAccelerator: "CommandOrControl+Shift+Alt+C",
+          },
+          {
+            id: "permissionAllow",
+            label: "Allow permission",
+            accelerator: "CommandOrControl+Shift+Y",
+            defaultAccelerator: "CommandOrControl+Shift+Y",
+          },
+          {
+            id: "permissionDeny",
+            label: "Deny permission",
+            accelerator: "CommandOrControl+Shift+N",
+            defaultAccelerator: "CommandOrControl+Shift+N",
+          },
+        ];
+        let stateListener = null;
+        const makeState = () => ({
+          lang: "en",
+          langs: ["en", "zh"],
+          platform: "linux",
+          i18n: {
+            shortcutRecordButton: "Change",
+            shortcutResetButton: "Reset",
+            shortcutLabelTogglePet: "Toggle Clawd",
+            shortcutLabelPermissionAllow: "Allow permission",
+            shortcutLabelPermissionDeny: "Deny permission",
+          },
+          agents: {
+            install: [
+              { agentId: "claude-code", label: "Claude Code" },
+              { agentId: "cursor", label: "Cursor" },
+            ],
+            cleanup: [{ agentId: "old-tool", label: "Old Tool" }],
+            active: [{ agentId: "gemini-cli", label: "Gemini CLI" }],
+          },
+          shortcuts: currentShortcuts.map((s) => ({ ...s })),
+        });
+        window.tutorialAPI = {
+          getState: () => Promise.resolve(makeState()),
+          onState: (cb) => {
+            stateListener = cb;
+          },
+          registerShortcut: async ({ actionId, accelerator }) => {
+            currentShortcuts = currentShortcuts.map((s) =>
+              s.id === actionId ? { ...s, accelerator } : s
+            );
+            if (stateListener) stateListener(makeState());
+            return { status: "ok" };
+          },
+          resetShortcut: async ({ actionId }) => {
+            currentShortcuts = currentShortcuts.map((s) =>
+              s.id === actionId ? { ...s, accelerator: s.defaultAccelerator } : s
+            );
+            if (stateListener) stateListener(makeState());
+            return { status: "ok" };
+          },
+          finish: () => {},
+          openSettingsTab: () => {},
+        };
+      });
+
+      await page.goto(`${baseUrl}/src/tutorial.html`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".body.step-welcome h1");
+
+      // Step 1: Welcome
+      let headingAudit = await runAxeAudit(page, ["heading-order"]);
+      assert.deepEqual(headingAudit.violations, [], "Step 1 heading-order violations");
+
+      // Step 1 -> Step 2 (Agents)
+      await page.click('[data-focus-key="footer:primary"]');
+      await page.waitForSelector(".body.step-agents h1");
+      headingAudit = await runAxeAudit(page, ["heading-order"]);
+      assert.deepEqual(headingAudit.violations, [], "Step 2 heading-order violations");
+      assert.equal(
+        await page.evaluate(() => document.activeElement && document.activeElement.tagName),
+        "H1",
+        "Step 2 transition must focus the step <h1>"
+      );
+
+      // Step 2: Toggle checkbox with Space and verify focus remains on that exact checkbox
+      await page.focus('[data-focus-key="agent:install:cursor"]');
+      await page.keyboard.press("Space");
+      const activeAfterToggle = await page.evaluate(() => ({
+        tag: document.activeElement && document.activeElement.tagName,
+        focusKey: document.activeElement && document.activeElement.getAttribute("data-focus-key"),
+        checked: document.activeElement && document.activeElement.checked,
+      }));
+      assert.deepEqual(activeAfterToggle, {
+        tag: "INPUT",
+        focusKey: "agent:install:cursor",
+        checked: false,
+      });
+
+      // Step 2 -> Step 3 (Shortcuts)
+      await page.click('[data-focus-key="footer:skip-step"]');
+      await page.waitForSelector(".body.step-shortcuts h1");
+      headingAudit = await runAxeAudit(page, ["heading-order"]);
+      assert.deepEqual(headingAudit.violations, [], "Step 3 heading-order violations");
+      assert.equal(
+        await page.evaluate(() => document.activeElement && document.activeElement.tagName),
+        "H1",
+        "Step 3 transition must focus the step <h1>"
+      );
+
+      // Step 3: Verify unique action-specific button aria-labels starting with visible text
+      const tutorialButtons = await page.evaluate(() =>
+        Array.from(document.querySelectorAll(".sc-row.editable .sc-btn")).map((btn) => ({
+          text: btn.textContent.trim(),
+          ariaLabel: btn.getAttribute("aria-label"),
+        }))
+      );
+      assert.ok(tutorialButtons.length === 6, "Step 3 should render 6 shortcut action buttons");
+      assert.equal(
+        new Set(tutorialButtons.map((b) => b.ariaLabel)).size,
+        tutorialButtons.length,
+        "Every Step 3 shortcut button must have a unique aria-label"
+      );
+      for (const btn of tutorialButtons) {
+        assert.ok(
+          btn.ariaLabel && btn.ariaLabel.startsWith(`${btn.text}: `),
+          `Step 3 button aria-label "${btn.ariaLabel}" must start with visible text "${btn.text}: "`
+        );
+      }
+
+      // Step 3: Start recording, cancel with Escape, then save a shortcut without dropping focus to body
+      await page.focus('[data-focus-key="shortcut:permissionAllow:change"]');
+      await page.keyboard.press("Enter");
+      assert.notEqual(
+        await page.evaluate(() => document.activeElement === document.body),
+        true,
+        "Starting shortcut recording must not drop focus to document.body"
+      );
+      await page.keyboard.press("Escape");
+      assert.equal(
+        await page.evaluate(
+          () => document.activeElement && document.activeElement.getAttribute("data-focus-key")
+        ),
+        "shortcut:permissionAllow:change",
+        "Cancelling recording with Escape must restore focus to the row's Change button"
+      );
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Control+Shift+K");
+      assert.equal(
+        await page.evaluate(
+          () => document.activeElement && document.activeElement.getAttribute("data-focus-key")
+        ),
+        "shortcut:permissionAllow:change",
+        "Saving a shortcut must restore focus to the row's Change button"
+      );
+
+      // Step 3 -> Step 4 (Features)
+      await page.click('[data-focus-key="footer:primary"]');
+      await page.waitForSelector(".body.step-features h1");
+      headingAudit = await runAxeAudit(page, ["heading-order"]);
+      assert.deepEqual(headingAudit.violations, [], "Step 4 heading-order violations");
+
+      // Step 4 -> Step 5 (Done)
+      await page.click('[data-focus-key="footer:primary"]');
+      await page.waitForSelector(".body.step-done h1");
+      headingAudit = await runAxeAudit(page, ["heading-order"]);
+      assert.deepEqual(headingAudit.violations, [], "Step 5 heading-order violations");
+      assert.equal(
+        await page.evaluate(() => document.activeElement && document.activeElement.tagName),
+        "H1",
+        "Step 5 transition must focus the step <h1>"
+      );
+
+      await page.close();
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("gives every Settings Shortcuts button (including fixed-key rows) a unique action-scoped aria-label", async (t) => {
+    if (!browser) return t.skip("No Chromium/Chrome executable found");
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 960, height: 720 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        window.settingsAPI = {
+          getSnapshot: () =>
+            Promise.resolve({
+              prefs: {
+                lang: "en",
+                reducedMotion: false,
+                textScale: 100,
+              },
+              shortcuts: {
+                togglePet: "CommandOrControl+Shift+Alt+C",
+                permissionAllow: "CommandOrControl+Shift+Y",
+                permissionDeny: "CommandOrControl+Shift+N",
+              },
+              version: "1.8.0",
+            }),
+        };
+      });
+      await page.goto(`${baseUrl}/src/settings.html`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('button[role="tab"][data-value="shortcuts"]');
+      await page.click('button[role="tab"][data-value="shortcuts"]');
+      await page.waitForSelector(".shortcut-row");
+
+      const rowButtons = await page.evaluate(() =>
+        Array.from(document.querySelectorAll(".shortcut-row")).flatMap((row) => {
+          const actionName = row.querySelector(".row-label").textContent.trim();
+          return Array.from(row.querySelectorAll(".shortcut-row-control button")).map((btn) => ({
+            actionName,
+            text: btn.textContent.trim(),
+            ariaLabel: btn.getAttribute("aria-label"),
+          }));
+        })
+      );
+
+      assert.ok(
+        rowButtons.length >= 27,
+        `Expected editable + fixed-key shortcut buttons, got ${rowButtons.length}`
+      );
+      assert.equal(
+        new Set(rowButtons.map((b) => b.ariaLabel)).size,
+        rowButtons.length,
+        "Every Settings Shortcuts row button must have a unique aria-label"
+      );
+      for (const btn of rowButtons) {
+        assert.equal(
+          btn.ariaLabel,
+          `${btn.text}: ${btn.actionName}`,
+          `Expected "${btn.text}: ${btn.actionName}", got "${btn.ariaLabel}"`
+        );
+      }
+
+      await page.close();
+    } finally {
+      await context.close();
+    }
+  });
 });

@@ -42,6 +42,15 @@
   const formatAcceleratorLabel =
     shortcutApi.formatAcceleratorLabel || ((value) => value || "— unassigned —");
   const formatAcceleratorPartial = shortcutApi.formatAcceleratorPartial || (() => "");
+  const formatShortcutButtonAriaLabel =
+    shortcutApi.formatShortcutButtonAriaLabel ||
+    ((buttonLabel, actionLabel) => {
+      const buttonText = typeof buttonLabel === "string" ? buttonLabel.trim() : "";
+      const actionText = typeof actionLabel === "string" ? actionLabel.trim() : "";
+      if (!buttonText) return actionText;
+      if (!actionText) return buttonText;
+      return `${buttonText}: ${actionText}`;
+    });
 
   // startsWith("Mac") not /\bMac\b/ — "MacIntel" has \w after "c", fails \b (regression #135).
   const IS_MAC = (navigator.platform || "").startsWith("Mac");
@@ -2445,11 +2454,16 @@
     return row;
   }
 
-  function buildShortcutButton(label, onClick, { disabled = false, accent = false } = {}) {
+  function buildShortcutButton(
+    label,
+    onClick,
+    { disabled = false, accent = false, ariaLabel = null } = {}
+  ) {
     return buildButton({
       label,
       disabled,
       tone: accent ? "accent" : "neutral",
+      ariaLabel,
       onClick: disabled ? null : onClick,
     });
   }
@@ -4105,16 +4119,33 @@
         ? []
         : (Array.isArray(actions) ? actions : []).map((action) => {
             const tone = action && typeof action.tone === "string" ? action.tone : "neutral";
+            const requiresCheckbox = !!(action && action.requireCheckbox && checkboxInput);
             const button = buildButton({
               label: action && action.label ? action.label : "",
               tone,
               size: "large",
               className: tone === "danger" ? "settings-confirm-danger" : "",
-              onClick: () => close(action && action.id ? action.id : null),
+              disabled: requiresCheckbox && !checkboxInput.checked,
+              onClick: () => {
+                if (requiresCheckbox && !checkboxInput.checked) return;
+                close(action && action.id ? action.id : null);
+              },
             });
             actionsNode.appendChild(button);
-            return { action, button };
+            return { action, button, requiresCheckbox };
           });
+      if (checkboxInput && buttons.some((entry) => entry.requiresCheckbox)) {
+        const syncCheckboxGatedActions = () => {
+          const checked = !!checkboxInput.checked;
+          for (const entry of buttons) {
+            if (entry.requiresCheckbox) {
+              setButtonState(entry.button, { disabled: !checked });
+            }
+          }
+        };
+        syncCheckboxGatedActions();
+        checkboxInput.addEventListener("change", syncCheckboxGatedActions);
+      }
       dismissActiveSettingsDialog = close;
       activeSettingsDialogKind = dialogKind || "";
       if (icon) modal.appendChild(icon);
@@ -4218,6 +4249,7 @@
     buildAcceleratorFromEvent,
     formatAcceleratorLabel,
     formatAcceleratorPartial,
+    formatShortcutButtonAriaLabel,
   };
 
   core.ops = {

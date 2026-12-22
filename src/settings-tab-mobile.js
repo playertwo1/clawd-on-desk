@@ -341,8 +341,16 @@
       size: "compact",
       className: "channel-foot-link danger mobile-reset",
     });
-    reset.addEventListener("click", () => {
-      if (!window.confirm(t("mobileResetConfirm"))) return;
+    reset.addEventListener("click", async () => {
+      const actionId = await helpers.showSettingsConfirmModal({
+        title: t("mobileResetConfirmTitle"),
+        detail: t("mobileResetConfirm"),
+        actions: [
+          { id: "cancel", label: t("mobileResetCancel"), tone: "neutral", defaultFocus: true },
+          { id: "reset", label: t("mobileResetConfirmAction"), tone: "danger" },
+        ],
+      });
+      if (actionId !== "reset") return;
       if (!window.settingsAPI || typeof window.settingsAPI.resetMobileAccess !== "function") return;
       window.settingsAPI.resetMobileAccess().then((result) => {
         if (result && result.status === "ok") refreshMobileData();
