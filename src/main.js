@@ -70,7 +70,16 @@ if (_xwaylandRelaunch) {
   console.error("Clawd: XWayland relaunch failed; continuing under native Wayland (issue #441).");
 }
 
-const { clampTextScale, scaleWidth, scaleHeight, resolveTextScaleForKey } = require("./text-scale");
+const {
+  TEXT_SCALE_MIN,
+  TEXT_SCALE_MAX,
+  TEXT_SCALE_STEP,
+  clampTextScale,
+  scaleWidth,
+  scaleHeight,
+  resolveTextScaleForKey,
+  textScaleToUiPercent,
+} = require("./text-scale");
 const { estimateHostBootTimeMs } = require("./host-boot-time");
 const path = require("path");
 const fs = require("fs");
@@ -1607,6 +1616,13 @@ function applyTextScaleNow() {
     }
   } catch (err) {
     console.warn("Clawd: dashboard text scale failed:", err && err.message);
+  }
+  try {
+    if (_tutorial && typeof _tutorial.applyTextScaleToWindow === "function") {
+      _tutorial.applyTextScaleToWindow();
+    }
+  } catch (err) {
+    console.warn("Clawd: tutorial text scale failed:", err && err.message);
   }
   repositionAnchoredFloatingSurfaces();
 }
@@ -5730,9 +5746,12 @@ const settingsIpcRuntime = registerSettingsIpc({
   previewTextScale,
   endTextScalePreview,
   getTextScaleContext: () => ({
-    percent: Math.round(
-      resolveTextScaleForKey(textScaleByDisplay, textScale, getSettingsDisplayKey()) * 100
+    percent: textScaleToUiPercent(
+      resolveTextScaleForKey(textScaleByDisplay, textScale, getSettingsDisplayKey())
     ),
+    min: textScaleToUiPercent(TEXT_SCALE_MIN),
+    max: textScaleToUiPercent(TEXT_SCALE_MAX),
+    step: Math.round(TEXT_SCALE_STEP * 100),
   }),
   getSizeContext: getSizeSliderContext,
   getHardwareAccelerationDisabledAtStartup: () => _hardwareAccelerationDisabledAtStartup,

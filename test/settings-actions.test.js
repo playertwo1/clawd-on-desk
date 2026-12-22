@@ -57,25 +57,49 @@ describe("mobile permission preview consent commands", () => {
 
   it("requires parent enable and current confirmation", () => {
     const command = commandRegistry.setMobilePermissionPreviewEnabled;
-    assert.strictEqual(command({ enabled: true, confirmed: true, resetAccess: false }, {
-      snapshot: { mobilePreviewEnabled: false, mobilePermissionPreviewEnabled: false },
-    }).status, "error");
-    assert.strictEqual(command({ enabled: true, confirmed: false, resetAccess: false }, {
-      snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: false },
-    }).status, "error");
-    assert.strictEqual(command({ enabled: true, confirmed: true, resetAccess: "yes" }, {
-      snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: false },
-    }).status, "error");
+    assert.strictEqual(
+      command(
+        { enabled: true, confirmed: true, resetAccess: false },
+        {
+          snapshot: { mobilePreviewEnabled: false, mobilePermissionPreviewEnabled: false },
+        }
+      ).status,
+      "error"
+    );
+    assert.strictEqual(
+      command(
+        { enabled: true, confirmed: false, resetAccess: false },
+        {
+          snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: false },
+        }
+      ).status,
+      "error"
+    );
+    assert.strictEqual(
+      command(
+        { enabled: true, confirmed: true, resetAccess: "yes" },
+        {
+          snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: false },
+        }
+      ).status,
+      "error"
+    );
   });
 
   it("resets before commit, reconnects keep-token clients, and noops before a second reset", () => {
     const command = commandRegistry.setMobilePermissionPreviewEnabled;
     let resets = 0;
     let disconnects = 0;
-    const reset = command({ enabled: true, confirmed: true, resetAccess: true }, {
-      snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: false },
-      resetMobileAccess: () => { resets++; return "token"; },
-    });
+    const reset = command(
+      { enabled: true, confirmed: true, resetAccess: true },
+      {
+        snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: false },
+        resetMobileAccess: () => {
+          resets++;
+          return "token";
+        },
+      }
+    );
     assert.deepStrictEqual(reset, {
       status: "ok",
       tokenReset: true,
@@ -84,18 +108,28 @@ describe("mobile permission preview consent commands", () => {
     });
     assert.strictEqual(resets, 1);
 
-    const keep = command({ enabled: true, confirmed: true, resetAccess: false }, {
-      snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: false },
-      disconnectMobilePreviewClients: () => { disconnects++; },
-    });
+    const keep = command(
+      { enabled: true, confirmed: true, resetAccess: false },
+      {
+        snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: false },
+        disconnectMobilePreviewClients: () => {
+          disconnects++;
+        },
+      }
+    );
     assert.strictEqual(keep.status, "ok");
     assert.strictEqual(keep.tokenReset, false);
     assert.strictEqual(disconnects, 1);
 
-    const noop = command({ enabled: true, confirmed: true, resetAccess: true }, {
-      snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: true },
-      resetMobileAccess: () => { resets++; },
-    });
+    const noop = command(
+      { enabled: true, confirmed: true, resetAccess: true },
+      {
+        snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: true },
+        resetMobileAccess: () => {
+          resets++;
+        },
+      }
+    );
     assert.deepStrictEqual(noop, { status: "ok", noop: true });
     assert.strictEqual(resets, 1);
   });
@@ -139,10 +173,7 @@ describe("updateRegistry pure-data validators", () => {
     );
     assert.strictEqual(updateRegistry.petTint({ clawd: "none" }, deps).status, "error");
     assert.strictEqual(updateRegistry.petTint({ clawd: "custom" }, deps).status, "error");
-    assert.strictEqual(
-      updateRegistry.petTint({ "../unsafe": "gold" }, deps).status,
-      "error"
-    );
+    assert.strictEqual(updateRegistry.petTint({ "../unsafe": "gold" }, deps).status, "error");
     assert.strictEqual(
       updateRegistry.petTint({ clawd: "url(file:///secret)" }, deps).status,
       "error"
@@ -161,10 +192,7 @@ describe("updateRegistry pure-data validators", () => {
     );
     assert.strictEqual(updateRegistry.petAccessory({ clawd: "none" }, deps).status, "error");
     assert.strictEqual(updateRegistry.petAccessory({ clawd: "seasonal" }, deps).status, "error");
-    assert.strictEqual(
-      updateRegistry.petAccessory({ "../unsafe": "halo" }, deps).status,
-      "error"
-    );
+    assert.strictEqual(updateRegistry.petAccessory({ "../unsafe": "halo" }, deps).status, "error");
     assert.strictEqual(
       updateRegistry.petAccessory({ clawd: "file:///secret.svg" }, deps).status,
       "error"
@@ -177,10 +205,7 @@ describe("updateRegistry pure-data validators", () => {
   it("petMouthAccessory accepts only safe per-theme catalog selections", () => {
     const deps = { snapshot: baseSnapshot };
     assert.strictEqual(updateRegistry.petMouthAccessory({}, deps).status, "ok");
-    assert.strictEqual(
-      updateRegistry.petMouthAccessory({ clawd: "cigarette" }, deps).status,
-      "ok"
-    );
+    assert.strictEqual(updateRegistry.petMouthAccessory({ clawd: "cigarette" }, deps).status, "ok");
     assert.strictEqual(updateRegistry.petMouthAccessory({ clawd: "none" }, deps).status, "error");
     assert.strictEqual(updateRegistry.petMouthAccessory({ clawd: "pipe" }, deps).status, "error");
     assert.strictEqual(
@@ -227,14 +252,31 @@ describe("updateRegistry pure-data validators", () => {
   it("function-form boolean fields reject non-booleans", () => {
     const deps = { snapshot: baseSnapshot };
     for (const key of [
-      "sessionHudEnabled", "sessionHudShowElapsed", "sessionHudShowStateElapsed", "sessionHudShowContextUsage", "sessionHudShowQuota", "sessionHudCleanupDetached",
+      "sessionHudEnabled",
+      "sessionHudShowElapsed",
+      "sessionHudShowStateElapsed",
+      "sessionHudShowContextUsage",
+      "sessionHudShowQuota",
+      "sessionHudCleanupDetached",
       "trayWaitingCounterEnabled",
-      "sessionHudShowStateLabels", "sessionHudPinned",
-      "miniMode", "openAtLoginHydrated", "soundMuted", "bubbleFollowPet",
-      "hideBubbles", "permissionBubblesEnabled", "lowPowerIdleMode",
+      "sessionHudShowStateLabels",
+      "sessionHudPinned",
+      "miniMode",
+      "openAtLoginHydrated",
+      "soundMuted",
+      "bubbleFollowPet",
+      "hideBubbles",
+      "permissionBubblesEnabled",
+      "lowPowerIdleMode",
       "testReactionsEnabled",
-      "allowEdgePinning", "disableMiniMode", "codexHookHealthNotifyEnabled",
-      "quotaMergeSources", "freeRoam", "roamConstrainAxis", "gravity", "idleActivities",
+      "allowEdgePinning",
+      "disableMiniMode",
+      "codexHookHealthNotifyEnabled",
+      "quotaMergeSources",
+      "freeRoam",
+      "roamConstrainAxis",
+      "gravity",
+      "idleActivities",
       "petAlwaysOnTop",
     ]) {
       assert.strictEqual(updateRegistry[key](true, deps).status, "ok", `${key}(true)`);
@@ -254,7 +296,11 @@ describe("updateRegistry pure-data validators", () => {
   it("keepSizeAcrossDisplays rebases once only when turning off", () => {
     const entry = updateRegistry.keepSizeAcrossDisplays;
     let calls = 0;
-    const deps = { rebaseSizeToRealizedPixels: () => { calls += 1; } };
+    const deps = {
+      rebaseSizeToRealizedPixels: () => {
+        calls += 1;
+      },
+    };
     assert.deepStrictEqual(entry.effect(false, deps), { status: "ok" });
     assert.strictEqual(calls, 1);
     assert.deepStrictEqual(entry.effect(true, deps), { status: "ok" });
@@ -292,7 +338,10 @@ describe("updateRegistry pure-data validators", () => {
   it("codexHookHealthLastNotified accepts strings and empty reset", () => {
     const deps = { snapshot: baseSnapshot };
     assert.strictEqual(updateRegistry.codexHookHealthLastNotified("", deps).status, "ok");
-    assert.strictEqual(updateRegistry.codexHookHealthLastNotified("needs-review", deps).status, "ok");
+    assert.strictEqual(
+      updateRegistry.codexHookHealthLastNotified("needs-review", deps).status,
+      "ok"
+    );
     assert.strictEqual(updateRegistry.codexHookHealthLastNotified(null, deps).status, "error");
     assert.strictEqual(updateRegistry.codexHookHealthLastNotified(42, deps).status, "error");
   });
@@ -300,7 +349,10 @@ describe("updateRegistry pure-data validators", () => {
   it("telegramMigrationLastNotified accepts signatures and empty reset", () => {
     const deps = { snapshot: baseSnapshot };
     assert.strictEqual(updateRegistry.telegramMigrationLastNotified("", deps).status, "ok");
-    assert.strictEqual(updateRegistry.telegramMigrationLastNotified("legacy-migration", deps).status, "ok");
+    assert.strictEqual(
+      updateRegistry.telegramMigrationLastNotified("legacy-migration", deps).status,
+      "ok"
+    );
     assert.strictEqual(updateRegistry.telegramMigrationLastNotified(null, deps).status, "error");
     assert.strictEqual(updateRegistry.telegramMigrationLastNotified(42, deps).status, "error");
   });
@@ -319,7 +371,8 @@ describe("updateRegistry pure-data validators", () => {
     assert.strictEqual(check(["  "]).status, "error");
     assert.strictEqual(check([1]).status, "error");
     assert.strictEqual(
-      check(Array.from({ length: 200 }, (_v, i) => `p${i}`)).status, "error",
+      check(Array.from({ length: 200 }, (_v, i) => `p${i}`)).status,
+      "error",
       "an unbounded list must be refused at the command boundary, not silently truncated"
     );
   });
@@ -345,10 +398,10 @@ describe("updateRegistry pure-data validators", () => {
     assert.strictEqual(entry.validate(true).status, "ok");
     assert.strictEqual(entry.validate("yes").status, "error");
     assert.strictEqual(entry.commandOnly, true);
-    assert.deepStrictEqual(
-      commandRegistry.setKimiQuotaCollectionEnabled({ enabled: true }),
-      { status: "ok", commit: { kimiQuotaCollectionEnabled: true } }
-    );
+    assert.deepStrictEqual(commandRegistry.setKimiQuotaCollectionEnabled({ enabled: true }), {
+      status: "ok",
+      commit: { kimiQuotaCollectionEnabled: true },
+    });
     assert.strictEqual(
       commandRegistry.setKimiQuotaCollectionEnabled({ enabled: "yes" }).status,
       "error"
@@ -360,10 +413,10 @@ describe("updateRegistry pure-data validators", () => {
     assert.strictEqual(entry.validate(true).status, "ok");
     assert.strictEqual(entry.validate("yes").status, "error");
     assert.strictEqual(entry.commandOnly, true);
-    assert.deepStrictEqual(
-      commandRegistry.setDeepseekBalanceCollectionEnabled({ enabled: true }),
-      { status: "ok", commit: { deepseekBalanceCollectionEnabled: true } }
-    );
+    assert.deepStrictEqual(commandRegistry.setDeepseekBalanceCollectionEnabled({ enabled: true }), {
+      status: "ok",
+      commit: { deepseekBalanceCollectionEnabled: true },
+    });
     assert.strictEqual(
       commandRegistry.setDeepseekBalanceCollectionEnabled({ enabled: "yes" }).status,
       "error"
@@ -409,10 +462,7 @@ describe("updateRegistry pure-data validators", () => {
   it("Settings window bounds accept normal integer geometry or null", () => {
     const validate = updateRegistry.settingsWindowBounds;
     assert.strictEqual(validate(null).status, "ok");
-    assert.strictEqual(
-      validate({ x: -1200, y: 80, width: 900, height: 640 }).status,
-      "ok",
-    );
+    assert.strictEqual(validate({ x: -1200, y: 80, width: 900, height: 640 }).status, "ok");
     for (const value of [
       { x: 0.5, y: 0, width: 800, height: 560 },
       { x: 0, y: 0, width: 0, height: 560 },
@@ -427,10 +477,7 @@ describe("updateRegistry pure-data validators", () => {
   it("Dashboard window bounds accept normal integer geometry or null", () => {
     const validate = updateRegistry.dashboardWindowBounds;
     assert.strictEqual(validate(null).status, "ok");
-    assert.strictEqual(
-      validate({ x: -1200, y: 80, width: 900, height: 640 }).status,
-      "ok",
-    );
+    assert.strictEqual(validate({ x: -1200, y: 80, width: 900, height: 640 }).status, "ok");
     for (const value of [
       { x: 0.5, y: 0, width: 800, height: 560 },
       { x: 0, y: 0, width: 0, height: 560 },
@@ -444,7 +491,12 @@ describe("updateRegistry pure-data validators", () => {
 
   it("object-form boolean fields validate via entry.validate", () => {
     const deps = { snapshot: baseSnapshot };
-    for (const key of ["autoStartWithClaude", "autoStartWithCodex", "manageClaudeHooksAutomatically", "openAtLogin"]) {
+    for (const key of [
+      "autoStartWithClaude",
+      "autoStartWithCodex",
+      "manageClaudeHooksAutomatically",
+      "openAtLogin",
+    ]) {
       const entry = updateRegistry[key];
       assert.strictEqual(typeof entry, "object", `${key} should be object-form`);
       assert.strictEqual(typeof entry.validate, "function", `${key} should expose validate`);
@@ -487,11 +539,13 @@ describe("updateRegistry pure-data validators", () => {
       },
     };
     assert.deepStrictEqual(entry.effect("clawd", deps), { status: "ok" });
-    assert.deepStrictEqual(calls, [{
-      id: "clawd",
-      variantId: null,
-      targetOverrideMap: overrideMap,
-    }]);
+    assert.deepStrictEqual(calls, [
+      {
+        id: "clawd",
+        variantId: null,
+        targetOverrideMap: overrideMap,
+      },
+    ]);
 
     const err = entry.effect("bad", deps);
     assert.strictEqual(err.status, "error");
@@ -523,49 +577,97 @@ describe("updateRegistry pure-data validators", () => {
     const deps = { snapshot: baseSnapshot };
     assert.strictEqual(updateRegistry.agents({}, deps).status, "ok");
     assert.strictEqual(updateRegistry.agents([], deps).status, "error");
-    assert.strictEqual(updateRegistry.dismissedAgentInstallHints({ "qwen-code": true }, deps).status, "ok");
-    assert.strictEqual(updateRegistry.dismissedAgentInstallHints({ "qwen-code": false }, deps).status, "error");
-    assert.strictEqual(updateRegistry.dismissedAgentCleanupHints({ "qwen-code": true }, deps).status, "ok");
-    assert.strictEqual(updateRegistry.dismissedAgentCleanupHints({ "qwen-code": false }, deps).status, "error");
+    assert.strictEqual(
+      updateRegistry.dismissedAgentInstallHints({ "qwen-code": true }, deps).status,
+      "ok"
+    );
+    assert.strictEqual(
+      updateRegistry.dismissedAgentInstallHints({ "qwen-code": false }, deps).status,
+      "error"
+    );
+    assert.strictEqual(
+      updateRegistry.dismissedAgentCleanupHints({ "qwen-code": true }, deps).status,
+      "ok"
+    );
+    assert.strictEqual(
+      updateRegistry.dismissedAgentCleanupHints({ "qwen-code": false }, deps).status,
+      "error"
+    );
     assert.strictEqual(updateRegistry.themeOverrides({}, deps).status, "ok");
     assert.strictEqual(updateRegistry.themeOverrides("nope", deps).status, "error");
   });
 
   it("tgApproval validates the settings object while allowing incomplete saved config", () => {
     const deps = { snapshot: baseSnapshot };
-    assert.strictEqual(updateRegistry.tgApproval({
-      enabled: false,
-      allowedTgUserId: "",
-      targetSessionKey: "",
-    }, deps).status, "ok");
-    assert.strictEqual(updateRegistry.tgApproval({
-      enabled: true,
-      allowedTgUserId: "123456789",
-      targetSessionKey: "telegram:987654321",
-    }, deps).status, "ok");
-    assert.strictEqual(updateRegistry.tgApproval({
-      enabled: true,
-      allowedTgUserId: "",
-      targetSessionKey: "telegram:987654321",
-    }, deps).status, "ok");
-    assert.strictEqual(updateRegistry.tgApproval({
-      enabled: true,
-      allowedTgUserId: "123456789",
-      targetSessionKey: "telegram:0",
-    }, deps).status, "error");
-    assert.strictEqual(updateRegistry.tgApproval({
-      enabled: true,
-      allowedTgUserId: "123456789",
-      targetSessionKey: "telegram:987654321",
-      completionOutputMode: "full",
-      r3DirectSendEnabled: true,
-    }, deps).status, "ok");
-    assert.strictEqual(updateRegistry.tgApproval({
-      enabled: true,
-      allowedTgUserId: "123456789",
-      targetSessionKey: "telegram:987654321",
-      completionOutputMode: "summary",
-    }, deps).status, "error");
+    assert.strictEqual(
+      updateRegistry.tgApproval(
+        {
+          enabled: false,
+          allowedTgUserId: "",
+          targetSessionKey: "",
+        },
+        deps
+      ).status,
+      "ok"
+    );
+    assert.strictEqual(
+      updateRegistry.tgApproval(
+        {
+          enabled: true,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:987654321",
+        },
+        deps
+      ).status,
+      "ok"
+    );
+    assert.strictEqual(
+      updateRegistry.tgApproval(
+        {
+          enabled: true,
+          allowedTgUserId: "",
+          targetSessionKey: "telegram:987654321",
+        },
+        deps
+      ).status,
+      "ok"
+    );
+    assert.strictEqual(
+      updateRegistry.tgApproval(
+        {
+          enabled: true,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:0",
+        },
+        deps
+      ).status,
+      "error"
+    );
+    assert.strictEqual(
+      updateRegistry.tgApproval(
+        {
+          enabled: true,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:987654321",
+          completionOutputMode: "full",
+          r3DirectSendEnabled: true,
+        },
+        deps
+      ).status,
+      "ok"
+    );
+    assert.strictEqual(
+      updateRegistry.tgApproval(
+        {
+          enabled: true,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:987654321",
+          completionOutputMode: "summary",
+        },
+        deps
+      ).status,
+      "error"
+    );
   });
 
   it("feishuApproval is command-only while its validator remains available for defensive checks", () => {
@@ -573,15 +675,27 @@ describe("updateRegistry pure-data validators", () => {
     const deps = { snapshot: baseSnapshot };
     assert.strictEqual(updateRegistry.feishuApproval.commandOnly, true);
     assert.strictEqual(typeof updateRegistry.feishuApproval.validate, "function");
-    assert.strictEqual(updateRegistry.feishuApproval.validate({
-      ...current,
-      enabled: true,
-    }, deps).status, "ok");
-    assert.strictEqual(updateRegistry.feishuApproval.validate({
-      ...current,
-      platform: "lark",
-      connectionTimeoutSeconds: 30,
-    }, deps).status, "ok");
+    assert.strictEqual(
+      updateRegistry.feishuApproval.validate(
+        {
+          ...current,
+          enabled: true,
+        },
+        deps
+      ).status,
+      "ok"
+    );
+    assert.strictEqual(
+      updateRegistry.feishuApproval.validate(
+        {
+          ...current,
+          platform: "lark",
+          connectionTimeoutSeconds: 30,
+        },
+        deps
+      ).status,
+      "ok"
+    );
     for (const patch of [
       { idType: "user_id" },
       { approverId: "ou_forged" },
@@ -594,24 +708,31 @@ describe("updateRegistry pure-data validators", () => {
       assert.strictEqual(result.status, "error");
       assert.strictEqual(result.code, "approver-command-required");
     }
-    assert.strictEqual(updateRegistry.feishuApproval.validate({
-      ...current,
-      connectionTimeoutSeconds: 999,
-      appSecret: "should-not-live-in-prefs",
-    }, deps).status, "error");
+    assert.strictEqual(
+      updateRegistry.feishuApproval.validate(
+        {
+          ...current,
+          connectionTimeoutSeconds: 999,
+          appSecret: "should-not-live-in-prefs",
+        },
+        deps
+      ).status,
+      "error"
+    );
   });
-
 
   it("sessionAliases requires a plain object of valid alias entries", () => {
     const deps = { snapshot: baseSnapshot };
     assert.strictEqual(
-      updateRegistry.sessionAliases({ "local|codex|s1": { title: "Codex", updatedAt: 100 } }, deps).status,
+      updateRegistry.sessionAliases({ "local|codex|s1": { title: "Codex", updatedAt: 100 } }, deps)
+        .status,
       "ok"
     );
     assert.strictEqual(updateRegistry.sessionAliases({}, deps).status, "ok");
     assert.strictEqual(updateRegistry.sessionAliases([], deps).status, "error");
     assert.strictEqual(
-      updateRegistry.sessionAliases({ "local|codex|s1": { title: "", updatedAt: 100 } }, deps).status,
+      updateRegistry.sessionAliases({ "local|codex|s1": { title: "", updatedAt: 100 } }, deps)
+        .status,
       "error"
     );
   });
@@ -620,10 +741,16 @@ describe("updateRegistry pure-data validators", () => {
     const entry = updateRegistry.shortcuts;
     const deps = { snapshot: baseSnapshot };
     assert.strictEqual(typeof entry, "object");
-    assert.strictEqual(entry.validate({
-      togglePet: "CommandOrControl+Shift+Alt+C",
-      permissionAllow: null,
-    }, deps).status, "ok");
+    assert.strictEqual(
+      entry.validate(
+        {
+          togglePet: "CommandOrControl+Shift+Alt+C",
+          permissionAllow: null,
+        },
+        deps
+      ).status,
+      "ok"
+    );
     assert.strictEqual(entry.validate({ bogus: "Ctrl+K" }, deps).status, "error");
     assert.strictEqual(entry.validate({ togglePet: 42 }, deps).status, "error");
   });
@@ -666,7 +793,9 @@ describe("object-form effects (agent auto-start / manageClaudeHooksAutomatically
 
   it("autoStartWithClaude effect catches install throws", () => {
     const deps = {
-      installAutoStart: () => { throw new Error("file locked"); },
+      installAutoStart: () => {
+        throw new Error("file locked");
+      },
       uninstallAutoStart: () => {},
     };
     const r = updateRegistry.autoStartWithClaude.effect(true, deps);
@@ -774,7 +903,9 @@ describe("object-form effects (agent auto-start / manageClaudeHooksAutomatically
         await new Promise((resolve) => setTimeout(resolve, 1));
         throw new Error("spawn failed");
       },
-      startClaudeSettingsWatcher: () => { startCalls++; },
+      startClaudeSettingsWatcher: () => {
+        startCalls++;
+      },
       stopClaudeSettingsWatcher: () => {},
     };
     const r = await updateRegistry.manageClaudeHooksAutomatically.effect(true, deps);
@@ -785,7 +916,11 @@ describe("object-form effects (agent auto-start / manageClaudeHooksAutomatically
 
   it("openAtLogin effect calls setOpenAtLogin with the value", () => {
     let lastValue = null;
-    const deps = { setOpenAtLogin: (v) => { lastValue = v; } };
+    const deps = {
+      setOpenAtLogin: (v) => {
+        lastValue = v;
+      },
+    };
     const r1 = updateRegistry.openAtLogin.effect(true, deps);
     assert.strictEqual(r1.status, "ok");
     assert.strictEqual(lastValue, true);
@@ -801,7 +936,11 @@ describe("object-form effects (agent auto-start / manageClaudeHooksAutomatically
   });
 
   it("openAtLogin effect catches setter throws", () => {
-    const deps = { setOpenAtLogin: () => { throw new Error("permission denied"); } };
+    const deps = {
+      setOpenAtLogin: () => {
+        throw new Error("permission denied");
+      },
+    };
     const r = updateRegistry.openAtLogin.effect(true, deps);
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /permission denied/);
@@ -812,21 +951,27 @@ describe("telegram approval commands", () => {
   it("telegramApproval.setToken validates token and delegates storage", async () => {
     const calls = [];
     const token = "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi_jklmnop";
-    const result = await commandRegistry["telegramApproval.setToken"]({ token }, {
-      writeTelegramApprovalToken: (value) => {
-        calls.push(value);
-        return { status: "ok", tokenStored: true };
-      },
-    });
+    const result = await commandRegistry["telegramApproval.setToken"](
+      { token },
+      {
+        writeTelegramApprovalToken: (value) => {
+          calls.push(value);
+          return { status: "ok", tokenStored: true };
+        },
+      }
+    );
     assert.deepStrictEqual(calls, [token]);
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.tokenStored, true);
 
-    const bad = await commandRegistry["telegramApproval.setToken"]({ token: "nope" }, {
-      writeTelegramApprovalToken: () => {
-        throw new Error("should not write invalid token");
-      },
-    });
+    const bad = await commandRegistry["telegramApproval.setToken"](
+      { token: "nope" },
+      {
+        writeTelegramApprovalToken: () => {
+          throw new Error("should not write invalid token");
+        },
+      }
+    );
     assert.strictEqual(bad.status, "error");
   });
 
@@ -874,14 +1019,14 @@ describe("telegram approval commands", () => {
 
     const allowed = await commandRegistry["telegramMigration.dispatch"](
       { type: "USER_TEST_NATIVE" },
-      deps,
+      deps
     );
     assert.strictEqual(allowed.status, "ok");
     assert.deepStrictEqual(calls, [{ type: "USER_TEST_NATIVE" }]);
 
     const blocked = await commandRegistry["telegramMigration.dispatch"](
       { type: "TEST_SUCCESS", at: 123 },
-      deps,
+      deps
     );
     assert.strictEqual(blocked.status, "error");
     assert.strictEqual(blocked.errorCode, "EVENT_NOT_ALLOWED");
@@ -896,47 +1041,54 @@ describe("feishu approval commands", () => {
       const appId = `cli_${platform}`;
       const transportCalls = [];
       const commitCalls = [];
-      const result = await saveFeishuApproverByEmail({
-        email: "  ou_admin@example.com  ",
-        signal: controller.signal,
-        platform: platform === "feishu" ? "lark" : "feishu",
-        appId: "renderer-app-id",
-        appSecret: "renderer-secret",
-      }, {
-        getFeishuApprovalPrefs: () => ({
-          ...prefs.getDefaults().feishuApproval,
+      const result = await saveFeishuApproverByEmail(
+        {
+          email: "  ou_admin@example.com  ",
+          signal: controller.signal,
+          platform: platform === "feishu" ? "lark" : "feishu",
+          appId: "renderer-app-id",
+          appSecret: "renderer-secret",
+        },
+        {
+          getFeishuApprovalPrefs: () => ({
+            ...prefs.getDefaults().feishuApproval,
+            platform,
+          }),
+          getFeishuApprovalSecrets: () => ({
+            credentialPlatform: platform,
+            appId,
+            appSecret: "saved-secret",
+          }),
+          getFeishuApprovalSecretsRevision: () => 7,
+          lookupFeishuApproverByEmail: async (payload) => {
+            transportCalls.push(payload);
+            return { status: "ok", approverId: "  ou_resolved  " };
+          },
+          commitResolvedApprover: async (payload) => {
+            commitCalls.push(payload);
+            return { status: "ok", approverId: "must-not-escape", message: "must-not-escape" };
+          },
+        }
+      );
+
+      assert.deepStrictEqual(transportCalls, [
+        {
           platform,
-        }),
-        getFeishuApprovalSecrets: () => ({
-          credentialPlatform: platform,
           appId,
           appSecret: "saved-secret",
-        }),
-        getFeishuApprovalSecretsRevision: () => 7,
-        lookupFeishuApproverByEmail: async (payload) => {
-          transportCalls.push(payload);
-          return { status: "ok", approverId: "  ou_resolved  " };
+          email: "ou_admin@example.com",
+          signal: controller.signal,
         },
-        commitResolvedApprover: async (payload) => {
-          commitCalls.push(payload);
-          return { status: "ok", approverId: "must-not-escape", message: "must-not-escape" };
+      ]);
+      assert.deepStrictEqual(commitCalls, [
+        {
+          signal: controller.signal,
+          approverId: "ou_resolved",
+          platform,
+          appId,
+          secretsRevision: 7,
         },
-      });
-
-      assert.deepStrictEqual(transportCalls, [{
-        platform,
-        appId,
-        appSecret: "saved-secret",
-        email: "ou_admin@example.com",
-        signal: controller.signal,
-      }]);
-      assert.deepStrictEqual(commitCalls, [{
-        signal: controller.signal,
-        approverId: "ou_resolved",
-        platform,
-        appId,
-        secretsRevision: 7,
-      }]);
+      ]);
       assert.deepStrictEqual(result, { status: "ok" });
     }
   });
@@ -944,29 +1096,33 @@ describe("feishu approval commands", () => {
   it("saveFeishuApproverByEmail rejects thenable saved configuration before lookup", async () => {
     let transports = 0;
     let commits = 0;
-    const result = await saveFeishuApproverByEmail({
-      email: "person@example.com",
-      signal: new AbortController().signal,
-    }, {
-      getFeishuApprovalPrefs: () => Promise.resolve({
-        ...prefs.getDefaults().feishuApproval,
-        platform: "feishu",
-      }),
-      getFeishuApprovalSecrets: () => ({
-        credentialPlatform: "feishu",
-        appId: "cli_saved",
-        appSecret: "saved-secret",
-      }),
-      getFeishuApprovalSecretsRevision: () => 7,
-      lookupFeishuApproverByEmail: async () => {
-        transports += 1;
-        return { status: "ok", approverId: "ou_resolved" };
+    const result = await saveFeishuApproverByEmail(
+      {
+        email: "person@example.com",
+        signal: new AbortController().signal,
       },
-      commitResolvedApprover: async () => {
-        commits += 1;
-        return { status: "ok" };
-      },
-    });
+      {
+        getFeishuApprovalPrefs: () =>
+          Promise.resolve({
+            ...prefs.getDefaults().feishuApproval,
+            platform: "feishu",
+          }),
+        getFeishuApprovalSecrets: () => ({
+          credentialPlatform: "feishu",
+          appId: "cli_saved",
+          appSecret: "saved-secret",
+        }),
+        getFeishuApprovalSecretsRevision: () => 7,
+        lookupFeishuApproverByEmail: async () => {
+          transports += 1;
+          return { status: "ok", approverId: "ou_resolved" };
+        },
+        commitResolvedApprover: async () => {
+          commits += 1;
+          return { status: "ok" };
+        },
+      }
+    );
 
     assert.deepStrictEqual(result, { status: "error", code: "lookup-failed" });
     assert.equal(transports, 0);
@@ -1002,63 +1158,86 @@ describe("feishu approval commands", () => {
       },
     };
 
-    assert.deepStrictEqual(await saveFeishuApproverByEmail({
-      email: "not-an-email",
-      signal: new AbortController().signal,
-    }, baseDeps), { status: "error", code: "invalid-email" });
+    assert.deepStrictEqual(
+      await saveFeishuApproverByEmail(
+        {
+          email: "not-an-email",
+          signal: new AbortController().signal,
+        },
+        baseDeps
+      ),
+      { status: "error", code: "invalid-email" }
+    );
     assert.equal(transports, 0);
 
-    assert.deepStrictEqual(await saveFeishuApproverByEmail({
-      email: "person@example.com",
-      signal: new AbortController().signal,
-    }, {
-      ...baseDeps,
-      getFeishuApprovalSecrets: () => ({
-        credentialPlatform: "lark",
-        appId: "cli_saved",
-        appSecret: "saved-secret",
-      }),
-    }), { status: "error", code: "credential-platform-mismatch" });
+    assert.deepStrictEqual(
+      await saveFeishuApproverByEmail(
+        {
+          email: "person@example.com",
+          signal: new AbortController().signal,
+        },
+        {
+          ...baseDeps,
+          getFeishuApprovalSecrets: () => ({
+            credentialPlatform: "lark",
+            appId: "cli_saved",
+            appSecret: "saved-secret",
+          }),
+        }
+      ),
+      { status: "error", code: "credential-platform-mismatch" }
+    );
     assert.equal(transports, 0);
 
-    const transportFailure = await saveFeishuApproverByEmail({
-      email: "person@example.com",
-      signal: new AbortController().signal,
-    }, baseDeps);
+    const transportFailure = await saveFeishuApproverByEmail(
+      {
+        email: "person@example.com",
+        signal: new AbortController().signal,
+      },
+      baseDeps
+    );
     assert.deepStrictEqual(transportFailure, {
       status: "error",
       code: "missing-contact-scope",
     });
-    assert.doesNotMatch(JSON.stringify(transportFailure), /person@example\.com|saved-secret|ou_must_not_escape/);
+    assert.doesNotMatch(
+      JSON.stringify(transportFailure),
+      /person@example\.com|saved-secret|ou_must_not_escape/
+    );
     assert.equal(transports, 1);
     assert.equal(commits, 0);
   });
 
   it("saveFeishuApproverByEmail does not commit a result after cancellation", async () => {
     const transport = {};
-    transport.promise = new Promise((resolve) => { transport.resolve = resolve; });
+    transport.promise = new Promise((resolve) => {
+      transport.resolve = resolve;
+    });
     const abort = new AbortController();
     let commits = 0;
-    const pending = saveFeishuApproverByEmail({
-      email: "person@example.com",
-      signal: abort.signal,
-    }, {
-      getFeishuApprovalPrefs: () => ({
-        ...prefs.getDefaults().feishuApproval,
-        platform: "feishu",
-      }),
-      getFeishuApprovalSecrets: () => ({
-        credentialPlatform: "feishu",
-        appId: "cli_saved",
-        appSecret: "saved-secret",
-      }),
-      getFeishuApprovalSecretsRevision: () => 7,
-      lookupFeishuApproverByEmail: () => transport.promise,
-      commitResolvedApprover: () => {
-        commits += 1;
-        return { status: "ok" };
+    const pending = saveFeishuApproverByEmail(
+      {
+        email: "person@example.com",
+        signal: abort.signal,
       },
-    });
+      {
+        getFeishuApprovalPrefs: () => ({
+          ...prefs.getDefaults().feishuApproval,
+          platform: "feishu",
+        }),
+        getFeishuApprovalSecrets: () => ({
+          credentialPlatform: "feishu",
+          appId: "cli_saved",
+          appSecret: "saved-secret",
+        }),
+        getFeishuApprovalSecretsRevision: () => 7,
+        lookupFeishuApproverByEmail: () => transport.promise,
+        commitResolvedApprover: () => {
+          commits += 1;
+          return { status: "ok" };
+        },
+      }
+    );
     abort.abort();
     transport.resolve({ status: "ok", approverId: "ou_too_late" });
 
@@ -1067,23 +1246,28 @@ describe("feishu approval commands", () => {
   });
 
   it("saveFeishuApproverByEmail sanitizes a rejected internal commit", async () => {
-    const result = await saveFeishuApproverByEmail({
-      email: "person@example.com",
-      signal: new AbortController().signal,
-    }, {
-      getFeishuApprovalPrefs: () => ({
-        ...prefs.getDefaults().feishuApproval,
-        platform: "feishu",
-      }),
-      getFeishuApprovalSecrets: () => ({
-        credentialPlatform: "feishu",
-        appId: "cli_saved",
-        appSecret: "saved-secret",
-      }),
-      getFeishuApprovalSecretsRevision: () => 7,
-      lookupFeishuApproverByEmail: async () => ({ status: "ok", approverId: "ou_resolved" }),
-      commitResolvedApprover: async () => { throw new Error("raw persistence detail"); },
-    });
+    const result = await saveFeishuApproverByEmail(
+      {
+        email: "person@example.com",
+        signal: new AbortController().signal,
+      },
+      {
+        getFeishuApprovalPrefs: () => ({
+          ...prefs.getDefaults().feishuApproval,
+          platform: "feishu",
+        }),
+        getFeishuApprovalSecrets: () => ({
+          credentialPlatform: "feishu",
+          appId: "cli_saved",
+          appSecret: "saved-secret",
+        }),
+        getFeishuApprovalSecretsRevision: () => 7,
+        lookupFeishuApproverByEmail: async () => ({ status: "ok", approverId: "ou_resolved" }),
+        commitResolvedApprover: async () => {
+          throw new Error("raw persistence detail");
+        },
+      }
+    );
     assert.deepStrictEqual(result, { status: "error", code: "lookup-failed" });
   });
 
@@ -1101,21 +1285,24 @@ describe("feishu approval commands", () => {
       approverBoundAppId: "cli_saved",
     };
     const action = commandRegistry["feishuApproval.commitResolvedApprover"];
-    const result = action({
-      signal,
-      approverId: "  ou_new  ",
-      platform: "lark",
-      appId: "cli_saved",
-      secretsRevision: 11,
-    }, {
-      snapshot: { ...prefs.getDefaults(), feishuApproval: current },
-      getFeishuApprovalSecrets: () => ({
-        credentialPlatform: "lark",
+    const result = action(
+      {
+        signal,
+        approverId: "  ou_new  ",
+        platform: "lark",
         appId: "cli_saved",
-        appSecret: "saved-secret",
-      }),
-      getFeishuApprovalSecretsRevision: () => 11,
-    });
+        secretsRevision: 11,
+      },
+      {
+        snapshot: { ...prefs.getDefaults(), feishuApproval: current },
+        getFeishuApprovalSecrets: () => ({
+          credentialPlatform: "lark",
+          appId: "cli_saved",
+          appSecret: "saved-secret",
+        }),
+        getFeishuApprovalSecretsRevision: () => 11,
+      }
+    );
 
     assert.deepStrictEqual(result, {
       status: "ok",
@@ -1152,12 +1339,66 @@ describe("feishu approval commands", () => {
     aborted.abort();
 
     for (const [payload, expectedCode] of [
-      [{ signal: null, approverId: "ou_new", platform: "feishu", appId: "cli_saved", secretsRevision: 3 }, "lookup-failed"],
-      [{ signal: new AbortController().signal, approverId: "  ", platform: "feishu", appId: "cli_saved", secretsRevision: 3 }, "lookup-failed"],
-      [{ signal: aborted.signal, approverId: "ou_new", platform: "feishu", appId: "cli_saved", secretsRevision: 3 }, "lookup-cancelled"],
-      [{ signal: new AbortController().signal, approverId: "ou_new", platform: "lark", appId: "cli_saved", secretsRevision: 3 }, "lookup-credentials-changed"],
-      [{ signal: new AbortController().signal, approverId: "ou_new", platform: "feishu", appId: "cli_other", secretsRevision: 3 }, "lookup-credentials-changed"],
-      [{ signal: new AbortController().signal, approverId: "ou_new", platform: "feishu", appId: "cli_saved", secretsRevision: 4 }, "lookup-credentials-changed"],
+      [
+        {
+          signal: null,
+          approverId: "ou_new",
+          platform: "feishu",
+          appId: "cli_saved",
+          secretsRevision: 3,
+        },
+        "lookup-failed",
+      ],
+      [
+        {
+          signal: new AbortController().signal,
+          approverId: "  ",
+          platform: "feishu",
+          appId: "cli_saved",
+          secretsRevision: 3,
+        },
+        "lookup-failed",
+      ],
+      [
+        {
+          signal: aborted.signal,
+          approverId: "ou_new",
+          platform: "feishu",
+          appId: "cli_saved",
+          secretsRevision: 3,
+        },
+        "lookup-cancelled",
+      ],
+      [
+        {
+          signal: new AbortController().signal,
+          approverId: "ou_new",
+          platform: "lark",
+          appId: "cli_saved",
+          secretsRevision: 3,
+        },
+        "lookup-credentials-changed",
+      ],
+      [
+        {
+          signal: new AbortController().signal,
+          approverId: "ou_new",
+          platform: "feishu",
+          appId: "cli_other",
+          secretsRevision: 3,
+        },
+        "lookup-credentials-changed",
+      ],
+      [
+        {
+          signal: new AbortController().signal,
+          approverId: "ou_new",
+          platform: "feishu",
+          appId: "cli_saved",
+          secretsRevision: 4,
+        },
+        "lookup-credentials-changed",
+      ],
     ]) {
       const result = action(payload, baseDeps);
       assert.deepStrictEqual(result, { status: "error", code: expectedCode });
@@ -1168,13 +1409,16 @@ describe("feishu approval commands", () => {
       { ...baseDeps, getFeishuApprovalSecrets: () => Promise.resolve({}) },
       { ...baseDeps, getFeishuApprovalSecretsRevision: () => Promise.resolve(3) },
     ]) {
-      const result = action({
-        signal: new AbortController().signal,
-        approverId: "ou_new",
-        platform: "feishu",
-        appId: "cli_saved",
-        secretsRevision: 3,
-      }, deps);
+      const result = action(
+        {
+          signal: new AbortController().signal,
+          approverId: "ou_new",
+          platform: "feishu",
+          appId: "cli_saved",
+          secretsRevision: 3,
+        },
+        deps
+      );
       assert.deepStrictEqual(result, { status: "error", code: "credentials-read-failed" });
       assert.strictEqual("commit" in result, false);
     }
@@ -1194,18 +1438,24 @@ describe("feishu approval commands", () => {
     };
     const action = commandRegistry["feishuApproval.updateConfig"];
     assert.equal(typeof action, "function");
-    assert.deepEqual(action({ enabled: true, connectionTimeoutSeconds: 30 }, {
-      snapshot: { ...prefs.getDefaults(), feishuApproval: current },
-    }), {
-      status: "ok",
-      commit: {
-        feishuApproval: {
-          ...current,
-          enabled: true,
-          connectionTimeoutSeconds: 30,
+    assert.deepEqual(
+      action(
+        { enabled: true, connectionTimeoutSeconds: 30 },
+        {
+          snapshot: { ...prefs.getDefaults(), feishuApproval: current },
+        }
+      ),
+      {
+        status: "ok",
+        commit: {
+          feishuApproval: {
+            ...current,
+            enabled: true,
+            connectionTimeoutSeconds: 30,
+          },
         },
-      },
-    });
+      }
+    );
 
     for (const forbidden of [
       { idType: "user_id" },
@@ -1234,46 +1484,52 @@ describe("feishu approval commands", () => {
       verificationToken: "verify",
       encryptKey: "encrypt",
     };
-    const result = await commandRegistry["feishuApproval.setSecrets"]({
-      credentialPlatform: "lark",
-      appSecret: "new-secret",
-    }, {
-      snapshot: {
-        ...prefs.getDefaults(),
-        feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "feishu" },
+    const result = await commandRegistry["feishuApproval.setSecrets"](
+      {
+        credentialPlatform: "lark",
+        appSecret: "new-secret",
       },
-      getFeishuApprovalSecrets: () => saved,
-      writeFeishuApprovalSecrets: (value) => {
-        calls.push(value);
-        return { status: "ok", secretsStored: true };
-      },
-    });
+      {
+        snapshot: {
+          ...prefs.getDefaults(),
+          feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "feishu" },
+        },
+        getFeishuApprovalSecrets: () => saved,
+        writeFeishuApprovalSecrets: (value) => {
+          calls.push(value);
+          return { status: "ok", secretsStored: true };
+        },
+      }
+    );
     assert.deepStrictEqual(calls, [{ ...saved, appSecret: "new-secret" }]);
     assert.deepStrictEqual(result, { status: "ok", secretsStored: true });
   });
 
   it("feishuApproval.setSecrets requires confirmation before replacement and writes nothing", async () => {
     let writes = 0;
-    const result = await commandRegistry["feishuApproval.setSecrets"]({
-      appId: "cli_lark",
-      appSecret: "lark-secret",
-    }, {
-      snapshot: {
-        ...prefs.getDefaults(),
-        feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "lark" },
+    const result = await commandRegistry["feishuApproval.setSecrets"](
+      {
+        appId: "cli_lark",
+        appSecret: "lark-secret",
       },
-      getFeishuApprovalSecrets: () => ({
-        credentialPlatform: "feishu",
-        appId: "cli_feishu",
-        appSecret: "feishu-secret",
-        verificationToken: "old-verify",
-        encryptKey: "old-encrypt",
-      }),
-      writeFeishuApprovalSecrets: () => {
-        writes += 1;
-        return { status: "ok", secretsStored: true };
-      },
-    });
+      {
+        snapshot: {
+          ...prefs.getDefaults(),
+          feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "lark" },
+        },
+        getFeishuApprovalSecrets: () => ({
+          credentialPlatform: "feishu",
+          appId: "cli_feishu",
+          appSecret: "feishu-secret",
+          verificationToken: "old-verify",
+          encryptKey: "old-encrypt",
+        }),
+        writeFeishuApprovalSecrets: () => {
+          writes += 1;
+          return { status: "ok", secretsStored: true };
+        },
+      }
+    );
     assert.deepStrictEqual(result, {
       status: "error",
       code: "credentials-replace-confirmation-required",
@@ -1284,67 +1540,77 @@ describe("feishu approval commands", () => {
 
   it("feishuApproval.setSecrets writes a confirmed replacement and clears omitted optional credentials", async () => {
     const calls = [];
-    const result = await commandRegistry["feishuApproval.setSecrets"]({
-      appId: "cli_lark",
-      appSecret: "lark-secret",
-      confirmReplace: true,
-    }, {
-      snapshot: {
-        ...prefs.getDefaults(),
-        feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "lark" },
+    const result = await commandRegistry["feishuApproval.setSecrets"](
+      {
+        appId: "cli_lark",
+        appSecret: "lark-secret",
+        confirmReplace: true,
       },
-      getFeishuApprovalSecrets: () => ({
-        credentialPlatform: "feishu",
-        appId: "cli_feishu",
-        appSecret: "feishu-secret",
-        verificationToken: "old-verify",
-        encryptKey: "old-encrypt",
-      }),
-      writeFeishuApprovalSecrets: (value) => {
-        calls.push(value);
-        return { status: "ok", secretsStored: true };
-      },
-    });
+      {
+        snapshot: {
+          ...prefs.getDefaults(),
+          feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "lark" },
+        },
+        getFeishuApprovalSecrets: () => ({
+          credentialPlatform: "feishu",
+          appId: "cli_feishu",
+          appSecret: "feishu-secret",
+          verificationToken: "old-verify",
+          encryptKey: "old-encrypt",
+        }),
+        writeFeishuApprovalSecrets: (value) => {
+          calls.push(value);
+          return { status: "ok", secretsStored: true };
+        },
+      }
+    );
     assert.deepStrictEqual(result, { status: "ok", secretsStored: true });
-    assert.deepStrictEqual(calls, [{
-      credentialPlatform: "lark",
-      appId: "cli_lark",
-      appSecret: "lark-secret",
-      verificationToken: "",
-      encryptKey: "",
-    }]);
+    assert.deepStrictEqual(calls, [
+      {
+        credentialPlatform: "lark",
+        appId: "cli_lark",
+        appSecret: "lark-secret",
+        verificationToken: "",
+        encryptKey: "",
+      },
+    ]);
   });
 
   it("feishuApproval.setSecrets rebinds a legacy same App without clearing optional credentials", async () => {
     const calls = [];
-    const result = await commandRegistry["feishuApproval.setSecrets"]({
-      appId: "cli_legacy",
-      appSecret: "rotated-secret",
-    }, {
-      snapshot: {
-        ...prefs.getDefaults(),
-        feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "lark" },
-      },
-      getFeishuApprovalSecrets: () => ({
-        credentialPlatform: "unknown",
+    const result = await commandRegistry["feishuApproval.setSecrets"](
+      {
         appId: "cli_legacy",
-        appSecret: "old-secret",
+        appSecret: "rotated-secret",
+      },
+      {
+        snapshot: {
+          ...prefs.getDefaults(),
+          feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "lark" },
+        },
+        getFeishuApprovalSecrets: () => ({
+          credentialPlatform: "unknown",
+          appId: "cli_legacy",
+          appSecret: "old-secret",
+          verificationToken: "old-verify",
+          encryptKey: "old-encrypt",
+        }),
+        writeFeishuApprovalSecrets: (value) => {
+          calls.push(value);
+          return { status: "ok", secretsStored: true };
+        },
+      }
+    );
+    assert.deepStrictEqual(result, { status: "ok", secretsStored: true });
+    assert.deepStrictEqual(calls, [
+      {
+        credentialPlatform: "lark",
+        appId: "cli_legacy",
+        appSecret: "rotated-secret",
         verificationToken: "old-verify",
         encryptKey: "old-encrypt",
-      }),
-      writeFeishuApprovalSecrets: (value) => {
-        calls.push(value);
-        return { status: "ok", secretsStored: true };
       },
-    });
-    assert.deepStrictEqual(result, { status: "ok", secretsStored: true });
-    assert.deepStrictEqual(calls, [{
-      credentialPlatform: "lark",
-      appId: "cli_legacy",
-      appSecret: "rotated-secret",
-      verificationToken: "old-verify",
-      encryptKey: "old-encrypt",
-    }]);
+    ]);
   });
 
   it("feishuApproval.setSecrets rereads and replans after replacement confirmation", async () => {
@@ -1373,10 +1639,10 @@ describe("feishu approval commands", () => {
     };
     const draft = { appId: "cli_target", appSecret: "target-secret" };
 
-    assert.deepStrictEqual(
-      await commandRegistry["feishuApproval.setSecrets"](draft, deps),
-      { status: "error", code: "credentials-replace-confirmation-required" },
-    );
+    assert.deepStrictEqual(await commandRegistry["feishuApproval.setSecrets"](draft, deps), {
+      status: "error",
+      code: "credentials-replace-confirmation-required",
+    });
     current = {
       credentialPlatform: "lark",
       appId: "cli_target",
@@ -1386,38 +1652,44 @@ describe("feishu approval commands", () => {
     };
     assert.deepStrictEqual(
       await commandRegistry["feishuApproval.setSecrets"]({ ...draft, confirmReplace: true }, deps),
-      { status: "ok", secretsStored: true },
+      { status: "ok", secretsStored: true }
     );
     assert.strictEqual(reads, 2);
-    assert.deepStrictEqual(writes, [{
-      credentialPlatform: "lark",
-      appId: "cli_target",
-      appSecret: "target-secret",
-      verificationToken: "external-verify",
-      encryptKey: "external-encrypt",
-    }]);
+    assert.deepStrictEqual(writes, [
+      {
+        credentialPlatform: "lark",
+        appId: "cli_target",
+        appSecret: "target-secret",
+        verificationToken: "external-verify",
+        encryptKey: "external-encrypt",
+      },
+    ]);
   });
 
   it("feishuApproval.setSecrets rejects thenable credential reads without writing", async () => {
     let writes = 0;
-    const result = await commandRegistry["feishuApproval.setSecrets"]({
-      appId: "cli_target",
-      appSecret: "target-secret",
-    }, {
-      snapshot: {
-        ...prefs.getDefaults(),
-        feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "lark" },
-      },
-      getFeishuApprovalSecrets: () => Promise.resolve({
-        credentialPlatform: "lark",
+    const result = await commandRegistry["feishuApproval.setSecrets"](
+      {
         appId: "cli_target",
-        appSecret: "saved-secret",
-      }),
-      writeFeishuApprovalSecrets: () => {
-        writes += 1;
-        return { status: "ok" };
+        appSecret: "target-secret",
       },
-    });
+      {
+        snapshot: {
+          ...prefs.getDefaults(),
+          feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "lark" },
+        },
+        getFeishuApprovalSecrets: () =>
+          Promise.resolve({
+            credentialPlatform: "lark",
+            appId: "cli_target",
+            appSecret: "saved-secret",
+          }),
+        writeFeishuApprovalSecrets: () => {
+          writes += 1;
+          return { status: "ok" };
+        },
+      }
+    );
     assert.deepStrictEqual(result, { status: "error", code: "credentials-read-failed" });
     assert.strictEqual(writes, 0);
     assert.strictEqual("commit" in result, false);
@@ -1425,21 +1697,24 @@ describe("feishu approval commands", () => {
 
   it("feishuApproval.setSecrets rejects incomplete replacement without writing", async () => {
     let writes = 0;
-    const result = await commandRegistry["feishuApproval.setSecrets"]({ appId: "cli_lark" }, {
-      snapshot: {
-        ...prefs.getDefaults(),
-        feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "lark" },
-      },
-      getFeishuApprovalSecrets: () => ({
-        credentialPlatform: "feishu",
-        appId: "cli_feishu",
-        appSecret: "feishu-secret",
-      }),
-      writeFeishuApprovalSecrets: () => {
-        writes += 1;
-        return { status: "ok" };
-      },
-    });
+    const result = await commandRegistry["feishuApproval.setSecrets"](
+      { appId: "cli_lark" },
+      {
+        snapshot: {
+          ...prefs.getDefaults(),
+          feishuApproval: { ...prefs.getDefaults().feishuApproval, platform: "lark" },
+        },
+        getFeishuApprovalSecrets: () => ({
+          credentialPlatform: "feishu",
+          appId: "cli_feishu",
+          appSecret: "feishu-secret",
+        }),
+        writeFeishuApprovalSecrets: () => {
+          writes += 1;
+          return { status: "ok" };
+        },
+      }
+    );
     assert.deepStrictEqual(result, { status: "error", code: "credentials-replacement-incomplete" });
     assert.strictEqual(writes, 0);
   });
@@ -1456,14 +1731,17 @@ describe("feishu approval commands", () => {
         approverId: "preserved-before-command",
         approverSource: "unknown",
       };
-      const result = commandRegistry["feishuApproval.saveManualApprover"]({ idType, approverId }, {
-        snapshot: { ...prefs.getDefaults(), feishuApproval: current },
-        getFeishuApprovalSecrets: () => ({
-          credentialPlatform: "lark",
-          appId: "cli_latest",
-          appSecret: "saved-secret",
-        }),
-      });
+      const result = commandRegistry["feishuApproval.saveManualApprover"](
+        { idType, approverId },
+        {
+          snapshot: { ...prefs.getDefaults(), feishuApproval: current },
+          getFeishuApprovalSecrets: () => ({
+            credentialPlatform: "lark",
+            appId: "cli_latest",
+            appSecret: "saved-secret",
+          }),
+        }
+      );
       assert.deepStrictEqual(result, {
         status: "ok",
         commit: {
@@ -1483,20 +1761,23 @@ describe("feishu approval commands", () => {
   it("feishuApproval.saveManualApprover rejects email before reading or writing credentials", () => {
     for (const idType of ["open_id", "user_id", "union_id"]) {
       let secretReads = 0;
-      const result = commandRegistry["feishuApproval.saveManualApprover"]({
-        idType,
-        approverId: "ou_admin@example.com",
-      }, {
-        snapshot: prefs.getDefaults(),
-        getFeishuApprovalSecrets: () => {
-          secretReads += 1;
-          return {
-            credentialPlatform: "feishu",
-            appId: "cli_saved",
-            appSecret: "saved-secret",
-          };
+      const result = commandRegistry["feishuApproval.saveManualApprover"](
+        {
+          idType,
+          approverId: "ou_admin@example.com",
         },
-      });
+        {
+          snapshot: prefs.getDefaults(),
+          getFeishuApprovalSecrets: () => {
+            secretReads += 1;
+            return {
+              credentialPlatform: "feishu",
+              appId: "cli_saved",
+              appSecret: "saved-secret",
+            };
+          },
+        }
+      );
 
       assert.deepStrictEqual(result, { status: "error", code: "email-requires-lookup" });
       assert.equal(secretReads, 0, idType);
@@ -1543,17 +1824,20 @@ describe("feishu approval commands", () => {
       approverId: "keep-this-value",
       approverSource: "unknown",
     };
-    const result = commandRegistry["feishuApproval.saveManualApprover"]({
-      idType: "user_id",
-      approverId: "new-value",
-    }, {
-      snapshot: { ...prefs.getDefaults(), feishuApproval: current },
-      getFeishuApprovalSecrets: () => ({
-        credentialPlatform: "unknown",
-        appId: "cli_legacy",
-        appSecret: "saved-secret",
-      }),
-    });
+    const result = commandRegistry["feishuApproval.saveManualApprover"](
+      {
+        idType: "user_id",
+        approverId: "new-value",
+      },
+      {
+        snapshot: { ...prefs.getDefaults(), feishuApproval: current },
+        getFeishuApprovalSecrets: () => ({
+          credentialPlatform: "unknown",
+          appId: "cli_legacy",
+          appSecret: "saved-secret",
+        }),
+      }
+    );
     assert.deepStrictEqual(result, { status: "error", code: "credential-provenance-unknown" });
     assert.strictEqual(current.approverId, "keep-this-value");
     assert.strictEqual("commit" in result, false);
@@ -1628,15 +1912,17 @@ describe("feishu approval commands", () => {
       },
     });
     assert.deepStrictEqual(testResult, { status: "ok", decision: "deny" });
-    assert.deepStrictEqual(coherentSnapshots, [{
-      config: feishuApproval,
-      secrets: {
-        credentialPlatform: "feishu",
-        appId: "cli_saved",
-        appSecret: "saved-secret",
+    assert.deepStrictEqual(coherentSnapshots, [
+      {
+        config: feishuApproval,
+        secrets: {
+          credentialPlatform: "feishu",
+          appId: "cli_saved",
+          appSecret: "saved-secret",
+        },
+        secretsRevision: 11,
       },
-      secretsRevision: 11,
-    }]);
+    ]);
 
     let sends = 0;
     const mismatched = await commandRegistry["feishuApproval.test"](null, {
@@ -1646,7 +1932,10 @@ describe("feishu approval commands", () => {
         appId: "cli_saved",
         appSecret: "saved-secret",
       }),
-      sendFeishuApprovalTest: async () => { sends += 1; return { status: "ok" }; },
+      sendFeishuApprovalTest: async () => {
+        sends += 1;
+        return { status: "ok" };
+      },
     });
     assert.deepStrictEqual(mismatched, { status: "error", code: "credential-platform-mismatch" });
     assert.equal(sends, 0);
@@ -1700,7 +1989,10 @@ describe("bubble policy commands", () => {
       hideBubbles: true,
     });
 
-    const shown = await commandRegistry.setAllBubblesHidden({ hidden: false }, { snapshot: { ...snapshot, hideBubbles: true } });
+    const shown = await commandRegistry.setAllBubblesHidden(
+      { hidden: false },
+      { snapshot: { ...snapshot, hideBubbles: true } }
+    );
     assert.strictEqual(shown.status, "ok");
     assert.deepStrictEqual(shown.commit, {
       hideBubbles: false,
@@ -1708,15 +2000,18 @@ describe("bubble policy commands", () => {
   });
 
   it("setAllBubblesHidden restores defaults when every category is already off", async () => {
-    const shown = await commandRegistry.setAllBubblesHidden({ hidden: false }, {
-      snapshot: {
-        ...prefs.getDefaults(),
-        hideBubbles: true,
-        permissionBubblesEnabled: false,
-        notificationBubbleAutoCloseSeconds: 0,
-        updateBubbleAutoCloseSeconds: 0,
-      },
-    });
+    const shown = await commandRegistry.setAllBubblesHidden(
+      { hidden: false },
+      {
+        snapshot: {
+          ...prefs.getDefaults(),
+          hideBubbles: true,
+          permissionBubblesEnabled: false,
+          notificationBubbleAutoCloseSeconds: 0,
+          updateBubbleAutoCloseSeconds: 0,
+        },
+      }
+    );
     assert.strictEqual(shown.status, "ok");
     assert.deepStrictEqual(shown.commit, {
       hideBubbles: false,
@@ -1738,7 +2033,11 @@ describe("setPermissionAutomationMode danger gate", () => {
     for (const bad of [false, "true", 1, null, undefined]) {
       for (const mode of ["auto-tools", "unattended"]) {
         const r = await commandRegistry.setPermissionAutomationMode({ mode, confirmed: bad }, {});
-        assert.strictEqual(r.status, "error", `${mode} confirmed=${JSON.stringify(bad)} must be rejected`);
+        assert.strictEqual(
+          r.status,
+          "error",
+          `${mode} confirmed=${JSON.stringify(bad)} must be rejected`
+        );
       }
     }
   });
@@ -1766,39 +2065,55 @@ describe("setPermissionAutomationMode danger gate", () => {
   });
 
   it("persists don't-show-again atomically only with a current confirmation", async () => {
-    const r = await commandRegistry.setPermissionAutomationMode({
-      mode: "auto-tools",
-      confirmed: true,
-      suppressFutureConfirmation: true,
-    }, {});
+    const r = await commandRegistry.setPermissionAutomationMode(
+      {
+        mode: "auto-tools",
+        confirmed: true,
+        suppressFutureConfirmation: true,
+      },
+      {}
+    );
     assert.deepStrictEqual(r.commit, {
       permissionAutomationMode: "auto-tools",
       permissionAutomationAutoToolsWarningDismissed: true,
     });
 
-    const rejected = await commandRegistry.setPermissionAutomationMode({
-      mode: "auto-tools",
-      confirmed: false,
-      suppressFutureConfirmation: true,
-    }, { snapshot: { permissionAutomationAutoToolsWarningDismissed: true } });
+    const rejected = await commandRegistry.setPermissionAutomationMode(
+      {
+        mode: "auto-tools",
+        confirmed: false,
+        suppressFutureConfirmation: true,
+      },
+      { snapshot: { permissionAutomationAutoToolsWarningDismissed: true } }
+    );
     assert.strictEqual(rejected.status, "error");
     assert.match(rejected.message, /requires confirmed:true/);
   });
 
   it("rejects malformed or off-mode warning suppression", async () => {
     assert.strictEqual(
-      (await commandRegistry.setPermissionAutomationMode({
-        mode: "auto-tools",
-        confirmed: true,
-        suppressFutureConfirmation: "yes",
-      }, {})).status,
+      (
+        await commandRegistry.setPermissionAutomationMode(
+          {
+            mode: "auto-tools",
+            confirmed: true,
+            suppressFutureConfirmation: "yes",
+          },
+          {}
+        )
+      ).status,
       "error"
     );
     assert.strictEqual(
-      (await commandRegistry.setPermissionAutomationMode({
-        mode: "off",
-        suppressFutureConfirmation: true,
-      }, {})).status,
+      (
+        await commandRegistry.setPermissionAutomationMode(
+          {
+            mode: "off",
+            suppressFutureConfirmation: true,
+          },
+          {}
+        )
+      ).status,
       "error"
     );
   });
@@ -1810,7 +2125,10 @@ describe("setPermissionAutomationMode danger gate", () => {
   });
 
   it("rejects an unknown mode", async () => {
-    const r = await commandRegistry.setPermissionAutomationMode({ mode: "yolo", confirmed: true }, {});
+    const r = await commandRegistry.setPermissionAutomationMode(
+      { mode: "yolo", confirmed: true },
+      {}
+    );
     assert.strictEqual(r.status, "error");
   });
 });
@@ -1876,7 +2194,10 @@ describe("session cleanup interval validators", () => {
     assert.strictEqual(updateRegistry.codexWorkingStaleMs(30_000, { snapshot }).status, "ok");
     assert.strictEqual(updateRegistry.codexWorkingStaleMs(86_400_000, { snapshot }).status, "ok");
     assert.strictEqual(updateRegistry.codexWorkingStaleMs(20_000, { snapshot }).status, "error");
-    assert.strictEqual(updateRegistry.codexWorkingStaleMs(90_000_000, { snapshot }).status, "error");
+    assert.strictEqual(
+      updateRegistry.codexWorkingStaleMs(90_000_000, { snapshot }).status,
+      "error"
+    );
   });
 
   it("detachedIdleStaleMs enforces 5s-300s integer range", () => {
@@ -1961,10 +2282,7 @@ describe("sessionCleanup.setTriple command", () => {
   });
 
   it("rejects payload with non-integer present value (no silent snapshot fallback)", async () => {
-    const result = await cmd(
-      { sessionStaleMs: "600000" },
-      { snapshot: baseSnapshot }
-    );
+    const result = await cmd({ sessionStaleMs: "600000" }, { snapshot: baseSnapshot });
     assert.strictEqual(result.status, "error");
     assert.match(result.message, /sessionStaleMs.*must be an integer/);
   });
@@ -1978,7 +2296,12 @@ describe("sessionCleanup.setTriple command", () => {
     assert.strictEqual(tooSmall.commit, undefined);
 
     const codexTooSmall = await cmd(
-      { sessionStaleMs: 600_000, workingStaleMs: 300_000, codexWorkingStaleMs: 1_000, detachedIdleStaleMs: 30_000 },
+      {
+        sessionStaleMs: 600_000,
+        workingStaleMs: 300_000,
+        codexWorkingStaleMs: 1_000,
+        detachedIdleStaleMs: 30_000,
+      },
       { snapshot: baseSnapshot }
     );
     assert.strictEqual(codexTooSmall.status, "error");
@@ -2016,7 +2339,11 @@ describe("hook commands", () => {
   it("uninstallHooks stops watcher, uninstalls hooks, and commits only manageClaudeHooksAutomatically=false", async () => {
     const calls = [];
     const r = await commandRegistry.uninstallHooks(null, {
-      snapshot: { ...prefs.getDefaults(), manageClaudeHooksAutomatically: true, autoStartWithClaude: true },
+      snapshot: {
+        ...prefs.getDefaults(),
+        manageClaudeHooksAutomatically: true,
+        autoStartWithClaude: true,
+      },
       stopClaudeSettingsWatcher: () => calls.push("stop"),
       uninstallClaudeHooksNow: async () => {
         await new Promise((resolve) => setTimeout(resolve, 1));
@@ -2027,7 +2354,10 @@ describe("hook commands", () => {
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(calls, ["stop", "uninstall"]);
     assert.deepStrictEqual(r.commit, { manageClaudeHooksAutomatically: false });
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(r.commit, "autoStartWithClaude"), false);
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(r.commit, "autoStartWithClaude"),
+      false
+    );
   });
 
   it("uninstallHooks restores watcher on uninstall failure when management was enabled", async () => {
@@ -2067,7 +2397,13 @@ describe("hook commands", () => {
         calls.push(["cleanup", options.source]);
         return {
           mode: "apply",
-          summary: { agentsChecked: 15, agentsAffected: 2, entriesRemoved: 3, skipped: 13, failed: 0 },
+          summary: {
+            agentsChecked: 15,
+            agentsAffected: 2,
+            entriesRemoved: 3,
+            skipped: 13,
+            failed: 0,
+          },
         };
       },
     });
@@ -2076,8 +2412,16 @@ describe("hook commands", () => {
     assert.strictEqual(commandRegistry.cleanupIntegrations.lockKey, "agentIntegration");
     assert.strictEqual(result.cleanup.summary.entriesRemoved, 3);
     for (const agentId of MANAGED_CLEANUP_AGENT_IDS) {
-      assert.strictEqual(result.commit.agents[agentId].enabled, false, `${agentId} should be disabled`);
-      assert.strictEqual(result.commit.agents[agentId].integrationInstalled, false, `${agentId} should be uninstalled`);
+      assert.strictEqual(
+        result.commit.agents[agentId].enabled,
+        false,
+        `${agentId} should be disabled`
+      );
+      assert.strictEqual(
+        result.commit.agents[agentId].integrationInstalled,
+        false,
+        `${agentId} should be uninstalled`
+      );
       assert.strictEqual(
         result.commit.dismissedAgentInstallHints[agentId],
         true,
@@ -2093,32 +2437,42 @@ describe("hook commands", () => {
 describe("doctor repair commands", () => {
   it("repairs an enabled auto-managed agent through repairIntegrationForAgent without committing prefs", async () => {
     const calls = [];
-    const r = await commandRegistry.repairAgentIntegration({ agentId: "codex" }, {
-      snapshot: prefs.getDefaults(),
-      repairIntegrationForAgent: (agentId, options) => calls.push({ agentId, options }),
-    });
+    const r = await commandRegistry.repairAgentIntegration(
+      { agentId: "codex" },
+      {
+        snapshot: prefs.getDefaults(),
+        repairIntegrationForAgent: (agentId, options) => calls.push({ agentId, options }),
+      }
+    );
 
     assert.strictEqual(r.status, "ok");
-    assert.deepStrictEqual(calls, [{ agentId: "codex", options: { forceCodexHooksFeature: false } }]);
+    assert.deepStrictEqual(calls, [
+      { agentId: "codex", options: { forceCodexHooksFeature: false } },
+    ]);
     assert.strictEqual(r.commit, undefined);
   });
 
   it("passes explicit Codex feature-force consent and surfaces repair failures", async () => {
     const calls = [];
-    const r = await commandRegistry.repairAgentIntegration({
-      agentId: "codex",
-      forceCodexHooksFeature: true,
-    }, {
-      snapshot: prefs.getDefaults(),
-      repairIntegrationForAgent: (agentId, options) => {
-        calls.push({ agentId, options });
-        return { status: "error", message: "hooks is still false" };
+    const r = await commandRegistry.repairAgentIntegration(
+      {
+        agentId: "codex",
+        forceCodexHooksFeature: true,
       },
-    });
+      {
+        snapshot: prefs.getDefaults(),
+        repairIntegrationForAgent: (agentId, options) => {
+          calls.push({ agentId, options });
+          return { status: "error", message: "hooks is still false" };
+        },
+      }
+    );
 
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /hooks/);
-    assert.deepStrictEqual(calls, [{ agentId: "codex", options: { forceCodexHooksFeature: true } }]);
+    assert.deepStrictEqual(calls, [
+      { agentId: "codex", options: { forceCodexHooksFeature: true } },
+    ]);
   });
 
   it("accepts Copilot CLI through the standard auto-repair path", async () => {
@@ -2126,13 +2480,16 @@ describe("doctor repair commands", () => {
     const snapshot = prefs.getDefaults();
     snapshot.agents["copilot-cli"].integrationInstalled = true;
     snapshot.agents["copilot-cli"].enabled = true;
-    const r = await commandRegistry.repairAgentIntegration({ agentId: "copilot-cli" }, {
-      snapshot,
-      repairIntegrationForAgent: (agentId) => {
-        calls.push(agentId);
-        return { status: "ok", added: 10, updated: 0 };
-      },
-    });
+    const r = await commandRegistry.repairAgentIntegration(
+      { agentId: "copilot-cli" },
+      {
+        snapshot,
+        repairIntegrationForAgent: (agentId) => {
+          calls.push(agentId);
+          return { status: "ok", added: 10, updated: 0 };
+        },
+      }
+    );
 
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(calls, ["copilot-cli"]);
@@ -2143,10 +2500,13 @@ describe("doctor repair commands", () => {
     snapshot.agents.codex = { ...snapshot.agents.codex, enabled: false };
     const calls = [];
 
-    const r = await commandRegistry.repairAgentIntegration({ agentId: "codex" }, {
-      snapshot,
-      repairIntegrationForAgent: (agentId) => calls.push(agentId),
-    });
+    const r = await commandRegistry.repairAgentIntegration(
+      { agentId: "codex" },
+      {
+        snapshot,
+        repairIntegrationForAgent: (agentId) => calls.push(agentId),
+      }
+    );
 
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /disabled/i);
@@ -2155,10 +2515,13 @@ describe("doctor repair commands", () => {
 
   it("does not repair Claude hooks while automatic management is disabled", async () => {
     const calls = [];
-    const r = await commandRegistry.repairAgentIntegration({ agentId: "claude-code" }, {
-      snapshot: { ...prefs.getDefaults(), manageClaudeHooksAutomatically: false },
-      repairIntegrationForAgent: (agentId) => calls.push(agentId),
-    });
+    const r = await commandRegistry.repairAgentIntegration(
+      { agentId: "claude-code" },
+      {
+        snapshot: { ...prefs.getDefaults(), manageClaudeHooksAutomatically: false },
+        repairIntegrationForAgent: (agentId) => calls.push(agentId),
+      }
+    );
 
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /disabled/i);
@@ -2166,13 +2529,16 @@ describe("doctor repair commands", () => {
   });
 
   it("routes Doctor permission-bubble repair through a validated commit", async () => {
-    const r = await commandRegistry.repairDoctorIssue({ type: "permission-bubble-policy" }, {
-      snapshot: {
-        ...prefs.getDefaults(),
-        hideBubbles: true,
-        permissionBubblesEnabled: false,
-      },
-    });
+    const r = await commandRegistry.repairDoctorIssue(
+      { type: "permission-bubble-policy" },
+      {
+        snapshot: {
+          ...prefs.getDefaults(),
+          hideBubbles: true,
+          permissionBubblesEnabled: false,
+        },
+      }
+    );
 
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(r.commit.hideBubbles, false);
@@ -2203,7 +2569,10 @@ describe("doctor repair commands", () => {
   });
 
   it("returns an error when restart-clawd is dispatched without deps.restartClawd", async () => {
-    const r = await commandRegistry.repairDoctorIssue({ type: "restart-clawd", confirmed: true }, {});
+    const r = await commandRegistry.repairDoctorIssue(
+      { type: "restart-clawd", confirmed: true },
+      {}
+    );
 
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /restartClawd/);
@@ -2224,13 +2593,16 @@ describe("doctor repair commands", () => {
 
   it("rejects Doctor theme repair so Doctor does not reset user themes", async () => {
     const calls = [];
-    const r = await commandRegistry.repairDoctorIssue({ type: "theme-health" }, {
-      snapshot: { ...prefs.getDefaults(), theme: "broken", themeVariant: {}, themeOverrides: {} },
-      activateTheme: (themeId, variantId, overrideMap) => {
-        calls.push({ themeId, variantId, overrideMap });
-        return { themeId, variantId: "default" };
-      },
-    });
+    const r = await commandRegistry.repairDoctorIssue(
+      { type: "theme-health" },
+      {
+        snapshot: { ...prefs.getDefaults(), theme: "broken", themeVariant: {}, themeOverrides: {} },
+        activateTheme: (themeId, variantId, overrideMap) => {
+          calls.push({ themeId, variantId, overrideMap });
+          return { themeId, variantId: "default" };
+        },
+      }
+    );
 
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /manually/i);
@@ -2257,7 +2629,11 @@ describe("setSessionAlias command", () => {
     const snapshot = { ...prefs.getDefaults(), sessionAliases: {} };
     const r = commandRegistry.setSessionAlias(
       { host: null, agentId: "kiro-cli", sessionId: "default", cwd: "/repo/a", alias: "Kiro A" },
-      { snapshot, now: 1000, getActiveSessionAliasKeys: () => new Set(["local|kiro-cli|default|cwd:%2Frepo%2Fa"]) }
+      {
+        snapshot,
+        now: 1000,
+        getActiveSessionAliasKeys: () => new Set(["local|kiro-cli|default|cwd:%2Frepo%2Fa"]),
+      }
     );
 
     assert.strictEqual(r.status, "ok");
@@ -2318,11 +2694,17 @@ describe("setSessionAlias command", () => {
   it("rejects missing sessionId or non-string alias", () => {
     const deps = { snapshot: prefs.getDefaults() };
     assert.strictEqual(
-      commandRegistry.setSessionAlias({ host: null, agentId: "codex", sessionId: "", alias: "x" }, deps).status,
+      commandRegistry.setSessionAlias(
+        { host: null, agentId: "codex", sessionId: "", alias: "x" },
+        deps
+      ).status,
       "error"
     );
     assert.strictEqual(
-      commandRegistry.setSessionAlias({ host: null, agentId: "codex", sessionId: "s1", alias: 42 }, deps).status,
+      commandRegistry.setSessionAlias(
+        { host: null, agentId: "codex", sessionId: "s1", alias: 42 },
+        deps
+      ).status,
       "error"
     );
   });
@@ -2384,16 +2766,22 @@ describe("shortcut commands", () => {
       snapshot,
       registered: [snapshot.shortcuts.togglePet],
     });
-    const r = commandRegistry.registerShortcut({
-      actionId: "togglePet",
-      accelerator: "Ctrl+K",
-    }, deps);
+    const r = commandRegistry.registerShortcut(
+      {
+        actionId: "togglePet",
+        accelerator: "Ctrl+K",
+      },
+      deps
+    );
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(r.commit.shortcuts, {
       ...snapshot.shortcuts,
       togglePet: "CommandOrControl+K",
     });
-    assert.deepStrictEqual(calls.register.map((c) => c.accelerator), ["CommandOrControl+K"]);
+    assert.deepStrictEqual(
+      calls.register.map((c) => c.accelerator),
+      ["CommandOrControl+K"]
+    );
     assert.deepStrictEqual(calls.unregister, ["CommandOrControl+J"]);
     assert.deepStrictEqual([...registered].sort(), ["CommandOrControl+K"]);
   });
@@ -2401,10 +2789,13 @@ describe("shortcut commands", () => {
   it("registerShortcut rejects internal conflicts before touching globalShortcut", () => {
     const snapshot = prefs.getDefaults();
     const { deps, calls } = makeShortcutDeps({ snapshot });
-    const r = commandRegistry.registerShortcut({
-      actionId: "togglePet",
-      accelerator: snapshot.shortcuts.permissionAllow,
-    }, deps);
+    const r = commandRegistry.registerShortcut(
+      {
+        actionId: "togglePet",
+        accelerator: snapshot.shortcuts.permissionAllow,
+      },
+      deps
+    );
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /already bound to permissionAllow/);
     assert.deepStrictEqual(calls.register, []);
@@ -2413,17 +2804,23 @@ describe("shortcut commands", () => {
 
   it("registerShortcut rejects invalid and dangerous accelerators", () => {
     const { deps } = makeShortcutDeps();
-    const invalid = commandRegistry.registerShortcut({
-      actionId: "togglePet",
-      accelerator: "bad-value",
-    }, deps);
+    const invalid = commandRegistry.registerShortcut(
+      {
+        actionId: "togglePet",
+        accelerator: "bad-value",
+      },
+      deps
+    );
     assert.strictEqual(invalid.status, "error");
     assert.match(invalid.message, /invalid accelerator format/);
 
-    const dangerous = commandRegistry.registerShortcut({
-      actionId: "togglePet",
-      accelerator: "Ctrl+C",
-    }, deps);
+    const dangerous = commandRegistry.registerShortcut(
+      {
+        actionId: "togglePet",
+        accelerator: "Ctrl+C",
+      },
+      deps
+    );
     assert.strictEqual(dangerous.status, "error");
     assert.match(dangerous.message, /reserved accelerator/);
   });
@@ -2431,10 +2828,13 @@ describe("shortcut commands", () => {
   it("registerShortcut short-circuits idempotent writes", () => {
     const snapshot = prefs.getDefaults();
     const { deps, calls } = makeShortcutDeps({ snapshot });
-    const r = commandRegistry.registerShortcut({
-      actionId: "togglePet",
-      accelerator: snapshot.shortcuts.togglePet,
-    }, deps);
+    const r = commandRegistry.registerShortcut(
+      {
+        actionId: "togglePet",
+        accelerator: snapshot.shortcuts.togglePet,
+      },
+      deps
+    );
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(r.noop, true);
     assert.deepStrictEqual(calls.register, []);
@@ -2447,15 +2847,19 @@ describe("shortcut commands", () => {
       snapshot,
       failures: { togglePet: "system conflict" },
     });
-    const r = commandRegistry.registerShortcut({
-      actionId: "togglePet",
-      accelerator: snapshot.shortcuts.togglePet,
-    }, deps);
+    const r = commandRegistry.registerShortcut(
+      {
+        actionId: "togglePet",
+        accelerator: snapshot.shortcuts.togglePet,
+      },
+      deps
+    );
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(r.noop, true);
-    assert.deepStrictEqual(calls.register.map((c) => c.accelerator), [
-      snapshot.shortcuts.togglePet,
-    ]);
+    assert.deepStrictEqual(
+      calls.register.map((c) => c.accelerator),
+      [snapshot.shortcuts.togglePet]
+    );
     assert.strictEqual(failures.has("togglePet"), false);
     assert.ok(registered.has(snapshot.shortcuts.togglePet));
   });
@@ -2471,10 +2875,13 @@ describe("shortcut commands", () => {
       registered: [snapshot.shortcuts.togglePet],
       failRegister: new Set(["CommandOrControl+K"]),
     });
-    const r = commandRegistry.registerShortcut({
-      actionId: "togglePet",
-      accelerator: "Ctrl+K",
-    }, deps);
+    const r = commandRegistry.registerShortcut(
+      {
+        actionId: "togglePet",
+        accelerator: "Ctrl+K",
+      },
+      deps
+    );
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /system conflict/);
     assert.deepStrictEqual(calls.unregister, []);
@@ -2493,10 +2900,13 @@ describe("shortcut commands", () => {
       registered: [snapshot.shortcuts.togglePet],
       stubbornUnregister: snapshot.shortcuts.togglePet,
     });
-    const r = commandRegistry.registerShortcut({
-      actionId: "togglePet",
-      accelerator: "Ctrl+K",
-    }, deps);
+    const r = commandRegistry.registerShortcut(
+      {
+        actionId: "togglePet",
+        accelerator: "Ctrl+K",
+      },
+      deps
+    );
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /unregister of old accelerator failed/);
     assert.deepStrictEqual(calls.unregister, ["CommandOrControl+J", "CommandOrControl+K"]);
@@ -2507,10 +2917,13 @@ describe("shortcut commands", () => {
   it("registerShortcut skips globalShortcut work for contextual actions", () => {
     const snapshot = prefs.getDefaults();
     const { deps, calls } = makeShortcutDeps({ snapshot });
-    const r = commandRegistry.registerShortcut({
-      actionId: "permissionAllow",
-      accelerator: "Ctrl+K",
-    }, deps);
+    const r = commandRegistry.registerShortcut(
+      {
+        actionId: "permissionAllow",
+        accelerator: "Ctrl+K",
+      },
+      deps
+    );
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(r.commit.shortcuts.permissionAllow, "CommandOrControl+K");
     assert.deepStrictEqual(calls.register, []);
@@ -2547,9 +2960,10 @@ describe("shortcut commands", () => {
     const r = commandRegistry.resetAllShortcuts(null, deps);
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(r.commit.shortcuts, prefs.getDefaults().shortcuts);
-    assert.deepStrictEqual(calls.register.map((c) => c.accelerator), [
-      "CommandOrControl+Shift+Alt+C",
-    ]);
+    assert.deepStrictEqual(
+      calls.register.map((c) => c.accelerator),
+      ["CommandOrControl+Shift+Alt+C"]
+    );
     assert.deepStrictEqual(calls.unregister, ["CommandOrControl+J"]);
   });
 
@@ -2700,7 +3114,7 @@ describe("removeTheme command", () => {
     assert.strictEqual(r.status, "ok");
     assert.ok(r.commit, "commit field expected");
     assert.deepStrictEqual(r.commit.themeVariant, { clawd: "default" });
-    assert.strictEqual(r.commit.themeOverrides, undefined);  // wasn't set
+    assert.strictEqual(r.commit.themeOverrides, undefined); // wasn't set
   });
 
   it("strips both themeOverrides and themeVariant when both present", async () => {
@@ -2749,7 +3163,9 @@ describe("removeTheme command", () => {
 
   it("surfaces removeThemeDir throws as error status", async () => {
     const { deps } = makeDeps({
-      removeThemeDir: async () => { throw new Error("EBUSY"); },
+      removeThemeDir: async () => {
+        throw new Error("EBUSY");
+      },
     });
     const r = await commandRegistry.removeTheme("cat", deps);
     assert.strictEqual(r.status, "error");
@@ -2895,7 +3311,9 @@ describe("setThemeSelection command", () => {
 
   it("surfaces activateTheme throws as error status (no commit)", () => {
     const { deps } = makeDeps({
-      activateTheme: () => { throw new Error("theme missing"); },
+      activateTheme: () => {
+        throw new Error("theme missing");
+      },
     });
     const r = commandRegistry.setThemeSelection({ themeId: "broken" }, deps);
     assert.strictEqual(r.status, "error");
@@ -2922,7 +3340,12 @@ describe("applyThemeSelection shared helper", () => {
       },
       getActiveTheme: () => ({ _id: "clawd", _capabilities: { petTint: true, accessories: true } }),
     };
-    const r = applyThemeSelection("clawd", "dead", { sounds: { complete: { file: "x.mp3" } } }, deps);
+    const r = applyThemeSelection(
+      "clawd",
+      "dead",
+      { sounds: { complete: { file: "x.mp3" } } },
+      deps
+    );
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(r.themeId, "clawd");
     assert.strictEqual(r.variantId, "default", "dead variant resolves to default");
@@ -2932,11 +3355,13 @@ describe("applyThemeSelection shared helper", () => {
       mouthAccessories: false,
       darkAppearance: false,
     });
-    assert.deepStrictEqual(calls, [{
-      themeId: "clawd",
-      variantId: "dead",
-      overrideMap: { sounds: { complete: { file: "x.mp3" } } },
-    }]);
+    assert.deepStrictEqual(calls, [
+      {
+        themeId: "clawd",
+        variantId: "dead",
+        overrideMap: { sounds: { complete: { file: "x.mp3" } } },
+      },
+    ]);
     // The helper performs the runtime switch only; the caller owns the commit.
     assert.strictEqual(r.commit, undefined);
   });
@@ -3012,14 +3437,20 @@ describe("setIdleVisual command", () => {
       { themeId: "clawd", file: "pool.apng" },
       makeDeps({ getActiveTheme: () => theme })
     );
-    assert.deepStrictEqual(result, { status: "ok", commit: { idleVisual: { clawd: "pool.apng" } } });
+    assert.deepStrictEqual(result, {
+      status: "ok",
+      commit: { idleVisual: { clawd: "pool.apng" } },
+    });
   });
 
   it("commits the merged map for a valid pool file, preserving other themes", () => {
     const deps = makeDeps({
       snapshot: { ...prefs.getDefaults(), idleVisual: { calico: "calico-idle-stretch.svg" } },
     });
-    const r = commandRegistry.setIdleVisual({ themeId: "clawd", file: "clawd-idle-reading.svg" }, deps);
+    const r = commandRegistry.setIdleVisual(
+      { themeId: "clawd", file: "clawd-idle-reading.svg" },
+      deps
+    );
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(r.commit.idleVisual, {
       calico: "calico-idle-stretch.svg",
@@ -3045,7 +3476,10 @@ describe("setIdleVisual command", () => {
     const deps = makeDeps({
       snapshot: { ...prefs.getDefaults(), idleVisual: { clawd: "clawd-idle-look.svg" } },
     });
-    const r = commandRegistry.setIdleVisual({ themeId: "clawd", file: "clawd-idle-follow.svg" }, deps);
+    const r = commandRegistry.setIdleVisual(
+      { themeId: "clawd", file: "clawd-idle-follow.svg" },
+      deps
+    );
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(r.commit.idleVisual, {});
 
@@ -3061,7 +3495,10 @@ describe("setIdleVisual command", () => {
     const deps = makeDeps({
       snapshot: { ...prefs.getDefaults(), idleVisual: { clawd: "clawd-idle-look.svg" } },
     });
-    const r = commandRegistry.setIdleVisual({ themeId: "clawd", file: "clawd-idle-look.svg" }, deps);
+    const r = commandRegistry.setIdleVisual(
+      { themeId: "clawd", file: "clawd-idle-look.svg" },
+      deps
+    );
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(r.noop, true);
   });
@@ -3077,59 +3514,73 @@ describe("setAnimationOverride reaction slot", () => {
   const noopDeps = { snapshot: baseSnapshot, activateTheme: () => {} };
 
   it("rejects unknown reactionKey", () => {
-    const r = commandRegistry.setAnimationOverride({
-      themeId: "clawd",
-      slotType: "reaction",
-      reactionKey: "explode",
-      file: "x.svg",
-    }, noopDeps);
+    const r = commandRegistry.setAnimationOverride(
+      {
+        themeId: "clawd",
+        slotType: "reaction",
+        reactionKey: "explode",
+        file: "x.svg",
+      },
+      noopDeps
+    );
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /reactionKey/);
   });
 
   it("accepts valid reactionKey and writes reactions.<key>.file", () => {
-    const r = commandRegistry.setAnimationOverride({
-      themeId: "clawd",
-      slotType: "reaction",
-      reactionKey: "clickLeft",
-      file: "my-poke.svg",
-    }, noopDeps);
-    assert.strictEqual(r.status, "ok");
-    assert.deepStrictEqual(
-      r.commit.themeOverrides.clawd.reactions.clickLeft,
-      { file: "my-poke.svg" }
+    const r = commandRegistry.setAnimationOverride(
+      {
+        themeId: "clawd",
+        slotType: "reaction",
+        reactionKey: "clickLeft",
+        file: "my-poke.svg",
+      },
+      noopDeps
     );
+    assert.strictEqual(r.status, "ok");
+    assert.deepStrictEqual(r.commit.themeOverrides.clawd.reactions.clickLeft, {
+      file: "my-poke.svg",
+    });
   });
 
   it("rejects durationMs for drag reaction (drag plays until pointer-up)", () => {
-    const r = commandRegistry.setAnimationOverride({
-      themeId: "clawd",
-      slotType: "reaction",
-      reactionKey: "drag",
-      durationMs: 2000,
-    }, noopDeps);
+    const r = commandRegistry.setAnimationOverride(
+      {
+        themeId: "clawd",
+        slotType: "reaction",
+        reactionKey: "drag",
+        durationMs: 2000,
+      },
+      noopDeps
+    );
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /drag/);
   });
 
   it("accepts durationMs for clickLeft reaction", () => {
-    const r = commandRegistry.setAnimationOverride({
-      themeId: "clawd",
-      slotType: "reaction",
-      reactionKey: "clickLeft",
-      durationMs: 3000,
-    }, noopDeps);
+    const r = commandRegistry.setAnimationOverride(
+      {
+        themeId: "clawd",
+        slotType: "reaction",
+        reactionKey: "clickLeft",
+        durationMs: 3000,
+      },
+      noopDeps
+    );
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(r.commit.themeOverrides.clawd.reactions.clickLeft.durationMs, 3000);
   });
 
   it("rejects autoReturnMs for reaction slots", () => {
-    const r = commandRegistry.setAnimationOverride({
-      themeId: "clawd",
-      slotType: "reaction",
-      reactionKey: "clickLeft",
-      autoReturnMs: 3000,
-    }, noopDeps);
+    const r = commandRegistry.setAnimationOverride(
+      {
+        themeId: "clawd",
+        slotType: "reaction",
+        reactionKey: "clickLeft",
+        autoReturnMs: 3000,
+      },
+      noopDeps
+    );
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /autoReturnMs/);
   });
@@ -3141,12 +3592,15 @@ describe("setAnimationOverride reaction slot", () => {
         clawd: { reactions: { clickLeft: { file: "old.svg" } } },
       },
     };
-    const r = commandRegistry.setAnimationOverride({
-      themeId: "clawd",
-      slotType: "reaction",
-      reactionKey: "clickLeft",
-      file: null,
-    }, { snapshot, activateTheme: () => {} });
+    const r = commandRegistry.setAnimationOverride(
+      {
+        themeId: "clawd",
+        slotType: "reaction",
+        reactionKey: "clickLeft",
+        file: null,
+      },
+      { snapshot, activateTheme: () => {} }
+    );
     assert.strictEqual(r.status, "ok");
     // With reactions.clickLeft emptied to {}, buildThemeOverrideMap should drop
     // both `reactions` and the themeId if nothing else remains.
@@ -3163,12 +3617,15 @@ describe("setAnimationOverride reaction slot", () => {
         },
       },
     };
-    const r = commandRegistry.setAnimationOverride({
-      themeId: "clawd",
-      slotType: "reaction",
-      reactionKey: "clickLeft",
-      file: "new.svg",
-    }, { snapshot, activateTheme: () => {} });
+    const r = commandRegistry.setAnimationOverride(
+      {
+        themeId: "clawd",
+        slotType: "reaction",
+        reactionKey: "clickLeft",
+        file: "new.svg",
+      },
+      { snapshot, activateTheme: () => {} }
+    );
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(r.commit.themeOverrides.clawd.hitbox, {
       wide: { "clawd-error.svg": true },
@@ -3211,7 +3668,12 @@ describe("setSoundOverride command", () => {
 
   it("preserves originalName in the committed entry when provided", () => {
     const r = commandRegistry.setSoundOverride(
-      { themeId: "clawd", soundName: "complete", file: "complete.mp3", originalName: "cat-demo.mp3" },
+      {
+        themeId: "clawd",
+        soundName: "complete",
+        file: "complete.mp3",
+        originalName: "cat-demo.mp3",
+      },
       noopDeps
     );
     assert.strictEqual(r.status, "ok");
@@ -3305,7 +3767,8 @@ describe("setSoundOverride command", () => {
       { themeId: "clawd", soundName: "complete", file: "a.mp3" },
       {
         snapshot,
-        activateTheme: (themeId, variantId, overrideMap) => calls.push({ themeId, variantId, overrideMap }),
+        activateTheme: (themeId, variantId, overrideMap) =>
+          calls.push({ themeId, variantId, overrideMap }),
       }
     );
     assert.strictEqual(r.status, "ok");
@@ -3339,15 +3802,23 @@ describe("setSoundOverride command", () => {
 
 describe("setWideHitboxOverride command", () => {
   it("rejects missing file / themeId", () => {
-    const r = commandRegistry.setWideHitboxOverride({ themeId: "clawd", enabled: true }, { snapshot: {} });
+    const r = commandRegistry.setWideHitboxOverride(
+      { themeId: "clawd", enabled: true },
+      { snapshot: {} }
+    );
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /file/);
   });
 
   it("rejects non-boolean / non-null enabled", () => {
-    const r = commandRegistry.setWideHitboxOverride({
-      themeId: "clawd", file: "x.svg", enabled: "yes",
-    }, { snapshot: {} });
+    const r = commandRegistry.setWideHitboxOverride(
+      {
+        themeId: "clawd",
+        file: "x.svg",
+        enabled: "yes",
+      },
+      { snapshot: {} }
+    );
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /boolean or null/);
   });
@@ -3359,10 +3830,7 @@ describe("setWideHitboxOverride command", () => {
       { snapshot, activateTheme: () => {} }
     );
     assert.strictEqual(r.status, "ok");
-    assert.deepStrictEqual(
-      r.commit.themeOverrides.clawd.hitbox.wide,
-      { "clawd-error.svg": true }
-    );
+    assert.deepStrictEqual(r.commit.themeOverrides.clawd.hitbox.wide, { "clawd-error.svg": true });
   });
 
   it("clears the entry when enabled=null (fall back to theme default)", () => {
@@ -3403,7 +3871,9 @@ describe("setWideHitboxOverride command", () => {
       { themeId: "clawd", file: "foo.svg", enabled: true },
       {
         snapshot,
-        activateTheme: (id, variantId, overrideMap) => { activatedWith = { id, overrideMap }; },
+        activateTheme: (id, variantId, overrideMap) => {
+          activatedWith = { id, overrideMap };
+        },
       }
     );
     assert.strictEqual(r.status, "ok");
@@ -3580,7 +4050,9 @@ describe("importAnimationOverrides command", () => {
     };
     const r = commandRegistry.importAnimationOverrides(validPayload, {
       snapshot,
-      activateTheme: (id) => { activated = id; },
+      activateTheme: (id) => {
+        activated = id;
+      },
     });
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(activated, null, "activateTheme should not fire when data unchanged");
@@ -3609,32 +4081,39 @@ describe("textScaleByDisplay validator", () => {
   });
 
   it("accepts a valid display map and rejects junk entries", () => {
-    assert.strictEqual(updateRegistry.textScaleByDisplay({ "1": 1.35, "2": 0.8 }).status, "ok");
+    assert.strictEqual(updateRegistry.textScaleByDisplay({ 1: 1.35, 2: 0.8, 3: 2.0 }).status, "ok");
     assert.strictEqual(updateRegistry.textScaleByDisplay({}).status, "ok");
     assert.strictEqual(updateRegistry.textScaleByDisplay(null).status, "error");
     assert.strictEqual(updateRegistry.textScaleByDisplay([1.2]).status, "error");
-    assert.strictEqual(updateRegistry.textScaleByDisplay({ "1": 99 }).status, "error");
-    assert.strictEqual(updateRegistry.textScaleByDisplay({ "1": "1.2" }).status, "error");
+    assert.strictEqual(updateRegistry.textScaleByDisplay({ 1: 2.05 }).status, "error");
+    assert.strictEqual(updateRegistry.textScaleByDisplay({ 1: 99 }).status, "error");
+    assert.strictEqual(updateRegistry.textScaleByDisplay({ 1: "1.2" }).status, "error");
     assert.strictEqual(updateRegistry.textScaleByDisplay({ " ": 1.2 }).status, "error");
   });
 });
 
 describe("setTextScaleForDisplay command", () => {
   it("writes the entry for the resolved display and keeps other displays", () => {
-    const r = commandRegistry.setTextScaleForDisplay({ value: 1.35 }, {
-      snapshot: { textScaleByDisplay: { "2": 1.2 } },
-      resolveTextScaleDisplayKey: () => "1",
-    });
+    const r = commandRegistry.setTextScaleForDisplay(
+      { value: 1.35 },
+      {
+        snapshot: { textScaleByDisplay: { 2: 1.2 } },
+        resolveTextScaleDisplayKey: () => "1",
+      }
+    );
     assert.strictEqual(r.status, "ok");
-    assert.deepStrictEqual(r.commit, { textScaleByDisplay: { "1": 1.35, "2": 1.2 } });
+    assert.deepStrictEqual(r.commit, { textScaleByDisplay: { 1: 1.35, 2: 1.2 } });
   });
 
   it("overwrites an existing entry for the same display", () => {
-    const r = commandRegistry.setTextScaleForDisplay({ value: 1 }, {
-      snapshot: { textScaleByDisplay: { "1": 1.35 } },
-      resolveTextScaleDisplayKey: () => "1",
-    });
-    assert.deepStrictEqual(r.commit, { textScaleByDisplay: { "1": 1 } });
+    const r = commandRegistry.setTextScaleForDisplay(
+      { value: 1 },
+      {
+        snapshot: { textScaleByDisplay: { 1: 1.35 } },
+        resolveTextScaleDisplayKey: () => "1",
+      }
+    );
+    assert.deepStrictEqual(r.commit, { textScaleByDisplay: { 1: 1 } });
   });
 
   it("falls back to the legacy global without display context", () => {
@@ -3646,19 +4125,35 @@ describe("setTextScaleForDisplay command", () => {
   it("never evicts the entry being written when the map is at capacity", () => {
     const full = {};
     for (let i = 0; i < 16; i++) full[`d${i}`] = 1.2;
-    const r = commandRegistry.setTextScaleForDisplay({ value: 1.4 }, {
-      snapshot: { textScaleByDisplay: full },
-      resolveTextScaleDisplayKey: () => "fresh",
-    });
+    const r = commandRegistry.setTextScaleForDisplay(
+      { value: 1.4 },
+      {
+        snapshot: { textScaleByDisplay: full },
+        resolveTextScaleDisplayKey: () => "fresh",
+      }
+    );
     assert.strictEqual(r.commit.textScaleByDisplay.fresh, 1.4);
     assert.strictEqual(Object.keys(r.commit.textScaleByDisplay).length, 16);
   });
 
-  it("rejects out-of-range and non-numeric values", () => {
+  it("accepts 2.0 and rejects out-of-range and non-numeric values", () => {
     const deps = { snapshot: {}, resolveTextScaleDisplayKey: () => "1" };
-    assert.strictEqual(commandRegistry.setTextScaleForDisplay({ value: 0.5 }, deps).status, "error");
-    assert.strictEqual(commandRegistry.setTextScaleForDisplay({ value: 2 }, deps).status, "error");
-    assert.strictEqual(commandRegistry.setTextScaleForDisplay({ value: "abc" }, deps).status, "error");
+    assert.strictEqual(commandRegistry.setTextScaleForDisplay({ value: 2.0 }, deps).status, "ok");
+    assert.deepStrictEqual(commandRegistry.setTextScaleForDisplay({ value: 2.0 }, deps).commit, {
+      textScaleByDisplay: { 1: 2.0 },
+    });
+    assert.strictEqual(
+      commandRegistry.setTextScaleForDisplay({ value: 0.5 }, deps).status,
+      "error"
+    );
+    assert.strictEqual(
+      commandRegistry.setTextScaleForDisplay({ value: 2.05 }, deps).status,
+      "error"
+    );
+    assert.strictEqual(
+      commandRegistry.setTextScaleForDisplay({ value: "abc" }, deps).status,
+      "error"
+    );
     assert.strictEqual(commandRegistry.setTextScaleForDisplay(null, deps).status, "error");
   });
 });
@@ -3683,7 +4178,10 @@ describe("version validator", () => {
 });
 
 describe("idle behavior validation and command", () => {
-  for (const [key, other] of [["freeRoam", "idleActivities"], ["idleActivities", "freeRoam"]]) {
+  for (const [key, other] of [
+    ["freeRoam", "idleActivities"],
+    ["idleActivities", "freeRoam"],
+  ]) {
     it(`${key} validates booleans and rejects the conflicting enabled mode`, () => {
       const validate = updateRegistry[key];
       assert.strictEqual(typeof validate, "function");
@@ -3695,7 +4193,10 @@ describe("idle behavior validation and command", () => {
       for (const otherValue of [false, true]) {
         assert.strictEqual(validate(false, { snapshot: { [other]: otherValue } }).status, "ok");
         for (const value of [null, undefined, "true", 1, {}, []]) {
-          assert.strictEqual(validate(value, { snapshot: { [other]: otherValue } }).status, "error");
+          assert.strictEqual(
+            validate(value, { snapshot: { [other]: otherValue } }).status,
+            "error"
+          );
         }
       }
     });
@@ -3711,37 +4212,80 @@ describe("idle behavior validation and command", () => {
       for (const payload of [mode, { mode }]) {
         for (const freeRoam of [false, true]) {
           for (const idleActivities of [false, true]) {
-            const result = commandRegistry.setIdleBehavior(payload, { snapshot: { freeRoam, idleActivities } });
-            assert.deepStrictEqual(result, freeRoam === target.freeRoam && idleActivities === target.idleActivities
-              ? { status: "ok", noop: true }
-              : { status: "ok", commit: target });
+            const result = commandRegistry.setIdleBehavior(payload, {
+              snapshot: { freeRoam, idleActivities },
+            });
+            assert.deepStrictEqual(
+              result,
+              freeRoam === target.freeRoam && idleActivities === target.idleActivities
+                ? { status: "ok", noop: true }
+                : { status: "ok", commit: target }
+            );
           }
         }
-        assert.deepStrictEqual(commandRegistry.setIdleBehavior(payload), { status: "ok", commit: target });
+        assert.deepStrictEqual(commandRegistry.setIdleBehavior(payload), {
+          status: "ok",
+          commit: target,
+        });
       }
     });
   }
 
   it("setIdleBehavior rejects missing and invalid modes", () => {
-    for (const payload of [undefined, null, {}, [], true, 1, "", "invalid", { mode: "invalid" }, { mode: false }]) {
+    for (const payload of [
+      undefined,
+      null,
+      {},
+      [],
+      true,
+      1,
+      "",
+      "invalid",
+      { mode: "invalid" },
+      { mode: false },
+    ]) {
       assert.strictEqual(commandRegistry.setIdleBehavior(payload).status, "error");
     }
   });
 });
 
 describe("issue #1316: Windows remote identity and mode defenses", () => {
-  const { createIdentityTxn, abortIdentityTxnToEmergencyNonce } = require("../src/remote-ssh-identity");
+  const {
+    createIdentityTxn,
+    abortIdentityTxnToEmergencyNonce,
+  } = require("../src/remote-ssh-identity");
   function remoteProfile() {
-    return { id: "p1", host: "remote.test", runtimeMode: "account-default", runtimeKey: "account-default", layoutVersion: 1, routingNonce: "a".repeat(32), remotePlatform: "posix" };
+    return {
+      id: "p1",
+      host: "remote.test",
+      runtimeMode: "account-default",
+      runtimeKey: "account-default",
+      layoutVersion: 1,
+      routingNonce: "a".repeat(32),
+      remotePlatform: "posix",
+    };
   }
-  function deps(profile) { return { snapshot: { remoteSsh: { profiles: [profile] } } }; }
+  function deps(profile) {
+    return { snapshot: { remoteSsh: { profiles: [profile] } } };
+  }
   it("issue #1316: platform mismatch without done or failed steps rebuilds a fresh transaction", () => {
     const profile = remoteProfile();
-    profile.identityTxn = createIdentityTxn(profile, { remotePlatform: "posix", now: () => 100, randomBytes: () => Buffer.alloc(16, 0xbb) });
-    profile.identityTxn.steps.installClaude = { status: "not-applicable", evidence: "agent absent" };
+    profile.identityTxn = createIdentityTxn(profile, {
+      remotePlatform: "posix",
+      now: () => 100,
+      randomBytes: () => Buffer.alloc(16, 0xbb),
+    });
+    profile.identityTxn.steps.installClaude = {
+      status: "not-applicable",
+      evidence: "agent absent",
+    };
     const original = JSON.stringify(profile);
-    const result = commandRegistry["remoteSsh.beginIdentityRotation"]({ id: profile.id, remotePlatform: "win32" }, deps(profile));
-    assert.strictEqual(result.status, "ok"); assert.strictEqual(result.noop, undefined);
+    const result = commandRegistry["remoteSsh.beginIdentityRotation"](
+      { id: profile.id, remotePlatform: "win32" },
+      deps(profile)
+    );
+    assert.strictEqual(result.status, "ok");
+    assert.strictEqual(result.noop, undefined);
     assert.strictEqual(result.identityTxn.remotePlatform, "win32");
     assert.notStrictEqual(result.identityTxn.toNonce, profile.identityTxn.toNonce);
     assert.strictEqual(result.identityTxn.fromNonce, profile.routingNonce);
@@ -3756,9 +4300,13 @@ describe("issue #1316: Windows remote identity and mode defenses", () => {
       profile.identityTxn = createIdentityTxn(profile, { remotePlatform: "posix" });
       profile.identityTxn.steps[name] = { status: "done", evidence: "verified" };
       const original = JSON.stringify(profile);
-      const result = commandRegistry["remoteSsh.beginIdentityRotation"]({ id: profile.id, remotePlatform: "win32" }, deps(profile));
+      const result = commandRegistry["remoteSsh.beginIdentityRotation"](
+        { id: profile.id, remotePlatform: "win32" },
+        deps(profile)
+      );
       assert.strictEqual(result.reason, "identity_txn_platform_mismatch");
-      assert.strictEqual(result.commit, undefined); assert.strictEqual(JSON.stringify(profile), original);
+      assert.strictEqual(result.commit, undefined);
+      assert.strictEqual(JSON.stringify(profile), original);
     }
   });
   it("issue #1316: force revoke unbinds the emergency platform so deployment can change platforms", () => {
@@ -3769,25 +4317,44 @@ describe("issue #1316: Windows remote identity and mode defenses", () => {
     assert.strictEqual(emergency.identityTxn.remotePlatform, undefined);
     assert.strictEqual(emergency.routingNonce, undefined);
     for (const remotePlatform of ["win32", "posix"]) {
-      const result = commandRegistry["remoteSsh.beginIdentityRotation"]({ id: profile.id, remotePlatform }, deps(emergency));
+      const result = commandRegistry["remoteSsh.beginIdentityRotation"](
+        { id: profile.id, remotePlatform },
+        deps(emergency)
+      );
       assert.strictEqual(result.status, "ok");
     }
   });
   it("issue #1316: settings rejects Windows isolated mode before creating a switch transaction", () => {
     const profile = { ...remoteProfile(), remotePlatform: "win32" };
-    const result = commandRegistry["remoteSsh.beginRuntimeModeSwitch"]({ id: profile.id, runtimeMode: "profile-isolated", runtimeKey: "isolated" }, deps(profile));
-    assert.strictEqual(result.reason, "windows_profile_isolated_unsupported"); assert.strictEqual(result.commit, undefined);
+    const result = commandRegistry["remoteSsh.beginRuntimeModeSwitch"](
+      { id: profile.id, runtimeMode: "profile-isolated", runtimeKey: "isolated" },
+      deps(profile)
+    );
+    assert.strictEqual(result.reason, "windows_profile_isolated_unsupported");
+    assert.strictEqual(result.commit, undefined);
   });
 });
 
 it("issue #1316: platform mismatch with any failed step preserves the pending transaction", () => {
   const { createIdentityTxn } = require("../src/remote-ssh-identity");
   for (const name of require("../src/remote-ssh-profile").REMOTE_IDENTITY_STEP_NAMES) {
-    const profile = { id: "p1", host: "remote.test", runtimeMode: "account-default", runtimeKey: "account-default", layoutVersion: 1 };
+    const profile = {
+      id: "p1",
+      host: "remote.test",
+      runtimeMode: "account-default",
+      runtimeKey: "account-default",
+      layoutVersion: 1,
+    };
     profile.identityTxn = createIdentityTxn(profile, { remotePlatform: "posix" });
-    profile.identityTxn.steps[name] = { status: "failed", evidence: "partial write could have occurred" };
+    profile.identityTxn.steps[name] = {
+      status: "failed",
+      evidence: "partial write could have occurred",
+    };
     const original = JSON.stringify(profile);
-    const result = commandRegistry["remoteSsh.beginIdentityRotation"]({ id: profile.id, remotePlatform: "win32" }, { snapshot: { remoteSsh: { profiles: [profile] } } });
+    const result = commandRegistry["remoteSsh.beginIdentityRotation"](
+      { id: profile.id, remotePlatform: "win32" },
+      { snapshot: { remoteSsh: { profiles: [profile] } } }
+    );
     assert.strictEqual(result.reason, "identity_txn_platform_mismatch");
     assert.strictEqual(result.commit, undefined);
     assert.strictEqual(JSON.stringify(profile), original);
@@ -3795,20 +4362,36 @@ it("issue #1316: platform mismatch with any failed step preserves the pending tr
 });
 
 it("issue #1316: a platform rebuild after old-nonce revocation cannot revive its grace period", (t) => {
-  const { createIdentityTxn, acceptedRoutingNonces, commitIdentityTxn } = require("../src/remote-ssh-identity");
+  const {
+    createIdentityTxn,
+    acceptedRoutingNonces,
+    commitIdentityTxn,
+  } = require("../src/remote-ssh-identity");
   const { sanitizeIdentityTxn, REMOTE_IDENTITY_STEP_NAMES } = require("../src/remote-ssh-profile");
   t.mock.method(Date, "now", () => 5000);
-  const profile = { id: "p1", host: "remote.test", runtimeMode: "account-default", runtimeKey: "account-default", layoutVersion: 1,
-    routingNonce: "a".repeat(32), previousNonce: "b".repeat(32), previousExpiresAt: 100_000 };
+  const profile = {
+    id: "p1",
+    host: "remote.test",
+    runtimeMode: "account-default",
+    runtimeKey: "account-default",
+    layoutVersion: 1,
+    routingNonce: "a".repeat(32),
+    previousNonce: "b".repeat(32),
+    previousExpiresAt: 100_000,
+  };
   profile.identityTxn = createIdentityTxn(profile, { remotePlatform: "posix", now: () => 1000 });
-  const revoked = commandRegistry["remoteSsh.forceRevoke"]({ id: profile.id, mode: "old", confirmed: true },
-    { snapshot: { remoteSsh: { profiles: [profile] } } });
+  const revoked = commandRegistry["remoteSsh.forceRevoke"](
+    { id: profile.id, mode: "old", confirmed: true },
+    { snapshot: { remoteSsh: { profiles: [profile] } } }
+  );
   assert.strictEqual(revoked.status, "ok");
   const current = revoked.commit.remoteSsh.profiles[0];
   assert.strictEqual(current.identityTxn.fromNonce, null);
   assert.strictEqual(current.routingNonce, profile.routingNonce);
-  const result = commandRegistry["remoteSsh.beginIdentityRotation"]({ id: profile.id, remotePlatform: "win32" },
-    { snapshot: { remoteSsh: { profiles: [current] } } });
+  const result = commandRegistry["remoteSsh.beginIdentityRotation"](
+    { id: profile.id, remotePlatform: "win32" },
+    { snapshot: { remoteSsh: { profiles: [current] } } }
+  );
   assert.strictEqual(result.status, "ok");
   const rebuilt = result.commit.remoteSsh.profiles[0];
   assert.strictEqual(rebuilt.identityTxn.fromNonce, null);
@@ -3820,8 +4403,16 @@ it("issue #1316: a platform rebuild after old-nonce revocation cannot revive its
   for (const time of [5000, profile.identityTxn.previousExpiresAt + 1]) {
     assert.deepStrictEqual(acceptedRoutingNonces(rebuilt, time), [rebuilt.identityTxn.toNonce]);
   }
-  const committed = commitIdentityTxn(rebuilt, { ...rebuilt.identityTxn, phase: "verifying",
-    steps: Object.fromEntries(REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "not-applicable", evidence: "agent absent" }])) });
+  const committed = commitIdentityTxn(rebuilt, {
+    ...rebuilt.identityTxn,
+    phase: "verifying",
+    steps: Object.fromEntries(
+      REMOTE_IDENTITY_STEP_NAMES.map((name) => [
+        name,
+        { status: "not-applicable", evidence: "agent absent" },
+      ])
+    ),
+  });
   assert.strictEqual(committed.previousNonce, undefined);
   assert.strictEqual(committed.previousExpiresAt, undefined);
   assert.deepStrictEqual(acceptedRoutingNonces(committed, 5000), [rebuilt.identityTxn.toNonce]);
@@ -3833,66 +4424,113 @@ it("issue #1316: a platform rebuild preserves the original source nonce and dead
   t.mock.method(Date, "now", () => currentTime);
   for (const time of [10_000, 100_000]) {
     currentTime = time;
-    const profile = { id: "p1", host: "remote.test", runtimeMode: "account-default", runtimeKey: "account-default", layoutVersion: 1,
-      routingNonce: "a".repeat(32) };
-    profile.identityTxn = createIdentityTxn({ ...profile, routingNonce: "c".repeat(32) },
-      { remotePlatform: "posix", now: () => 1000, previousNonceTtlMs: 60_000 });
+    const profile = {
+      id: "p1",
+      host: "remote.test",
+      runtimeMode: "account-default",
+      runtimeKey: "account-default",
+      layoutVersion: 1,
+      routingNonce: "a".repeat(32),
+    };
+    profile.identityTxn = createIdentityTxn(
+      { ...profile, routingNonce: "c".repeat(32) },
+      { remotePlatform: "posix", now: () => 1000, previousNonceTtlMs: 60_000 }
+    );
     const original = JSON.stringify(profile);
-    const result = commandRegistry["remoteSsh.beginIdentityRotation"]({ id: profile.id, remotePlatform: "win32" },
-      { snapshot: { remoteSsh: { profiles: [profile] } } });
+    const result = commandRegistry["remoteSsh.beginIdentityRotation"](
+      { id: profile.id, remotePlatform: "win32" },
+      { snapshot: { remoteSsh: { profiles: [profile] } } }
+    );
     assert.strictEqual(result.status, "ok");
     const rebuilt = result.commit.remoteSsh.profiles[0];
     assert.strictEqual(rebuilt.identityTxn.fromNonce, profile.identityTxn.fromNonce);
     assert.strictEqual(rebuilt.identityTxn.startedAt, profile.identityTxn.startedAt);
-    assert.strictEqual(rebuilt.identityTxn.previousExpiresAt, profile.identityTxn.previousExpiresAt);
+    assert.strictEqual(
+      rebuilt.identityTxn.previousExpiresAt,
+      profile.identityTxn.previousExpiresAt
+    );
     assert.notStrictEqual(rebuilt.identityTxn.toNonce, profile.identityTxn.toNonce);
     assert.ok(sanitizeIdentityTxn(rebuilt.identityTxn, rebuilt));
-    assert.deepStrictEqual(acceptedRoutingNonces(rebuilt, 61_000), [rebuilt.identityTxn.toNonce, "c".repeat(32)]);
+    assert.deepStrictEqual(acceptedRoutingNonces(rebuilt, 61_000), [
+      rebuilt.identityTxn.toNonce,
+      "c".repeat(32),
+    ]);
     assert.deepStrictEqual(acceptedRoutingNonces(rebuilt, 61_001), [rebuilt.identityTxn.toNonce]);
     assert.strictEqual(acceptedRoutingNonces(rebuilt, time).includes(profile.routingNonce), false);
     assert.strictEqual(JSON.stringify(profile), original);
   }
 });
 
-
 describe("setQuotaRingProviderShown command", () => {
   it("materializes only the actually drawn providers and applies the first toggle atomically", () => {
     const snapshot = { quotaRingShownProviders: null, quotaRingHiddenProviders: [] };
-    const result = commandRegistry.setQuotaRingProviderShown({ key: "claudeQuota", shown: false,
-      currentShownProviders: ["antigravityQuota", "claudeQuota", "codexQuota"] }, { snapshot });
-    assert.deepStrictEqual(result, { status: "ok", commit: {
-      quotaRingShownProviders: ["antigravityQuota", "codexQuota"] } });
+    const result = commandRegistry.setQuotaRingProviderShown(
+      {
+        key: "claudeQuota",
+        shown: false,
+        currentShownProviders: ["antigravityQuota", "claudeQuota", "codexQuota"],
+      },
+      { snapshot }
+    );
+    assert.deepStrictEqual(result, {
+      status: "ok",
+      commit: {
+        quotaRingShownProviders: ["antigravityQuota", "codexQuota"],
+      },
+    });
     assert.strictEqual(snapshot.quotaRingShownProviders, null);
   });
   it("uses the durable manual selection instead of a stale materialization list", () => {
-    const result = commandRegistry.setQuotaRingProviderShown({ key: "kimiQuota", shown: true,
-      currentShownProviders: ["antigravityQuota", "codexQuota"] },
-      { snapshot: { quotaRingShownProviders: ["claudeQuota"] } });
-    assert.deepStrictEqual(result.commit, { quotaRingShownProviders: ["claudeQuota", "kimiQuota"] });
+    const result = commandRegistry.setQuotaRingProviderShown(
+      { key: "kimiQuota", shown: true, currentShownProviders: ["antigravityQuota", "codexQuota"] },
+      { snapshot: { quotaRingShownProviders: ["claudeQuota"] } }
+    );
+    assert.deepStrictEqual(result.commit, {
+      quotaRingShownProviders: ["claudeQuota", "kimiQuota"],
+    });
   });
   it("rejects more than three selections and malformed payloads", () => {
-    for (const payload of [null, { key: 2, shown: true }, { key: "", shown: true }, { key: "kimiQuota", shown: 1 },
+    for (const payload of [
+      null,
+      { key: 2, shown: true },
+      { key: "", shown: true },
+      { key: "kimiQuota", shown: 1 },
       { key: "kimiQuota", shown: true },
       { key: "kimiQuota", shown: true, currentShownProviders: ["a", "b", "c"] },
       { key: "kimiQuota", shown: false, currentShownProviders: ["a", "b", "c", "d"] },
-      { key: "kimiQuota", shown: true, currentShownProviders: [null] }]) {
-      assert.strictEqual(commandRegistry.setQuotaRingProviderShown(payload,
-        { snapshot: { quotaRingShownProviders: null } }).status, "error", JSON.stringify(payload));
+      { key: "kimiQuota", shown: true, currentShownProviders: [null] },
+    ]) {
+      assert.strictEqual(
+        commandRegistry.setQuotaRingProviderShown(payload, {
+          snapshot: { quotaRingShownProviders: null },
+        }).status,
+        "error",
+        JSON.stringify(payload)
+      );
     }
   });
 });
-
 
 describe("quota ring selection vacancies", () => {
   it("frees an absent provider selection before accepting a newly connected provider", () => {
     const snapshot = { quotaRingShownProviders: ["antigravityQuota", "claudeQuota", "codexQuota"] };
     const enableKimi = { key: "kimiQuota", shown: true };
-    assert.strictEqual(commandRegistry.setQuotaRingProviderShown(enableKimi, { snapshot }).status, "error");
-    const remove = commandRegistry.setQuotaRingProviderShown({ key: "codexQuota", shown: false }, { snapshot });
+    assert.strictEqual(
+      commandRegistry.setQuotaRingProviderShown(enableKimi, { snapshot }).status,
+      "error"
+    );
+    const remove = commandRegistry.setQuotaRingProviderShown(
+      { key: "codexQuota", shown: false },
+      { snapshot }
+    );
     assert.strictEqual(remove.status, "ok");
     Object.assign(snapshot, remove.commit);
     const enable = commandRegistry.setQuotaRingProviderShown(enableKimi, { snapshot });
     assert.strictEqual(enable.status, "ok");
-    assert.deepStrictEqual(enable.commit.quotaRingShownProviders, ["antigravityQuota", "claudeQuota", "kimiQuota"]);
+    assert.deepStrictEqual(enable.commit.quotaRingShownProviders, [
+      "antigravityQuota",
+      "claudeQuota",
+      "kimiQuota",
+    ]);
   });
 });
