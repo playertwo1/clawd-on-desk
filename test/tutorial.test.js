@@ -53,12 +53,27 @@ function createHarness(ctxOverrides = {}) {
       this.onceCallbacks = new Map();
       this.onCallbacks = new Map();
       this.loadedFile = null;
+      const wcListeners = new Map();
+      const zoomFactorCalls = [];
+      const cssCalls = [];
       this.webContents = {
         isDestroyed: () => false,
         once: (event, cb) => this.webContents.onceCallbacks.set(event, cb),
+        on: (event, cb) => {
+          const list = wcListeners.get(event) || [];
+          list.push(cb);
+          wcListeners.set(event, list);
+        },
         onceCallbacks: new Map(),
         send: (channel, payload) => sends.push({ channel, payload }),
-        setZoomFactor: () => {},
+        setZoomFactor: (factor) => zoomFactorCalls.push(factor),
+        insertCSS: (css) => {
+          cssCalls.push(css);
+          return Promise.resolve(`key-${cssCalls.length}`);
+        },
+        removeInsertedCSS: () => Promise.resolve(),
+        zoomFactorCalls,
+        cssCalls,
       };
       createdWindow = this;
     }
@@ -267,6 +282,29 @@ describe("tutorial window shell", () => {
       },
     ]);
     assert.strictEqual(stateSend.payload.shortcuts[0].accelerator, "CommandOrControl+Shift+Y");
+  });
+
+  it("applies 200% text scale via per-document CSS zoom without changing shared zoomFactor", async () => {
+    let scale = 2.0;
+    const h = createHarness({ getTextScale: () => scale });
+    h.tutorial.open();
+    const win = h.getCreatedWindow();
+    win.emitWebContents("did-finish-load");
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.deepStrictEqual(win.webContents.zoomFactorCalls, [1]);
+    assert.deepStrictEqual(win.webContents.cssCalls, [
+      ":root { zoom: 2 !important; --clawd-text-zoom: 2; }",
+    ]);
+
+    scale = 1.5;
+    h.tutorial.applyTextScaleToWindow();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepStrictEqual(win.webContents.zoomFactorCalls, [1, 1]);
+    assert.strictEqual(
+      win.webContents.cssCalls.at(-1),
+      ":root { zoom: 1.5 !important; --clawd-text-zoom: 1.5; }"
+    );
   });
 
   it("set-lang routes to ctx.setLang and re-pushes state", () => {

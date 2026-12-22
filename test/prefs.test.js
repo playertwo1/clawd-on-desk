@@ -178,7 +178,19 @@ describe("prefs.getDefaults", () => {
   it("seeds permission-capable agents with permissionsEnabled=true", () => {
     const d = prefs.getDefaults();
     // State-only integrations intentionally excluded — no bubble.
-    for (const id of ["claude-code", "codex", "copilot-cli", "cursor-agent", "gemini-cli", "codebuddy", "kiro-cli", "kimi-cli", "qwen-code", "opencode", "hermes"]) {
+    for (const id of [
+      "claude-code",
+      "codex",
+      "copilot-cli",
+      "cursor-agent",
+      "gemini-cli",
+      "codebuddy",
+      "kiro-cli",
+      "kimi-cli",
+      "qwen-code",
+      "opencode",
+      "hermes",
+    ]) {
       assert.strictEqual(
         d.agents[id].permissionsEnabled,
         true,
@@ -256,7 +268,6 @@ describe("prefs.getDefaults", () => {
     assert.strictEqual(d.agents.codex.permissionMode, "auto");
     assert.strictEqual(d.agents.codex.nativeNotificationSoundEnabled, false);
   });
-
 });
 
 describe("prefs Feishu approval provenance migration", () => {
@@ -292,15 +303,18 @@ describe("prefs Feishu approval provenance migration", () => {
 
   it("serializes canonical unknown provenance on the next normal save without any App Secret", () => {
     const p = makeTempPath();
-    fs.writeFileSync(p, JSON.stringify({
-      version: prefs.CURRENT_VERSION,
-      feishuApproval: {
-        enabled: true,
-        platform: "lark",
-        idType: "user_id",
-        approverId: "legacy-user-id",
-      },
-    }));
+    fs.writeFileSync(
+      p,
+      JSON.stringify({
+        version: prefs.CURRENT_VERSION,
+        feishuApproval: {
+          enabled: true,
+          platform: "lark",
+          idType: "user_id",
+          approverId: "legacy-user-id",
+        },
+      })
+    );
 
     const loaded = prefs.load(p);
     prefs.save(p, loaded.snapshot);
@@ -324,14 +338,14 @@ describe("prefs Feishu approval provenance migration", () => {
 describe("prefs.validate", () => {
   it("drops bad fields and falls back to defaults", () => {
     const v = prefs.validate({
-      lang: "klingon",       // not in enum
-      soundMuted: "yes",     // wrong type
-      soundVolume: 2,        // out of range → default 1
+      lang: "klingon", // not in enum
+      soundMuted: "yes", // wrong type
+      soundVolume: 2, // out of range → default 1
       petTint: "custom-css",
       petAccessory: "wizard-hat",
       petMouthAccessory: "cigarette",
       lowPowerIdleMode: "yes",
-      x: NaN,                // not finite
+      x: NaN, // not finite
       bubbleFollowPet: true, // ok
       sessionHudEnabled: "yes",
       sessionHudShowStateLabels: "yes",
@@ -339,16 +353,16 @@ describe("prefs.validate", () => {
       sessionHudShowContextUsage: "yes",
       quotaRingDisplayMode: "available",
       sessionHudCleanupDetached: "yes",
-      hideBubbles: 0,        // wrong type
+      hideBubbles: 0, // wrong type
       permissionBubblesEnabled: "yes",
       notificationBubbleAutoCloseSeconds: -1,
       updateBubbleAutoCloseSeconds: 3601,
       allowEdgePinning: "yes",
       disableMiniMode: "yes",
-      freeRoam: "yes",        // wrong type → default false
-      roamConstrainAxis: 1,   // wrong type → default false
-      gravity: "yes",         // wrong type → default false
-      idleActivities: "yes",  // wrong type → default false
+      freeRoam: "yes", // wrong type → default false
+      roamConstrainAxis: 1, // wrong type → default false
+      gravity: "yes", // wrong type → default false
+      idleActivities: "yes", // wrong type → default false
       idleActivityFrequency: "often", // not in the enum → default "medium"
       savedPixelWidth: -1,
       savedPixelHeight: "286",
@@ -387,8 +401,14 @@ describe("prefs.validate", () => {
   });
 
   it("preserves both supported quota ring display modes", () => {
-    assert.strictEqual(prefs.validate({ quotaRingDisplayMode: "used" }).quotaRingDisplayMode, "used");
-    assert.strictEqual(prefs.validate({ quotaRingDisplayMode: "remaining" }).quotaRingDisplayMode, "remaining");
+    assert.strictEqual(
+      prefs.validate({ quotaRingDisplayMode: "used" }).quotaRingDisplayMode,
+      "used"
+    );
+    assert.strictEqual(
+      prefs.validate({ quotaRingDisplayMode: "remaining" }).quotaRingDisplayMode,
+      "remaining"
+    );
   });
 
   it("validates bubble placement enums independently from the follow toggle", () => {
@@ -428,44 +448,52 @@ describe("prefs.validate", () => {
   });
 
   it("preserves explicit split bubble prefs during legacy backfill", () => {
-    const v = prefs.validate(prefs.migrate({
-      hideBubbles: true,
-      permissionBubblesEnabled: true,
-      notificationBubbleAutoCloseSeconds: 12,
-      updateBubbleAutoCloseSeconds: 8,
-    }));
+    const v = prefs.validate(
+      prefs.migrate({
+        hideBubbles: true,
+        permissionBubblesEnabled: true,
+        notificationBubbleAutoCloseSeconds: 12,
+        updateBubbleAutoCloseSeconds: 8,
+      })
+    );
     assert.strictEqual(v.permissionBubblesEnabled, true);
     assert.strictEqual(v.notificationBubbleAutoCloseSeconds, 12);
     assert.strictEqual(v.updateBubbleAutoCloseSeconds, 8);
   });
 
   it("upgrades legacy default notification bubble duration during v3 migration", () => {
-    const v = prefs.validate(prefs.migrate({
-      version: 2,
-      hideBubbles: false,
-      notificationBubbleAutoCloseSeconds: 3,
-    }));
+    const v = prefs.validate(
+      prefs.migrate({
+        version: 2,
+        hideBubbles: false,
+        notificationBubbleAutoCloseSeconds: 3,
+      })
+    );
     assert.strictEqual(v.version, prefs.CURRENT_VERSION);
     assert.strictEqual(v.notificationBubbleAutoCloseSeconds, 6);
   });
 
   it("preserves explicit notification bubble duration during v3 migration", () => {
-    const v = prefs.validate(prefs.migrate({
-      version: 2,
-      hideBubbles: false,
-      notificationBubbleAutoCloseSeconds: 12,
-    }));
+    const v = prefs.validate(
+      prefs.migrate({
+        version: 2,
+        hideBubbles: false,
+        notificationBubbleAutoCloseSeconds: 12,
+      })
+    );
     assert.strictEqual(v.version, prefs.CURRENT_VERSION);
     assert.strictEqual(v.notificationBubbleAutoCloseSeconds, 12);
   });
 
   it("resets existing Pi permission prefs during v4 migration", () => {
-    const v = prefs.validate(prefs.migrate({
-      version: 3,
-      agents: {
-        pi: { enabled: true, permissionsEnabled: true, notificationHookEnabled: true },
-      },
-    }));
+    const v = prefs.validate(
+      prefs.migrate({
+        version: 3,
+        agents: {
+          pi: { enabled: true, permissionsEnabled: true, notificationHookEnabled: true },
+        },
+      })
+    );
 
     assert.strictEqual(v.version, prefs.CURRENT_VERSION);
     assert.strictEqual(v.agents.pi.enabled, true);
@@ -474,12 +502,14 @@ describe("prefs.validate", () => {
   });
 
   it("defaults missing Pi permission prefs off during migration", () => {
-    const v = prefs.validate(prefs.migrate({
-      version: 1,
-      agents: {
-        pi: { enabled: true, notificationHookEnabled: true },
-      },
-    }));
+    const v = prefs.validate(
+      prefs.migrate({
+        version: 1,
+        agents: {
+          pi: { enabled: true, notificationHookEnabled: true },
+        },
+      })
+    );
 
     assert.strictEqual(v.version, prefs.CURRENT_VERSION);
     assert.strictEqual(v.agents.pi.permissionsEnabled, false);
@@ -573,12 +603,12 @@ describe("prefs.validate", () => {
     assert.strictEqual(v.soundVolume, 0);
   });
 
-  it("keeps textScale within 0.8–1.6 and defaults out-of-range values", () => {
+  it("keeps textScale within 0.8–2.0 and defaults out-of-range values", () => {
     assert.strictEqual(prefs.validate({ textScale: 1.25 }).textScale, 1.25);
     assert.strictEqual(prefs.validate({ textScale: 0.8 }).textScale, 0.8);
-    assert.strictEqual(prefs.validate({ textScale: 1.6 }).textScale, 1.6);
+    assert.strictEqual(prefs.validate({ textScale: 2.0 }).textScale, 2.0);
     assert.strictEqual(prefs.validate({ textScale: 0.5 }).textScale, 1);
-    assert.strictEqual(prefs.validate({ textScale: 2 }).textScale, 1);
+    assert.strictEqual(prefs.validate({ textScale: 2.5 }).textScale, 1);
     assert.strictEqual(prefs.validate({ textScale: "1.2" }).textScale, 1);
     assert.strictEqual(prefs.getDefaults().textScale, 1);
   });
@@ -597,7 +627,8 @@ describe("prefs.validate", () => {
     // Junk shapes collapse to "hide nothing" rather than throwing away the ring.
     for (const raw of [undefined, null, "codexQuota", 7, {}]) {
       assert.deepStrictEqual(
-        prefs.validate({ quotaRingHiddenProviders: raw }).quotaRingHiddenProviders, [],
+        prefs.validate({ quotaRingHiddenProviders: raw }).quotaRingHiddenProviders,
+        [],
         `${JSON.stringify(raw)} should normalize to an empty list`
       );
     }
@@ -621,7 +652,7 @@ describe("prefs.validate", () => {
       agents: {
         "claude-code": { enabled: false },
         "bogus-entry": "not an object",
-        "codex": { enabled: "true" }, // wrong type — should be dropped
+        codex: { enabled: "true" }, // wrong type — should be dropped
       },
     });
     assert.strictEqual(v.agents["claude-code"].enabled, false);
@@ -705,7 +736,11 @@ describe("prefs.validate", () => {
   it("normalizes agents: preserves Antigravity permission flag but strips notification flag", () => {
     const v = prefs.validate({
       agents: {
-        "antigravity-cli": { enabled: false, permissionsEnabled: false, notificationHookEnabled: true },
+        "antigravity-cli": {
+          enabled: false,
+          permissionsEnabled: false,
+          notificationHookEnabled: true,
+        },
       },
     });
     assert.deepStrictEqual(v.agents["antigravity-cli"], {
@@ -769,7 +804,9 @@ describe("prefs.validate", () => {
     };
     const value = prefs.validate({
       customApplications: [application, application, { id: "bad" }],
-      agents: { [application.id]: { integrationInstalled: true, enabled: false, permissionsEnabled: true } },
+      agents: {
+        [application.id]: { integrationInstalled: true, enabled: false, permissionsEnabled: true },
+      },
     });
     assert.deepStrictEqual(value.customApplications, [application]);
     assert.strictEqual(value.agents[application.id].integrationInstalled, false);
@@ -818,7 +855,11 @@ describe("prefs.validate", () => {
   it("normalizes agents: preserves valid Codex permissionMode", () => {
     const v = prefs.validate({
       agents: {
-        codex: { enabled: true, permissionMode: "intercept", nativeNotificationSoundEnabled: false },
+        codex: {
+          enabled: true,
+          permissionMode: "intercept",
+          nativeNotificationSoundEnabled: false,
+        },
       },
     });
     assert.strictEqual(v.agents.codex.enabled, true);
@@ -827,8 +868,16 @@ describe("prefs.validate", () => {
   });
 
   it("migrates legacy Native to Auto while preserving the agent switches", () => {
-    const v = prefs.validate({ agents: { codex: { enabled: false, permissionsEnabled: false,
-      nativeNotificationSoundEnabled: true, permissionMode: "native" } } });
+    const v = prefs.validate({
+      agents: {
+        codex: {
+          enabled: false,
+          permissionsEnabled: false,
+          nativeNotificationSoundEnabled: true,
+          permissionMode: "native",
+        },
+      },
+    });
     assert.strictEqual(v.agents.codex.permissionMode, "auto");
     assert.strictEqual(v.agents.codex.enabled, false);
     assert.strictEqual(v.agents.codex.permissionsEnabled, false);
@@ -886,7 +935,24 @@ describe("prefs.validate", () => {
 
   it("seeds all known agents with notificationHookEnabled=true", () => {
     const d = prefs.getDefaults();
-    for (const id of ["claude-code", "codex", "copilot-cli", "cursor-agent", "gemini-cli", "codebuddy", "kiro-cli", "kimi-cli", "qwen-code", "codewhale", "opencode", "pi", "openclaw", "hermes", "qoder", "reasonix"]) {
+    for (const id of [
+      "claude-code",
+      "codex",
+      "copilot-cli",
+      "cursor-agent",
+      "gemini-cli",
+      "codebuddy",
+      "kiro-cli",
+      "kimi-cli",
+      "qwen-code",
+      "codewhale",
+      "opencode",
+      "pi",
+      "openclaw",
+      "hermes",
+      "qoder",
+      "reasonix",
+    ]) {
       assert.strictEqual(
         d.agents[id].notificationHookEnabled,
         true,
@@ -952,9 +1018,9 @@ describe("prefs.validate", () => {
       themeVariant: {
         clawd: "chill",
         calico: "default",
-        bogus: 42,           // wrong value type
-        "": "chill",         // empty themeId
-        nullVal: "",         // empty variantId
+        bogus: 42, // wrong value type
+        "": "chill", // empty themeId
+        nullVal: "", // empty variantId
       },
     });
     assert.deepStrictEqual(v.themeVariant, { clawd: "chill", calico: "default" });
@@ -978,11 +1044,11 @@ describe("prefs.validate", () => {
       idleVisual: {
         clawd: "clawd-idle-reading.svg",
         calico: "calico-idle-stretch.svg",
-        bogus: 42,                          // wrong value type
-        "": "x.svg",                        // empty themeId
-        emptyVal: "",                       // empty file
-        sneaky: "../outside.svg",           // path traversal
-        sneakier: "sub\\dir.svg",           // backslash path
+        bogus: 42, // wrong value type
+        "": "x.svg", // empty themeId
+        emptyVal: "", // empty file
+        sneaky: "../outside.svg", // path traversal
+        sneakier: "sub\\dir.svg", // backslash path
       },
     });
     assert.deepStrictEqual(v.idleVisual, {
@@ -1011,8 +1077,14 @@ describe("prefs.validate", () => {
     assert.strictEqual(v.sessionAliases["local|codex|s1"].updatedAt, 100);
     assert.strictEqual(v.sessionAliases["local|codex|missing-time"].title, "Missing time");
     assert.strictEqual(typeof v.sessionAliases["local|codex|missing-time"].updatedAt, "number");
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(v.sessionAliases, "local|codex|empty"), false);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(v.sessionAliases, "local|codex|bad"), false);
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(v.sessionAliases, "local|codex|empty"),
+      false
+    );
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(v.sessionAliases, "local|codex|bad"),
+      false
+    );
   });
 
   it("sessionAliases falls back to defaults when not an object", () => {
@@ -1114,7 +1186,10 @@ describe("prefs.validate", () => {
   it("accepts codexWorkingStaleMs=0 and rejects malformed non-zero values", () => {
     assert.strictEqual(prefs.validate({ codexWorkingStaleMs: 0 }).codexWorkingStaleMs, 0);
     assert.strictEqual(prefs.validate({ codexWorkingStaleMs: 30_000 }).codexWorkingStaleMs, 30_000);
-    assert.strictEqual(prefs.validate({ codexWorkingStaleMs: 10_000 }).codexWorkingStaleMs, 1_200_000);
+    assert.strictEqual(
+      prefs.validate({ codexWorkingStaleMs: 10_000 }).codexWorkingStaleMs,
+      1_200_000
+    );
   });
 
   it("drops detachedIdleStaleMs=0 back to default (0 not allowed)", () => {
@@ -1139,7 +1214,6 @@ describe("prefs.validate", () => {
     assert.strictEqual(v.sessionStaleMs, 0);
     assert.strictEqual(v.workingStaleMs, 600_000);
   });
-
 });
 
 describe("prefs.migrate", () => {
@@ -1252,10 +1326,12 @@ describe("prefs.migrate v4 → v5 (sessionHudAutoHide removal)", () => {
   });
 
   it("does not let validate() re-populate the deprecated field after save", () => {
-    const validated = prefs.validate(prefs.migrate({
-      version: 4,
-      sessionHudAutoHide: false,
-    }));
+    const validated = prefs.validate(
+      prefs.migrate({
+        version: 4,
+        sessionHudAutoHide: false,
+      })
+    );
     assert.strictEqual("sessionHudAutoHide" in validated, false);
     assert.strictEqual(validated.sessionHudPinned, true);
   });
@@ -1344,17 +1420,27 @@ describe("prefs.migrate v9 → v10 (compact HUD defaults are fresh-install only)
     for (const version of [8, 9]) {
       const validated = prefs.validate(prefs.migrate({ version, lang: "en" }));
       assert.strictEqual(validated.version, prefs.CURRENT_VERSION);
-      assert.strictEqual(validated.sessionHudShowElapsed, true, `v${version}: elapsed stays on for upgraders`);
-      assert.strictEqual(validated.sessionHudCleanupDetached, false, `v${version}: cleanup stays off for upgraders`);
+      assert.strictEqual(
+        validated.sessionHudShowElapsed,
+        true,
+        `v${version}: elapsed stays on for upgraders`
+      );
+      assert.strictEqual(
+        validated.sessionHudCleanupDetached,
+        false,
+        `v${version}: cleanup stays off for upgraders`
+      );
     }
   });
 
   it("preserves explicit values that match neither old nor new default", () => {
-    const validated = prefs.validate(prefs.migrate({
-      version: 9,
-      sessionHudShowElapsed: false,
-      sessionHudCleanupDetached: true,
-    }));
+    const validated = prefs.validate(
+      prefs.migrate({
+        version: 9,
+        sessionHudShowElapsed: false,
+        sessionHudCleanupDetached: true,
+      })
+    );
     assert.strictEqual(validated.sessionHudShowElapsed, false);
     assert.strictEqual(validated.sessionHudCleanupDetached, true);
   });
@@ -1387,13 +1473,15 @@ describe("prefs.migrate v10 → v11 (on-demand agent integrations)", () => {
   });
 
   it("preserves existing enabled flags while backfilling installed intent", () => {
-    const validated = prefs.validate(prefs.migrate({
-      version: 10,
-      agents: {
-        codex: { enabled: false },
-        "copilot-cli": { enabled: true },
-      },
-    }));
+    const validated = prefs.validate(
+      prefs.migrate({
+        version: 10,
+        agents: {
+          codex: { enabled: false },
+          "copilot-cli": { enabled: true },
+        },
+      })
+    );
     assert.strictEqual(validated.agents.codex.enabled, false);
     assert.strictEqual(validated.agents.codex.integrationInstalled, true);
     assert.strictEqual(validated.agents["copilot-cli"].enabled, true);
@@ -1401,14 +1489,16 @@ describe("prefs.migrate v10 → v11 (on-demand agent integrations)", () => {
   });
 
   it("does not mark agent entries missing from old prefs as installed", () => {
-    const validated = prefs.validate(prefs.migrate({
-      version: 10,
-      agents: {
-        "claude-code": { enabled: true },
-        codex: { enabled: true },
-        "copilot-cli": { enabled: true },
-      },
-    }));
+    const validated = prefs.validate(
+      prefs.migrate({
+        version: 10,
+        agents: {
+          "claude-code": { enabled: true },
+          codex: { enabled: true },
+          "copilot-cli": { enabled: true },
+        },
+      })
+    );
     assert.strictEqual(validated.agents["copilot-cli"].integrationInstalled, true);
     assert.strictEqual(validated.agents.qoder.integrationInstalled, false);
     assert.strictEqual(validated.agents.qoder.enabled, false);
@@ -1424,12 +1514,14 @@ describe("prefs.migrate v10 → v11 (on-demand agent integrations)", () => {
   });
 
   it("does not mark migration-created Pi or missing v0 agent entries as installed", () => {
-    const validated = prefs.validate(prefs.migrate({
-      agents: {
-        "claude-code": { enabled: true },
-        "gemini-cli": { enabled: true },
-      },
-    }));
+    const validated = prefs.validate(
+      prefs.migrate({
+        agents: {
+          "claude-code": { enabled: true },
+          "gemini-cli": { enabled: true },
+        },
+      })
+    );
     assert.strictEqual(validated.agents["gemini-cli"].integrationInstalled, true);
     assert.strictEqual(validated.agents.qoder.integrationInstalled, false);
     assert.strictEqual(validated.agents.qoder.enabled, false);
@@ -1438,17 +1530,19 @@ describe("prefs.migrate v10 → v11 (on-demand agent integrations)", () => {
   });
 
   it("does not resurrect an integrationInstalled=false value from current-version prefs", () => {
-    const validated = prefs.validate(prefs.migrate({
-      version: prefs.CURRENT_VERSION,
-      agents: {
-        "copilot-cli": {
-          integrationInstalled: false,
-          enabled: false,
-          permissionsEnabled: true,
-          notificationHookEnabled: true,
+    const validated = prefs.validate(
+      prefs.migrate({
+        version: prefs.CURRENT_VERSION,
+        agents: {
+          "copilot-cli": {
+            integrationInstalled: false,
+            enabled: false,
+            permissionsEnabled: true,
+            notificationHookEnabled: true,
+          },
         },
-      },
-    }));
+      })
+    );
     assert.strictEqual(validated.agents["copilot-cli"].integrationInstalled, false);
     assert.strictEqual(validated.agents["copilot-cli"].enabled, false);
   });
@@ -1486,22 +1580,31 @@ describe("prefs.migrate v13 → v14 (Dashboard window bounds)", () => {
 
   it("preserves valid geometry from an early v13 build or hand-edited file", () => {
     const bounds = { x: -1180, y: 90, width: 920, height: 680 };
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 13,
-      dashboardWindowBounds: bounds,
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 13,
+        dashboardWindowBounds: bounds,
+      })
+    );
     assert.deepStrictEqual(upgraded.dashboardWindowBounds, bounds);
   });
 });
 
 describe("prefs.migrate v14 → v15 (ZCode permission bubbles default on)", () => {
   it("flips a Phase 1 persisted zcode permissionsEnabled:false to true", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 14,
-      agents: {
-        zcode: { integrationInstalled: true, enabled: true, permissionsEnabled: false, notificationHookEnabled: true },
-      },
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 14,
+        agents: {
+          zcode: {
+            integrationInstalled: true,
+            enabled: true,
+            permissionsEnabled: false,
+            notificationHookEnabled: true,
+          },
+        },
+      })
+    );
     assert.strictEqual(upgraded.version, prefs.CURRENT_VERSION);
     assert.strictEqual(upgraded.agents.zcode.permissionsEnabled, true);
     // Other agent flags pass through untouched.
@@ -1510,23 +1613,37 @@ describe("prefs.migrate v14 → v15 (ZCode permission bubbles default on)", () =
   });
 
   it("keeps other agents' explicit permissionsEnabled:false (real user choices)", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 14,
-      agents: {
-        qoder: { integrationInstalled: true, enabled: true, permissionsEnabled: false, notificationHookEnabled: true },
-      },
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 14,
+        agents: {
+          qoder: {
+            integrationInstalled: true,
+            enabled: true,
+            permissionsEnabled: false,
+            notificationHookEnabled: true,
+          },
+        },
+      })
+    );
     assert.strictEqual(upgraded.version, prefs.CURRENT_VERSION);
     assert.strictEqual(upgraded.agents.qoder.permissionsEnabled, false);
   });
 
   it("never touches a v15 file where the user disabled zcode bubbles after upgrade", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 15,
-      agents: {
-        zcode: { integrationInstalled: true, enabled: true, permissionsEnabled: false, notificationHookEnabled: true },
-      },
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 15,
+        agents: {
+          zcode: {
+            integrationInstalled: true,
+            enabled: true,
+            permissionsEnabled: false,
+            notificationHookEnabled: true,
+          },
+        },
+      })
+    );
     assert.strictEqual(upgraded.version, prefs.CURRENT_VERSION);
     assert.strictEqual(upgraded.agents.zcode.permissionsEnabled, false);
   });
@@ -1540,14 +1657,16 @@ describe("prefs.migrate v14 → v15 (ZCode permission bubbles default on)", () =
 
 describe("prefs.migrate v15 → v16 (native macOS Control shortcuts)", () => {
   it("preserves the legacy meaning of literal Control shortcut tokens", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 15,
-      shortcuts: {
-        togglePet: "Control+Shift+K",
-        permissionAllow: "shift+CONTROL+Y",
-        permissionDeny: "Ctrl+Shift+N",
-      },
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 15,
+        shortcuts: {
+          togglePet: "Control+Shift+K",
+          permissionAllow: "shift+CONTROL+Y",
+          permissionDeny: "Ctrl+Shift+N",
+        },
+      })
+    );
 
     assert.strictEqual(upgraded.version, prefs.CURRENT_VERSION);
     assert.deepStrictEqual(upgraded.shortcuts, {
@@ -1559,12 +1678,14 @@ describe("prefs.migrate v15 → v16 (native macOS Control shortcuts)", () => {
   });
 
   it("keeps an explicit native Control shortcut in a v16 file", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 16,
-      shortcuts: {
-        togglePet: "Control+Shift+1",
-      },
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 16,
+        shortcuts: {
+          togglePet: "Control+Shift+1",
+        },
+      })
+    );
 
     assert.strictEqual(upgraded.version, prefs.CURRENT_VERSION);
     assert.strictEqual(upgraded.shortcuts.togglePet, "Control+Shift+1");
@@ -1573,20 +1694,24 @@ describe("prefs.migrate v15 → v16 (native macOS Control shortcuts)", () => {
 
 describe("prefs.migrate v16 → v17 (mouth accessory slot)", () => {
   it("adds an empty map without inferring a cigarette from the head slot", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 16,
-      petAccessory: { clawd: "cowboy-hat" },
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 16,
+        petAccessory: { clawd: "cowboy-hat" },
+      })
+    );
     assert.strictEqual(upgraded.version, prefs.CURRENT_VERSION);
     assert.deepStrictEqual(upgraded.petAccessory, { clawd: "cowboy-hat" });
     assert.deepStrictEqual(upgraded.petMouthAccessory, {});
   });
 
   it("preserves a valid mouth selection from an unreleased v16 development snapshot", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 16,
-      petMouthAccessory: { clawd: "cigarette" },
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 16,
+        petMouthAccessory: { clawd: "cigarette" },
+      })
+    );
     assert.deepStrictEqual(upgraded.petMouthAccessory, { clawd: "cigarette" });
   });
 
@@ -1605,19 +1730,24 @@ describe("prefs.migrate v17 → v18 (Codex cold-launch opt-in)", () => {
   });
 
   it("preserves an explicit boolean from an early or hand-edited v17 file", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 17,
-      autoStartWithCodex: false,
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 17,
+        autoStartWithCodex: false,
+      })
+    );
     assert.strictEqual(upgraded.autoStartWithCodex, false);
   });
 
   it("repairs an explicitly malformed v17 opt-in to false and keeps it false after reload", () => {
     const p = makeTempPath();
-    fs.writeFileSync(p, JSON.stringify({
-      version: 17,
-      autoStartWithCodex: "yes",
-    }));
+    fs.writeFileSync(
+      p,
+      JSON.stringify({
+        version: 17,
+        autoStartWithCodex: "yes",
+      })
+    );
 
     const loaded = prefs.load(p);
     assert.strictEqual(loaded.locked, false);
@@ -1635,17 +1765,19 @@ describe("prefs.migrate v17 → v18 (Codex cold-launch opt-in)", () => {
 
 describe("prefs.migrate v19 → v20 (Telegram reply submission opt-in)", () => {
   it("turns off the legacy paste-only gate before it gains Enter submission", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 19,
-      tgApproval: {
-        enabled: true,
-        allowedTgUserId: "123456789",
-        targetSessionKey: "telegram:123456789",
-        notifyOnComplete: true,
-        completionOutputMode: "full",
-        r3DirectSendEnabled: true,
-      },
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 19,
+        tgApproval: {
+          enabled: true,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:123456789",
+          notifyOnComplete: true,
+          completionOutputMode: "full",
+          r3DirectSendEnabled: true,
+        },
+      })
+    );
 
     assert.strictEqual(upgraded.version, prefs.CURRENT_VERSION);
     assert.deepStrictEqual(upgraded.tgApproval, {
@@ -1659,15 +1791,17 @@ describe("prefs.migrate v19 → v20 (Telegram reply submission opt-in)", () => {
   });
 
   it("preserves an explicit opt-in written by the v20 behavior", () => {
-    const current = prefs.validate(prefs.migrate({
-      version: 20,
-      tgApproval: {
-        enabled: true,
-        allowedTgUserId: "123456789",
-        targetSessionKey: "telegram:123456789",
-        r3DirectSendEnabled: true,
-      },
-    }));
+    const current = prefs.validate(
+      prefs.migrate({
+        version: 20,
+        tgApproval: {
+          enabled: true,
+          allowedTgUserId: "123456789",
+          targetSessionKey: "telegram:123456789",
+          r3DirectSendEnabled: true,
+        },
+      })
+    );
 
     assert.strictEqual(current.version, prefs.CURRENT_VERSION);
     assert.strictEqual(current.tgApproval.r3DirectSendEnabled, true);
@@ -1676,10 +1810,14 @@ describe("prefs.migrate v19 → v20 (Telegram reply submission opt-in)", () => {
 
 describe("prefs.migrate v20 → v21 (Codex Auto approval routing)", () => {
   it("moves the persisted Intercept default to Auto", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 20,
-      agents: { codex: { enabled: true, permissionsEnabled: false, permissionMode: "intercept" } },
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 20,
+        agents: {
+          codex: { enabled: true, permissionsEnabled: false, permissionMode: "intercept" },
+        },
+      })
+    );
     assert.strictEqual(upgraded.version, prefs.CURRENT_VERSION);
     assert.strictEqual(upgraded.agents.codex.permissionMode, "auto");
     assert.strictEqual(upgraded.agents.codex.enabled, true);
@@ -1687,10 +1825,12 @@ describe("prefs.migrate v20 → v21 (Codex Auto approval routing)", () => {
   });
 
   it("moves legacy Native to Auto", () => {
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 20,
-      agents: { codex: { permissionMode: "native" } },
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 20,
+        agents: { codex: { permissionMode: "native" } },
+      })
+    );
     assert.strictEqual(upgraded.agents.codex.permissionMode, "auto");
   });
 
@@ -1711,23 +1851,34 @@ describe("prefs.migrate v20 → v21 (Codex Auto approval routing)", () => {
   });
 
   it("keeps an Intercept choice made after the migration", () => {
-    const current = prefs.validate(prefs.migrate({
-      version: 21,
-      agents: { codex: { permissionMode: "intercept" } },
-    }));
+    const current = prefs.validate(
+      prefs.migrate({
+        version: 21,
+        agents: { codex: { permissionMode: "intercept" } },
+      })
+    );
     assert.strictEqual(current.agents.codex.permissionMode, "intercept");
   });
 
   it("migrates an upgraded prefs file once and persists the new version", () => {
     const p = makeTempPath("codex-auto.json");
-    fs.writeFileSync(p, JSON.stringify({
-      version: 20,
-      agents: { codex: { permissionMode: "intercept" } },
-    }), "utf8");
+    fs.writeFileSync(
+      p,
+      JSON.stringify({
+        version: 20,
+        agents: { codex: { permissionMode: "intercept" } },
+      }),
+      "utf8"
+    );
     const { snapshot } = prefs.load(p);
     assert.strictEqual(snapshot.agents.codex.permissionMode, "auto");
-    prefs.save(p, { ...snapshot, agents: { ...snapshot.agents,
-      codex: { ...snapshot.agents.codex, permissionMode: "intercept" } } });
+    prefs.save(p, {
+      ...snapshot,
+      agents: {
+        ...snapshot.agents,
+        codex: { ...snapshot.agents.codex, permissionMode: "intercept" },
+      },
+    });
     assert.strictEqual(prefs.load(p).snapshot.agents.codex.permissionMode, "intercept");
   });
 });
@@ -1741,10 +1892,12 @@ describe("prefs.migrate v12 → v13 (Settings window bounds)", () => {
 
   it("preserves valid geometry from an early v12 build or hand-edited file", () => {
     const bounds = { x: -1180, y: 90, width: 920, height: 680 };
-    const upgraded = prefs.validate(prefs.migrate({
-      version: 12,
-      settingsWindowBounds: bounds,
-    }));
+    const upgraded = prefs.validate(
+      prefs.migrate({
+        version: 12,
+        settingsWindowBounds: bounds,
+      })
+    );
     assert.deepStrictEqual(upgraded.settingsWindowBounds, bounds);
   });
 });
@@ -1763,14 +1916,21 @@ describe("prefs permission automation safe startup persistence", () => {
   });
 
   it("validate() never restores a persisted autoApproveAllPermissions=true", () => {
-    assert.strictEqual(prefs.validate({ autoApproveAllPermissions: true }).autoApproveAllPermissions, false);
+    assert.strictEqual(
+      prefs.validate({ autoApproveAllPermissions: true }).autoApproveAllPermissions,
+      false
+    );
   });
 
   it("save() strips autoApproveAllPermissions from the on-disk file", () => {
     const p = makeTempPath();
     prefs.save(p, { ...prefs.getDefaults(), autoApproveAllPermissions: true, lang: "zh" });
     const onDisk = JSON.parse(fs.readFileSync(p, "utf8"));
-    assert.strictEqual("autoApproveAllPermissions" in onDisk, false, "ephemeral key must not be written");
+    assert.strictEqual(
+      "autoApproveAllPermissions" in onDisk,
+      false,
+      "ephemeral key must not be written"
+    );
     assert.strictEqual(onDisk.lang, "zh", "non-ephemeral fields still persist");
   });
 
@@ -1798,7 +1958,11 @@ describe("prefs permission automation safe startup persistence", () => {
     prefs.save(p, { ...prefs.getDefaults(), autoApproveAllPermissions: true });
     // Session 2: next launch reads prefs from disk.
     const { snapshot } = prefs.load(p);
-    assert.strictEqual(snapshot.autoApproveAllPermissions, false, "auto-pilot must be off on relaunch");
+    assert.strictEqual(
+      snapshot.autoApproveAllPermissions,
+      false,
+      "auto-pilot must be off on relaunch"
+    );
   });
 
   it("persists each automatic-mode warning acknowledgement independently", () => {
@@ -1817,18 +1981,24 @@ describe("prefs permission automation safe startup persistence", () => {
 
   it("load() ignores a hand-edited autoApproveAllPermissions:true in the file", () => {
     const p = makeTempPath();
-    fs.writeFileSync(p, JSON.stringify({ version: prefs.CURRENT_VERSION, autoApproveAllPermissions: true }));
+    fs.writeFileSync(
+      p,
+      JSON.stringify({ version: prefs.CURRENT_VERSION, autoApproveAllPermissions: true })
+    );
     const { snapshot } = prefs.load(p);
     assert.strictEqual(snapshot.autoApproveAllPermissions, false);
   });
 
   it("load() safely downgrades a hand-edited unattended mode and ignores old true", () => {
     const p = makeTempPath();
-    fs.writeFileSync(p, JSON.stringify({
-      version: prefs.CURRENT_VERSION,
-      permissionAutomationMode: "unattended",
-      autoApproveAllPermissions: true,
-    }));
+    fs.writeFileSync(
+      p,
+      JSON.stringify({
+        version: prefs.CURRENT_VERSION,
+        permissionAutomationMode: "unattended",
+        autoApproveAllPermissions: true,
+      })
+    );
     const { snapshot } = prefs.load(p);
     assert.strictEqual(snapshot.permissionAutomationMode, "auto-tools");
     assert.strictEqual(snapshot.autoApproveAllPermissions, false);
@@ -1855,10 +2025,7 @@ describe("prefs.load", () => {
     assert.strictEqual(recovered, true);
     assert.deepStrictEqual(snapshot, prefs.getDefaults());
     assert.strictEqual(fs.existsSync(p + ".bak"), true);
-    assert.strictEqual(
-      fs.readFileSync(p + ".bak", "utf8"),
-      "{ this is not valid json"
-    );
+    assert.strictEqual(fs.readFileSync(p + ".bak", "utf8"), "{ this is not valid json");
   });
 
   it("locks an invalid prefs file when its recovery backup cannot be created", () => {
@@ -1904,7 +2071,6 @@ describe("prefs.load", () => {
       assert.deepStrictEqual(loaded.snapshot, prefs.getDefaults());
       // No backup: copyFileSync would read the same unreadable file.
       assert.strictEqual(fs.existsSync(p + ".bak"), false);
-
     } finally {
       fs.chmodSync(p, 0o600);
     }
@@ -1994,11 +2160,7 @@ describe("prefs.load", () => {
 
   it("migrates a v0 file (no version field) on load", () => {
     const p = makeTempPath();
-    fs.writeFileSync(
-      p,
-      JSON.stringify({ lang: "zh", x: 100, y: 200, size: "P:12" }),
-      "utf8"
-    );
+    fs.writeFileSync(p, JSON.stringify({ lang: "zh", x: 100, y: 200, size: "P:12" }), "utf8");
     const { snapshot, locked } = prefs.load(p);
     assert.strictEqual(locked, false);
     assert.strictEqual(snapshot.version, prefs.CURRENT_VERSION);
@@ -2013,14 +2175,12 @@ describe("prefs.load", () => {
 
   it("loads v2 prefs without locking or warning", () => {
     const p = makeTempPath();
-    fs.writeFileSync(
-      p,
-      JSON.stringify({ version: 2, lang: "zh" }),
-      "utf8"
-    );
+    fs.writeFileSync(p, JSON.stringify({ version: 2, lang: "zh" }), "utf8");
     const originalWarn = console.warn;
     let warned = false;
-    console.warn = () => { warned = true; };
+    console.warn = () => {
+      warned = true;
+    };
     try {
       const { snapshot, locked } = prefs.load(p);
       assert.strictEqual(locked, false);
@@ -2034,14 +2194,12 @@ describe("prefs.load", () => {
 
   it("returns locked=true and warns for future-version files", () => {
     const p = makeTempPath();
-    fs.writeFileSync(
-      p,
-      JSON.stringify({ version: 999, lang: "en" }),
-      "utf8"
-    );
+    fs.writeFileSync(p, JSON.stringify({ version: 999, lang: "en" }), "utf8");
     const originalWarn = console.warn;
     let warned = false;
-    console.warn = () => { warned = true; };
+    console.warn = () => {
+      warned = true;
+    };
     try {
       const { snapshot, locked } = prefs.load(p);
       assert.strictEqual(locked, true);
@@ -2128,7 +2286,7 @@ describe("prefs.save", () => {
           ignored: true,
         },
       }).settingsWindowBounds,
-      { x: 10, y: -21, width: 802, height: 560 },
+      { x: 10, y: -21, width: 802, height: 560 }
     );
 
     for (const value of [
@@ -2139,7 +2297,10 @@ describe("prefs.save", () => {
       [],
       "800x560",
     ]) {
-      assert.strictEqual(prefs.validate({ settingsWindowBounds: value }).settingsWindowBounds, null);
+      assert.strictEqual(
+        prefs.validate({ settingsWindowBounds: value }).settingsWindowBounds,
+        null
+      );
     }
   });
 
@@ -2154,7 +2315,7 @@ describe("prefs.save", () => {
           ignored: true,
         },
       }).dashboardWindowBounds,
-      { x: 11, y: -21, width: 802, height: 560 },
+      { x: 11, y: -21, width: 802, height: 560 }
     );
 
     for (const value of [
@@ -2165,7 +2326,10 @@ describe("prefs.save", () => {
       [],
       "800x560",
     ]) {
-      assert.strictEqual(prefs.validate({ dashboardWindowBounds: value }).dashboardWindowBounds, null);
+      assert.strictEqual(
+        prefs.validate({ dashboardWindowBounds: value }).dashboardWindowBounds,
+        null
+      );
     }
   });
 
@@ -2175,10 +2339,10 @@ describe("prefs.save", () => {
       ...prefs.getDefaults(),
       petTint: { clawd: "vaporwave", cloudling: "matcha" },
     });
-    assert.deepStrictEqual(
-      prefs.load(p).snapshot.petTint,
-      { clawd: "vaporwave", cloudling: "matcha" }
-    );
+    assert.deepStrictEqual(prefs.load(p).snapshot.petTint, {
+      clawd: "vaporwave",
+      cloudling: "matcha",
+    });
 
     prefs.save(p, {
       ...prefs.getDefaults(),
@@ -2188,10 +2352,10 @@ describe("prefs.save", () => {
   });
 
   it("migrates the short-lived global pet tint to supported built-in themes", () => {
-    assert.deepStrictEqual(
-      prefs.validate({ petTint: "gold" }).petTint,
-      { clawd: "gold", cloudling: "gold" }
-    );
+    assert.deepStrictEqual(prefs.validate({ petTint: "gold" }).petTint, {
+      clawd: "gold",
+      cloudling: "gold",
+    });
     assert.deepStrictEqual(prefs.validate({ petTint: "none" }).petTint, {});
   });
 
@@ -2201,10 +2365,10 @@ describe("prefs.save", () => {
       ...prefs.getDefaults(),
       petAccessory: { clawd: "wizard-hat", cloudling: "halo" },
     });
-    assert.deepStrictEqual(
-      prefs.load(p).snapshot.petAccessory,
-      { clawd: "wizard-hat", cloudling: "halo" }
-    );
+    assert.deepStrictEqual(prefs.load(p).snapshot.petAccessory, {
+      clawd: "wizard-hat",
+      cloudling: "halo",
+    });
 
     prefs.save(p, {
       ...prefs.getDefaults(),
@@ -2224,10 +2388,7 @@ describe("prefs.save", () => {
       ...prefs.getDefaults(),
       petMouthAccessory: { clawd: "cigarette" },
     });
-    assert.deepStrictEqual(
-      prefs.load(p).snapshot.petMouthAccessory,
-      { clawd: "cigarette" }
-    );
+    assert.deepStrictEqual(prefs.load(p).snapshot.petMouthAccessory, { clawd: "cigarette" });
 
     prefs.save(p, {
       ...prefs.getDefaults(),
@@ -2238,7 +2399,10 @@ describe("prefs.save", () => {
       },
     });
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(p, "utf8")).petMouthAccessory, {});
-    assert.deepStrictEqual(prefs.validate({ petMouthAccessory: "cigarette" }).petMouthAccessory, {});
+    assert.deepStrictEqual(
+      prefs.validate({ petMouthAccessory: "cigarette" }).petMouthAccessory,
+      {}
+    );
   });
 
   it("round-trips per-theme holiday accessory opt-ins and stores only true entries", () => {
@@ -2252,10 +2416,7 @@ describe("prefs.save", () => {
         calico: "true",
       },
     });
-    assert.deepStrictEqual(
-      prefs.load(p).snapshot.holidayAccessoryEnabled,
-      { clawd: true }
-    );
+    assert.deepStrictEqual(prefs.load(p).snapshot.holidayAccessoryEnabled, { clawd: true });
     assert.deepStrictEqual(
       prefs.validate({ holidayAccessoryEnabled: true }).holidayAccessoryEnabled,
       {}
@@ -2388,9 +2549,9 @@ describe("prefs.save", () => {
         clawd: {
           sounds: {
             complete: { file: "ok.mp3" },
-            confirm: { file: "" },    // empty
-            weird:    { durationMs: 1000 }, // no file → dropped
-            "":       { file: "x.mp3" }, // empty key → dropped
+            confirm: { file: "" }, // empty
+            weird: { durationMs: 1000 }, // no file → dropped
+            "": { file: "x.mp3" }, // empty key → dropped
           },
         },
       },
@@ -2406,7 +2567,12 @@ describe("prefs.save", () => {
       themeOverrides: {
         clawd: {
           sounds: {
-            complete: { file: "ok.mp3", durationMs: 1000, transition: { in: 50 }, sourceThemeId: "x" },
+            complete: {
+              file: "ok.mp3",
+              durationMs: 1000,
+              transition: { in: 50 },
+              sourceThemeId: "x",
+            },
           },
         },
       },
@@ -2427,10 +2593,10 @@ describe("prefs.save", () => {
         clawd: {
           sounds: {
             complete: { file: "complete.mp3", originalName: "cat-demo.mp3" },
-            confirm:  { file: "confirm.wav", originalName: "../../etc/passwd.wav" }, // basenamed
-            hiss:     { file: "hiss.mp3", originalName: ".." },                      // dropped
-            purr:     { file: "purr.mp3", originalName: "" },                        // dropped
-            growl:    { file: "growl.mp3", originalName: longName },                 // capped
+            confirm: { file: "confirm.wav", originalName: "../../etc/passwd.wav" }, // basenamed
+            hiss: { file: "hiss.mp3", originalName: ".." }, // dropped
+            purr: { file: "purr.mp3", originalName: "" }, // dropped
+            growl: { file: "growl.mp3", originalName: longName }, // capped
           },
         },
       },
@@ -2451,19 +2617,19 @@ describe("prefs.save", () => {
       themeOverrides: {
         clawd: {
           sounds: {
-            complete:      { file: "ok.mp3" },
-            "../../evil":  { file: "x.mp3" },           // unsafe key → dropped
-            "foo/bar":     { file: "x.mp3" },           // unsafe key → dropped
-            "spaces bad":  { file: "x.mp3" },           // unsafe key → dropped
-            confirm:       { file: "../../etc/passwd" },// unsafe file → basenamed
-            quiet:         { file: ".." },               // bare `..` → dropped
+            complete: { file: "ok.mp3" },
+            "../../evil": { file: "x.mp3" }, // unsafe key → dropped
+            "foo/bar": { file: "x.mp3" }, // unsafe key → dropped
+            "spaces bad": { file: "x.mp3" }, // unsafe key → dropped
+            confirm: { file: "../../etc/passwd" }, // unsafe file → basenamed
+            quiet: { file: ".." }, // bare `..` → dropped
           },
         },
       },
     });
     assert.deepStrictEqual(validated.themeOverrides.clawd.sounds, {
       complete: { file: "ok.mp3" },
-      confirm:  { file: "passwd" },
+      confirm: { file: "passwd" },
     });
   });
 
@@ -2543,8 +2709,8 @@ describe("prefs.save", () => {
           hitbox: {
             wide: {
               "ok.svg": true,
-              "bad.svg": "yes",   // dropped
-              "null-val.svg": null,  // dropped
+              "bad.svg": "yes", // dropped
+              "null-val.svg": null, // dropped
             },
           },
         },
@@ -2561,15 +2727,15 @@ describe("prefs.save", () => {
       themeOverrides: {
         clawd: {
           reactions: {
-            explode: { file: "bogus.svg" },           // invalid key
-            drag: { file: "my-drag.svg", durationMs: 9999 },  // drag can't have duration
-            clickLeft: { file: "p.svg" },             // valid
+            explode: { file: "bogus.svg" }, // invalid key
+            drag: { file: "my-drag.svg", durationMs: 9999 }, // drag can't have duration
+            clickLeft: { file: "p.svg" }, // valid
           },
         },
       },
     });
     assert.deepStrictEqual(validated.themeOverrides.clawd.reactions, {
-      drag: { file: "my-drag.svg" },     // durationMs stripped
+      drag: { file: "my-drag.svg" }, // durationMs stripped
       clickLeft: { file: "p.svg" },
       // explode: absent
     });
@@ -2604,7 +2770,7 @@ describe("prefs.tutorialSeen (first-run tutorial gate)", () => {
 
 describe("prefs.load fresh flag (brand-new install detection)", () => {
   it("flags fresh: true when there is no prefs file", () => {
-    const p = makeTempPath();          // temp dir exists, prefs file does not
+    const p = makeTempPath(); // temp dir exists, prefs file does not
     assert.strictEqual(prefs.load(p).fresh, true);
   });
 
@@ -2623,16 +2789,30 @@ describe("prefs.load fresh flag (brand-new install detection)", () => {
 
 describe("prefs.mapLocaleToLang (device locale → UI language)", () => {
   const cases = [
-    ["en-US", "en"], ["en", "en"],
-    ["zh-CN", "zh"], ["zh-Hans", "zh"], ["zh", "zh"],
-    ["zh-TW", "zh-TW"], ["zh-Hant", "zh-TW"], ["zh-HK", "zh-TW"], ["zh-Hant-TW", "zh-TW"],
-    ["ko-KR", "ko"], ["ko", "ko"],
-    ["ja-JP", "ja"], ["ja", "ja"],
-    ["pt-BR", "pt-BR"], ["pt_BR", "pt-BR"],
+    ["en-US", "en"],
+    ["en", "en"],
+    ["zh-CN", "zh"],
+    ["zh-Hans", "zh"],
+    ["zh", "zh"],
+    ["zh-TW", "zh-TW"],
+    ["zh-Hant", "zh-TW"],
+    ["zh-HK", "zh-TW"],
+    ["zh-Hant-TW", "zh-TW"],
+    ["ko-KR", "ko"],
+    ["ko", "ko"],
+    ["ja-JP", "ja"],
+    ["ja", "ja"],
+    ["pt-BR", "pt-BR"],
+    ["pt_BR", "pt-BR"],
     // Only the shipped regional variant is auto-selected.
-    ["pt", "en"], ["pt-PT", "en"], ["pt-AO", "en"],
-    ["es-MX", "es"], ["es-ES", "es"], ["es", "es"],
-    ["fr-FR", "en"], ["de", "en"],
+    ["pt", "en"],
+    ["pt-PT", "en"],
+    ["pt-AO", "en"],
+    ["es-MX", "es"],
+    ["es-ES", "es"],
+    ["es", "es"],
+    ["fr-FR", "en"],
+    ["de", "en"],
   ];
   for (const [input, expected] of cases) {
     it(`maps ${input} -> ${expected}`, () => {
@@ -2667,7 +2847,10 @@ describe("prefs.disableHardwareAcceleration (#1183)", () => {
     const mainSource = fs.readFileSync(path.join(__dirname, "../src/main.js"), "utf8");
     const call = mainSource.indexOf("app.disableHardwareAcceleration()");
     assert.ok(call > 0, "main.js must call app.disableHardwareAcceleration()");
-    assert.ok(call < mainSource.indexOf("app.whenReady()"), "the call must precede app.whenReady()");
+    assert.ok(
+      call < mainSource.indexOf("app.whenReady()"),
+      "the call must precede app.whenReady()"
+    );
     assert.match(
       mainSource,
       /const _hardwareAccelerationDisabledAtStartup = isWin\s*&& !!_initialPrefsLoad\.snapshot\s*&& _initialPrefsLoad\.snapshot\.disableHardwareAcceleration === true;\s*if \(_hardwareAccelerationDisabledAtStartup\) \{\s*app\.disableHardwareAcceleration\(\);/
@@ -2683,7 +2866,11 @@ describe("idle behavior file normalization", () => {
   });
 
   it("preserves all three valid behavior pairs", () => {
-    for (const [freeRoam, idleActivities] of [[false, false], [true, false], [false, true]]) {
+    for (const [freeRoam, idleActivities] of [
+      [false, false],
+      [true, false],
+      [false, true],
+    ]) {
       const snapshot = prefs.validate({ freeRoam, idleActivities });
       assert.strictEqual(snapshot.freeRoam, freeRoam);
       assert.strictEqual(snapshot.idleActivities, idleActivities);
@@ -2700,18 +2887,34 @@ describe("idle behavior file normalization", () => {
   });
 });
 
-
 describe("quota ring manual selection preference", () => {
   it("preserves automatic null and explicit empty manual selections", () => {
     assert.strictEqual(prefs.getDefaults().quotaRingShownProviders, null);
     for (const raw of [undefined, null, 5, "kimiQuota", {}]) {
-      assert.strictEqual(prefs.validate({ quotaRingShownProviders: raw }).quotaRingShownProviders, null);
+      assert.strictEqual(
+        prefs.validate({ quotaRingShownProviders: raw }).quotaRingShownProviders,
+        null
+      );
     }
-    assert.deepStrictEqual(prefs.validate({ quotaRingShownProviders: [] }).quotaRingShownProviders, []);
+    assert.deepStrictEqual(
+      prefs.validate({ quotaRingShownProviders: [] }).quotaRingShownProviders,
+      []
+    );
   });
   it("cleans and deduplicates provider keys and caps persisted arrays at three", () => {
-    assert.deepStrictEqual(prefs.validate({ quotaRingShownProviders:
-      [" kimiQuota ", null, "", "kimiQuota", "newProvider", "codex\0Quota", "claudeQuota"]
-    }).quotaRingShownProviders, ["kimiQuota", "newProvider", "codexQuota"]);
+    assert.deepStrictEqual(
+      prefs.validate({
+        quotaRingShownProviders: [
+          " kimiQuota ",
+          null,
+          "",
+          "kimiQuota",
+          "newProvider",
+          "codex\0Quota",
+          "claudeQuota",
+        ],
+      }).quotaRingShownProviders,
+      ["kimiQuota", "newProvider", "codexQuota"]
+    );
   });
 });

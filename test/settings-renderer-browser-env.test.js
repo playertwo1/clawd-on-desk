@@ -12851,21 +12851,21 @@ describe("settings renderer browser environment", () => {
       pointerId: 1,
       button: 0,
       isPrimary: true,
-      screenX: 160,
-      clientX: 160,
+      screenX: 140,
+      clientX: 140,
       bubbles: false,
     });
 
     // Simulate the Settings page live-zooming wider after the first preview.
     // The manual pointer math must keep using the pointerdown geometry above:
-    // screenX 145 is 95% on the original 240px track, but would be ~90% if the
-    // now-wider track were used mid-drag.
+    // screenX 130 is 95% on the original 240px track (80..200), but would be
+    // 90% if the now-wider 384px track were used mid-drag.
     rect = { left: 100, width: 384, top: 0, height: 45, right: 484, bottom: 45 };
     slider.dispatchEvent({
       type: "pointermove",
       pointerId: 1,
-      screenX: 145,
-      clientX: 145,
+      screenX: 130,
+      clientX: 130,
       bubbles: false,
     });
     assert.strictEqual(slider.value, "95");
@@ -12874,14 +12874,47 @@ describe("settings renderer browser environment", () => {
     slider.dispatchEvent({
       type: "pointerup",
       pointerId: 1,
-      screenX: 145,
-      clientX: 145,
+      screenX: 130,
+      clientX: 130,
       bubbles: false,
     });
     await Promise.resolve();
 
     assert.strictEqual(commandCalls.at(-1).action, "setTextScaleForDisplay");
     assert.strictEqual(commandCalls.at(-1).payload.value, 0.95);
+  });
+
+  it("syncs text-scale slider min/max/step from getTextScaleContext and commits 200%", async () => {
+    const commandCalls = [];
+    const harness = loadGeneralTabForTest({
+      snapshot: makeGeneralSnapshot(),
+      settingsAPI: {
+        getTextScaleContext: () => Promise.resolve({ percent: 180, min: 80, max: 200, step: 5 }),
+        previewTextScale: () => Promise.resolve({ status: "ok" }),
+        endTextScalePreview: () => Promise.resolve({ status: "ok" }),
+        command: (action, payload) => {
+          commandCalls.push({ action, payload });
+          return Promise.resolve({ status: "ok" });
+        },
+      },
+    });
+    harness.renderContent();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const slider = harness.content.querySelector(".text-scale-slider");
+    const readout = harness.content.querySelector(".text-scale-readout");
+    assert.strictEqual(slider.getAttribute("min"), "80");
+    assert.strictEqual(slider.getAttribute("max"), "200");
+    assert.strictEqual(slider.getAttribute("step"), "5");
+    assert.strictEqual(slider.value, "180");
+    assert.strictEqual(readout.textContent, "180%");
+
+    slider.value = "200";
+    slider.dispatchEvent({ type: "change" });
+    await Promise.resolve();
+
+    assert.strictEqual(commandCalls.at(-1).action, "setTextScaleForDisplay");
+    assert.strictEqual(commandCalls.at(-1).payload.value, 2.0);
   });
 
   it("makes both percent readouts clickable reset buttons", () => {

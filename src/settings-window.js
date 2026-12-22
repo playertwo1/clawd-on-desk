@@ -26,13 +26,15 @@ function requiredDependency(value, name) {
 }
 
 function isUsableBounds(bounds) {
-  return !!bounds
-    && Number.isFinite(bounds.x)
-    && Number.isFinite(bounds.y)
-    && Number.isFinite(bounds.width)
-    && Number.isFinite(bounds.height)
-    && bounds.width > 0
-    && bounds.height > 0;
+  return (
+    !!bounds &&
+    Number.isFinite(bounds.x) &&
+    Number.isFinite(bounds.y) &&
+    Number.isFinite(bounds.width) &&
+    Number.isFinite(bounds.height) &&
+    bounds.width > 0 &&
+    bounds.height > 0
+  );
 }
 
 function normalizeWorkArea(workArea) {
@@ -66,12 +68,7 @@ function roundedBounds(bounds) {
 }
 
 function sameBounds(a, b) {
-  return !!a
-    && !!b
-    && a.x === b.x
-    && a.y === b.y
-    && a.width === b.width
-    && a.height === b.height;
+  return !!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
 function createSettingsWindowRuntime(options = {}) {
@@ -90,7 +87,8 @@ function createSettingsWindowRuntime(options = {}) {
   const preloadPath = options.preloadPath || path.join(__dirname, "preload-settings.js");
   const discordDefaultAppIdPresent = !!options.discordDefaultAppIdPresent;
   const scheduleLater = typeof options.setTimeout === "function" ? options.setTimeout : setTimeout;
-  const clearScheduled = typeof options.clearTimeout === "function" ? options.clearTimeout : clearTimeout;
+  const clearScheduled =
+    typeof options.clearTimeout === "function" ? options.clearTimeout : clearTimeout;
 
   let settingsWindow = null;
   let readyToShowFallbackTimer = null;
@@ -201,7 +199,9 @@ function createSettingsWindowRuntime(options = {}) {
   function computeInitialBounds() {
     let savedBounds = null;
     if (typeof options.getSavedBounds === "function") {
-      try { savedBounds = roundedBounds(options.getSavedBounds()); } catch {}
+      try {
+        savedBounds = roundedBounds(options.getSavedBounds());
+      } catch {}
     }
 
     let cx = 0;
@@ -232,24 +232,32 @@ function createSettingsWindowRuntime(options = {}) {
     const minWidth = scaleWidth(MIN_WIDTH, scale);
     const minHeight = scaleHeight(MIN_HEIGHT, scale);
     if (savedBounds) {
-      return clampBoundsToWorkArea({
-        ...savedBounds,
-        width: Math.max(savedBounds.width, minWidth),
-        height: Math.max(savedBounds.height, minHeight),
-      }, workArea);
+      return clampBoundsToWorkArea(
+        {
+          ...savedBounds,
+          width: Math.max(savedBounds.width, minWidth),
+          height: Math.max(savedBounds.height, minHeight),
+        },
+        workArea
+      );
     }
     const width = Math.min(scaleWidth(DEFAULT_WIDTH, scale), Math.max(1, workArea.width));
     const height = Math.min(scaleHeight(DEFAULT_HEIGHT, scale), Math.max(1, workArea.height));
-    return clampBoundsToWorkArea({
-      x: workArea.x + (workArea.width - width) / 2,
-      y: workArea.y + (workArea.height - height) / 2,
-      width,
-      height,
-    }, workArea);
+    return clampBoundsToWorkArea(
+      {
+        x: workArea.x + (workArea.width - width) / 2,
+        y: workArea.y + (workArea.height - height) / 2,
+        width,
+        height,
+      },
+      workArea
+    );
   }
 
   function getTextScale(bounds = null) {
-    return clampTextScale(typeof options.getTextScale === "function" ? options.getTextScale(bounds) : 1);
+    return clampTextScale(
+      typeof options.getTextScale === "function" ? options.getTextScale(bounds) : 1
+    );
   }
 
   function getNormalWindowBounds(win) {
@@ -285,7 +293,7 @@ function createSettingsWindowRuntime(options = {}) {
           (err) => {
             if (sameBounds(lastSavedBounds, attemptedBounds)) lastSavedBounds = null;
             console.warn("Clawd: failed to persist Settings window bounds:", err && err.message);
-          },
+          }
         );
       } else if (result && result.status === "error") {
         console.warn("Clawd: failed to persist Settings window bounds:", result.message);
@@ -333,7 +341,9 @@ function createSettingsWindowRuntime(options = {}) {
     const wc = win && win.webContents;
     if (!wc || (typeof wc.isDestroyed === "function" && wc.isDestroyed())) return;
     if (typeof wc.send !== "function") return;
-    try { wc.send("settings:text-scale-context-changed"); } catch {}
+    try {
+      wc.send("settings:text-scale-context-changed");
+    } catch {}
   }
 
   function notifySizeContextChanged() {
@@ -341,7 +351,9 @@ function createSettingsWindowRuntime(options = {}) {
     const wc = win && win.webContents;
     if (!wc || (typeof wc.isDestroyed === "function" && wc.isDestroyed())) return;
     if (typeof wc.send !== "function") return;
-    try { wc.send("settings:size-context-changed"); } catch {}
+    try {
+      wc.send("settings:size-context-changed");
+    } catch {}
   }
 
   // Hook bursts often contain several activity boundaries for one tool call.
@@ -351,9 +363,12 @@ function createSettingsWindowRuntime(options = {}) {
     const currentWindow = getWindow();
     if (!settingsRendererLoaded || !isLiveWindow(currentWindow)) return false;
     const currentWebContents = currentWindow.webContents;
-    if (!currentWebContents
-      || (typeof currentWebContents.isDestroyed === "function" && currentWebContents.isDestroyed())
-      || typeof currentWebContents.send !== "function") return false;
+    if (
+      !currentWebContents ||
+      (typeof currentWebContents.isDestroyed === "function" && currentWebContents.isDestroyed()) ||
+      typeof currentWebContents.send !== "function"
+    )
+      return false;
     if (recapChangedTimer) return false;
     recapChangedTimer = scheduleTimer(() => {
       recapChangedTimer = null;
@@ -362,14 +377,33 @@ function createSettingsWindowRuntime(options = {}) {
       const wc = win.webContents;
       if (!wc || (typeof wc.isDestroyed === "function" && wc.isDestroyed())) return;
       if (typeof wc.send !== "function") return;
-      try { wc.send("settings:recap-changed"); } catch {}
+      try {
+        wc.send("settings:recap-changed");
+      } catch {}
     }, RECAP_CHANGED_DEBOUNCE_MS);
     return true;
   }
 
+  function getWorkAreaForBounds(bounds) {
+    let cx = 0;
+    let cy = 0;
+    if (isUsableBounds(bounds)) {
+      cx = bounds.x + bounds.width / 2;
+      cy = bounds.y + bounds.height / 2;
+    }
+    if (typeof options.getNearestWorkArea === "function") {
+      try {
+        return normalizeWorkArea(options.getNearestWorkArea(cx, cy));
+      } catch {
+        return FALLBACK_WORK_AREA;
+      }
+    }
+    return FALLBACK_WORK_AREA;
+  }
+
   // textScale changed while settings is open: re-zoom, raise the minimum
-  // size, and only grow the window if it now sits below that minimum — never
-  // touch a user-chosen size otherwise.
+  // size (clamped to the active display work area), and only grow the window
+  // if it now sits below that minimum — never touch a user-chosen size otherwise.
   function applyTextScaleToWindow() {
     const win = getWindow();
     if (!isLiveWindow(win)) return;
@@ -377,15 +411,20 @@ function createSettingsWindowRuntime(options = {}) {
     const scale = getTextScale(bounds);
     applyZoomToWindow(win, scale);
     notifyTextScaleContextChanged(win);
-    const minW = scaleWidth(MIN_WIDTH, scale);
-    const minH = scaleHeight(MIN_HEIGHT, scale);
+    const workArea = getWorkAreaForBounds(bounds);
+    const minW = Math.min(scaleWidth(MIN_WIDTH, scale), Math.max(1, workArea.width));
+    const minH = Math.min(scaleHeight(MIN_HEIGHT, scale), Math.max(1, workArea.height));
     if (typeof win.setMinimumSize === "function") win.setMinimumSize(minW, minH);
-    if (bounds && (bounds.width < minW || bounds.height < minH)) {
-      win.setBounds({
-        ...bounds,
-        width: Math.max(bounds.width, minW),
-        height: Math.max(bounds.height, minH),
-      });
+    if (isUsableBounds(bounds) && (bounds.width < minW || bounds.height < minH)) {
+      const nextBounds = clampBoundsToWorkArea(
+        {
+          ...bounds,
+          width: Math.max(bounds.width, minW),
+          height: Math.max(bounds.height, minH),
+        },
+        workArea
+      );
+      if (typeof win.setBounds === "function") win.setBounds(nextBounds);
     }
   }
 
@@ -406,10 +445,10 @@ function createSettingsWindowRuntime(options = {}) {
   function showAndFocusSettingsWindow(win, showOptions = {}) {
     if (!isLiveWindow(win)) return false;
     if (
-      showOptions.restoreMinimized
-      && typeof win.isMinimized === "function"
-      && win.isMinimized()
-      && typeof win.restore === "function"
+      showOptions.restoreMinimized &&
+      typeof win.isMinimized === "function" &&
+      win.isMinimized() &&
+      typeof win.restore === "function"
     ) {
       win.restore();
     }
@@ -487,13 +526,14 @@ function createSettingsWindowRuntime(options = {}) {
     // setBounds before listeners are attached so repeated reopen cycles do
     // not persist and accumulate that native-frame drift.
     try {
-      const createdBounds = typeof createdWindow.getBounds === "function"
-        ? roundedBounds(createdWindow.getBounds())
-        : null;
+      const createdBounds =
+        typeof createdWindow.getBounds === "function"
+          ? roundedBounds(createdWindow.getBounds())
+          : null;
       if (
-        createdBounds
-        && !sameBounds(createdBounds, bounds)
-        && typeof createdWindow.setBounds === "function"
+        createdBounds &&
+        !sameBounds(createdBounds, bounds) &&
+        typeof createdWindow.setBounds === "function"
       ) {
         createdWindow.setBounds(bounds);
       }
@@ -525,10 +565,13 @@ function createSettingsWindowRuntime(options = {}) {
         if (typeof options.onRendererReset === "function") options.onRendererReset();
       };
       createdWindow.webContents.on("render-process-gone", notifyRendererReset);
-      createdWindow.webContents.on("did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
-        if (isInPlace || isMainFrame === false) return;
-        notifyRendererReset();
-      });
+      createdWindow.webContents.on(
+        "did-start-navigation",
+        (_event, _url, isInPlace, isMainFrame) => {
+          if (isInPlace || isMainFrame === false) return;
+          notifyRendererReset();
+        }
+      );
     }
     // textScale is per-display: re-resolve after the user drags the window
     // somewhere else (debounced — "move" fires continuously during drags).
