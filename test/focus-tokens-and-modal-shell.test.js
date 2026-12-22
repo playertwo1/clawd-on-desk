@@ -555,8 +555,8 @@ describe("shared focus tokens and :focus-visible contracts", () => {
     );
     assert.ok(pwaCss.includes(".input-group input:focus-visible"));
 
-    // update-bubble.html keeps inline CSP, aligns tokens, and styles .btn:focus-visible
-    assert.match(updateBubbleHtml, /style-src 'unsafe-inline'/);
+    // update-bubble.html keeps inline CSP (plus 'self' for a11y-base.css), aligns tokens, and styles .btn:focus-visible
+    assert.match(updateBubbleHtml, /style-src (?:'self' )?'unsafe-inline'/);
     assert.match(updateBubbleHtml, /--focus-ring-color:\s*#c2410c;/);
     assert.match(updateBubbleHtml, /--focus-ring-color:\s*#f08c69;/);
     assert.match(
